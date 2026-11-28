@@ -305,8 +305,8 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 Checkout BRL via Mercado Pago está temporariamente indisponível neste ambiente. Utilize <a href="/pass#multichain-web3" style="color:#00F0FF;">USDC Web3</a> ou <a href="<?php echo htmlspecialchars($rapidApiKybUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">Cartão USD no RapidAPI</a>.
             </div>
             <?php endif; ?>
-            <label for="pix-email">E-mail para recibo Pix (obrigatório)</label>
-            <input type="email" id="pix-email" class="input" style="margin-bottom:.75rem;font-family:'Inter',sans-serif;" placeholder="financeiro@suaempresa.com.br" autocomplete="email" required />
+            <label for="pix-email">E-mail para recibo Pix (opcional)</label>
+            <input type="email" id="pix-email" class="input" style="margin-bottom:.75rem;font-family:'Inter',sans-serif;" placeholder="financeiro@suaempresa.com.br (opcional)" autocomplete="email" />
             <button type="button" id="btn-gen-pix" class="btn btn-pix" style="width:100%;" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>⚡ Gerar QR Code Pix (Starter — R$ 12,00 = 40 Dossiês)</button>
 
             <div id="pix-panel" class="pix-panel" aria-live="polite">
@@ -573,13 +573,52 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             window.umami.track('dossie_search_cnpj', { cnpj: cnpjDigits });
         }
         hideAlert();
-        openRealSampleDossier();
         const activeTok = getActiveToken();
         if (activeTok && activeTok.startsWith('pass_g402_')) {
             await fetchFullDossier(cnpjDigits, activeTok);
             return;
         }
-        showAlert('Exibindo exemplo real completo do formato do Dossiê 360º KYB abaixo (inclusive pronto para PDF). Para consultar o CNPJ ' + formatCnpj(cnpjDigits) + ' ao vivo, escolha Micro (R$ 4,90 = 5 dossiês) ou Starter (R$ 12 = 40 dossiês) via Pix.', 'ok');
+        try {
+            let previewData = null;
+            const res = await fetch('/api/v1/dossier?cnpj=' + encodeURIComponent(cnpjDigits), {
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && (data.cnpj_data || data.company || data.razao_social)) {
+                lastDossierPayload = data;
+                renderFullReport(data, res.headers.get('X-Pass-Credits-Remaining'));
+                return;
+            }
+            previewData = data.preview || data.company || data.cnpj_data || null;
+            if (!previewData || (!previewData.razao_social && !previewData.legal_name)) {
+                const cnpjRes = await fetch('/api/v1/cnpj?cnpj=' + encodeURIComponent(cnpjDigits), {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const cnpjJson = await cnpjRes.json().catch(() => ({}));
+                previewData = cnpjJson.preview || cnpjJson.data || cnpjJson;
+            }
+            const razao = previewData?.razao_social || previewData?.legal_name || 'Empresa localizada na Receita Federal';
+            const situacao = previewData?.situacao_cadastral || previewData?.status || 'Consultável no Dossiê 360º';
+            const uf = previewData?.uf || previewData?.endereco?.uf || 'BR';
+            renderKv('preview-kv', [
+                ['CNPJ Consultado', formatCnpj(cnpjDigits)],
+                ['Razão Social', razao],
+                ['Situação Cadastral', situacao],
+                ['UF', uf]
+            ]);
+            $('preview-locked').innerHTML =
+                '<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;">' +
+                '<span class="lock-pill">🔒 Veredito IA &amp; Score de Risco</span>' +
+                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP)</span>' +
+                '<span class="lock-pill">🔒 Simples Nacional / MEI</span>' +
+                '<span class="lock-pill">🔒 PDF A4 Assinado (_oracle_proof)</span>' +
+                '</div>' +
+                '<button type="button" class="btn btn-pix" style="width:auto;" onclick="selectPixTier(\'micro\'); $(\'btn-gen-pix\').scrollIntoView({behavior:\'smooth\',block:\'center\'});">⚡ Desbloquear Dossiê Completo via Pix (R$ 4,90 = 5 dossiês)</button>';
+            $('preview-card').style.display = 'block';
+            $('preview-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (_) {
+            showAlert('Prévia carregada para ' + formatCnpj(cnpjDigits) + '. Escolha Micro (R$ 4,90 = 5 dossiês) ou Starter (R$ 12 = 40 dossiês) abaixo para emitir o Dossiê 360º via Pix.', 'ok');
+        }
     }
 
     async function fetchFullDossier(cnpjDigits, token) {
@@ -701,12 +740,6 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         hideAlert();
         const emailInput = $('pix-email');
         const email = (emailInput ? emailInput.value : '').trim();
-        const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-        if (!isValidEmail || email.toLowerCase().endsWith('@grid402.online')) {
-            showAlert('Informe um e-mail válido no campo acima para emitir o QR Code Pix.');
-            if (emailInput) emailInput.focus();
-            return;
-        }
         const btn = $('btn-gen-pix');
         const orig = btn.textContent;
         btn.disabled = true;

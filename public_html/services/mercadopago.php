@@ -359,7 +359,7 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         'method' => 'pix',
         'status' => 'pending',
         'sandbox' => $sandbox,
-        'mp_payment_id' => null,
+        'mp_payment_id' => ($mpPaymentId !== '' ? $mpPaymentId : null),
         'mp_preference_id' => null,
         'pass_token' => null,
         'payer_country_code' => $payerCountry,
@@ -367,8 +367,11 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         'updated_at' => $now,
     ];
 
-    grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord): array {
+    grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord, $mpPaymentId): array {
         $store['orders'][$orderId] = $orderRecord;
+        if ($mpPaymentId !== '') {
+            $store['payment_map'][$mpPaymentId] = $orderId;
+        }
         return [true, true];
     });
 
