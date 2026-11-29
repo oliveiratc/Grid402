@@ -1,0 +1,255 @@
+{
+  "name": "Grid402 — Automação Financeira BR (Câmbio PTAX + Dias Úteis ANBIMA + Selic/CDI)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ⚡ Grid402 — Automação Financeira BR (n8n)\n\nEste workflow consulta automaticamente:\n1. **Câmbio PTAX oficial (USD/EUR/GBP -> BRL)**\n2. **Cálculo de Dias Úteis Bancários (ANBIMA)** para vencimentos/boletos\n3. **Indicadores Econômicos (Selic, CDI e IPCA)**\n\n### Como testar grátis agora (3 chamadas/dia)\nOs nós já vêm configurados com `X-Payment: demo` — clique em **Test Workflow** para ver os dados reais na hora!\n\n### Para rodar em produção (10.000 chamadas / 1 ano por R$ 29,90 no Pix)\n1. Gere seu token instantâneo sem cadastro:\n   https://grid402.online/pass?tier=finance_pack&method=pix&utm_source=n8n_template&utm_medium=workflow&utm_campaign=finance_pack\n2. Cole o token `pass_g402_...` no nó **Configurar Token Grid402**.",
+        "height": 340,
+        "width": 520,
+        "color": 4
+      },
+      "id": "note-grid402-finance",
+      "name": "Leia Antes de Rodar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "trigger-daily-9am",
+      "name": "Diário 09h (Seg-Sex)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "token-field",
+              "name": "grid402_token",
+              "value": "demo",
+              "type": "string"
+            },
+            {
+              "id": "workdays-count",
+              "name": "dias_uteis_vencimento",
+              "value": 5,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-config-grid402",
+      "name": "Configurar Token Grid402",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://grid402.online/api/v1/forex",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Configurar Token Grid402').item.json.grid402_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-grid402-forex",
+      "name": "Grid402 — Câmbio PTAX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://grid402.online/api/v1/workdays?days={{ $('Configurar Token Grid402').item.json.dias_uteis_vencimento }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Configurar Token Grid402').item.json.grid402_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-grid402-workdays",
+      "name": "Grid402 — Dias Úteis ANBIMA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://grid402.online/api/v1/indicators",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Configurar Token Grid402').item.json.grid402_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "http-grid402-indicators",
+      "name": "Grid402 — Selic / CDI / IPCA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        740,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 3,
+        "options": {}
+      },
+      "id": "merge-financial-data",
+      "name": "Consolidar Relatório Diário",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1020,
+        560
+      ]
+    }
+  ],
+  "connections": {
+    "Diário 09h (Seg-Sex)": {
+      "main": [
+        [
+          {
+            "node": "Configurar Token Grid402",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Token Grid402": {
+      "main": [
+        [
+          {
+            "node": "Grid402 — Câmbio PTAX",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Grid402 — Dias Úteis ANBIMA",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Grid402 — Selic / CDI / IPCA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grid402 — Câmbio PTAX": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Relatório Diário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grid402 — Dias Úteis ANBIMA": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Relatório Diário",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Grid402 — Selic / CDI / IPCA": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Relatório Diário",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "Grid402"
+    },
+    {
+      "name": "Financeiro"
+    },
+    {
+      "name": "Pix"
+    }
+  ]
+}
