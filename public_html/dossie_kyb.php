@@ -248,7 +248,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                     />
                 </div>
                 <div style="display:flex;gap:.55rem;flex-wrap:wrap;">
-                    <button type="submit" id="btn-preview" class="btn btn-primary">📄 Ver Exemplo / Estrutura</button>
+                    <button type="submit" id="btn-preview" class="btn btn-primary">🔍 Consultar CNPJ</button>
                     <button type="button" id="btn-direct-full" class="btn btn-pix" style="display:none;">⚡ Emitir Dossiê Completo</button>
                 </div>
             </div>
@@ -569,9 +569,11 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     }
 
     async function loadPreview(cnpjDigits) {
-        if (window.umami) {
-            window.umami.track('dossie_search_cnpj', { cnpj: cnpjDigits });
-        }
+        try {
+            if (window.umami) {
+                window.umami.track('dossie_search_cnpj', { cnpj: cnpjDigits });
+            }
+        } catch (_) {}
         hideAlert();
         const activeTok = getActiveToken();
         if (activeTok && activeTok.startsWith('pass_g402_')) {
@@ -748,9 +750,11 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     }
 
     async function generatePixSelected() {
-        if (window.umami) {
-            window.umami.track('dossie_pix_start', { tier: activePixTier });
-        }
+        try {
+            if (window.umami) {
+                window.umami.track('dossie_pix_start', { tier: selectedPixTier });
+            }
+        } catch (_) {}
         hideAlert();
         const emailInput = $('pix-email');
         const email = (emailInput ? emailInput.value : '').trim();
@@ -808,6 +812,15 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             if (data.status === 'approved' && data.pass_token) {
                 clearInterval(pollInterval);
                 pollInterval = null;
+                try {
+                    if (window.umami) {
+                        window.umami.track('purchase_completed', {
+                            order_id: currentOrderId || null,
+                            tier: data.tier || selectedPixTier || null,
+                            credits: data.credits || null
+                        });
+                    }
+                } catch (_) {}
                 if ($('pix-qr-content')) $('pix-qr-content').style.display = 'none';
                 if ($('btn-sandbox-approve')) $('btn-sandbox-approve').style.display = 'none';
                 if ($('pix-status-title')) $('pix-status-title').textContent = 'Pagamento confirmado! Créditos liberados';
