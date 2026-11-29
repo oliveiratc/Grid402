@@ -858,14 +858,19 @@ function copyToken(btn) {
     // Destaque visual do plano solicitado na URL sem disparar cobranca Pix automaticamente antes da leitura
     const reqTier = (params.get('tier') || '').toLowerCase();
     const reqMethod = (params.get('method') || '').toLowerCase();
-    const autoPix = params.get('autopix') === '1' || params.get('autopix') === 'true';
-    if (['micro', 'starter', 'pro', 'fleet'].includes(reqTier)) {
+    const autoPix = params.get('autopix') === '1' || params.get('autopix') === 'true' || params.get('ref') === 'http402' || params.get('ref') === 'sandbox429';
+    if (['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(reqTier)) {
         const targetCard = document.querySelector(`.card[data-tier-card="${reqTier}"]`);
         if (targetCard) {
             targetCard.classList.add('featured');
             targetCard.style.outline = '2px solid var(--green)';
             if (reqMethod === 'pix' || autoPix) {
                 targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                // Dispara geracao automatica de QR Code Pix sem necessidade de clique extra
+                const pixBtn = targetCard.querySelector('.btn-pix');
+                if (pixBtn && !pixBtn.disabled) {
+                    startMpPix(reqTier, pixBtn);
+                }
             }
         }
     }

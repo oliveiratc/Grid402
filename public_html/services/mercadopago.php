@@ -375,6 +375,16 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         return [true, true];
     });
 
+    // Notificação de intenção de compra no Telegram (Checkout Pix iniciado)
+    if (!$sandbox && function_exists('grid402_telegram_send')) {
+        $alertMsg = "🛒 *[Grid402] Novo Checkout Pix Iniciado!*\n\n";
+        $alertMsg .= "• *Plano:* " . ($orderRecord['label'] ?? $pkg['tier']) . "\n";
+        $alertMsg .= "• *Valor:* R$ " . number_format((float)$pkg['amount_brl'], 2, ',', '.') . "\n";
+        $alertMsg .= "• *Ordem:* `" . $orderId . "`\n";
+        $alertMsg .= "• *Status:* Aguardando pagamento no app do banco.";
+        grid402_telegram_send($alertMsg);
+    }
+
     return [
         'ok' => true,
         'code' => 200,

@@ -494,6 +494,8 @@ function grid402_validate_payment(
                 'retry_after' => $rate['retry_after'],
                 'remaining' => 0,
                 'upgrade_url' => 'https://grid402.online/pass',
+                'quick_pix_pass_url' => 'https://grid402.online/pass?tier=micro&method=pix&autopix=1&ref=sandbox429',
+                'quick_pix_price_brl' => 4.90,
             ];
         }
 
