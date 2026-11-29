@@ -597,23 +597,37 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 const cnpjJson = await cnpjRes.json().catch(() => ({}));
                 previewData = cnpjJson.preview || cnpjJson.data || cnpjJson;
             }
-            const razao = previewData?.razao_social || previewData?.legal_name || 'Empresa localizada na Receita Federal';
-            const situacao = previewData?.situacao_cadastral || previewData?.status || 'Consultável no Dossiê 360º';
-            const uf = previewData?.uf || previewData?.endereco?.uf || 'BR';
+            const rawRazao = String(previewData?.razao_social || previewData?.legal_name || '');
+            const rawSituacao = String(previewData?.situacao_cadastral || previewData?.status || '');
+            const rawUf = String(previewData?.uf || previewData?.endereco?.uf || '');
+            const isLockedSample = data?.preview_mode === 'static_schema_sample' || rawRazao.includes('[LOCKED') || rawSituacao.includes('[LOCKED');
+
+            const razao = (!isLockedSample && rawRazao) ? rawRazao : '🔒 Razão Social, QSA e Capital Social — pronto para liberação';
+            const situacao = (!isLockedSample && rawSituacao) ? rawSituacao : '🔒 Situação Cadastral e Simples Nacional/MEI';
+            const uf = (!isLockedSample && rawUf && !rawUf.includes('[LOCKED')) ? rawUf : 'BR (Receita Federal)';
             renderKv('preview-kv', [
-                ['CNPJ Consultado', formatCnpj(cnpjDigits)],
+                ['CNPJ Consultado', formatCnpj(cnpjDigits) + ' (válido)'],
                 ['Razão Social', razao],
                 ['Situação Cadastral', situacao],
-                ['UF', uf]
+                ['UF / Fonte', uf]
             ]);
             $('preview-locked').innerHTML =
                 '<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;">' +
-                '<span class="lock-pill">🔒 Veredito IA &amp; Score de Risco</span>' +
-                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP)</span>' +
+                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP) + Veredito IA + PDF</span>' +
                 '<span class="lock-pill">🔒 Simples Nacional / MEI</span>' +
-                '<span class="lock-pill">🔒 PDF A4 Assinado (_oracle_proof)</span>' +
+                '<span class="lock-pill">🔒 Assinatura Criptográfica (_oracle_proof)</span>' +
                 '</div>' +
-                '<button type="button" class="btn btn-pix" style="width:auto;" onclick="selectPixTier(\'micro\'); $(\'btn-gen-pix\').scrollIntoView({behavior:\'smooth\',block:\'center\'});">⚡ Desbloquear Dossiê Completo via Pix (R$ 4,90 = 5 dossiês)</button>';
+                '<button type="button" id="btn-unlock-preview-pix" class="btn btn-pix" style="width:auto;">⚡ Desbloquear Dossiê Completo via Pix (R$ 4,90 = 5 dossiês)</button>';
+            const unlockPreviewBtn = $('btn-unlock-preview-pix');
+            if (unlockPreviewBtn) {
+                unlockPreviewBtn.addEventListener('click', () => {
+                    selectPixTier('micro');
+                    const genPixBtn = $('btn-gen-pix');
+                    if (genPixBtn) {
+                        genPixBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            }
             $('preview-card').style.display = 'block';
             $('preview-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (_) {

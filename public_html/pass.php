@@ -228,11 +228,19 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
                 <div class="price-sub" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.sub">
                     <?php if ($isMicro): ?>
                         Pix / Card BRL • 5 KYB Dossiers (90d trial tier)
+                    <?php elseif ($tier === 'finance_pack'): ?>
+                        Exclusivo Forex, Workdays, Feriados &amp; Indicadores • 365 dias
                     <?php else: ?>
                         or <?php echo $usdcInt; ?> USDC (<?php echo count($supportedNets); ?> EVM chains) • R$ <?php echo number_format(((float) $pkg['amount_brl']) / max(1, $dossiersCount), 2, ',', '.'); ?>/dossier
                     <?php endif; ?>
                 </div>
-                <div class="credits" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.credits"><?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> credits (<?php echo $dossiersCount; ?> KYB dossiers or <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> std calls)</div>
+                <div class="credits" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.credits">
+                    <?php if ($tier === 'finance_pack'): ?>
+                        10,000 chamadas financeiras (R$ 0,003/req)
+                    <?php else: ?>
+                        <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> credits (<?php echo $dossiersCount; ?> KYB dossiers or <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> std calls)
+                    <?php endif; ?>
+                </div>
                 <p class="desc" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.desc">
                     <?php if ($isMicro): ?>
                         Low-friction Pix entry pack to validate up to 5 KYB 360º Dossiers or 50 standard API calls. Valid for 90 days.
@@ -866,10 +874,14 @@ function copyToken(btn) {
             targetCard.style.outline = '2px solid var(--green)';
             if (reqMethod === 'pix' || autoPix) {
                 targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                // Dispara geracao automatica de QR Code Pix sem necessidade de clique extra
                 const pixBtn = targetCard.querySelector('.btn-pix');
                 if (pixBtn && !pixBtn.disabled) {
-                    startMpPix(reqTier, pixBtn);
+                    if (autoPix) {
+                        startMpPix(reqTier, pixBtn);
+                    } else {
+                        pixBtn.style.outline = '2px solid var(--cyan)';
+                        pixBtn.focus();
+                    }
                 }
             }
         }

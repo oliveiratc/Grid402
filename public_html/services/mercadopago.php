@@ -306,7 +306,7 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         if ($fallbackEnv !== '' && filter_var($fallbackEnv, FILTER_VALIDATE_EMAIL) !== false && !str_ends_with(strtolower($fallbackEnv), '@grid402.online')) {
             $payerEmail = $fallbackEnv;
         } else {
-            $payerEmail = 'pix.' . substr($orderId, -8) . '@clientes-checkout.example.com';
+            $payerEmail = 'pix.' . substr($orderId, -8) . '@pagador.grid402.app';
         }
     }
     $domain = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
@@ -375,14 +375,39 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         return [true, true];
     });
 
-    // Notificação de intenção de compra no Telegram (Checkout Pix iniciado)
-    if (!$sandbox && function_exists('grid402_telegram_send')) {
-        $alertMsg = "🛒 *[Grid402] Novo Checkout Pix Iniciado!*\n\n";
-        $alertMsg .= "• *Plano:* " . ($orderRecord['label'] ?? $pkg['tier']) . "\n";
-        $alertMsg .= "• *Valor:* R$ " . number_format((float)$pkg['amount_brl'], 2, ',', '.') . "\n";
-        $alertMsg .= "• *Ordem:* `" . $orderId . "`\n";
-        $alertMsg .= "• *Status:* Aguardando pagamento no app do banco.";
-        grid402_telegram_send($alertMsg);
+    // Notificação de intenção de compra no Telegram (Checkout Pix iniciado, fail-safe <= 2s)
+    if (!$sandbox && function_exists('grid402_resolve_telegram_credentials')) {
+        try {
+            $tg = grid402_resolve_telegram_credentials();
+            $tgToken = trim((string) ($tg['bot_token'] ?? ''));
+            $tgChatId = trim((string) ($tg['chat_id'] ?? ''));
+            if ($tgToken !== '' && $tgChatId !== '' && function_exists('curl_init')) {
+                $alertMsg = "🛒 *[Grid402] Novo Checkout Pix Iniciado!*\n\n"
+                    . "• *Plano:* " . ($orderRecord['label'] ?? $pkg['tier']) . "\n"
+                    . "• *Valor:* R$ " . number_format((float) $pkg['amount_brl'], 2, ',', '.') . "\n"
+                    . "• *Ordem:* `" . $orderId . "`\n"
+                    . "• *Status:* Aguardando pagamento no app do banco.";
+                $ch = @curl_init('https://api.telegram.org/bot' . rawurlencode($tgToken) . '/sendMessage');
+                if ($ch !== false) {
+                    @curl_setopt_array($ch, [
+                        CURLOPT_POST => true,
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_CONNECTTIMEOUT => 1,
+                        CURLOPT_TIMEOUT => 2,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_POSTFIELDS => (string) json_encode([
+                            'chat_id' => $tgChatId,
+                            'text' => $alertMsg,
+                            'parse_mode' => 'Markdown',
+                        ]),
+                    ]);
+                    @curl_exec($ch);
+                    @curl_close($ch);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fail-safe: nunca bloqueia nem quebra o retorno do Pix
+        }
     }
 
     return [
@@ -631,6 +656,35 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
     $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
     if (empty($issued['pass_token'])) {
         return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Falha ao emitir Session Pass.'];
+    }
+    if (($orderSnapshot['tier'] ?? '') === 'finance_pack') {
+        if (function_exists('grid402_update_session_pass_limits')) {
+            grid402_update_session_pass_limits((string) $issued['pass_token'], null, ['forex', 'workdays', 'holidays', 'indicators']);
+        }
+        $passesFile = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (dirname(__DIR__) . '/private_data/session_passes.json');
+        $fpPass = @fopen($passesFile, 'c+');
+        if ($fpPass && flock($fpPass, LOCK_EX)) {
+            $passesStore = grid402_read_locked_json($fpPass, []);
+            $passId = (string) ($issued['pass_id'] ?? '');
+            if ($passId !== '' && isset($passesStore[$passId]) && is_array($passesStore[$passId])) {
+                $expEpoch = time() + (365 * 86400);
+                $passesStore[$passId]['tier'] = 'finance_pack';
+                $passesStore[$passId]['credits_total'] = 10000;
+                $passesStore[$passId]['credits_remaining'] = 10000;
+                $passesStore[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);
+                $passesStore[$passId]['expires_epoch'] = $expEpoch;
+                $issued['credits_total'] = 10000;
+                $issued['expires_at'] = $passesStore[$passId]['expires_at'];
+                ftruncate($fpPass, 0);
+                rewind($fpPass);
+                fwrite($fpPass, (string) json_encode($passesStore, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                fflush($fpPass);
+            }
+            flock($fpPass, LOCK_UN);
+            fclose($fpPass);
+        } elseif ($fpPass) {
+            fclose($fpPass);
+        }
     }
 
     // Passo 3 (lock rápido em mp_orders.json): persiste aprovacao respeitando idempotencia concorrente
