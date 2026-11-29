@@ -4655,7 +4655,7 @@ grid402_log_public_visit('/');
                                 </button>
                             </div>
                             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                                <input type="email" id="pg-rl-pix-email" placeholder="Seu e-mail para recibo Pix (obrigatório)" aria-label="E-mail para recibo Pix" style="flex: 1 1 210px; min-width: 190px; padding: 0.5rem 0.75rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(11, 19, 43, 0.9); color: #F8FAFC; font-size: 0.82rem;">
+                                <input type="email" id="pg-rl-pix-email" placeholder="Seu e-mail para recibo Pix (opcional)" aria-label="E-mail para recibo Pix (opcional)" style="flex: 1 1 210px; min-width: 190px; padding: 0.5rem 0.75rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(11, 19, 43, 0.9); color: #F8FAFC; font-size: 0.82rem;">
                                 <button type="button" id="btn-pg-rl-gen-pix" onclick="startPlaygroundInlinePix()" class="btn-sm" style="background: linear-gradient(135deg, #059669, #10B981); color: #04120D; font-weight: 800; padding: 0.54rem 0.95rem; border-radius: 7px; border: none; cursor: pointer;">
                                     ⚡ Gerar QR Code Pix (R$ 4,90)
                                 </button>
@@ -6100,13 +6100,13 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
 
         async function startPlaygroundInlinePix() {
+            try {
+                if (window.umami) {
+                    window.umami.track('playground_pix_start', { tier: pgInlinePixTier });
+                }
+            } catch (_) {}
             const emailInp = document.getElementById('pg-rl-pix-email');
             const email = emailInp ? emailInp.value.trim() : '';
-            if (!email || !email.includes('@')) {
-                showPlaygroundRlFeedback('Informe um e-mail válido para emissão do recibo Pix.', false);
-                if (emailInp) emailInp.focus();
-                return;
-            }
             const btn = document.getElementById('btn-pg-rl-gen-pix');
             const origText = btn ? btn.textContent : '';
             if (btn) {
