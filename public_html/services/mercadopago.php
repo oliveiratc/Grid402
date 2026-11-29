@@ -375,11 +375,11 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         return [true, true];
     });
 
-    // Notificação de intenção de compra no Telegram (Checkout Pix iniciado, fail-safe <= 2s)
-    if (!$sandbox && function_exists('grid402_resolve_telegram_credentials')) {
+    // Notificação de intenção de compra no Telegram (Checkout Pix iniciado, fail-safe <= 4s, IPv4 forçado)
+    if (!$sandbox && function_exists('grid402_resolve_telegram_credentials') && (string) grid402_env('GRID402_DISABLE_TELEGRAM', '') !== '1') {
         try {
             $tg = grid402_resolve_telegram_credentials();
-            $tgToken = trim((string) ($tg['bot_token'] ?? ''));
+            $tgToken = trim((string) ($tg['token'] ?? $tg['bot_token'] ?? ''));
             $tgChatId = trim((string) ($tg['chat_id'] ?? ''));
             if ($tgToken !== '' && $tgChatId !== '' && function_exists('curl_init')) {
                 $alertMsg = "🛒 *[Grid402] Novo Checkout Pix Iniciado!*\n\n"
@@ -387,13 +387,14 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
                     . "• *Valor:* R$ " . number_format((float) $pkg['amount_brl'], 2, ',', '.') . "\n"
                     . "• *Ordem:* `" . $orderId . "`\n"
                     . "• *Status:* Aguardando pagamento no app do banco.";
-                $ch = @curl_init('https://api.telegram.org/bot' . rawurlencode($tgToken) . '/sendMessage');
+                $ch = @curl_init('https://api.telegram.org/bot' . $tgToken . '/sendMessage');
                 if ($ch !== false) {
                     @curl_setopt_array($ch, [
                         CURLOPT_POST => true,
                         CURLOPT_RETURNTRANSFER => true,
-                        CURLOPT_CONNECTTIMEOUT => 1,
-                        CURLOPT_TIMEOUT => 2,
+                        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                        CURLOPT_CONNECTTIMEOUT => 2,
+                        CURLOPT_TIMEOUT => 4,
                         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                         CURLOPT_POSTFIELDS => (string) json_encode([
                             'chat_id' => $tgChatId,
