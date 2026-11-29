@@ -1234,6 +1234,7 @@ if ($isValidApiAction) {
 
     // 2.1. Consulta gratuita de saldo e Spend Controls de Session Pass (/api/v1/pass/balance, /api/v1/pass/limits ou ?status=pass_...)
     if ($apiParam === 'pass-balance' || $apiParam === 'pass-limits' || ($apiParam === 'pass' && (!empty($_GET['status']) || !empty($_GET['token'])))) {
+        $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         $rawBodyPass = (string) @file_get_contents('php://input');
         $jsonBodyPass = $rawBodyPass !== '' ? (@json_decode($rawBodyPass, true) ?: []) : [];
         if (!is_array($jsonBodyPass)) {

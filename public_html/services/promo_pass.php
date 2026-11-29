@@ -79,6 +79,10 @@ function grid402_promo_campaigns(): array {
     if ($mcptryMax < 1) {
         $mcptryMax = 250;
     }
+    $mcptryStartsAt = trim((string) grid402_env('GRID402_PROMO_MCPTRY50_STARTS_AT', '2026-11-30T00:00:00Z'));
+    if ($mcptryStartsAt === '' || strtotime($mcptryStartsAt) === false) {
+        $mcptryStartsAt = '2026-11-30T00:00:00Z';
+    }
 
     return [
         'MCPTRY50' => [
@@ -91,8 +95,8 @@ function grid402_promo_campaigns(): array {
             'validity_days' => 30,
             'daily_credit_limit' => 25,
             'max_claims' => $mcptryMax,
-            // Ativo desde 23/nov (para validação editorial do mcptry) até 07/dez 23:59 PST (08/dez 07:59 UTC)
-            'starts_at' => '2026-11-23T00:00:00Z',
+            // Ativo de 30/nov 00:00 UTC (Cyber Monday) até 08/dez 08:00 UTC com teto de 250 vagas
+            'starts_at' => $mcptryStartsAt,
             'ends_at' => '2026-12-08T08:00:00Z',
             'enabled' => true,
         ],
@@ -172,6 +176,7 @@ function grid402_promo_get_status(string $rawCode, ?int $nowEpoch = null): array
             'starts_at' => $campaign['starts_at'],
             'ends_at' => $campaign['ends_at'],
             'active' => $isActive,
+            'upcoming' => !$isStarted,
             'expired' => $isExpired,
             'exhausted' => $isExhausted,
         ],

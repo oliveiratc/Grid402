@@ -10,7 +10,6 @@ mkdir($tmpDir, 0775, true);
 
 putenv('GRID402_PRIVATE_DIR=' . $tmpDir);
 putenv('GRID402_FILE_PROMO_CLAIMS=' . $tmpDir . '/promo_claims.json');
-putenv('GRID402_PROMO_MCPTRY50_MAX_CLAIMS=2');
 define('GRID402_TEST_MODE', true);
 define('GRID402_EXEC', true);
 
@@ -33,6 +32,40 @@ function assertTrue(bool $cond, string $msg): void {
 echo "=== Testando Cupons Promocionais de Session Pass (MCPTRY50) ===\n";
 
 $now = strtotime('2026-11-30T15:00:00Z');
+
+// 0. Validacao dos valores default sem override (250 vagas disponiveis iniciando em 30/11/2026 00:00:00Z)
+$defaultStatus = grid402_promo_get_status('MCPTRY50', strtotime('2026-11-29T23:59:59Z'));
+assertTrue(
+    ($defaultStatus['campaign']['max_claims'] ?? 0) === 250 &&
+    ($defaultStatus['campaign']['remaining_claims'] ?? 0) === 250 &&
+    ($defaultStatus['campaign']['starts_at'] ?? '') === '2026-11-30T00:00:00Z' &&
+    ($defaultStatus['campaign']['ends_at'] ?? '') === '2026-12-08T08:00:00Z' &&
+    empty($defaultStatus['campaign']['active']) &&
+    !empty($defaultStatus['campaign']['upcoming']) &&
+    empty($defaultStatus['campaign']['expired']),
+    'Default de MCPTRY50 inicia em 2026-11-30T00:00:00Z com 250 vagas e upcoming=true antes da data'
+);
+
+putenv('GRID402_PROMO_MCPTRY50_MAX_CLAIMS=2');
+
+// 0b. Antes de 30/11/2026 00:00:00Z, claim bloqueia com PromoNotStarted (HTTP 400); no instante exato ativa
+$beforeStartEpoch = strtotime('2026-11-29T23:59:59Z');
+$stBefore = grid402_promo_get_status('MCPTRY50', $beforeStartEpoch);
+assertTrue(
+    empty($stBefore['campaign']['active']) && !empty($stBefore['campaign']['upcoming']) && empty($stBefore['campaign']['expired']),
+    'Em 2026-11-29T23:59:59Z campanha fica upcoming=true e active=false'
+);
+$claimBefore = grid402_promo_claim_pass('MCPTRY50', '203.0.113.5', $beforeStartEpoch);
+assertTrue(
+    empty($claimBefore['ok']) && ($claimBefore['code'] ?? 0) === 400 && ($claimBefore['error'] ?? '') === 'PromoNotStarted',
+    'Tentativa de resgate antes de 30/11 00:00Z retorna HTTP 400 PromoNotStarted'
+);
+$exactStartEpoch = strtotime('2026-11-30T00:00:00Z');
+$stExactStart = grid402_promo_get_status('MCPTRY50', $exactStartEpoch);
+assertTrue(
+    !empty($stExactStart['campaign']['active']) && empty($stExactStart['campaign']['upcoming']),
+    'Em 2026-11-30T00:00:00Z campanha fica active=true e upcoming=false'
+);
 
 // 1. Status da campanha
 $st = grid402_promo_get_status('MCPTRY50', $now);

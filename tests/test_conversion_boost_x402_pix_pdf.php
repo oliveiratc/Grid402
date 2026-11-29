@@ -201,6 +201,7 @@ $server = grid402_start_server([
     'env' => [
         'GRID402_STORAGE_DIR' => $tmpDir,
         'GRID402_SOLANA_X402_ENABLED' => 'false',
+        'GRID402_PROMO_MCPTRY50_STARTS_AT' => '2026-11-23T00:00:00Z',
         'GRID402_DISABLE_TELEGRAM' => '1',
     ],
 ]);
@@ -453,6 +454,7 @@ $srvInactive = grid402_start_server([
     'env' => [
         'GRID402_STORAGE_DIR' => $tmpInactive,
         'GRID402_PROMO_MCPTRY50_MAX_CLAIMS' => '1',
+        'GRID402_PROMO_MCPTRY50_STARTS_AT' => '2026-11-23T00:00:00Z',
         'GRID402_DISABLE_TELEGRAM' => '1',
     ],
 ]);
@@ -466,6 +468,28 @@ try {
     );
 } finally {
     grid402_stop_server($srvInactive);
+}
+
+// Bloco 4b: Antes de 30/11/2026 00:00Z, /pass?promo=MCPTRY50 exibe estado agendado (Starts Nov 30, 2026) com 250 available
+$srvScheduled = grid402_start_server([
+    'docroot' => $publicDir,
+    'env' => [
+        'GRID402_STORAGE_DIR' => $tmpDir,
+        'GRID402_PROMO_MCPTRY50_STARTS_AT' => '2099-11-30T00:00:00Z',
+        'GRID402_DISABLE_TELEGRAM' => '1',
+    ],
+]);
+try {
+    $passScheduled = cb_http('GET', $srvScheduled['base_url'] . '/pass.php?promo=MCPTRY50');
+    cb_assert(
+        $passScheduled['status'] === 200 &&
+        str_contains($passScheduled['body'], 'Starts Nov 30, 2026 (00:00 UTC)') &&
+        str_contains($passScheduled['body'], '250 available') &&
+        !str_contains($passScheduled['body'], 'Campaign ended'),
+        'Antes da abertura, /pass?promo=MCPTRY50 exibe estado agendado Starts Nov 30, 2026 (250 available) sem Campaign ended'
+    );
+} finally {
+    grid402_stop_server($srvScheduled);
 }
 
 // Limpeza dos diretorios temporarios

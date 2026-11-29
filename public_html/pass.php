@@ -108,7 +108,17 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
                 <strong style="font-size:1.08rem; color:#fff;">⚡ <?php echo htmlspecialchars((string) $promoCampaign['title'], ENT_QUOTES, 'UTF-8'); ?></strong>
                 <span id="promo-remaining-badge" class="status-pill <?php echo !empty($promoCampaign['active']) ? 'ok' : ''; ?>">
-                    <?php echo !empty($promoCampaign['active']) ? ((int) $promoCampaign['remaining_claims'] . ' / ' . (int) $promoCampaign['max_claims'] . ' remaining') : (!empty($promoCampaign['exhausted']) ? 'Fully claimed' : 'Campaign ended'); ?>
+                    <?php
+                    if (!empty($promoCampaign['active'])) {
+                        echo (int) $promoCampaign['remaining_claims'] . ' / ' . (int) $promoCampaign['max_claims'] . ' remaining';
+                    } elseif (!empty($promoCampaign['upcoming'])) {
+                        echo 'Starts Nov 30, 2026 (00:00 UTC) • ' . (int) $promoCampaign['max_claims'] . ' available';
+                    } elseif (!empty($promoCampaign['exhausted'])) {
+                        echo 'Fully claimed';
+                    } else {
+                        echo 'Campaign ended';
+                    }
+                    ?>
                 </span>
             </div>
             <p style="margin:.25rem 0 .85rem; color:#E2E8F0; font-size:.93rem;">
@@ -120,7 +130,11 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
                 <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.72rem 1.35rem;" onclick="claimPromoPass(this)" <?php echo empty($promoCampaign['active']) ? 'disabled' : ''; ?>>
                     ⚡ Claim <?php echo (int) $promoCampaign['credits']; ?> Free Credits Now (No Wallet Needed)
                 </button>
-                <span id="promo-feedback" style="font-size:.86rem; color:var(--muted);"></span>
+                <span id="promo-feedback" style="font-size:.86rem; color:<?php echo !empty($promoCampaign['upcoming']) ? '#38BDF8' : 'var(--muted)'; ?>;">
+                    <?php if (!empty($promoCampaign['upcoming'])): ?>
+                        Scheduled to open automatically on 30/11/2026 00:00 UTC (<?php echo (int) $promoCampaign['max_claims']; ?> passes available).
+                    <?php endif; ?>
+                </span>
             </div>
         <?php else: ?>
             <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between;">

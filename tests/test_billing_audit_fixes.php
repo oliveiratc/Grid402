@@ -247,7 +247,7 @@ try {
     );
 
     // Promo pass MCPTRY50 nasce com daily_credit_limit=25 e locked_limits=true -> 403 PassLimitsLocked ao tentar alterar
-    $promoNow = strtotime('2026-11-25T12:00:00Z');
+    $promoNow = strtotime('2026-11-30T12:00:00Z');
     $promoClaim = grid402_promo_claim_pass('MCPTRY50', '198.51.100.42', $promoNow);
     $promoToken = (string) ($promoClaim['pass_token'] ?? '');
     t_assert('V-02: Cupom MCPTRY50 emitido com daily_credit_limit=25',
