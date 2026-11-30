@@ -1,0 +1,35 @@
+name: Daily Trend Report - Grid402
+
+on:
+  schedule:
+    # 02:55 UTC = 23:55 BRT todos os dias
+    - cron: '55 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run-daily-trends:
+    name: Execute Daily Trend Snapshot & Telegram Dispatch
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, json, openssl
+
+      - name: Run Daily Trend Report Script
+        env:
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+          UMAMI_API_CLIENT_ENDPOINT: ${{ secrets.UMAMI_API_CLIENT_ENDPOINT }}
+          UMAMI_WEBSITE_ID: ${{ secrets.UMAMI_WEBSITE_ID }}
+          UMAMI_API_KEY: ${{ secrets.UMAMI_API_KEY }}
+        run: |
+          php public_html/cron/daily_trend_report.php --force

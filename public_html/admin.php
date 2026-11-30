@@ -26,6 +26,9 @@ require_once __DIR__ . '/services/admin_insights.php';
 if (is_file(__DIR__ . '/services/x402scan.php')) {
     require_once __DIR__ . '/services/x402scan.php';
 }
+if (is_file(__DIR__ . '/services/trend_analyzer.php')) {
+    require_once __DIR__ . '/services/trend_analyzer.php';
+}
 require_once __DIR__ . '/includes/admin_auth_guard.php';
 
 /**
@@ -1597,6 +1600,22 @@ if ($apiParam === 'growth') {
     exit;
 }
 
+// 4.2. Endpoint de Disparo sob Demanda do Relatório de Tendências (/admin?api=generate_trend_report)
+if ($apiParam === 'generate_trend_report') {
+    if (!$isLoggedIn) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'Unauthorized', 'message' => 'Sessão administrativa expirada ou inválida.'], JSON_PRETTY_PRINT);
+        exit;
+    }
+    require_once __DIR__ . '/services/trend_analyzer.php';
+    $snapshot = grid402_generate_trend_snapshot(null, true);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    echo json_encode(['status' => 'success', 'snapshot' => $snapshot], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // 4.3. Endpoint de Polling JSON (/admin?api=stats)
 if ($apiParam === 'stats') {
     if (!$isLoggedIn) {
@@ -1717,6 +1736,7 @@ if ($apiParam === 'stats') {
         'paid_requests_per_service' => $growthMetrics['paid_requests_per_service'] ?? [],
         'growth_metrics' => $growthMetrics,
         'x402scan' => $x402scanStats,
+        'trends' => (function_exists('grid402_read_trends_history') ? grid402_read_trends_history() : null),
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
