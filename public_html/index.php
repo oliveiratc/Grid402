@@ -227,7 +227,7 @@ if ($paymentProof === '') {
 // Cabeçalhos Globais de IA, Protocolo, Segurança e Conformidade de Dados
 header('Vary: Accept, User-Agent');
 header('Link: </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="help"; type="text/markdown", </.well-known/ai-agent.json>; rel="describedby"; type="application/json", </.well-known/agent-card.json>; rel="agent-card"; type="application/json", </.well-known/mcp.json>; rel="mcp"; type="application/json", </.well-known/mcp/server-card.json>; rel="service-meta"; type="application/json", </pricing.json>; rel="pricing"; type="application/json", </sitemap.xml>; rel="sitemap"; type="application/xml", </terms>; rel="terms-of-service"; type="text/html", </privacy>; rel="privacy-policy"; type="text/html"');
-header('X-Agent-Protocol: x402; network=base; chain_id=8453');
+header('X-Agent-Protocol: x402; networks=base,polygon,arbitrum,solana; default_chain_id=8453');
 header('X-Micropayment-Pricing: 0.0050-0.0500 USDC; token=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913; pricing=/catalog');
 header('X-Data-Protection-Policy: Zero-PII; Corporate-Entities-Only; LGPD-Art1-Compliant; GDPR-Recital14-Compliant; CCPA-Compliant');
 header('X-Open-Data-Licenses: CC0-1.0, US-Public-Domain-17USC105, BR-LAI-12527, EU-Open-Data-2019-1024, IETF-Public-Standards');
@@ -1875,7 +1875,7 @@ if ($isValidApiAction) {
         header('Content-Type: application/json; charset=utf-8');
         if ($includeChallenge) {
             header('X-Authenticate: x402');
-            header('X-Accept-Payment: base:usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay);
+            header('X-Accept-Payment: base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay);
             $prBundle = grid402_emit_payment_required_header(
                 $serviceLabel,
                 $servicePriceDisplay,
@@ -2739,7 +2739,18 @@ if ($isValidApiAction) {
                     $age = 0;
                 }
                 $result['data_age_seconds'] = $age;
-                $result['data_freshness'] = ($age <= 300) ? 'fresh' : 'stale';
+                // TTL de frescura contextual por tipo de serviço:
+                // Registros corporativos, fiscais, LEI e cadastros mudam lentamente (24h = 86400s)
+                // Serviços de mercado e dados em tempo real expiram mais rápido (5m = 300s ou 1h = 3600s)
+                $freshnessTtl = 300;
+                $slowMovingApis = ['lei', 'cnpj', 'cep', 'kyb-audit', 'dossier', 'domain-audit', 'notarize', 'compliance', 'simples', 'workdays', 'holidays'];
+                $mediumTtlApis = ['sanctions', 'ofac', 'vuln-audit', 'token-safety', 'indicators', 'sec-company'];
+                if (in_array($apiParam, $slowMovingApis, true)) {
+                    $freshnessTtl = 86400; // 24 horas
+                } elseif (in_array($apiParam, $mediumTtlApis, true)) {
+                    $freshnessTtl = 3600; // 1 hora
+                }
+                $result['data_freshness'] = ($age <= $freshnessTtl) ? 'fresh' : 'stale';
             }
         }
         $result = grid402_attach_provenance_meta($result, $apiParam);
