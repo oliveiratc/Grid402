@@ -4,7 +4,7 @@
 
 ## Payment Options and Free Trials
 
-- **HTTP x402 v2 EVM USDC Pay-Per-Call**: Supported networks include Base (`eip155:8453`, primary USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), Polygon (`eip155:137`), Arbitrum (`eip155:42161`), Optimism (`eip155:10`), and Ethereum (`eip155:1`). Collector address: `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`. Calls are priced from `0.0050` USDC to `0.0500` USDC (plus dynamic sums on `/api/v1/batch`).
+- **HTTP x402 v2 Multi-Chain Pay-Per-Call (USDC & CAUD)**: Supported networks include Base (`eip155:8453`, primary USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), Polygon (`eip155:137` — native USDC and **Cloud AUD / CAUD** `0xB1EF313E3119e13f827E14D7c90E03180ac828ed` via Permit2), Arbitrum (`eip155:42161`), Optimism (`eip155:10`), Ethereum (`eip155:1`), and Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`). Collector address: `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`. Calls are priced from `0.0050` USDC (`0.0075` CAUD) to `0.0500` USDC (`0.0750` CAUD), plus dynamic sums on `/api/v1/batch`.
 - **Grid402 Session Pass (`/pass`)**: Prepaid bearer token (`Authorization: Bearer pass_g402_...` or `X-Payment`) for sub-15ms zero-gas calls. Tiers:
   - **Micro**: R$ 4.90 (50 credits / 5 KYB dossiers, 90-day TTL)
   - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
