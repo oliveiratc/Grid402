@@ -857,22 +857,20 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
         ];
     }
 
-    if (strtolower(trim((string) $serviceName)) === 'lei') {
-        $caudAmount = (string) ($priceRawUnits * 150);
-        $accepts[] = [
-            'scheme' => 'exact',
-            'network' => 'eip155:137',
-            'asset' => '0xB1EF313E3119e13f827E14D7c90E03180ac828ed',
-            'amount' => $caudAmount,
-            'payTo' => GRID402_WALLET_ADDRESS,
-            'maxTimeoutSeconds' => 120,
-            'extra' => [
-                'assetTransferMethod' => 'permit2',
-                'name' => 'Cloud AUD',
-                'decimals' => 8,
-            ],
-        ];
-    }
+    $caudAmount = (string) ($priceRawUnits * 150);
+    $accepts[] = [
+        'scheme' => 'exact',
+        'network' => 'eip155:137',
+        'asset' => '0xB1EF313E3119e13f827E14D7c90E03180ac828ed',
+        'amount' => $caudAmount,
+        'payTo' => GRID402_WALLET_ADDRESS,
+        'maxTimeoutSeconds' => 120,
+        'extra' => [
+            'assetTransferMethod' => 'permit2',
+            'name' => 'Cloud AUD',
+            'decimals' => 8,
+        ],
+    ];
 
     return $accepts;
 }
@@ -1284,11 +1282,9 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         grid402_emit_request_id_header();
     }
     header('X-Authenticate: x402');
-    $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay;
-    if (strtolower(trim((string) $serviceName)) === 'lei') {
-        $caudDisplay = number_format((float) $priceDisplay * 1.5, 4, '.', '');
-        $acceptPaymentHdr .= ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
-    }
+    $caudDisplay = number_format((float) $priceDisplay * 1.5, 4, '.', '');
+    $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay
+        . ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
     header('X-Accept-Payment: ' . $acceptPaymentHdr);
     header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id');
 
