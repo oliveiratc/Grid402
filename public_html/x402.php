@@ -784,7 +784,7 @@ function grid402_validate_payment(
  * Base (eip155:8453), Polygon (eip155:137), Arbitrum (eip155:42161) e, quando habilitada via
  * GRID402_SOLANA_X402_ENABLED=true, Solana (solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp).
  */
-function grid402_build_accepts(int $priceRawUnits): array {
+function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null): array {
     $amountStr = (string) $priceRawUnits;
     if (GRID402_X402_NETWORK === 'base-sepolia') {
         return [[
@@ -853,6 +853,23 @@ function grid402_build_accepts(int $priceRawUnits): array {
             'maxTimeoutSeconds' => 300,
             'extra' => [
                 'feePayer' => $solFeePayer,
+            ],
+        ];
+    }
+
+    if (strtolower(trim((string) $serviceName)) === 'lei') {
+        $caudAmount = (string) ($priceRawUnits * 150);
+        $accepts[] = [
+            'scheme' => 'exact',
+            'network' => 'eip155:137',
+            'asset' => '0xB1EF313E3119e13f827E14D7c90E03180ac828ed',
+            'amount' => $caudAmount,
+            'payTo' => GRID402_WALLET_ADDRESS,
+            'maxTimeoutSeconds' => 120,
+            'extra' => [
+                'assetTransferMethod' => 'permit2',
+                'name' => 'Cloud AUD',
+                'decimals' => 8,
             ],
         ];
     }
@@ -1223,7 +1240,7 @@ function grid402_build_bazaar_extension(?array $exampleOutput = null, ?string $s
  * Constroi e emite o cabecalho padrao x402 v2 PAYMENT-REQUIRED (base64).
  */
 function grid402_emit_payment_required_header(?string $serviceName, string $priceDisplay, int $priceRawUnits, string $errorText = 'Payment required', ?array $preview = null, ?string $resourceDescription = null): array {
-    $acceptsList = grid402_build_accepts($priceRawUnits);
+    $acceptsList = grid402_build_accepts($priceRawUnits, $serviceName);
     $resourceInfo = grid402_build_resource_info($serviceName, $priceDisplay, null, $resourceDescription);
     $bazaarInfo = grid402_build_bazaar_extension($preview, $serviceName);
 

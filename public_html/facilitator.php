@@ -645,13 +645,24 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
     }
 
     $auth = $decoded['authorization'];
-    if ($decoded['asset'] !== null && strtolower((string) $decoded['asset']) !== strtolower((string) $netSpec['asset'])) {
-        return $fail('Ativo de pagamento incorreto. Use o USDC oficial da rede: ' . $netSpec['asset'] . '.');
-    }
-    if (($decoded['auth_type'] ?? 'eip3009') === 'permit2') {
+    $isCaudPolygon = ($netSpec['v2'] === 'eip155:137')
+        && (strtolower((string) ($decoded['asset'] ?? '')) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed')
+        && (($decoded['auth_type'] ?? 'eip3009') === 'permit2');
+
+    if (!$isCaudPolygon) {
+        if ($decoded['asset'] !== null && strtolower((string) $decoded['asset']) !== strtolower((string) $netSpec['asset'])) {
+            return $fail('Ativo de pagamento incorreto. Use o USDC oficial da rede: ' . $netSpec['asset'] . '.');
+        }
+        if (($decoded['auth_type'] ?? 'eip3009') === 'permit2') {
+            $p2Token = strtolower((string) ($decoded['permit2_token'] ?? ''));
+            if ($p2Token !== strtolower((string) $netSpec['asset'])) {
+                return $fail('Token Permit2 incorreto. Use o USDC oficial da rede: ' . $netSpec['asset'] . '.');
+            }
+        }
+    } else {
         $p2Token = strtolower((string) ($decoded['permit2_token'] ?? ''));
-        if ($p2Token !== strtolower((string) $netSpec['asset'])) {
-            return $fail('Token Permit2 incorreto. Use o USDC oficial da rede: ' . $netSpec['asset'] . '.');
+        if ($p2Token !== '0xb1ef313e3119e13f827e14d7c90e03180ac828ed') {
+            return $fail('Token Permit2 incorreto para CAUD na Polygon.');
         }
     }
     if ($auth['to'] !== strtolower((string) $netSpec['payTo'])) {
@@ -659,8 +670,10 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
     }
     $valStr = ltrim((string) $auth['value'], '0');
     $valStr = $valStr === '' ? '0' : $valStr;
-    if (strlen($valStr) <= 18 && (int) $valStr < $requiredRawUnits) {
-        return $fail('Valor insuficiente. Minimo exigido: ' . $requiredRawUnits . ' unidades de USDC (6 casas decimais).');
+    $minExpectedUnits = $isCaudPolygon ? ($requiredRawUnits * 150) : $requiredRawUnits;
+    if (strlen($valStr) <= 18 && (int) $valStr < $minExpectedUnits) {
+        $unitLabel = $isCaudPolygon ? 'CAUD (8 casas decimais)' : 'USDC (6 casas decimais)';
+        return $fail('Valor insuficiente. Minimo exigido: ' . $minExpectedUnits . ' unidades de ' . $unitLabel . '.');
     }
     $vaStr = ltrim((string) $auth['validAfter'], '0');
     $vaStr = $vaStr === '' ? '0' : $vaStr;
