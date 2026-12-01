@@ -64,8 +64,29 @@ GRID402_TELEGRAM_CHAT_ID=seu_chat_id_telegram
 ```bash
 /usr/bin/php /home/u637629962/domains/grid402.online/public_html/sync_sanctions.php >/dev/null 2>&1
 ```
+5. Configure o **Backup Automático Zero-DB** (diário `30 6 * * *` UTC = 03:30 BRT):
+```bash
+/usr/bin/php /home/u637629962/domains/grid402.online/public_html/cron/backup_storage.php >/dev/null 2>&1
+```
 *(Substitua `u637629962` pelo nome de usuário da sua conta Hostinger, visível no topo do Gerenciador de Arquivos)*.
-5. Clique em **Salvar**.
+6. Clique em **Salvar**.
+
+### Passo 2.4: Backup Criptografado (AES-256-GCM) e Off-site Gratuito (Telegram + GitHub Privado)
+1. Gere uma chave exclusiva de 32 bytes (64 caracteres hex):
+   ```bash
+   php -r "echo bin2hex(random_bytes(32)) . PHP_EOL;"
+   ```
+2. Preencha `GRID402_BACKUP_ENCRYPTION_KEY` no `.env` fora de `public_html`. **Guarde uma cópia dessa chave em um cofre de senhas fora da Hostinger** (sem ela os arquivos `.g402bak` são irrecuperáveis).
+3. **Off-site 1 — Telegram (Custo zero):** já reutiliza `GRID402_TELEGRAM_BOT_TOKEN` e `GRID402_TELEGRAM_CHAT_ID` (ou configure `GRID402_BACKUP_TELEGRAM_CHAT_ID` para um canal privado separado). O cron envia o `.g402bak` criptografado via `sendDocument` automaticamente.
+4. **Off-site 2 — Repositório privado GitHub (`oliveiratc/grid402-backups`, Custo zero):**
+   - No GitHub (`Settings → Developer settings → Personal access tokens → Fine-grained tokens`), gere um token restrito **apenas ao repositório `oliveiratc/grid402-backups`** com permissão **`Contents: Read and write`**.
+   - Preencha `GRID402_BACKUP_GITHUB_REPO=oliveiratc/grid402-backups` e `GRID402_BACKUP_GITHUB_TOKEN` no `.env`. O cron aplicará automaticamente a retenção GFS (7 diários + 4 semanais).
+5. *(Opcional futuro — Google Cloud Storage)*: caso venha a ativar billing no GCP, basta preencher `GRID402_BACKUP_GCS_BUCKET`, `GRID402_BACKUP_GCS_SA_FILE` (ou email/chave) no `.env`.
+6. Para validar integridade ou restaurar via CLI:
+   ```bash
+   php scripts/restore_backup.php --file=/caminho/do/grid402_daily_YYYYMMDD_HHMMSS.g402bak --dry-run
+   php scripts/restore_backup.php --file=/caminho/do/grid402_daily_YYYYMMDD_HHMMSS.g402bak --force
+   ```
 
 ---
 

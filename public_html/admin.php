@@ -29,6 +29,9 @@ if (is_file(__DIR__ . '/services/x402scan.php')) {
 if (is_file(__DIR__ . '/services/trend_analyzer.php')) {
     require_once __DIR__ . '/services/trend_analyzer.php';
 }
+if (is_file(__DIR__ . '/services/backup_manager.php')) {
+    require_once __DIR__ . '/services/backup_manager.php';
+}
 require_once __DIR__ . '/includes/admin_auth_guard.php';
 
 /**
@@ -1737,6 +1740,7 @@ if ($apiParam === 'stats') {
         'growth_metrics' => $growthMetrics,
         'x402scan' => $x402scanStats,
         'trends' => (function_exists('grid402_read_trends_history') ? grid402_read_trends_history() : null),
+        'backup' => (function_exists('grid402_get_backup_health') ? grid402_get_backup_health(null, null, true) : null),
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -2045,6 +2049,9 @@ $operationalHealth = grid402_admin_operational_health($metrics, $analytics, $run
 $alertsBundle = grid402_admin_evaluate_alerts($metrics, $analytics, $operationalHealth, $wallet);
 $x402scanStats = function_exists('grid402_get_x402scan_stats')
     ? grid402_get_x402scan_stats(false)
+    : null;
+$backupHealth = function_exists('grid402_get_backup_health')
+    ? grid402_get_backup_health(null, null, false)
     : null;
 
 require __DIR__ . '/includes/admin_cockpit_view.php';

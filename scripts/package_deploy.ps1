@@ -51,7 +51,7 @@ if (Test-Path "$publicHtml\private_data\.htaccess") {
 }
 
 # Gate de segurança pré-ZIP: abortar se houver qualquer arquivo sensível no staging
-$sensitivePatterns = @("*.env*", "*admin_auth.json*", "*session_passes.json*", "*.key", "*.pem", "*id.json*")
+$sensitivePatterns = @("*.env*", "*admin_auth.json*", "*session_passes.json*", "*.key", "*.pem", "*id.json*", "*.g402bak", "*gcs*sa*.json")
 $foundSensitive = Get-ChildItem -Path $tempStage -Recurse -File -Force | Where-Object {
     $file = $_
     foreach ($pat in $sensitivePatterns) {

@@ -1366,6 +1366,38 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         </div>
                         <div class="health-sub" id="health-rpc-sub">Base Mainnet RPC: <?php echo !empty($wallet['rpc_operational']) ? 'Operacional' : 'Indisponível'; ?></div>
                     </div>
+                    <?php
+                    $bk = is_array($backupHealth ?? null) ? $backupHealth : [];
+                    $bkStatus = (string) ($bk['status'] ?? 'never');
+                    $bkLabels = [
+                        'ok' => 'OK',
+                        'degraded' => 'DEGRADADO',
+                        'stale' => 'ATRASADO (>28h)',
+                        'failed' => 'FALHA',
+                        'never' => 'AGUARDANDO',
+                    ];
+                    $bkColors = [
+                        'ok' => '#10B981',
+                        'degraded' => '#F59E0B',
+                        'stale' => '#F59E0B',
+                        'failed' => '#EF4444',
+                        'never' => '#94A3B8',
+                    ];
+                    $bkLabel = $bkLabels[$bkStatus] ?? strtoupper($bkStatus);
+                    $bkColor = $bkColors[$bkStatus] ?? '#94A3B8';
+                    $bkSizeKb = number_format(((int) ($bk['size_bytes'] ?? 0)) / 1024, 1, ',', '.');
+                    $bkFiles = (int) ($bk['files_count'] ?? 0);
+                    $bkLocalTxt = !empty($bk['local_ok']) ? 'Local OK' : 'Local OFF';
+                    $bkTgTxt = !empty($bk['telegram_configured']) ? (!empty($bk['telegram_ok']) ? 'TG OK' : 'TG ERRO') : 'TG OFF';
+                    $bkGhTxt = !empty($bk['github_configured']) ? (!empty($bk['github_ok']) ? 'GitHub OK' : 'GitHub ERRO') : 'GitHub OFF';
+                    $bkGcsTxt = !empty($bk['gcs_configured']) ? (!empty($bk['gcs_ok']) ? ' · GCS OK' : ' · GCS ERRO') : '';
+                    $bkWhenTxt = !empty($bk['last_success_at']) ? date('d/m H:i', strtotime((string) $bk['last_success_at'])) : 'Nunca executado';
+                    ?>
+                    <div class="health-tile">
+                        <div class="health-label">Backup Zero-DB (Local + Off-site)</div>
+                        <div class="health-val" id="health-backup-val" style="color: <?php echo $bkColor; ?>;"><?php echo htmlspecialchars($bkLabel, ENT_QUOTES, 'UTF-8'); ?></div>
+                        <div class="health-sub" id="health-backup-sub"><?php echo htmlspecialchars($bkWhenTxt . ' · ' . $bkSizeKb . ' KB (' . $bkFiles . ' arq.) · ' . $bkLocalTxt . ' · ' . $bkTgTxt . ' · ' . $bkGhTxt . $bkGcsTxt, ENT_QUOTES, 'UTF-8'); ?></div>
+                    </div>
                 </div>
             </div>
 
@@ -2670,6 +2702,29 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     }
                 }
                 if (data.telegram_status) renderTelegramStatusBadge(data.telegram_status);
+                if (data.backup) {
+                    const bk = data.backup;
+                    const bkVal = document.getElementById('health-backup-val');
+                    const bkSub = document.getElementById('health-backup-sub');
+                    const bkMap = {
+                        ok: ['OK', '#10B981'],
+                        degraded: ['DEGRADADO', '#F59E0B'],
+                        stale: ['ATRASADO (>28h)', '#F59E0B'],
+                        failed: ['FALHA', '#EF4444'],
+                        never: ['AGUARDANDO', '#94A3B8'],
+                    };
+                    const [lbl, col] = bkMap[bk.status] || [String(bk.status || 'AGUARDANDO').toUpperCase(), '#94A3B8'];
+                    if (bkVal) { bkVal.textContent = lbl; bkVal.style.color = col; }
+                    if (bkSub) {
+                        const kb = (Number(bk.size_bytes || 0) / 1024).toFixed(1).replace('.', ',');
+                        const dtTxt = bk.last_success_at ? new Date(bk.last_success_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Nunca executado';
+                        const lTxt = bk.local_ok ? 'Local OK' : 'Local OFF';
+                        const tgTxt = bk.telegram_configured ? (bk.telegram_ok ? 'TG OK' : 'TG ERRO') : 'TG OFF';
+                        const ghTxt = bk.github_configured ? (bk.github_ok ? 'GitHub OK' : 'GitHub ERRO') : 'GitHub OFF';
+                        const gTxt = bk.gcs_configured ? (bk.gcs_ok ? ' · GCS OK' : ' · GCS ERRO') : '';
+                        bkSub.textContent = `${dtTxt} · ${kb} KB (${Number(bk.files_count || 0)} arq.) · ${lTxt} · ${tgTxt} · ${ghTxt}${gTxt}`;
+                    }
+                }
                 if (data.x402scan) renderX402scanPanel(data.x402scan);
 
                 if (data.today_vs_yesterday) renderTodayVsYesterday(data.today_vs_yesterday);

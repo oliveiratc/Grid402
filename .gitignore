@@ -25,6 +25,10 @@ python/dist/
 
 # Dados locais e temporários
 grid402_storage/
+grid402_backups/
+*.g402bak
+*-sa-key.json
+gcs-credentials*.json
 public_html/private_data/**
 !public_html/private_data/.htaccess
 scripts/bazaar_watch_state.json
