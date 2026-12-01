@@ -6,8 +6,8 @@ Este guia contém todas as informações, descrições, metadados e tags atualiz
 
 ## Resumo Executivo da Plataforma
 
-- **Nome Oficial:** Grid402 - Global & LATAM Public Data Hub, KYB Oracle & Agent Utilities
-- **Tagline:** Verifiable public data, corporate filings, cybersecurity audit and economic oracle for autonomous AI agents via HTTP 402 & MCP.
+- **Nome Oficial:** Grid402 - Global and LATAM Public Data Hub, KYB Oracle and Agent Utilities
+- **Tagline:** Verifiable public data, corporate filings, cybersecurity audit and economic oracle for autonomous AI agents via HTTP 402 and MCP.
 - **Base URL:** `https://grid402.online`
 - **MCP Endpoint (Streamable HTTP):** `https://grid402.online/mcp`
 - **MCP Manifest:** `https://grid402.online/.well-known/mcp.json`
@@ -44,39 +44,39 @@ Este guia contém todas as informações, descrições, metadados e tags atualiz
 ```
 
 ### Lista Completa de Ferramentas MCP (33 Tools):
-1. `grid402_summary` (Free system status & catalog)
-2. `grid402_forex` (Official BRL & global FX rates)
+1. `grid402_summary` (Free system status and catalog)
+2. `grid402_forex` (Official BRL and global FX rates)
 3. `grid402_crypto` (Spot prices for BTC, ETH, SOL, USDC)
 4. `grid402_dns` (DNS A, AAAA, MX, TXT records)
 5. `grid402_ssl` (TLS/SSL certificate inspector)
 6. `grid402_asn` (BGP routing and ASN inspector)
-7. `grid402_cep` (Brazilian postal code & IBGE data)
-8. `grid402_cnpj` (Receita Federal company data & status)
+7. `grid402_cep` (Brazilian postal code and IBGE data)
+8. `grid402_cnpj` (Receita Federal company data and status)
 9. `grid402_indicators` (Selic, CDI, IPCA inflation rates)
 10. `grid402_holidays` (National and banking holidays)
 11. `grid402_workdays` (ANBIMA business days calculator)
 12. `grid402_verify` (Stateless ECDSA oracle verifier)
 13. `grid402_ceis` (CGU CEIS sanctions registry)
 14. `grid402_cnep` (CGU CNEP ineligibility registry)
-15. `grid402_simples` (Simples Nacional & MEI tax status)
+15. `grid402_simples` (Simples Nacional and MEI tax status)
 16. `grid402_compliance` (Consolidated compliance scoring)
 17. `grid402_dossier` (Executive KYB Dossier generator)
-18. `grid402_sanctions` (Global OFAC, UN & EU sanctions)
+18. `grid402_sanctions` (Global OFAC, UN and EU sanctions)
 19. `grid402_lei` (GLEIF Legal Entity Identifier lookup)
-20. `grid402_markdown` (Web-to-Markdown scraper & cleaner)
-21. `grid402_email_verify` (Zero-PII email MX & syntax verification)
+20. `grid402_markdown` (Web-to-Markdown scraper and cleaner)
+21. `grid402_email_verify` (Zero-PII email MX and syntax verification)
 22. `grid402_ecb_rates` (European Central Bank official rates)
-23. `grid402_whois` (TLD domain registration & WHOIS lookup)
+23. `grid402_whois` (TLD domain registration and WHOIS lookup)
 24. `grid402_company_dossier` (Full global corporate audit)
-25. `grid402_token_safety` (Token audit, honeypot check & liquidity)
+25. `grid402_token_safety` (Token audit, honeypot check and liquidity)
 26. `grid402_prediction_markets` (Prediction market probabilities)
 27. `grid402_batch` (Multi-call atomic batch execution)
-28. `grid402_sec_company` (SEC EDGAR CIK & 10-K/10-Q filings)
-29. `grid402_vuln_audit` (NVD CVE vulnerability scanner & audit)
-30. `grid402_chain_telemetry` (L1/L2 gas, TPS, block height & finality)
-31. `grid402_quote` (Pre-flight cost calculator & fee estimation)
-32. `grid402_rates` (Complete dynamic fee schedule & network status)
-33. `grid402_catalog` (Full metadata & capabilities introspection)
+28. `grid402_sec_company` (SEC EDGAR CIK and 10-K/10-Q filings)
+29. `grid402_vuln_audit` (NVD CVE vulnerability scanner and audit)
+30. `grid402_chain_telemetry` (L1/L2 gas, TPS, block height and finality)
+31. `grid402_quote` (Pre-flight cost calculator and fee estimation)
+32. `grid402_rates` (Complete dynamic fee schedule and network status)
+33. `grid402_catalog` (Full metadata and capabilities introspection)
 
 ---
 
