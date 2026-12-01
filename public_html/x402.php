@@ -1284,7 +1284,12 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         grid402_emit_request_id_header();
     }
     header('X-Authenticate: x402');
-    header('X-Accept-Payment: base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay);
+    $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay;
+    if (strtolower(trim((string) $serviceName)) === 'lei') {
+        $caudDisplay = number_format((float) $priceDisplay * 1.5, 4, '.', '');
+        $acceptPaymentHdr .= ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+    }
+    header('X-Accept-Payment: ' . $acceptPaymentHdr);
     header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id');
 
     $bazaarMeta = grid402_bazaar_service_metadata($serviceName);

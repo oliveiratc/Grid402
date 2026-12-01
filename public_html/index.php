@@ -1875,7 +1875,12 @@ if ($isValidApiAction) {
         header('Content-Type: application/json; charset=utf-8');
         if ($includeChallenge) {
             header('X-Authenticate: x402');
-            header('X-Accept-Payment: base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay);
+            $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay;
+            if (strtolower(trim((string) $serviceLabel)) === 'lei') {
+                $caudDisplay = number_format((float) $servicePriceDisplay * 1.5, 4, '.', '');
+                $acceptPaymentHdr .= ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+            }
+            header('X-Accept-Payment: ' . $acceptPaymentHdr);
             $prBundle = grid402_emit_payment_required_header(
                 $serviceLabel,
                 $servicePriceDisplay,
