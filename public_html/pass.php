@@ -8,6 +8,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/includes/pass-reengagement-banner.php';
 require_once __DIR__ . '/includes/pass-queue-helper.php';
 require_once __DIR__ . '/services/mercadopago.php';
+require_once __DIR__ . '/services/mp_subscriptions.php';
 require_once __DIR__ . '/services/multichain.php';
 require_once __DIR__ . '/services/promo_pass.php';
 require_once __DIR__ . '/metrics.php';
@@ -18,6 +19,8 @@ grid402_record_page_visit('/pass');
 
 $domain = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
 $packages = grid402_mp_packages();
+$subPlans = grid402_mp_subscription_plans();
+$requestedTopup = strtolower(trim((string) ($_GET['topup'] ?? '')));
 $isSandbox = grid402_mp_is_sandbox();
 $mpConfigured = $isSandbox || (grid402_mp_access_token() !== '');
 $solanaEnabled = function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled();
@@ -179,6 +182,28 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <input type="email" id="mp-email" class="input" placeholder="dev@yourcompany.com" data-i18n-placeholder="pass.email.placeholder" autocomplete="email" />
     </div>
 
+    <!-- Seletor: Novo Session Pass vs Recarregar mesmo token (Top-Up) -->
+    <section id="pass-mode-selector" aria-label="Session Pass purchase or top-up mode" style="margin:1.1rem 0;background:var(--surface);border:1px solid <?php echo $requestedTopup !== '' ? 'var(--cyan)' : 'var(--border)'; ?>;border-radius:12px;padding:1rem 1.25rem;">
+        <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+            <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
+                <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:#fff;">
+                    <input type="radio" name="pass_order_mode" id="mode-new-pass" value="new" <?php echo $requestedTopup === '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
+                    Create new Session Pass
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--cyan);">
+                    <input type="radio" name="pass_order_mode" id="mode-topup-pass" value="topup" <?php echo $requestedTopup !== '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
+                    ⚡ Top up existing token (keep same key)
+                </label>
+            </div>
+            <span id="topup-balance-badge" style="font-size:.82rem;color:var(--muted);"></span>
+        </div>
+        <div id="topup-token-row" style="display:<?php echo $requestedTopup !== '' ? 'flex' : 'none'; ?>;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
+            <label for="pass-topup-input" style="font-size:.84rem;color:var(--muted);">Target token:</label>
+            <input type="text" id="pass-topup-input" class="input" style="min-width:260px;" placeholder="pass_g402_..." value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
+            <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()">Check Balance</button>
+        </div>
+    </section>
+
     <!-- Painel Pix / Checkout Status -->
     <div id="mp-status-panel" class="panel" role="region" aria-live="polite">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;">
@@ -215,7 +240,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog">Browse all 25 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog">Browse all 31 APIs</a>
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard">Open Usage Statement</a>
             </div>
         </div>
@@ -225,7 +250,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
     <div class="note" style="border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
         <div>
             <strong style="color:#10B981;" data-i18n="pass.pix_banner.title">⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):</strong>
-            <span style="color:var(--text);" data-i18n-html="pass.pix_banner.desc"> Start from <strong>R$ 4,90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0,30/dossier, best value)</strong>. Fill in your email above and click <em>Pay with Pix</em>.</span>
+            <span style="color:var(--text);" data-i18n-html="pass.pix_banner.desc"> Start from <strong>R$ 4,90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0,30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.</span>
         </div>
         <button type="button" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
     </div>
@@ -279,6 +304,42 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         </div>
         <?php endforeach; ?>
     </div>
+
+    <!-- Assinatura Mensal Recorrente BRL (Mercado Pago Preapproval) -->
+    <section id="monthly-subscriptions" aria-label="Assinatura Mensal Recorrente BRL" style="margin:1.75rem 0;background:var(--surface);border:1px solid rgba(16,185,129,.4);border-radius:14px;padding:1.4rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.6rem;">
+            <h2 style="margin:0;color:#34D399;">Assinatura Mensal Recorrente (BRL — Créditos Cumulativos)</h2>
+            <span class="status-pill ok">Sem troca de token</span>
+        </div>
+        <p style="margin:0 0 1rem;font-size:.92rem;color:var(--muted);">
+            Receba créditos cumulativos automaticamente todos os meses no mesmo <code>pass_g402_...</code> via Mercado Pago. Se você já tem um token em modo Top-Up acima, os créditos mensais serão somados diretamente nele.
+        </p>
+        <div class="email-row" style="margin:0 0 1rem;">
+            <label for="mp-sub-email" style="font-size:.88rem;color:#CBD5E1;">E-mail do pagador (obrigatório para assinatura Mercado Pago):</label>
+            <input type="email" id="mp-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" autocomplete="email" />
+        </div>
+        <div class="grid" style="margin:.75rem 0;">
+            <?php foreach ($subPlans as $planKey => $sp): ?>
+            <div class="card" style="background:#070E20;" data-sub-plan="<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>">
+                <div>
+                    <div class="tag"><?php echo htmlspecialchars((string) $sp['label'], ENT_QUOTES, 'UTF-8'); ?></div>
+                    <div class="price">R$ <?php echo number_format((float) $sp['amount_brl'], 2, ',', '.'); ?><span style="font-size:.9rem;font-weight:500;color:var(--muted);">/mês</span></div>
+                    <div class="credits"><?php echo number_format((int) $sp['credits_per_cycle'], 0, '', '.'); ?> créditos/mês (cumulativos)</div>
+                    <p class="desc">Créditos não expiram no fim do mês enquanto ativa (+45 dias de validade por ciclo pago). Cancele quando quiser em /payment-dashboard.</p>
+                </div>
+                <button type="button" class="btn btn-pix" onclick="startMpSubscription('<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>
+                    Assinar <?php echo htmlspecialchars((string) $sp['label'], ENT_QUOTES, 'UTF-8'); ?> (R$ <?php echo number_format((float) $sp['amount_brl'], 2, ',', '.'); ?>/mês)
+                </button>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <div id="mp-sub-feedback" style="font-size:.88rem;color:var(--muted);margin-top:.5rem;"></div>
+        <?php if ($isSandbox): ?>
+        <div id="mp-sub-sandbox-box" style="display:none;margin-top:.75rem;">
+            <button type="button" class="btn btn-card" style="width:auto;" onclick="approveSandboxSubscription()">Simular Pagamento de Assinatura (Sandbox)</button>
+        </div>
+        <?php endif; ?>
+    </section>
 
     <section aria-label="Transparent Billing Guarantees" style="margin:1.5rem 0; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.3); border-radius:12px; padding:1.15rem 1.25rem;">
         <h2 style="margin:0 0 .85rem; font-size:1.05rem; color:#34D399;" data-i18n="guarantees.title">Transparent Billing Guarantees</h2>
@@ -377,8 +438,60 @@ let selectedPassChain = 'base';
 let selectedWeb3Tier = 'starter';
 let selectedWeb3Usdc = 2;
 let mpCurrentOrderId = null;
+let mpCurrentSubId = null;
 let mpPollTimer = null;
 let lastIssuedPassToken = '';
+
+function getSelectedTopupToken() {
+    const rad = document.getElementById('mode-topup-pass');
+    const inp = document.getElementById('pass-topup-input');
+    if (rad && rad.checked && inp) {
+        return inp.value.trim();
+    }
+    return '';
+}
+
+function toggleTopupMode() {
+    const rad = document.getElementById('mode-topup-pass');
+    const row = document.getElementById('topup-token-row');
+    const inp = document.getElementById('pass-topup-input');
+    const isTopup = !!(rad && rad.checked);
+    if (row) row.style.display = isTopup ? 'flex' : 'none';
+    if (isTopup && inp && !inp.value.trim() && window.Grid402PassStorage) {
+        const stored = window.Grid402PassStorage.load();
+        if (stored) inp.value = stored;
+    }
+    if (isTopup && inp && inp.value.trim()) {
+        checkTopupTokenBalance();
+    }
+}
+
+async function checkTopupTokenBalance() {
+    const inp = document.getElementById('pass-topup-input');
+    const badge = document.getElementById('topup-balance-badge');
+    const tok = inp ? inp.value.trim() : '';
+    if (!tok) {
+        if (badge) badge.textContent = 'Enter a pass_g402_... token.';
+        return;
+    }
+    try {
+        const r = await fetch('/api/v1/pass/balance?token=' + encodeURIComponent(tok));
+        const d = await r.json();
+        if (r.ok && d.ok) {
+            if (badge) {
+                badge.style.color = '#34D399';
+                badge.textContent = '✓ Current balance: ' + d.credits_remaining + ' credits (' + (d.tier || 'standard') + ')';
+            }
+        } else {
+            if (badge) {
+                badge.style.color = '#F59E0B';
+                badge.textContent = d.message || 'Token not found or expired.';
+            }
+        }
+    } catch (_) {
+        if (badge) badge.textContent = 'Error checking balance.';
+    }
+}
 
 function selectWeb3Tier(tier, usdc) {
     selectedWeb3Tier = tier;
@@ -510,7 +623,7 @@ async function connectAndPayWeb3Pass(btn) {
             const res = await fetch('/api/v1/pass-emitir', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ txHash, chain: selectedPassChain }),
+                body: JSON.stringify({ txHash, chain: selectedPassChain, topup_token: getSelectedTopupToken() }),
             });
             const data = await res.json();
             if (data && data.ok && data.pass_token) {
@@ -568,7 +681,7 @@ async function validateMultiChainPass(btn) {
         const res = await fetch('/api/v1/pass-emitir', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ txHash, chain: selectedPassChain }),
+            body: JSON.stringify({ txHash, chain: selectedPassChain, topup_token: getSelectedTopupToken() }),
         });
         const data = await res.json();
         if (data && data.ok && data.pass_token) {
@@ -621,13 +734,18 @@ function showIssuedPass(data) {
     document.getElementById('mp-success-area').style.display = 'block';
     document.getElementById('mp-token-value').textContent = data.pass_token;
     const extraCap = data.daily_credit_limit ? ` • Daily cap ${data.daily_credit_limit} cr/day` : '';
-    document.getElementById('mp-token-meta').textContent = `${data.credits} credits • Valid ${data.ttl_days || 180} days${extraCap}` + (data.sandbox ? ' • SANDBOX' : '');
+    const creditsDisplay = data.topup_applied
+        ? `+${data.credits_added || data.credits} added (Balance: ${data.credits_remaining ?? data.credits} cr)`
+        : `${data.credits} credits`;
+    document.getElementById('mp-token-meta').textContent = `${creditsDisplay} • Valid ${data.ttl_days || 180} days${extraCap}` + (data.sandbox ? ' • SANDBOX' : '');
     const curlLine = data.curl_snippet || `curl -s -H "X-Payment: ${data.pass_token}" "${window.location.origin}/api/v1/forex"`;
     const mcpLine = data.mcp_snippet || `GRID402_SESSION_PASS=${data.pass_token} npx -y grid402-mcp`;
     document.getElementById('mp-token-snippet').textContent = `# cURL (sub-15ms):\n${curlLine}\n\n# MCP Server (Claude Desktop / Cursor / Windsurf):\n${mcpLine}\n\n# HTTP Header (n8n / Python / Node):\nX-Payment: ${data.pass_token}`;
     showPanel(
-        data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!',
-        data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 25 APIs and 27 MCP tools.' : 'Your Session Pass is active and ready to use.',
+        data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
+        data.topup_applied
+            ? 'Credits added directly to your existing Session Pass with zero key changes.'
+            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 31 APIs and 33 MCP tools.' : 'Your Session Pass is active and ready to use.'),
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas
@@ -752,8 +870,10 @@ function startPolling(orderId) {
 }
 
 async function startMpPix(tier, btn) {
+    const topupToken = getSelectedTopupToken();
     if (window.umami) {
-        window.umami.track('checkout_pix_start', { tier });
+        window.umami.track('checkout_pix_start', { tier, topup: topupToken !== '' });
+        if (topupToken !== '') window.umami.track('pass_topup_start', { tier, method: 'pix' });
     }
     const emailInput = document.getElementById('mp-email');
     const email = emailInput ? emailInput.value.trim() : '';
@@ -765,7 +885,7 @@ async function startMpPix(tier, btn) {
         const res = await fetch('/api/v1/pass/mp-pix', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tier, email })
+            body: JSON.stringify({ tier, email, topup_token: topupToken })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -790,18 +910,20 @@ async function startMpPix(tier, btn) {
 }
 
 async function startMpCheckoutPro(tier, btn) {
+    const topupToken = getSelectedTopupToken();
     const orig = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Opening Mercado Pago...';
     if (window.umami) {
-        window.umami.track('checkout_card_start', { tier });
+        window.umami.track('checkout_card_start', { tier, topup: topupToken !== '' });
+        if (topupToken !== '') window.umami.track('pass_topup_start', { tier, method: 'card' });
     }
     try {
         const email = document.getElementById('mp-email').value.trim();
         const res = await fetch('/api/v1/pass/mp-checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tier, email })
+            body: JSON.stringify({ tier, email, topup_token: topupToken })
         });
         const data = await res.json();
         if (!res.ok || !data.ok || !data.checkout_url) {
@@ -825,6 +947,70 @@ async function approveSandboxOrder() {
     const data = await res.json();
     if (data.ok && data.pass_token) {
         showIssuedPass(data);
+    }
+}
+
+async function startMpSubscription(plan, btn) {
+    const emailEl = document.getElementById('mp-sub-email') || document.getElementById('mp-email');
+    const fb = document.getElementById('mp-sub-feedback');
+    const email = emailEl ? emailEl.value.trim() : '';
+    const topupToken = getSelectedTopupToken();
+    if (!email) {
+        if (fb) { fb.style.color = '#F59E0B'; fb.textContent = 'Informe seu e-mail no campo acima para iniciar a assinatura recorrente.'; }
+        if (emailEl) emailEl.focus();
+        return;
+    }
+    if (window.umami) {
+        window.umami.track('mp_subscribe_start', { plan, topup: topupToken !== '' });
+    }
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Criando assinatura...';
+    try {
+        const res = await fetch('/api/v1/pass/mp-subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan, email, topup_token: topupToken })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+            if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = data.message || 'Erro ao criar assinatura.'; }
+            return;
+        }
+        mpCurrentSubId = data.subscription_id;
+        if (data.sandbox) {
+            if (fb) { fb.style.color = '#34D399'; fb.textContent = 'Assinatura Sandbox criada (' + data.subscription_id + '). Clique abaixo para simular aprovação do ciclo.'; }
+            const sbBox = document.getElementById('mp-sub-sandbox-box');
+            if (sbBox) sbBox.style.display = 'block';
+        } else if (data.init_point) {
+            window.location.href = data.init_point;
+        }
+    } catch (_) {
+        if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = 'Erro de rede ao iniciar assinatura.'; }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
+}
+
+async function approveSandboxSubscription() {
+    if (!mpCurrentSubId) return;
+    const res = await fetch('/api/v1/pass/mp-subscription-sandbox-approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription_id: mpCurrentSubId })
+    });
+    const data = await res.json();
+    if (data.ok && data.pass_token) {
+        showIssuedPass({
+            pass_token: data.pass_token,
+            credits: data.credits_added,
+            credits_added: data.credits_added,
+            credits_remaining: data.credits_remaining,
+            topup_applied: true,
+            ttl_days: 45,
+            sandbox: true,
+        });
     }
 }
 
@@ -860,6 +1046,37 @@ function copyToken(btn) {
 
 (async function initFromQuery() {
     const params = new URLSearchParams(window.location.search);
+    const topupParam = (params.get('topup') || '').trim();
+    if (topupParam) {
+        const radTopup = document.getElementById('mode-topup-pass');
+        const inpTopup = document.getElementById('pass-topup-input');
+        if (radTopup) radTopup.checked = true;
+        if (inpTopup) inpTopup.value = topupParam;
+        toggleTopupMode();
+    }
+
+    const mpSub = params.get('mp_sub');
+    if (mpSub) {
+        mpCurrentSubId = mpSub;
+        showPanel('Checking subscription...', 'Querying Mercado Pago status for ' + mpSub + '...');
+        try {
+            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub));
+            const sd = await sr.json();
+            if (sr.ok && sd.ok && sd.pass_token) {
+                showIssuedPass({
+                    pass_token: sd.pass_token,
+                    credits: sd.credits_remaining ?? sd.credits_per_cycle,
+                    credits_added: sd.credits_per_cycle,
+                    credits_remaining: sd.credits_remaining ?? sd.credits_per_cycle,
+                    topup_applied: true,
+                    ttl_days: 45,
+                    sandbox: !!sd.sandbox,
+                });
+                return;
+            }
+        } catch (_) {}
+    }
+
     const mpOrder = params.get('mp_order');
     const paymentId = params.get('payment_id') || params.get('collection_id');
     const sandboxApprove = params.get('sandbox_approve');
@@ -877,7 +1094,7 @@ function copyToken(btn) {
         return;
     }
 
-    // Destaque visual do plano solicitado na URL sem disparar cobranca Pix automaticamente antes da leitura
+    // Destaque visual do plano solicitado na URL sem disparar cobranca Pix automaticamente antes do clique explicito
     const reqTier = (params.get('tier') || '').toLowerCase();
     const reqMethod = (params.get('method') || '').toLowerCase();
     const autoPix = params.get('autopix') === '1' || params.get('autopix') === 'true' || params.get('ref') === 'http402' || params.get('ref') === 'sandbox429';
@@ -890,12 +1107,8 @@ function copyToken(btn) {
                 targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 const pixBtn = targetCard.querySelector('.btn-pix');
                 if (pixBtn && !pixBtn.disabled) {
-                    if (autoPix) {
-                        startMpPix(reqTier, pixBtn);
-                    } else {
-                        pixBtn.style.outline = '2px solid var(--cyan)';
-                        pixBtn.focus();
-                    }
+                    pixBtn.style.outline = '2px solid var(--cyan)';
+                    pixBtn.focus();
                 }
             }
         }

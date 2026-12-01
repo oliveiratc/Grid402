@@ -32,6 +32,9 @@ if (is_file(__DIR__ . '/services/trend_analyzer.php')) {
 if (is_file(__DIR__ . '/services/backup_manager.php')) {
     require_once __DIR__ . '/services/backup_manager.php';
 }
+if (is_file(__DIR__ . '/services/mp_subscriptions.php')) {
+    require_once __DIR__ . '/services/mp_subscriptions.php';
+}
 require_once __DIR__ . '/includes/admin_auth_guard.php';
 
 /**
@@ -1741,6 +1744,7 @@ if ($apiParam === 'stats') {
         'x402scan' => $x402scanStats,
         'trends' => (function_exists('grid402_read_trends_history') ? grid402_read_trends_history() : null),
         'backup' => (function_exists('grid402_get_backup_health') ? grid402_get_backup_health(null, null, true) : null),
+        'subscriptions' => (function_exists('grid402_mp_sub_admin_stats') ? grid402_mp_sub_admin_stats() : null),
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -2052,6 +2056,9 @@ $x402scanStats = function_exists('grid402_get_x402scan_stats')
     : null;
 $backupHealth = function_exists('grid402_get_backup_health')
     ? grid402_get_backup_health(null, null, false)
+    : null;
+$subscriptionStats = function_exists('grid402_mp_sub_admin_stats')
+    ? grid402_mp_sub_admin_stats()
     : null;
 
 require __DIR__ . '/includes/admin_cockpit_view.php';

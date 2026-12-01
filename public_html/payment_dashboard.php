@@ -9,6 +9,9 @@ require_once __DIR__ . '/includes/pass-queue-helper.php';
 require_once __DIR__ . '/metrics.php';
 require_once __DIR__ . '/growth.php';
 require_once __DIR__ . '/services/pass.php';
+if (is_file(__DIR__ . '/services/mp_subscriptions.php')) {
+    require_once __DIR__ . '/services/mp_subscriptions.php';
+}
 
 $userIdleStats = grid402_get_user_idle_pass_stats();
 
@@ -122,15 +125,18 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
     <?php if ($pass && !empty($pass['ok'])): ?>
         <?php
             $remaining = (int) ($pass['credits_remaining'] ?? 0);
+            $totalCredits = max($remaining, (int) ($pass['credits_total'] ?? 0));
             $growthCfg = function_exists('grid402_growth_read') ? (grid402_growth_read()['config'] ?? []) : [];
-            $lowBalanceThreshold = (int) ($growthCfg['low_balance_threshold'] ?? 10);
+            $legacyThreshold = (int) ($growthCfg['low_balance_threshold'] ?? 10);
+            $lowBalanceThreshold = max($legacyThreshold, 20, (int) ceil($totalCredits * 0.15));
             $isLow = $remaining <= $lowBalanceThreshold;
+            $topupUrl = '/pass?topup=' . rawurlencode($token) . '&method=pix';
         ?>
         <?php if ($isLow): ?>
             <div class="card" style="margin-top:1rem;border-color:#F59E0B;background:#241A06;">
                 <h3 style="color:#FCD34D;margin-top:0;" data-i18n="paydash.low.title">Low balance</h3>
                 <p style="color:#FDE68A;"><strong><?php echo $remaining; ?> credit(s)</strong> remaining on your Session Pass (warning threshold: <?php echo $lowBalanceThreshold; ?>).</p>
-                <p><a class="btn-link" href="/pass" style="background:#F59E0B;color:#1F2937;" data-i18n="paydash.low.btn">Top up Session Pass →</a></p>
+                <p><a class="btn-link" href="<?php echo htmlspecialchars($topupUrl, ENT_QUOTES, 'UTF-8'); ?>" style="background:#F59E0B;color:#1F2937;" data-i18n="paydash.low.btn">Top up this Session Pass →</a></p>
             </div>
         <?php endif; ?>
 
@@ -140,7 +146,24 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
                 <p><strong data-i18n="paydash.active.remaining">Remaining credits:</strong> <?php echo (int) ($pass['credits_remaining'] ?? 0); ?> / <?php echo (int) ($pass['credits_total'] ?? 0); ?></p>
                 <p><strong data-i18n="paydash.active.expires">Expires:</strong> <?php echo htmlspecialchars((string) ($pass['expires_at'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></p>
                 <p><strong>Tier:</strong> <?php echo htmlspecialchars((string) ($pass['tier'] ?? ''), ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars((string) ($pass['status'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>)</p>
+                <p style="margin-top:.75rem;"><a class="btn-link" href="<?php echo htmlspecialchars($topupUrl, ENT_QUOTES, 'UTF-8'); ?>">⚡ Top up same token (Pix / Card / USDC)</a></p>
             </div>
+            <?php
+                $linkedSub = ($token !== '' && function_exists('grid402_mp_sub_find_by_pass_token'))
+                    ? grid402_mp_sub_find_by_pass_token($token)
+                    : null;
+            ?>
+            <?php if ($linkedSub): ?>
+            <div class="card" id="linked-subscription-card">
+                <h3 style="margin-top:0;">Monthly Subscription</h3>
+                <p><strong>Plan:</strong> <?php echo htmlspecialchars((string) ($linkedSub['label'] ?? $linkedSub['plan']), ENT_QUOTES, 'UTF-8'); ?> (R$ <?php echo number_format((float) ($linkedSub['amount_brl'] ?? 0), 2, ',', '.'); ?>/mo)</p>
+                <p><strong>Status:</strong> <span id="sub-status-text"><?php echo htmlspecialchars((string) ($linkedSub['status'] ?? 'pending'), ENT_QUOTES, 'UTF-8'); ?></span> • <strong>Cycles paid:</strong> <?php echo (int) ($linkedSub['cycles_paid'] ?? 0); ?></p>
+                <?php if (($linkedSub['status'] ?? '') !== 'cancelled'): ?>
+                <button type="button" class="btn-outline" style="background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);color:#FCA5A5;" onclick="cancelLinkedSub('<?php echo htmlspecialchars((string) $linkedSub['subscription_id'], ENT_QUOTES, 'UTF-8'); ?>', this)">Cancel Subscription</button>
+                <div id="sub-cancel-feedback" style="font-size:.82rem;margin-top:.45rem;color:var(--muted);"></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
             <?php if ($statement && !empty($statement['ok'])): ?>
             <div class="card">
                 <h3 style="margin-top:0;" data-i18n="paydash.stmt.summary_title">Filtered Statement Summary</h3>
@@ -178,6 +201,8 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
                             <option value="endpoint_restricted" <?php echo $filterOutcome === 'endpoint_restricted' ? 'selected' : ''; ?>>endpoint_restricted (403)</option>
                             <option value="daily_limit_exceeded" <?php echo $filterOutcome === 'daily_limit_exceeded' ? 'selected' : ''; ?>>daily_limit_exceeded (429)</option>
                             <option value="idempotent_replay" <?php echo $filterOutcome === 'idempotent_replay' ? 'selected' : ''; ?>>idempotent_replay (200)</option>
+                            <option value="topup" <?php echo $filterOutcome === 'topup' ? 'selected' : ''; ?>>topup (recharge)</option>
+                            <option value="subscription_renewal" <?php echo $filterOutcome === 'subscription_renewal' ? 'selected' : ''; ?>>subscription_renewal (monthly)</option>
                         </select>
                     </div>
                     <div>
@@ -262,6 +287,32 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
 </main>
 <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
 <script>
+async function cancelLinkedSub(subId, btn) {
+    var tok = (document.getElementById('token') && document.getElementById('token').value.trim()) || (window.Grid402PassStorage ? window.Grid402PassStorage.load() : '');
+    var fb = document.getElementById('sub-cancel-feedback');
+    if (!tok) { if (fb) fb.textContent = 'Token pass_g402_... required.'; return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Cancelling...'; }
+    try {
+        var r = await fetch('/api/v1/pass/mp-subscription-cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subscription_id: subId, pass_token: tok })
+        });
+        var d = await r.json();
+        if (r.ok && d.ok) {
+            var st = document.getElementById('sub-status-text');
+            if (st) st.textContent = 'cancelled';
+            if (fb) fb.textContent = d.message || 'Subscription cancelled.';
+            if (btn) btn.style.display = 'none';
+        } else {
+            if (fb) fb.textContent = d.message || 'Error cancelling subscription.';
+            if (btn) { btn.disabled = false; btn.textContent = 'Cancel Subscription'; }
+        }
+    } catch (e) {
+        if (fb) fb.textContent = 'Network error.';
+        if (btn) { btn.disabled = false; btn.textContent = 'Cancel Subscription'; }
+    }
+}
 (function () {
     var params = new URLSearchParams(window.location.search);
     var urlToken = (params.get('token') || '').trim();

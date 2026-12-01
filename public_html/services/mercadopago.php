@@ -275,15 +275,58 @@ function grid402_mp_sandbox_qr_base64(string $orderId, float $amountBrl): string
 }
 
 /**
- * Cria cobranca Pix transparente para o pacote selecionado.
+ * Valida token opcional para recarga (top-up) antes de abrir cobranca no Mercado Pago.
  */
-function grid402_mp_create_pix(string $tier, string $email = ''): array {
+function grid402_mp_validate_topup_token(string $topupToken): array {
+    $clean = strtolower(trim($topupToken));
+    if ($clean === '') {
+        return ['valid' => true, 'token' => ''];
+    }
+    if (grid402_pass_verify_token_format($clean) === null) {
+        return [
+            'valid' => false,
+            'code' => 400,
+            'error' => 'InvalidTopupToken',
+            'message' => 'Token pass_g402_... informado para recarga e invalido.',
+        ];
+    }
+    $status = grid402_get_session_pass_status($clean);
+    if (empty($status['ok'])) {
+        return [
+            'valid' => false,
+            'code' => 404,
+            'error' => 'TopupPassNotFound',
+            'message' => 'Session Pass informado para recarga nao foi encontrado.',
+        ];
+    }
+    return [
+        'valid' => true,
+        'token' => (string) ($status['pass_token'] ?? $clean),
+        'status' => $status,
+    ];
+}
+
+/**
+ * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token).
+ */
+function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = ''): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
         return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro ou fleet.'];
     }
     $pkg = $packages[$tierKey];
+
+    $topupCheck = grid402_mp_validate_topup_token($topupToken);
+    if (empty($topupCheck['valid'])) {
+        return [
+            'ok' => false,
+            'code' => (int) ($topupCheck['code'] ?? 400),
+            'error' => (string) ($topupCheck['error'] ?? 'InvalidTopupToken'),
+            'message' => (string) ($topupCheck['message'] ?? 'Token de recarga invalido.'),
+        ];
+    }
+    $cleanTopupToken = (string) ($topupCheck['token'] ?? '');
 
     $sandbox = grid402_mp_is_sandbox();
     $hasTransport = is_callable($GLOBALS['grid402_mp_http_transport'] ?? null);
@@ -362,6 +405,8 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         'mp_payment_id' => ($mpPaymentId !== '' ? $mpPaymentId : null),
         'mp_preference_id' => null,
         'pass_token' => null,
+        'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
+        'topup_applied' => false,
         'payer_country_code' => $payerCountry,
         'created_at' => $now,
         'updated_at' => $now,
@@ -428,19 +473,32 @@ function grid402_mp_create_pix(string $tier, string $email = ''): array {
         'qr_mime' => $qrMime,
         'ticket_url' => $ticketUrl,
         'expires_at' => $expiresAt,
+        'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
+        'mode' => ($cleanTopupToken !== '' ? 'topup' : 'new'),
     ];
 }
 
 /**
- * Cria preferencia do Checkout Pro (Cartao / Saldo MP) para o pacote selecionado.
+ * Cria preferencia do Checkout Pro (Cartao / Saldo MP) para o pacote selecionado (com suporte opcional a topup_token).
  */
-function grid402_mp_create_checkout_pro(string $tier, string $email = ''): array {
+function grid402_mp_create_checkout_pro(string $tier, string $email = '', string $topupToken = ''): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
         return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro ou fleet.'];
     }
     $pkg = $packages[$tierKey];
+
+    $topupCheck = grid402_mp_validate_topup_token($topupToken);
+    if (empty($topupCheck['valid'])) {
+        return [
+            'ok' => false,
+            'code' => (int) ($topupCheck['code'] ?? 400),
+            'error' => (string) ($topupCheck['error'] ?? 'InvalidTopupToken'),
+            'message' => (string) ($topupCheck['message'] ?? 'Token de recarga invalido.'),
+        ];
+    }
+    $cleanTopupToken = (string) ($topupCheck['token'] ?? '');
 
     $sandbox = grid402_mp_is_sandbox();
     $hasTransport = is_callable($GLOBALS['grid402_mp_http_transport'] ?? null);
@@ -512,6 +570,8 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = ''): array
         'mp_payment_id' => null,
         'mp_preference_id' => $prefId,
         'pass_token' => null,
+        'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
+        'topup_applied' => false,
         'payer_country_code' => $payerCountry,
         'created_at' => $now,
         'updated_at' => $now,
@@ -534,6 +594,8 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = ''): array
         'sandbox' => $sandbox,
         'preference_id' => $prefId,
         'checkout_url' => $checkoutUrl,
+        'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
+        'mode' => ($cleanTopupToken !== '' ? 'topup' : 'new'),
     ];
 }
 
@@ -612,6 +674,9 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
                 'raw_usdc_units' => (int) ($order['raw_usdc_units'] ?? 0),
                 'ttl_days' => $order['ttl_days'],
                 'sandbox' => (bool) ($order['sandbox'] ?? $isSandbox),
+                'topup_applied' => !empty($order['topup_applied']),
+                'credits_added' => !empty($order['topup_applied']) ? (int) ($order['credits_added'] ?? $order['credits']) : null,
+                'credits_remaining' => isset($order['credits_remaining']) ? (int) $order['credits_remaining'] : null,
                 'idempotent' => true,
             ]], false];
         }
@@ -632,6 +697,9 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
                     'raw_usdc_units' => (int) ($existing['raw_usdc_units'] ?? 0),
                     'ttl_days' => $existing['ttl_days'],
                     'sandbox' => (bool) ($existing['sandbox'] ?? $isSandbox),
+                    'topup_applied' => !empty($existing['topup_applied']),
+                    'credits_added' => !empty($existing['topup_applied']) ? (int) ($existing['credits_added'] ?? $existing['credits']) : null,
+                    'credits_remaining' => isset($existing['credits_remaining']) ? (int) $existing['credits_remaining'] : null,
                     'idempotent' => true,
                 ]], false];
             }
@@ -653,43 +721,77 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
     }
 
     $orderSnapshot = $precheck['order'];
-    // Passo 2 (fora do lock de mp_orders.json): emite Session Pass idempotente em session_passes.json
-    $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
-    if (empty($issued['pass_token'])) {
-        return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Falha ao emitir Session Pass.'];
-    }
-    if (($orderSnapshot['tier'] ?? '') === 'finance_pack') {
-        if (function_exists('grid402_update_session_pass_limits')) {
-            grid402_update_session_pass_limits((string) $issued['pass_token'], null, ['forex', 'workdays', 'holidays', 'indicators']);
+    $topupTokenTarget = trim((string) ($orderSnapshot['topup_token'] ?? ''));
+    $isTopupOrder = ($topupTokenTarget !== '');
+
+    if ($isTopupOrder) {
+        $topupCredits = (int) ($orderSnapshot['credits'] ?? 0);
+        $topupExtendDays = (int) ($orderSnapshot['ttl_days'] ?? 180);
+        $topupRes = grid402_topup_session_pass(
+            $topupTokenTarget,
+            $topupCredits,
+            $topupExtendDays,
+            'mp_order_' . $orderId,
+            [
+                'source' => 'mercadopago_' . (string) ($orderSnapshot['method'] ?? 'pix'),
+                'outcome' => 'topup',
+            ]
+        );
+        if (empty($topupRes['ok']) || empty($topupRes['pass_token'])) {
+            return [
+                'ok' => false,
+                'code' => (int) ($topupRes['code'] ?? 500),
+                'error' => (string) ($topupRes['error'] ?? 'PassTopupFailed'),
+                'message' => (string) ($topupRes['message'] ?? 'Falha ao recarregar Session Pass.'),
+            ];
         }
-        $passesFile = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (dirname(__DIR__) . '/private_data/session_passes.json');
-        $fpPass = @fopen($passesFile, 'c+');
-        if ($fpPass && flock($fpPass, LOCK_EX)) {
-            $passesStore = grid402_read_locked_json($fpPass, []);
-            $passId = (string) ($issued['pass_id'] ?? '');
-            if ($passId !== '' && isset($passesStore[$passId]) && is_array($passesStore[$passId])) {
-                $expEpoch = time() + (365 * 86400);
-                $passesStore[$passId]['tier'] = 'finance_pack';
-                $passesStore[$passId]['credits_total'] = 10000;
-                $passesStore[$passId]['credits_remaining'] = 10000;
-                $passesStore[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);
-                $passesStore[$passId]['expires_epoch'] = $expEpoch;
-                $issued['credits_total'] = 10000;
-                $issued['expires_at'] = $passesStore[$passId]['expires_at'];
-                ftruncate($fpPass, 0);
-                rewind($fpPass);
-                fwrite($fpPass, (string) json_encode($passesStore, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                fflush($fpPass);
+        $issued = [
+            'pass_token' => (string) $topupRes['pass_token'],
+            'credits_total' => (int) ($topupRes['credits_total'] ?? $topupCredits),
+            'credits_remaining' => (int) ($topupRes['credits_remaining'] ?? $topupCredits),
+            'credits_added' => (int) ($topupRes['credits_added'] ?? $topupCredits),
+            'expires_at' => (string) ($topupRes['expires_at'] ?? ''),
+            'topup_applied' => true,
+        ];
+    } else {
+        // Passo 2 (fora do lock de mp_orders.json): emite Session Pass idempotente em session_passes.json
+        $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
+        if (empty($issued['pass_token'])) {
+            return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Falha ao emitir Session Pass.'];
+        }
+        if (($orderSnapshot['tier'] ?? '') === 'finance_pack') {
+            if (function_exists('grid402_update_session_pass_limits')) {
+                grid402_update_session_pass_limits((string) $issued['pass_token'], null, ['forex', 'workdays', 'holidays', 'indicators']);
             }
-            flock($fpPass, LOCK_UN);
-            fclose($fpPass);
-        } elseif ($fpPass) {
-            fclose($fpPass);
+            $passesFile = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (dirname(__DIR__) . '/private_data/session_passes.json');
+            $fpPass = @fopen($passesFile, 'c+');
+            if ($fpPass && flock($fpPass, LOCK_EX)) {
+                $passesStore = grid402_read_locked_json($fpPass, []);
+                $passId = (string) ($issued['pass_id'] ?? '');
+                if ($passId !== '' && isset($passesStore[$passId]) && is_array($passesStore[$passId])) {
+                    $expEpoch = time() + (365 * 86400);
+                    $passesStore[$passId]['tier'] = 'finance_pack';
+                    $passesStore[$passId]['credits_total'] = 10000;
+                    $passesStore[$passId]['credits_remaining'] = 10000;
+                    $passesStore[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);
+                    $passesStore[$passId]['expires_epoch'] = $expEpoch;
+                    $issued['credits_total'] = 10000;
+                    $issued['expires_at'] = $passesStore[$passId]['expires_at'];
+                    ftruncate($fpPass, 0);
+                    rewind($fpPass);
+                    fwrite($fpPass, (string) json_encode($passesStore, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                    fflush($fpPass);
+                }
+                flock($fpPass, LOCK_UN);
+                fclose($fpPass);
+            } elseif ($fpPass) {
+                fclose($fpPass);
+            }
         }
     }
 
     // Passo 3 (lock rápido em mp_orders.json): persiste aprovacao respeitando idempotencia concorrente
-    $res = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $issued, $isSandbox): array {
+    $res = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $issued, $isSandbox, $isTopupOrder): array {
         if (!isset($store['orders'][$orderId])) {
             return [['ok' => false, 'code' => 404, 'error' => 'OrderNotFound', 'message' => 'Ordem nao encontrada.'], false];
         }
@@ -706,6 +808,9 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
                 'raw_usdc_units' => (int) ($order['raw_usdc_units'] ?? 0),
                 'ttl_days' => $order['ttl_days'],
                 'sandbox' => (bool) ($order['sandbox'] ?? $isSandbox),
+                'topup_applied' => !empty($order['topup_applied']),
+                'credits_added' => !empty($order['topup_applied']) ? (int) ($order['credits_added'] ?? $order['credits']) : null,
+                'credits_remaining' => isset($order['credits_remaining']) ? (int) $order['credits_remaining'] : null,
                 'idempotent' => true,
             ], false];
         }
@@ -715,6 +820,11 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
         $store['orders'][$orderId]['mp_payment_id'] = $mpPaymentId;
         $store['orders'][$orderId]['pass_token'] = $issued['pass_token'];
         $store['orders'][$orderId]['sandbox'] = (bool) ($order['sandbox'] ?? $isSandbox);
+        $store['orders'][$orderId]['topup_applied'] = $isTopupOrder;
+        if ($isTopupOrder) {
+            $store['orders'][$orderId]['credits_added'] = (int) ($issued['credits_added'] ?? $order['credits']);
+            $store['orders'][$orderId]['credits_remaining'] = (int) ($issued['credits_remaining'] ?? 0);
+        }
         $store['orders'][$orderId]['updated_at'] = $now;
         if ($mpPaymentId !== '') {
             $store['payment_map'][$mpPaymentId] = $orderId;
@@ -734,6 +844,9 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
             'sandbox' => (bool) ($order['sandbox'] ?? $isSandbox),
             'method' => (string) ($order['method'] ?? 'pix'),
             'payer_country_code' => $order['payer_country_code'] ?? null,
+            'topup_applied' => $isTopupOrder,
+            'credits_added' => $isTopupOrder ? (int) ($issued['credits_added'] ?? $order['credits']) : null,
+            'credits_remaining' => $isTopupOrder ? (int) ($issued['credits_remaining'] ?? 0) : null,
             'idempotent' => false,
         ], true];
     });
@@ -930,6 +1043,16 @@ function grid402_mp_handle_webhook(array $headers, string $rawBody, array $query
         return grid402_mp_sync_merchant_order($dataId);
     }
 
+    if (str_contains($topic, 'preapproval') || str_contains($topic, 'authorized_payment')) {
+        if (!function_exists('grid402_mp_sub_handle_webhook_event') && is_file(__DIR__ . '/mp_subscriptions.php')) {
+            require_once __DIR__ . '/mp_subscriptions.php';
+        }
+        if (function_exists('grid402_mp_sub_handle_webhook_event')) {
+            return grid402_mp_sub_handle_webhook_event($topic, $dataId, $body);
+        }
+        return ['ok' => true, 'code' => 200, 'ignored' => true];
+    }
+
     if ($topic !== '' && !str_contains($topic, 'payment')) {
         return ['ok' => true, 'code' => 200, 'ignored' => true];
     }
@@ -967,6 +1090,9 @@ function grid402_mp_get_order_status(string $orderId, ?string $paymentIdHint = n
             'status' => 'approved',
             'sandbox' => (bool) ($order['sandbox'] ?? false),
             'pass_token' => $order['pass_token'],
+            'topup_applied' => !empty($order['topup_applied']),
+            'credits_added' => !empty($order['topup_applied']) ? (int) ($order['credits_added'] ?? $order['credits']) : null,
+            'credits_remaining' => isset($order['credits_remaining']) ? (int) $order['credits_remaining'] : null,
         ];
     }
 

@@ -6,7 +6,7 @@ Garantir backup automático, consistente e criptografado (AES-256-GCM) do armaze
 ## Requirements
 
 ### Requirement: Coleta consistente via allowlist e manifesto SHA-256
-O serviço de backup (`public_html/services/backup_manager.php`) SHALL coletar exclusivamente os arquivos críticos de estado e auditoria presentes na allowlist (`session_passes.json`, `pass_statements.json`, `mp_orders.json`, `used_txs.json`, `used_nonces.json`, `metrics.json`, `growth.json`, `trends_history.json`, `uptime_history.json`, `admin_auth.json`, `admin_recovery_rate.json`, `payment_failures.json`, `pass_reengagement_queue.json`, `monitor_state.json`, `requests.jsonl`, `requests.jsonl.1`), excluindo `.env`, `sanctions_index/` e caches voláteis.
+O serviço de backup (`public_html/services/backup_manager.php`) SHALL coletar exclusivamente os arquivos críticos de estado e auditoria presentes na allowlist (`session_passes.json`, `pass_statements.json`, `mp_orders.json`, `mp_subscriptions.json`, `used_txs.json`, `used_nonces.json`, `metrics.json`, `growth.json`, `trends_history.json`, `uptime_history.json`, `admin_auth.json`, `admin_recovery_rate.json`, `payment_failures.json`, `pass_reengagement_queue.json`, `monitor_state.json`, `requests.jsonl`, `requests.jsonl.1`), excluindo `.env`, `sanctions_index/` e caches voláteis.
 
 #### Scenario: Snapshot com leitura consistente e manifesto válido
 - **WHEN** o serviço inicia um snapshot sobre o diretório de storage contendo arquivos válidos e arquivos de cache/segredos
@@ -20,7 +20,9 @@ O serviço de backup (`public_html/services/backup_manager.php`) SHALL coletar e
 - **THEN** o serviço aborta a geração do pacote sem sobrescrever backups existentes
 - **AND** retorna erro explícito identificando o arquivo inválido para registro em `backup_status.json` e alerta no Telegram
 
----
+#### Scenario: Arquivo mp_subscriptions.json é incluído no snapshot e no manifest.json
+- **WHEN** `mp_subscriptions.json` válido existe no storage e um backup é gerado
+- **THEN** `mp_subscriptions.json` consta no pacote criptografado e possui entrada com `sha256` válido em `manifest.json`
 
 ### Requirement: Compactação e criptografia autenticada AES-256-GCM
 O pacote compactado contendo os arquivos da allowlist e o `manifest.json` SHALL ser criptografado com **AES-256-GCM** usando chave de 32 bytes configurada em `GRID402_BACKUP_ENCRYPTION_KEY`, produzindo artefato binário versionado `.g402bak`.

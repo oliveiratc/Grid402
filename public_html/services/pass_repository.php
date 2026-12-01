@@ -35,6 +35,8 @@ interface PassStorageInterface {
 
     public function consumePass(string $token, int $requiredRawUnits = 5000, ?string $endpointId = null, array $auditContext = []): array;
 
+    public function topUpPass(string $token, int $creditsToAdd, int $extendDays, string $idempotencyRef, array $meta = []): array;
+
     public function refundPass(string $token, int $creditsToRefund, ?string $endpointId = null, array $auditContext = []): bool;
 
     public function recordStatementEvent(string $token, array $event): bool;
@@ -155,14 +157,16 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             $store = grid402_read_locked_json($fp, []);
             $list = (isset($store[$passId]) && is_array($store[$passId])) ? $store[$passId] : [];
 
-            $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay'];
+            $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay', 'topup', 'subscription_renewal'];
             $outcome = strtolower(trim((string) ($event['outcome'] ?? 'consumed')));
             if (!in_array($outcome, $allowedOutcomes, true)) {
                 $outcome = 'consumed';
             }
 
             $creditsDebited = max(0, (int) ($event['credits_debited'] ?? 0));
+            $creditsCredited = max(0, (int) ($event['credits_credited'] ?? 0));
             $creditsAfter = max(0, (int) ($event['credits_after'] ?? 0));
+            $usdcBaseCredits = $creditsCredited > 0 ? $creditsCredited : $creditsDebited;
 
             $sanitizedEntry = [
                 'ts' => gmdate('Y-m-d\TH:i:s\Z', (int) ($event['ts_epoch'] ?? time())),
@@ -170,10 +174,13 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 'endpoint' => $this->sanitizeEndpoint($event['endpoint'] ?? 'unknown'),
                 'credits_debited' => $creditsDebited,
                 'credits_after' => $creditsAfter,
-                'usdc_equivalent' => number_format($creditsDebited * 0.005, 4, '.', ''),
+                'usdc_equivalent' => number_format($usdcBaseCredits * 0.005, 4, '.', ''),
                 'http_status' => (int) ($event['http_status'] ?? 200),
                 'outcome' => $outcome,
             ];
+            if ($creditsCredited > 0) {
+                $sanitizedEntry['credits_credited'] = $creditsCredited;
+            }
 
             $list[] = $sanitizedEntry;
             $maxEntries = defined('GRID402_PASS_STATEMENT_MAX_ENTRIES') ? (int) GRID402_PASS_STATEMENT_MAX_ENTRIES : 200;
@@ -782,6 +789,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                         'pass_id' => $passId,
                         'tier' => $entry['tier'] ?? 'standard',
                         'credits_debited' => $creditsNeeded,
+                        'credits_total' => (int) $entry['credits_total'],
                         'credits_remaining' => $entry['credits_remaining'],
                         'credits_used_today' => $entry['credits_used_today'],
                         'daily_credit_limit' => $dailyLimit,
@@ -810,6 +818,178 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         }
 
         return $result;
+    }
+
+    public function topUpPass(string $token, int $creditsToAdd, int $extendDays, string $idempotencyRef, array $meta = []): array {
+        if ($creditsToAdd <= 0) {
+            return ['ok' => false, 'code' => 400, 'error' => 'InvalidCreditsAmount', 'message' => 'A quantidade de créditos para recarga deve ser positiva.'];
+        }
+        $extendDays = max(0, $extendDays);
+        $passId = grid402_pass_verify_token_format($token);
+        if ($passId === null) {
+            return ['ok' => false, 'code' => 400, 'error' => 'InvalidPassToken', 'message' => 'Token de Session Pass inválido ou assinatura HMAC rejeitada.'];
+        }
+
+        $file = $this->passesFile();
+        if (!file_exists($file)) {
+            return ['ok' => false, 'code' => 404, 'error' => 'PassNotFound', 'message' => 'Session Pass não encontrado.'];
+        }
+
+        $fp = @fopen($file, 'c+');
+        if (!$fp) {
+            return ['ok' => false, 'code' => 500, 'error' => 'StorageError', 'message' => 'Falha ao acessar armazenamento de Session Passes.'];
+        }
+
+        $cleanRef = substr(trim($idempotencyRef), 0, 128);
+        $now = time();
+        $out = ['ok' => false, 'code' => 404, 'error' => 'PassNotFound', 'message' => 'Session Pass não encontrado.'];
+        $statementEvent = null;
+
+        try {
+            if (flock($fp, LOCK_EX)) {
+                try {
+                    $store = grid402_read_locked_json($fp, []);
+                    if (isset($store[$passId]) && is_array($store[$passId])) {
+                        $entry = grid402_normalize_pass_entry($store[$passId]);
+                        $topupRefs = isset($entry['topup_refs']) && is_array($entry['topup_refs']) ? $entry['topup_refs'] : [];
+
+                        if ($cleanRef !== '' && isset($topupRefs[$cleanRef]) && is_array($topupRefs[$cleanRef])) {
+                            $out = [
+                                'ok' => true,
+                                'code' => 200,
+                                'idempotent' => true,
+                                'topup_applied' => true,
+                                'pass_id' => $passId,
+                                'pass_token' => (string) ($entry['pass_token'] ?? strtolower(trim($token))),
+                                'tier' => (string) ($entry['tier'] ?? 'standard'),
+                                'credits_added' => (int) ($topupRefs[$cleanRef]['credits'] ?? $creditsToAdd),
+                                'credits_total' => (int) ($entry['credits_total'] ?? 0),
+                                'credits_remaining' => (int) ($entry['credits_remaining'] ?? 0),
+                                'expires_at' => (string) ($entry['expires_at'] ?? ''),
+                            ];
+                        } else {
+                            $entry['credits_total'] = max(0, (int) ($entry['credits_total'] ?? 0)) + $creditsToAdd;
+                            $entry['credits_remaining'] = max(0, (int) ($entry['credits_remaining'] ?? 0)) + $creditsToAdd;
+
+                            $currentExp = (int) ($entry['expires_epoch'] ?? 0);
+                            if ($currentExp <= 0 && !empty($entry['expires_at'])) {
+                                $parsedExp = strtotime((string) $entry['expires_at']);
+                                if ($parsedExp !== false) {
+                                    $currentExp = (int) $parsedExp;
+                                }
+                            }
+                            $newExp = max($currentExp, $now + ($extendDays * 86400));
+                            $entry['expires_epoch'] = $newExp;
+                            $entry['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $newExp);
+                            $entry['topups_count'] = (int) ($entry['topups_count'] ?? 0) + 1;
+                            $entry['last_topup_at'] = gmdate('Y-m-d\TH:i:s\Z', $now);
+
+                            if ($cleanRef !== '') {
+                                $topupRefs[$cleanRef] = [
+                                    'credits' => $creditsToAdd,
+                                    'ts' => gmdate('Y-m-d\TH:i:s\Z', $now),
+                                ];
+                                if (count($topupRefs) > 100) {
+                                    $topupRefs = array_slice($topupRefs, -100, null, true);
+                                }
+                                $entry['topup_refs'] = $topupRefs;
+                            }
+
+                            $store[$passId] = $entry;
+                            ftruncate($fp, 0);
+                            rewind($fp);
+                            fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                            fflush($fp);
+
+                            $outcome = strtolower(trim((string) ($meta['outcome'] ?? 'topup')));
+                            if (!in_array($outcome, ['topup', 'subscription_renewal'], true)) {
+                                $outcome = 'topup';
+                            }
+                            $statementEvent = [
+                                'ts_epoch' => $now,
+                                'request_id' => $meta['request_id'] ?? null,
+                                'endpoint' => (string) ($meta['source'] ?? 'topup'),
+                                'credits_debited' => 0,
+                                'credits_credited' => $creditsToAdd,
+                                'credits_after' => (int) $entry['credits_remaining'],
+                                'http_status' => 200,
+                                'outcome' => $outcome,
+                            ];
+
+                            $out = [
+                                'ok' => true,
+                                'code' => 200,
+                                'idempotent' => false,
+                                'topup_applied' => true,
+                                'pass_id' => $passId,
+                                'pass_token' => (string) ($entry['pass_token'] ?? strtolower(trim($token))),
+                                'tier' => (string) ($entry['tier'] ?? 'standard'),
+                                'credits_added' => $creditsToAdd,
+                                'credits_total' => (int) $entry['credits_total'],
+                                'credits_remaining' => (int) $entry['credits_remaining'],
+                                'expires_at' => (string) $entry['expires_at'],
+                            ];
+                        }
+                    }
+                } finally {
+                    flock($fp, LOCK_UN);
+                }
+            }
+        } finally {
+            fclose($fp);
+        }
+
+        if ($statementEvent !== null) {
+            $this->appendStatementEntry($passId, $statementEvent);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Emite um Session Pass com quantidade exata de créditos e validade (usado por assinaturas/pacotes especiais).
+     */
+    public function issueExactPass(string $txHash, int $credits, int $validityDays, string $tier, float $usdcAmount = 0.0, bool $isSandbox = false): array {
+        $issued = $this->issuePass($txHash, 5000, $isSandbox);
+        $passToken = (string) ($issued['pass_token'] ?? '');
+        $passId = grid402_pass_verify_token_format($passToken);
+        if ($passId === null) {
+            return $issued;
+        }
+
+        $file = $this->passesFile();
+        $fp = @fopen($file, 'c+');
+        if ($fp && flock($fp, LOCK_EX)) {
+            $store = grid402_read_locked_json($fp, []);
+            if (isset($store[$passId]) && is_array($store[$passId])) {
+                $now = time();
+                $expEpoch = $now + (max(1, $validityDays) * 86400);
+                $store[$passId]['tier'] = $tier;
+                $store[$passId]['credits_total'] = max(1, $credits);
+                $store[$passId]['credits_remaining'] = max(1, $credits);
+                $store[$passId]['daily_credit_limit'] = null;
+                $store[$passId]['locked_limits'] = false;
+                $store[$passId]['usdc_deposited'] = $isSandbox ? '0.0000 (Sandbox)' : number_format($usdcAmount, 4, '.', '');
+                $store[$passId]['expires_epoch'] = $expEpoch;
+                $store[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                fflush($fp);
+                $issued['tier'] = $tier;
+                $issued['credits_total'] = $store[$passId]['credits_total'];
+                $issued['credits_remaining'] = $store[$passId]['credits_remaining'];
+                $issued['expires_at'] = $store[$passId]['expires_at'];
+                $issued['expires_epoch'] = $expEpoch;
+                $issued['validity_days'] = $validityDays;
+            }
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        } elseif ($fp) {
+            fclose($fp);
+        }
+
+        return $issued;
     }
 
     public function refundPass(string $token, int $creditsToRefund, ?string $endpointId = null, array $auditContext = []): bool {
@@ -904,7 +1084,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         $filterEndpoint = isset($filters['endpoint']) && trim((string) $filters['endpoint']) !== ''
             ? $this->sanitizeEndpoint((string) $filters['endpoint'])
             : null;
-        $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay'];
+        $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay', 'topup', 'subscription_renewal'];
         $rawOutcome = isset($filters['outcome']) ? strtolower(trim((string) $filters['outcome'])) : '';
         $filterOutcome = ($rawOutcome !== '' && in_array($rawOutcome, $allowedOutcomes, true)) ? $rawOutcome : null;
 

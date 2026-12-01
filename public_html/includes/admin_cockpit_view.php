@@ -1398,6 +1398,18 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="health-val" id="health-backup-val" style="color: <?php echo $bkColor; ?>;"><?php echo htmlspecialchars($bkLabel, ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="health-sub" id="health-backup-sub"><?php echo htmlspecialchars($bkWhenTxt . ' · ' . $bkSizeKb . ' KB (' . $bkFiles . ' arq.) · ' . $bkLocalTxt . ' · ' . $bkTgTxt . ' · ' . $bkGhTxt . $bkGcsTxt, ENT_QUOTES, 'UTF-8'); ?></div>
                     </div>
+                    <?php
+                    $subSt = is_array($subscriptionStats ?? null) ? $subscriptionStats : [];
+                    $subActive = (int) ($subSt['active_count'] ?? 0);
+                    $subMrr = number_format((float) ($subSt['mrr_brl'] ?? 0.0), 2, ',', '.');
+                    $subRen = (int) ($subSt['renewals_total'] ?? 0);
+                    $subTop = (int) ($subSt['topups_total'] ?? 0);
+                    ?>
+                    <div class="health-tile">
+                        <div class="health-label">Assinaturas &amp; Recargas (BRL)</div>
+                        <div class="health-val" id="health-sub-val" style="color: #00F0FF;"><?php echo $subActive; ?> ativas · R$ <?php echo $subMrr; ?>/mês</div>
+                        <div class="health-sub" id="health-sub-sub"><?php echo $subRen; ?> ciclos renovados · <?php echo $subTop; ?> recargas (top-ups)</div>
+                    </div>
                 </div>
             </div>
 
@@ -2726,6 +2738,13 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     }
                 }
                 if (data.x402scan) renderX402scanPanel(data.x402scan);
+                if (data.subscriptions) {
+                    const sb = data.subscriptions;
+                    const sv = document.getElementById('health-sub-val');
+                    const ss = document.getElementById('health-sub-sub');
+                    if (sv) sv.textContent = `${Number(sb.active_count || 0)} ativas · R$ ${Number(sb.mrr_brl || 0).toFixed(2).replace('.', ',')}/mês`;
+                    if (ss) ss.textContent = `${Number(sb.renewals_total || 0)} ciclos renovados · ${Number(sb.topups_total || 0)} recargas (top-ups)`;
+                }
 
                 if (data.today_vs_yesterday) renderTodayVsYesterday(data.today_vs_yesterday);
                 if (data.alerts) renderAlerts(data.alerts, data.alerts_summary);

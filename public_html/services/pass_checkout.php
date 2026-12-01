@@ -25,7 +25,30 @@ require_once __DIR__ . '/pass.php';
  * @param string|null $network Rede opcional (base, arbitrum, polygon, optimism, ethereum, solana).
  * @return array<string, mixed>
  */
-function grid402_emitir_passe_por_tx(string $txHash, ?string $network = null): array {
+function grid402_emitir_passe_por_tx(string $txHash, ?string $network = null, ?string $topupToken = null): array {
+    $cleanTopupToken = '';
+    if ($topupToken !== null && trim($topupToken) !== '') {
+        $cleanTopupToken = strtolower(trim($topupToken));
+        if (grid402_pass_verify_token_format($cleanTopupToken) === null) {
+            return [
+                'ok' => false,
+                'error' => 'InvalidTopupToken',
+                'message' => 'Token pass_g402_... informado para recarga Web3 é inválido.',
+                'code' => 400,
+            ];
+        }
+        $topupStatus = grid402_get_session_pass_status($cleanTopupToken);
+        if (empty($topupStatus['ok'])) {
+            return [
+                'ok' => false,
+                'error' => 'TopupPassNotFound',
+                'message' => 'Session Pass informado para recarga Web3 não foi encontrado.',
+                'code' => 404,
+            ];
+        }
+        $cleanTopupToken = (string) ($topupStatus['pass_token'] ?? $cleanTopupToken);
+    }
+
     $parsed = grid402_parse_network_proof($txHash, $network);
 
     if ($parsed['invalid_network'] !== null) {
@@ -200,7 +223,70 @@ function grid402_emitir_passe_por_tx(string $txHash, ?string $network = null): a
             ];
         }
 
-        // 3. Emissão do passe (o issue_session_pass faz dedup por lockKey e calcula tier)
+        // 3. Emissão ou recarga do passe
+        if ($cleanTopupToken !== '') {
+            $creditUnitRaw = defined('GRID402_CREDIT_UNIT_RAW') ? max(1, (int) GRID402_CREDIT_UNIT_RAW) : 5000;
+            if ($rawAmount >= 20000000) {
+                $baseCr = intdiv($rawAmount, $creditUnitRaw);
+                $creditsToAdd = max(6000, $baseCr + max(2000, intdiv($baseCr, 2)));
+                $extendDays = 365;
+                $topupTier = 'fleet';
+            } elseif ($rawAmount >= 5000000) {
+                $baseCr = intdiv($rawAmount, $creditUnitRaw);
+                $creditsToAdd = max(1200, $baseCr + max(200, intdiv($baseCr, 5)));
+                $extendDays = 180;
+                $topupTier = 'pro';
+            } elseif ($rawAmount >= 2000000) {
+                $creditsToAdd = intdiv($rawAmount, $creditUnitRaw);
+                $extendDays = 180;
+                $topupTier = 'starter';
+            } else {
+                $creditsToAdd = max(1, intdiv($rawAmount, $creditUnitRaw));
+                $extendDays = 180;
+                $topupTier = 'standard';
+            }
+            $topupRes = grid402_topup_session_pass(
+                $cleanTopupToken,
+                $creditsToAdd,
+                $extendDays,
+                'web3_' . $lockKey,
+                ['source' => 'web3_' . $slug, 'outcome' => 'topup']
+            );
+            if (empty($topupRes['ok'])) {
+                grid402_release_transaction_lock($lockKey);
+                return [
+                    'ok' => false,
+                    'error' => (string) ($topupRes['error'] ?? 'PassTopupFailed'),
+                    'message' => (string) ($topupRes['message'] ?? 'Falha ao recarregar Session Pass via Web3.'),
+                    'code' => (int) ($topupRes['code'] ?? 500),
+                ];
+            }
+            return [
+                'ok' => true,
+                'idempotent' => !empty($topupRes['idempotent']),
+                'topup_applied' => true,
+                'credits_added' => (int) ($topupRes['credits_added'] ?? $creditsToAdd),
+                'error' => null,
+                'message' => "Recarga aplicada ao Session Pass via {$netCfg['display_name']}.",
+                'code' => 200,
+                'network' => $netCfg['display_name'],
+                'network_slug' => $slug,
+                'chain_id' => $netCfg['chain_id'],
+                'payer' => $payer,
+                'tx_hash' => $cleanTx,
+                'explorer_url' => grid402_explorer_tx_url($slug, $cleanTx),
+                'raw_usdc_units' => $rawAmount,
+                'usdc_deposited' => number_format($rawAmount / 1e6, 4, '.', '') . ' USDC',
+                'tier' => $topupRes['tier'] ?? $topupTier,
+                'pass_token' => $topupRes['pass_token'] ?? $cleanTopupToken,
+                'mode' => 'production',
+                'credits_total' => (int) ($topupRes['credits_total'] ?? 0),
+                'credits_remaining' => (int) ($topupRes['credits_remaining'] ?? 0),
+                'expires_at' => $topupRes['expires_at'] ?? null,
+                'ttl_days' => $extendDays,
+            ];
+        }
+
         $issued = grid402_issue_session_pass($lockKey, $rawAmount, false);
 
         return [

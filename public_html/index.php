@@ -57,7 +57,7 @@ function grid402_emit_api_cors_headers(): void {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, X-Grid402-Channel, x-grid402-channel, Idempotency-Key, X-Request-Id, X-Signature, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host');
-    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id');
+    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'OPTIONS') {
         http_response_code(204);
         exit;
@@ -580,18 +580,171 @@ if ($requestPath === '/agents' || $pageParam === 'agents') {
 }
 
 // 1.3. Checkout Mercado Pago (Pix + Checkout Pro) para Session Pass
+if ($requestPath === '/api/v1/tools/anbima-calc') {
+    grid402_emit_api_cors_headers();
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($method !== 'GET') {
+        http_response_code(405);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => 405, 'error' => 'MethodNotAllowed', 'message' => 'Use GET em /api/v1/tools/anbima-calc.']);
+        exit;
+    }
+
+    $params = $_GET;
+    $modeReq = strtolower(trim((string) ($params['mode'] ?? '')));
+    if ($modeReq === 'range' && empty($params['end_date'])) {
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => 400, 'error' => 'MissingEndDate', 'message' => 'Informe end_date no formato YYYY-MM-DD para o modo range.']);
+        exit;
+    }
+    if ($modeReq === 'project' && (!isset($params['days']) || trim((string) $params['days']) === '')) {
+        http_response_code(400);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => 400, 'error' => 'MissingDays', 'message' => 'Informe o parametro days (inteiro) para projecao D+N.']);
+        exit;
+    }
+
+    $calc = grid402_service_workdays($params);
+    if (isset($calc['success']) && $calc['success'] === false) {
+        $code = (int) ($calc['code'] ?? 400);
+        http_response_code($code);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'code' => $code,
+            'error' => (string) ($calc['error'] ?? 'InvalidDateParameter'),
+            'message' => (string) ($calc['message'] ?? 'Parametros de data invalidos.'),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    $holidaysRange = $calc['holidays_in_range'] ?? $calc['holidays_in_projection'] ?? [];
+    if (empty($holidaysRange) && ($calc['mode'] ?? '') === 'check' && !empty($calc['holiday_name'])) {
+        $holidaysRange = [['date' => $calc['date'], 'name' => $calc['holiday_name']]];
+    }
+
+    $response = array_merge($calc, [
+        'ok' => true,
+        'holidays_in_range' => $holidaysRange,
+        'upgrade_cta' => [
+            'finance_pack_url' => '/pass?tier=finance_pack&method=pix',
+            'api_docs_url' => '/api-dias-uteis-anbima',
+            'price_brl' => 29.90,
+            'credits' => 10000,
+        ],
+    ]);
+
+    http_response_code(200);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: public, max-age=300');
+    echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+if ($requestPath === '/api/v1/tools/email-check') {
+    grid402_emit_api_cors_headers();
+    require_once __DIR__ . '/services/tools_rate_limit.php';
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'POST'));
+    if ($method !== 'POST') {
+        http_response_code(405);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => 405, 'error' => 'MethodNotAllowed', 'message' => 'Use POST em /api/v1/tools/email-check.']);
+        exit;
+    }
+
+    $rawBody = $rawRequestBody !== '' ? $rawRequestBody : (string) @file_get_contents('php://input');
+    $jsonBody = @json_decode($rawBody, true);
+    $input = is_array($jsonBody) ? $jsonBody : $_POST;
+    $email = trim((string) ($input['email'] ?? ''));
+
+    // Valida sintaxe RFC antes de tocar na cota diaria (email invalido nao consome cota)
+    $parsedEmail = grid402_email_verify_validate_input($email);
+    if (empty($parsedEmail['ok'])) {
+        $errCode = (int) ($parsedEmail['code'] ?? 400);
+        http_response_code($errCode);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'code' => $errCode,
+            'error' => (string) ($parsedEmail['error'] ?? 'InvalidEmail'),
+            'message' => (string) ($parsedEmail['message'] ?? 'Endereco de e-mail invalido.'),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    $dailyLimit = max(1, (int) grid402_env('GRID402_TOOLS_EMAIL_DAILY_LIMIT', '5'));
+    $clientIp = function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $rate = grid402_tools_rate_limit_check('email_check', $clientIp, $dailyLimit, true);
+
+    if (empty($rate['allowed'])) {
+        http_response_code(429);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Retry-After: ' . (int) ($rate['retry_after'] ?? 3600));
+        echo json_encode([
+            'ok' => false,
+            'code' => 429,
+            'error' => 'DailyLimitExceeded',
+            'message' => "Limite gratuito de {$dailyLimit} verificacoes por dia atingido. Continue validando em lote por R$ 12 no Pix (400 validacoes).",
+            'quota_remaining_today' => 0,
+            'quota_limit_per_day' => $dailyLimit,
+            'upgrade_urls' => [
+                'pix_starter' => '/pass?tier=starter&method=pix',
+                'api_docs' => '/zero-pii-email-verification-api',
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    $dnsLookup = is_callable($GLOBALS['grid402_tools_email_dns_lookup'] ?? null) ? $GLOBALS['grid402_tools_email_dns_lookup'] : null;
+    $audit = grid402_service_email_verify($email, $dnsLookup);
+    if (empty($audit['success'])) {
+        $errCode = (int) ($audit['code'] ?? 400);
+        http_response_code($errCode);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'code' => $errCode, 'error' => $audit['error'] ?? 'ValidationFailed', 'message' => $audit['message'] ?? 'Falha na validacao.']);
+        exit;
+    }
+
+    $audit['ok'] = true;
+    $audit['quota_remaining_today'] = (int) $rate['remaining'];
+    $audit['quota_limit_per_day'] = (int) $rate['limit'];
+    $audit['upgrade_urls'] = [
+        'pix_starter' => '/pass?tier=starter&method=pix',
+        'api_docs' => '/zero-pii-email-verification-api',
+    ];
+
+    http_response_code(200);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($audit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     grid402_emit_api_cors_headers();
     require_once __DIR__ . '/services/mercadopago.php';
+    require_once __DIR__ . '/services/mp_subscriptions.php';
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     $rawBody = $rawRequestBody !== '' ? $rawRequestBody : (string) @file_get_contents('php://input');
     $jsonBody = @json_decode($rawBody, true);
     $input = is_array($jsonBody) ? $jsonBody : $_POST;
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
-        $res = grid402_mp_create_pix((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''));
+        $res = grid402_mp_create_pix((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-checkout' && $method === 'POST') {
-        $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''));
+        $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
+    } elseif ($requestPath === '/api/v1/pass/mp-subscribe' && $method === 'POST') {
+        $res = grid402_mp_sub_create((string) ($input['plan'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
+    } elseif ($requestPath === '/api/v1/pass/mp-subscription-status' && $method === 'GET') {
+        $subId = (string) ($_GET['subscription_id'] ?? $_GET['mp_sub'] ?? '');
+        $res = grid402_mp_sub_get_status($subId);
+    } elseif ($requestPath === '/api/v1/pass/mp-subscription-cancel' && $method === 'POST') {
+        $subId = (string) ($input['subscription_id'] ?? '');
+        $passTok = (string) ($input['pass_token'] ?? $_SERVER['HTTP_X_PAYMENT'] ?? '');
+        $res = grid402_mp_sub_cancel($subId, $passTok);
+    } elseif ($requestPath === '/api/v1/pass/mp-subscription-sandbox-approve' && $method === 'POST') {
+        $res = grid402_mp_sub_sandbox_approve((string) ($input['subscription_id'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-webhook' && $method === 'POST') {
         $reqHeaders = function_exists('getallheaders') ? (getallheaders() ?: []) : [];
         if (empty($reqHeaders['x-signature']) && !empty($_SERVER['HTTP_X_SIGNATURE'])) {
@@ -2425,6 +2578,7 @@ if ($isValidApiAction) {
         case 'pass-emitir':
             $txParam = (string) ($_GET['tx'] ?? $_GET['txHash'] ?? $_GET['tx_hash'] ?? $_GET['signature'] ?? '');
             $chainParam = (string) ($_GET['chain'] ?? $_GET['network'] ?? $_SERVER['HTTP_X_PAYMENT_NETWORK'] ?? '');
+            $topupParam = (string) ($_GET['topup_token'] ?? $_GET['topup'] ?? '');
             if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $rawPost = $rawRequestBody !== '' ? $rawRequestBody : (string) @file_get_contents('php://input');
                 $parsedPost = @json_decode($rawPost, true);
@@ -2435,9 +2589,12 @@ if ($isValidApiAction) {
                     if ($chainParam === '') {
                         $chainParam = trim((string) ($parsedPost['chain'] ?? $parsedPost['network'] ?? ''));
                     }
+                    if ($topupParam === '') {
+                        $topupParam = trim((string) ($parsedPost['topup_token'] ?? $parsedPost['topup'] ?? ''));
+                    }
                 }
             }
-            $result = grid402_emitir_passe_por_tx($txParam, $chainParam !== '' ? $chainParam : null);
+            $result = grid402_emitir_passe_por_tx($txParam, $chainParam !== '' ? $chainParam : null, $topupParam !== '' ? $topupParam : null);
             $passEmitirCountry = null;
             if (!empty($result['ok']) && empty($result['idempotent'])) {
                 $deposited = ((int)($result['raw_usdc_units'] ?? 0)) / 1000000;
@@ -2671,14 +2828,28 @@ if ($isValidApiAction) {
     }
     if (!empty($validation['session_pass']) && !$isPassEmitir) {
         $creditsRemaining = (int)($validation['credits_remaining'] ?? 0);
+        $creditsTotal = max($creditsRemaining, (int)($validation['credits_total'] ?? 0));
         $growthCfg = function_exists('grid402_growth_read') ? (grid402_growth_read()['config'] ?? []) : [];
-        $lowBalanceThreshold = (int)($growthCfg['low_balance_threshold'] ?? 10);
+        $legacyThreshold = (int)($growthCfg['low_balance_threshold'] ?? 10);
+        $proactiveThreshold = max(20, (int) ceil($creditsTotal * 0.15));
+        $effectiveLowThreshold = max($legacyThreshold, $proactiveThreshold);
+        $canonicalBase = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
+        $activePassToken = isset($paymentProof) && grid402_pass_verify_token_format((string) $paymentProof) !== null
+            ? strtolower(trim((string) $paymentProof))
+            : '';
+
         header('X-Pass-Credits-Debited: ' . ($validation['credits_debited'] ?? 1));
         header('X-Pass-Credits-Remaining: ' . $creditsRemaining);
-        if ($creditsRemaining <= $lowBalanceThreshold) {
+        header('X-Grid402-Credits-Remaining: ' . $creditsRemaining);
+        if ($creditsRemaining <= $effectiveLowThreshold) {
             header('X-Pass-Low-Balance: true');
-            header('X-Pass-Low-Balance-Threshold: ' . $lowBalanceThreshold);
-            header('X-Pass-Recharge: ' . (defined('GRID402_CANONICAL_DOMAIN') ? GRID402_CANONICAL_DOMAIN : 'https://grid402.online') . '/pass');
+            header('X-Pass-Low-Balance-Threshold: ' . $effectiveLowThreshold);
+            $topupUrl = $activePassToken !== ''
+                ? ($canonicalBase . '/pass?topup=' . rawurlencode($activePassToken) . '&method=pix')
+                : ($canonicalBase . '/pass');
+            header('X-Pass-Recharge: ' . $topupUrl);
+            header('X-Grid402-Low-Balance: true');
+            header('X-Grid402-Topup-Url: ' . $topupUrl);
         }
     }
     header('Cache-Control: private, no-cache');

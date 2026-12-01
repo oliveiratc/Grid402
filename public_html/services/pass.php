@@ -154,6 +154,13 @@ function grid402_consume_session_pass(string $token, int $requiredRawUnits = 500
 }
 
 /**
+ * Aplica recarga atômica e idempotente de créditos e validade no mesmo Session Pass.
+ */
+function grid402_topup_session_pass(string $token, int $creditsToAdd, int $extendDays, string $idempotencyRef, array $meta = []): array {
+    return grid402_pass_repository()->topUpPass($token, $creditsToAdd, $extendDays, $idempotencyRef, $meta);
+}
+
+/**
  * Estorna atomicamente créditos debitados de um Session Pass quando a execução do serviço falha (HTTP != 200)
  */
 function grid402_refund_session_pass(string $token, int $creditsToRefund, ?string $endpointId = null, array $auditContext = []): bool {

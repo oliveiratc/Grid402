@@ -44,7 +44,7 @@ ServerSignature Off
         Header set Access-Control-Allow-Origin "*"
         Header set Access-Control-Allow-Methods "GET, OPTIONS"
         Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, Idempotency-Key, X-Request-Id, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host"
-        Header set Access-Control-Expose-Headers "WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id"
+        Header set Access-Control-Expose-Headers "WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url"
     </IfModule>
 </FilesMatch>
 
@@ -99,7 +99,8 @@ ServerSignature Off
     RewriteRule ^api/v1/pass/?$ index.php?api=pass [QSA,L]
     RewriteRule ^api/v1/pass-emitir/?$ index.php?api=pass-emitir [QSA,L]
     RewriteRule ^api/v1/pass/(balance|limits|statement)/?$ index.php?api=pass-$1 [QSA,L]
-    RewriteRule ^api/v1/pass/mp-(pix|checkout|webhook|status|sandbox-approve)/?$ index.php [QSA,L]
+    RewriteRule ^api/v1/pass/mp-(pix|checkout|webhook|status|sandbox-approve|subscribe|subscription-status|subscription-cancel|subscription-sandbox-approve)/?$ index.php [QSA,L]
+    RewriteRule ^api/v1/tools/(anbima-calc|email-check)/?$ index.php [QSA,L]
     RewriteRule ^api/v1/cep/?$ index.php?api=cep [QSA,L]
     RewriteRule ^api/v1/cnpj/?$ index.php?api=cnpj [QSA,L]
     RewriteRule ^api/v1/sanctions/?$ index.php?api=sanctions [QSA,L]
@@ -132,6 +133,9 @@ ServerSignature Off
     # Pagina de compra de Session Pass (linkavel na resposta HTTP 402) e Funil Web PT-BR
     RewriteRule ^pass/?$ pass.php [QSA,L]
     RewriteRule ^dossie-kyb/?$ dossie_kyb.php [QSA,L]
+    RewriteRule ^lote-cnpj/?$ lote_cnpj.php [QSA,L]
+    RewriteRule ^calculadora-dias-uteis-anbima/?$ calculadora_anbima.php [QSA,L]
+    RewriteRule ^verificador-email-b2b/?$ verificador_email.php [QSA,L]
     RewriteRule ^api-cnpj/?$ seo_landing.php?slug=api-cnpj [QSA,L]
     RewriteRule ^api-sancoes-cgu/?$ seo_landing.php?slug=api-sancoes-cgu [QSA,L]
     RewriteRule ^api-dias-uteis-anbima/?$ seo_landing.php?slug=api-dias-uteis-anbima [QSA,L]

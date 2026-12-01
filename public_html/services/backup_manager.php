@@ -37,6 +37,7 @@ function grid402_backup_allowlist(): array {
         'session_passes.json',
         'pass_statements.json',
         'mp_orders.json',
+        'mp_subscriptions.json',
         'used_txs.json',
         'used_nonces.json',
         'payment_failures.json',

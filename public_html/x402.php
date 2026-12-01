@@ -1286,7 +1286,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
     $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay
         . ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
     header('X-Accept-Payment: ' . $acceptPaymentHdr);
-    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id');
+    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
 
     $bazaarMeta = grid402_bazaar_service_metadata($serviceName);
     $msg = $errorMessage ?? ($serviceName
