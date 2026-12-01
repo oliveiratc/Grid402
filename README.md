@@ -9,6 +9,7 @@
 <h1 align="center">Grid402 — Verifiable Public Data and x402 Payment Layer for AI Agents</h1>
 
 <p align="center">
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/Release-v2.1.0-0052FF" alt="Release v2.1.0"></a>
   <a href="https://github.com/oliveiratc/Grid402/actions"><img src="https://github.com/oliveiratc/Grid402/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/grid402-mcp"><img src="https://img.shields.io/npm/dm/grid402-mcp?label=grid402-mcp%20npm" alt="npm grid402-mcp"></a>
   <a href="https://pypi.org/project/grid402/"><img src="https://img.shields.io/pypi/dm/grid402?label=grid402%20PyPI" alt="PyPI grid402"></a>
@@ -22,15 +23,17 @@
 </p>
 
 <p align="center">
-  <strong>31 live public-data, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> USDC micropayments (Base, Polygon, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> (USDC or Pix), and a <strong>33-tool MCP Server</strong>.
+  <strong>31 live public-data, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> payments in USDC &amp; <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> (USDC, Pix top-ups &amp; monthly subscriptions), no-code <strong>CSV Batch KYB</strong> (up to 500 CNPJs), and a <strong>33-tool MCP Server</strong>.
 </p>
 
 <p align="center">
   <a href="https://grid402.online">Live Portal</a> ·
   <a href="https://grid402.online/catalog">API Catalog</a> ·
+  <a href="https://grid402.online/lote-cnpj">CSV Batch KYB</a> ·
   <a href="https://grid402.online/dossie-kyb">KYB Dossier</a> ·
   <a href="https://grid402.online/pass">Session Pass</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 &amp; Demo</a> ·
   <a href="https://grid402.online/llms.txt">llms.txt</a>
 </p>
 
@@ -82,7 +85,7 @@ npx -y grid402-mcp
 
 #### Go From Free Sandbox to Production in 10 Seconds (`claude_desktop_config.json` / Cursor `mcp.json`)
 
-The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited sub-15ms calls with a prepaid Session Pass (from R$ 12 Pix or 2 USDC at `https://grid402.online/pass`) or autonomous gasless x402 payments (`GRID402_PRIVATE_KEY`), add `env`:
+The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited sub-15ms calls with a prepaid Session Pass (from R$ 4.90 Pix Micro / R$ 12 Pix Starter, monthly subscriptions, or 2 USDC at `https://grid402.online/pass`) or autonomous gasless x402 payments (`GRID402_PRIVATE_KEY`), add `env`:
 
 ```json
 {
@@ -116,13 +119,26 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited 
 
 ---
 
+## No-Code Browser Tools & Free Utilities (v2.1.0)
+
+Operate KYB workflows directly in the browser without writing code, or test our free B2B utilities with zero signup (see the [20s `v2.1.0` launch reel](https://github.com/oliveiratc/Grid402/releases/download/v2.1.0/brag.mp4)):
+
+| Tool | URL | Access | What It Does |
+|---|---|---|---|
+| **CNPJ CSV Batch** | [`/lote-cnpj`](https://grid402.online/lote-cnpj) | Session Pass (`X-Grid-Pass` / Pix) | Upload up to **500 CNPJs** via CSV in the browser; exports enriched **UTF-8 BOM CSV** and audited **KYB PDF** with `_oracle_proof` |
+| **KYB Dossier** | [`/dossie-kyb`](https://grid402.online/dossie-kyb) | Session Pass / Pix | Single-company audited KYB report combining Receita Federal, QSA, Simples Nacional and CGU sanctions |
+| **ANBIMA Business Days** | [`/calculadora-dias-uteis-anbima`](https://grid402.online/calculadora-dias-uteis-anbima) | **Free (no signup)** | Banking workday counting and D+N maturity calculator following the official ANBIMA/Febraban holiday calendar |
+| **B2B Email Verifier** | [`/verificador-email-b2b`](https://grid402.online/verificador-email-b2b) | **Free (no signup)** | Instant RFC, MX, SPF, DMARC and disposable-domain check for B2B lead qualification |
+
+---
+
 ## Why Grid402?
 
-* **Pay-Per-Call HTTP x402 v2 (Gasless Multi-Chain via PayAI):** From `0.0050` to `0.0500 USDC` per call with native gasless settlement (`PAYMENT-SIGNATURE`) on **Base**, **Polygon**, **Arbitrum** (EIP-3009) and **Solana** (SVM) — no monthly subscriptions or static API keys required.
-* **Sub-15ms Prepaid Session Passes (USDC or Pix):** Avoid per-request signing latency. Top up once via **6 blockchains** (Base, Arbitrum, Polygon, Optimism, Ethereum, Solana) or **Brazilian Pix** (`R$ 12` Starter) and pass `X-Payment: pass_g402_...` with configurable **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`) and `Idempotency-Key` replay safety.
+* **Pay-Per-Call HTTP x402 v2 (Gasless Multi-Chain via PayAI):** From `0.0050` to `0.0500 USDC` per call with native gasless settlement (`PAYMENT-SIGNATURE`) in **USDC** (Base, Polygon, Arbitrum, Solana) and **CAUD (Permit2 on Polygon)** — no monthly subscriptions or static API keys required.
+* **Sub-15ms Prepaid Session Passes (USDC, Pix Top-Ups & Monthly Plans):** Avoid per-request signing latency. Start from **R$ 4.90 Pix (Micro)** or **R$ 12 Starter** / **6 blockchains**, top up existing passes anytime, or choose recurring **Mercado Pago monthly plans** (`Pro Mensal` / `Fleet Mensal`). Authenticate with `X-Payment: pass_g402_...` or `X-Grid-Pass`, configurable **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`), and `Idempotency-Key` replay safety.
 * **Free Teaser Preview on HTTP 402:** Every `402 Payment Required` challenge includes a real truncated `preview` (such as legal name and city for CNPJ, street/district for CEP, or TLS status for SSL) plus `sandbox_test` instructions before any payment is settled.
 * **Verifiable Oracle Proofs (`_oracle_proof` + `_meta`):** Every paid response carries upstream provenance metadata and an ECDSA `secp256k1` signature verifiable statelessly via `POST /api/v1/verify`.
-* **Zero-DB Architecture:** Ultra-lightweight flat-JSON storage with `flock(LOCK_EX)` concurrency safety and atomic rewrites (`grid402_atomic_write`), delivering 99.5% target SLA with ~40ms average latency.
+* **Zero-DB Architecture & Encrypted Backups:** Ultra-lightweight flat-JSON storage with `flock(LOCK_EX)` concurrency safety, atomic rewrites (`grid402_atomic_write`), and automated encrypted off-site backups, delivering 99.5% target SLA with ~40ms average latency.
 
 ---
 
@@ -178,9 +194,16 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited 
 | **On-Chain TxHash** | `X-Payment: 0x...` or `arbitrum:0x...` / `polygon:0x...` / `solana:<sig>` | Direct wallet transfers | ~1–3s |
 
 ### Session Pass Packages (`https://grid402.online/pass`)
+
+Prepaid passes (new issuance or instant top-up on an existing token):
+* **Micro:** `R$ 4.90` (Pix) -> **50 credits** (90 days validity)
 * **Starter:** `2.00 USDC` or `R$ 12` (Pix) -> **400 credits** (180 days validity)
 * **Pro:** `5.00 USDC` or `R$ 29` (Pix) -> **1,200 credits** (1,000 base + 20% bonus, 180 days validity)
 * **Fleet:** `20.00 USDC` or `R$ 115` (Pix) -> **6,000 credits** (4,000 base + 50% bonus, 365 days validity)
+
+Recurring monthly subscriptions (Mercado Pago):
+* **Pro Monthly (`Pro Mensal`):** `R$ 29/month` -> **1,500 credits/month**
+* **Fleet Monthly (`Fleet Mensal`):** `R$ 99/month` -> **6,000 credits/month**
 
 Official recipient wallets:
 * **EVM (Base, Arbitrum, Polygon, Optimism, Ethereum):** `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`

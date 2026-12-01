@@ -9,6 +9,7 @@
 <h1 align="center">Grid402 — Camada de Dados Públicos Verificáveis e Pagamentos x402 para Agentes de IA</h1>
 
 <p align="center">
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/Release-v2.1.0-0052FF" alt="Release v2.1.0"></a>
   <a href="https://github.com/oliveiratc/Grid402/actions"><img src="https://github.com/oliveiratc/Grid402/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/grid402-mcp"><img src="https://img.shields.io/npm/dm/grid402-mcp?label=grid402-mcp%20npm" alt="npm grid402-mcp"></a>
   <a href="https://pypi.org/project/grid402/"><img src="https://img.shields.io/pypi/dm/grid402?label=grid402%20PyPI" alt="PyPI grid402"></a>
@@ -22,15 +23,17 @@
 </p>
 
 <p align="center">
-  <strong>25 APIs em produção de dados públicos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC (Base, Polygon, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC ou Pix) e <strong>Servidor MCP com 27 ferramentas</strong>.
+  <strong>31 APIs em produção de dados públicos, SEC EDGAR, auditoria de vulnerabilidades, telemetria on-chain, token-safety, mercados preditivos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC e <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC, recargas via Pix e assinatura mensal), <strong>Lote CSV KYB</strong> no-code (até 500 CNPJs) e <strong>Servidor MCP com 33 ferramentas</strong>.
 </p>
 
 <p align="center">
   <a href="https://grid402.online">Portal ao Vivo</a> ·
   <a href="https://grid402.online/catalog">Catálogo de APIs</a> ·
+  <a href="https://grid402.online/lote-cnpj">Lote CSV KYB</a> ·
   <a href="https://grid402.online/dossie-kyb">Dossiê KYB</a> ·
   <a href="https://grid402.online/pass">Session Pass</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 &amp; Demo</a> ·
   <a href="https://grid402.online/llms.txt">llms.txt</a>
 </p>
 
@@ -67,7 +70,7 @@ Exemplo de resposta assinada (resumida):
 }
 ```
 
-### Adicione as 27 Ferramentas no Claude Desktop ou Cursor (1 Comando)
+### Adicione as 33 Ferramentas no Claude Desktop ou Cursor (1 Comando)
 
 ```bash
 # Claude Desktop (via Smithery)
@@ -82,7 +85,7 @@ npx -y grid402-mcp
 
 #### Saia do Sandbox Grátis para Produção em 10 Segundos (`claude_desktop_config.json` / Cursor `mcp.json`)
 
-O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para liberar chamadas ilimitadas sub-15ms com um Session Pass pré-pago (a partir de R$ 12 no Pix ou 2 USDC em `https://grid402.online/pass`) ou pagamentos autônomos gasless via x402 (`GRID402_PRIVATE_KEY`), adicione `env`:
+O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para liberar chamadas ilimitadas sub-15ms com um Session Pass pré-pago (a partir de R$ 4,90 no Pix Micro / R$ 12 Starter, assinatura mensal ou 2 USDC em `https://grid402.online/pass`) ou pagamentos autônomos gasless via x402 (`GRID402_PRIVATE_KEY`), adicione `env`:
 
 ```json
 {
@@ -108,7 +111,7 @@ O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para 
 | **Enriquecimento B2B + KYB 360 (Email Verify + Dossiê + Extract)** | n8n (importação JSON em 1 clique) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **Compliance 360 de CNPJ + CEP Automático** | n8n (workflow pronto) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **Compliance CNPJ + Session Pass via Pix** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **MCP para Claude Desktop e Cursor (27 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **MCP para Claude Desktop e Cursor (33 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **Ferramentas para LangChain e CrewAI** | Python (wrappers `@tool`) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit (Auto-Settlement)** | TypeScript e Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **Plugin Oficial para ElizaOS** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -116,23 +119,42 @@ O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para 
 
 ---
 
-## Por que usar o Grid402?
+## Ferramentas No-Code no Navegador e Utilitários Gratuitos (v2.1.0)
 
-* **Pagamento por Chamada via HTTP x402 v2 (Gasless Multi-Chain via PayAI):** De `0.0050` a `0.0500 USDC` por consulta com liquidação gasless (`PAYMENT-SIGNATURE`) em **Base**, **Polygon**, **Arbitrum** (EIP-3009) e **Solana** (SVM), sem mensalidade fixa.
-* **Session Passes Pré-Pagos Sub-15ms (Pix ou USDC):** Evite a latência de assinar uma transação a cada requisição. Recarregue uma vez via **Pix (`R$ 12` Starter)** ou **6 blockchains** (Base, Arbitrum, Polygon, Optimism, Ethereum, Solana) e use `X-Payment: pass_g402_...` com **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`) e proteção `Idempotency-Key`.
-* **Amostras Gratuitas no HTTP 402 (Teaser Data):** Todo desafio `402 Payment Required` já retorna uma prévia real dos dados (razão social e município no CNPJ, logradouro no CEP, status TLS no SSL) + instruções de teste gratuito antes da cobrança.
-* **Provas Criptográficas de Oráculo (`_oracle_proof` + `_meta`):** Toda resposta paga inclui metadados de proveniência e assinatura ECDSA `secp256k1` verificável via `POST /api/v1/verify`.
-* **Arquitetura Zero-DB:** Armazenamento ultraleve em arquivos JSON com travamento concorrente `flock(LOCK_EX)` e escrita atômica (`grid402_atomic_write`), mantendo SLA alvo de 99,5% e latência média ~40ms.
+Opere fluxos de KYB direto no navegador sem escrever código, ou teste nossos utilitários B2B gratuitos sem cadastro (assista ao [vídeo de lançamento `v2.1.0` de 20s](https://github.com/oliveiratc/Grid402/releases/download/v2.1.0/brag.mp4)):
+
+| Ferramenta | URL | Acesso | O que faz |
+|---|---|---|---|
+| **Lote CSV de CNPJs** | [`/lote-cnpj`](https://grid402.online/lote-cnpj) | Session Pass (`X-Grid-Pass` / Pix) | Suba até **500 CNPJs** em CSV no navegador; exporte **CSV UTF-8 BOM** enriquecido e **Dossiê KYB em PDF** com `_oracle_proof` |
+| **Dossiê KYB** | [`/dossie-kyb`](https://grid402.online/dossie-kyb) | Session Pass / Pix | Relatório KYB auditável por CNPJ combinando Receita Federal, QSA, Simples Nacional e sanções CGU |
+| **Dias Úteis ANBIMA** | [`/calculadora-dias-uteis-anbima`](https://grid402.online/calculadora-dias-uteis-anbima) | **Gratuito (sem cadastro)** | Contagem de dias úteis bancários e vencimentos D+N seguindo o calendário oficial ANBIMA/Febraban |
+| **Verificador de E-mail B2B** | [`/verificador-email-b2b`](https://grid402.online/verificador-email-b2b) | **Gratuito (sem cadastro)** | Checagem instantânea de sintaxe RFC, registros MX, SPF, DMARC e domínios descartáveis para qualificação de leads |
 
 ---
 
-## Catálogo de APIs (25 Micro-Serviços Pagos + Utilitários Gratuitos)
+## Por que usar o Grid402?
+
+* **Pagamento por Chamada via HTTP x402 v2 (Gasless Multi-Chain via PayAI):** De `0.0050` a `0.0500 USDC` por consulta com liquidação gasless (`PAYMENT-SIGNATURE`) em **USDC** (Base, Polygon, Arbitrum, Solana) e **CAUD (Permit2 na Polygon)** — sem mensalidade obrigatória.
+* **Session Passes Pré-Pagos Sub-15ms (Pix, USDC e Assinatura Mensal):** Evite a latência de assinar uma transação a cada requisição. Comece via **Pix a partir de R$ 4,90 (Micro)** ou **R$ 12 Starter**, **6 blockchains**, faça **recarga (top-up)** em passes existentes ou assine planos recorrentes **Mercado Pago** (`Pro Mensal` / `Fleet Mensal`). Autentique via `X-Payment: pass_g402_...` ou `X-Grid-Pass` com **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`) e proteção `Idempotency-Key`.
+* **Amostras Gratuitas no HTTP 402 (Teaser Data):** Todo desafio `402 Payment Required` já retorna uma prévia real dos dados (razão social e município no CNPJ, logradouro no CEP, status TLS no SSL) + instruções de teste gratuito antes da cobrança.
+* **Provas Criptográficas de Oráculo (`_oracle_proof` + `_meta`):** Toda resposta paga inclui metadados de proveniência e assinatura ECDSA `secp256k1` verificável via `POST /api/v1/verify`.
+* **Arquitetura Zero-DB com Backups Criptografados:** Armazenamento ultraleve em arquivos JSON com travamento concorrente `flock(LOCK_EX)`, escrita atômica (`grid402_atomic_write`) e rotina automática de backup criptografado off-site, mantendo SLA alvo de 99,5% e latência média ~40ms.
+
+---
+
+## Catálogo de APIs (31 Micro-Serviços Pagos e Utilitários)
 
 `1 crédito = 0.0050 USDC` (`5.000 raw units` na Base Mainnet).
 
 | Serviço | Rota da API | Custo (USDC / Créditos) | Descrição Técnica |
 |---|---|---|---|
-| **Resumo Operacional** | `GET /status` | Gratuito | Saúde geral, latências médias, uptime 30d e 25 serviços operantes |
+| **Resumo Operacional** | `GET /status` | Gratuito | Saúde geral, latências médias, uptime 30d e 31 serviços ativos |
+| **Lote Multi-Serviço** | `POST /api/v1/batch` | Soma dinâmica (1–5 itens) | Agrupa múltiplos endpoints pagos em uma única chamada HTTP com estorno parcial automático no Session Pass |
+| **Auditoria de Segurança de Token** | `GET /api/v1/token-safety?address=...` | `0.0150` (3 cr) | Score de risco multi-chain GoPlus + DexScreener (0–100), flags de honeypot/taxas e liquidez (Base/ETH/Polygon/Arbitrum/Solana) |
+| **Mercados Preditivos** | `GET /api/v1/prediction-markets?q=...` | `0.0100` (2 cr) | Probabilidades normalizadas (0–100%), volume e liquidez via Polymarket Gamma e Kalshi Trade API v2 |
+| **Empresa SEC EDGAR** | `GET /api/v1/sec-company?ticker=...` | `0.0100` (2 cr) | Perfil SEC EDGAR (CIK, SIC, bolsas), filings 10-K/10-Q/8-K filtrados e fatos XBRL opcionais |
+| **Auditoria de Vulnerabilidades (OSV + KEV)** | `GET /api/v1/vuln-audit?id=...` | `0.0050` (1 cr) | Auditoria determinística de pacotes (npm, PyPI, Go, Maven, Packagist, crates.io) ou CVE/GHSA cruzando OSV.dev e CISA KEV |
+| **Telemetria On-Chain** | `GET /api/v1/chain-telemetry?chain=...` | `0.0050` (1 cr) | Bloco/slot RPC em tempo real, taxas de gas/prioridade e TVL DeFiLlama em Base, Ethereum, Polygon, Arbitrum e Solana |
 | **Dossiê 360º KYB + Veredito IA** | `GET /api/v1/dossier?cnpj=...` | `0.0500` (10 cr) | RFB CNPJ + Simples/MEI + CGU CEIS/CNEP + veredito determinístico (`APPROVED` / `FLAGGED` / `REJECTED`) |
 | **Compliance Score 360** | `GET /api/v1/compliance?cnpj=...` | `0.0300` (6 cr) | Score de risco corporativo de 0 a 100 cruzando Receita Federal e CGU |
 | **Dossiê KYB Audit Global** | `GET /api/v1/kyb-audit?cnpj=...` | `0.0250` (5 cr) | Auditoria corporativa: Receita Federal CNPJ + Sanções OFAC/ONU + GLEIF LEI |
@@ -172,9 +194,16 @@ O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para 
 | **TxHash On-Chain** | `X-Payment: 0x...` ou `arbitrum:0x...` / `polygon:0x...` / `solana:<sig>` | Transferência direta on-chain | ~1–3s |
 
 ### Pacotes de Session Pass (`https://grid402.online/pass`)
+
+Passes pré-pagos (nova emissão ou recarga / *top-up* instantâneo em token existente):
+* **Micro:** `R$ 4,90` (Pix) -> **50 créditos** (validade 90 dias)
 * **Starter:** `2,00 USDC` ou `R$ 12` (Pix) -> **400 créditos** (validade 180 dias)
 * **Pro:** `5,00 USDC` ou `R$ 29` (Pix) -> **1.200 créditos** (1.000 base + 20% bônus, validade 180 dias)
 * **Fleet:** `20,00 USDC` ou `R$ 115` (Pix) -> **6.000 créditos** (4.000 base + 50% bônus, validade 365 dias)
+
+Assinaturas mensais recorrentes (Mercado Pago):
+* **Pro Mensal:** `R$ 29/mês` -> **1.500 créditos/mês**
+* **Fleet Mensal:** `R$ 99/mês` -> **6.000 créditos/mês**
 
 Carteiras recebedoras oficiais:
 * **EVM (Base, Arbitrum, Polygon, Optimism, Ethereum):** `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`
@@ -281,7 +310,7 @@ Veja [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Manifesto Smithery.ai para instalação MCP em 1 clique
-├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 27 tools)
+├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 33 tools)
 ├── sdk/                     # SDK oficial JavaScript/TypeScript (npm: grid402)
 ├── python/                  # SDK oficial Python (PyPI: grid402)
 ├── integrations/            # Provedor Coinbase CDP AgentKit e plugin ElizaOS

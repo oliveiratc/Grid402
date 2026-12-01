@@ -133,6 +133,18 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         .qr-frame { background:#fff; padding:.5rem; border-radius:8px; width:190px; height:190px; display:flex; align-items:center; justify-content:center; }
         .qr-frame img { max-width:100%; max-height:100%; }
         .dropzone { border:1.5px dashed rgba(0,240,255,.35); border-radius:10px; padding:1rem; background:#060D1E; text-align:center; margin-bottom:.85rem; }
+        .steps-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:.75rem; margin:0 0 1.25rem; }
+        .step-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:.9rem 1rem; display:flex; flex-direction:column; gap:.3rem; }
+        .step-num { display:inline-flex; align-items:center; gap:.4rem; font-size:.84rem; font-weight:700; color:var(--cyan); }
+        .step-desc { font-size:.83rem; color:var(--muted); line-height:1.45; margin:0; }
+        .faq-item { border:1px solid var(--border); background:#070E20; border-radius:10px; padding:.75rem 1rem; margin-bottom:.65rem; }
+        .faq-item:last-child { margin-bottom:0; }
+        .faq-item summary { cursor:pointer; font-weight:600; font-size:.94rem; color:#F8FAFC; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:.75rem; }
+        .faq-item summary::-webkit-details-marker { display:none; }
+        .faq-item summary::after { content:'+'; color:var(--cyan); font-weight:800; font-size:1.1rem; }
+        .faq-item[open] summary::after { content:'−'; }
+        .faq-item summary:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; border-radius:6px; }
+        .faq-answer { margin:.6rem 0 0; font-size:.87rem; color:var(--muted); line-height:1.55; }
         @media print {
             body { background:#fff !important; color:#000 !important; }
             .no-print, header.g402-nav-header { display:none !important; }
@@ -147,27 +159,47 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 <?php require_once __DIR__ . '/includes/nav.php'; grid402_render_public_nav(['active' => '/lote-cnpj', 'domain' => $domain, 'show_lang' => false]); ?>
 
 <main class="wrap">
-    <div class="badge-top">🔒 Zero-PII · Processamento 100% no Navegador · Até 500 CNPJs por Lote</div>
+    <div class="badge-top">🔒 Privacidade garantida · Roda 100% no seu navegador · Até 500 CNPJs por lote</div>
     <h1>Enriquecimento e Dossiê KYB de CNPJ em Lote CSV</h1>
     <p class="lead">
-        Suba sua planilha <code>.csv</code> ou cole uma lista de até <strong>500 CNPJs</strong>. Validamos dígitos verificadores na hora, mostramos uma <strong>prévia grátis dos 3 primeiros</strong> e enriquecemos tudo com Receita Federal, Simples/MEI e Sanções CGU (CEIS/CNEP) — sem mensalidade e sem salvar sua lista no servidor.
+        Copie sua lista direto do Excel ou suba uma planilha <code>.csv</code> com até <strong>500 CNPJs</strong>. Limpamos repetidos e inválidos na hora, mostramos os <strong>3 primeiros grátis</strong> e liberamos todos os dados da Receita Federal, Simples/MEI e Sanções CGU via Pix — sem cadastro nem mensalidade.
     </p>
+
+    <section class="steps-strip no-print" aria-label="Como funciona em 4 passos">
+        <div class="step-card">
+            <span class="step-num">1. Cole do Excel ou suba o CSV</span>
+            <p class="step-desc">Copie a coluna de CNPJs direto do Excel ou envie um arquivo <code>.csv</code>/<code>.txt</code> (até 500 por vez).</p>
+        </div>
+        <div class="step-card">
+            <span class="step-num">2. Escolha o nível de detalhe</span>
+            <p class="step-desc">Cadastral simples da Receita ou Dossiê 360º com Simples/MEI, sanções CGU e PDF.</p>
+        </div>
+        <div class="step-card">
+            <span class="step-num">3. Teste os 3 primeiros grátis</span>
+            <p class="step-desc">Veja uma prévia real antes de gastar qualquer valor. Inválidos e repetidos saem fora na hora.</p>
+        </div>
+        <div class="step-card">
+            <span class="step-num">4. Pague no Pix e baixe no Excel</span>
+            <p class="step-desc">Sem conta nem mensalidade. Erros de consulta não descontam do seu saldo.</p>
+        </div>
+    </section>
 
     <div id="lote-alert" class="alert" role="alert"></div>
 
     <!-- Passo 1: Entrada de CNPJs e Modo -->
     <section class="card card-highlight no-print" aria-labelledby="step1-title">
-        <h2 id="step1-title" style="margin-top:0;font-size:1.15rem;">1. Envie seu CSV ou cole a lista de CNPJs</h2>
+        <h2 id="step1-title" style="margin-top:0;font-size:1.15rem;">1. Envie sua planilha (.csv) ou cole direto do Excel</h2>
         <div class="dropzone" id="csv-dropzone">
-            <label for="csv-file-input" style="margin-bottom:.45rem;">Selecionar arquivo <code>.csv</code> ou <code>.txt</code> (máx. 500 CNPJs válidos)</label>
+            <label for="csv-file-input" style="margin-bottom:.45rem;">Selecionar arquivo <code>.csv</code> ou <code>.txt</code> — ou pule esta etapa e cole a coluna do Excel abaixo (máx. 500 CNPJs válidos)</label>
             <input type="file" id="csv-file-input" accept=".csv,.txt,text/csv,text/plain" style="max-width:360px;margin:0 auto;" />
         </div>
         <div style="margin-bottom:1rem;">
-            <label for="cnpj-list-input">Ou cole seus CNPJs abaixo (separados por vírgula, ponto e vírgula, tab ou quebra de linha):</label>
+            <label for="cnpj-list-input">Cole aqui seus CNPJs (Ctrl+C / Ctrl+V direto do Excel, ou separados por vírgula, ponto e vírgula ou quebra de linha):</label>
             <textarea id="cnpj-list-input" rows="5" placeholder="00.000.000/0001-91&#10;33.000.167/0001-01&#10;60.701.190/0001-04"></textarea>
         </div>
         <div style="display:flex;gap:.65rem;flex-wrap:wrap;margin-bottom:1rem;">
             <button type="button" class="btn btn-outline" id="btn-load-sample">Carregar 3 CNPJs de exemplo</button>
+            <button type="button" class="btn btn-outline" id="btn-download-template">⬇ Baixar planilha modelo (.csv)</button>
             <button type="button" class="btn btn-outline" id="btn-clear-list">Limpar lista</button>
         </div>
 
@@ -177,15 +209,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 <label class="mode-card is-selected" for="mode-cnpj" id="card-mode-cnpj">
                     <input type="radio" name="batch_mode" id="mode-cnpj" value="cnpj" checked style="margin-top:.25rem;" />
                     <div>
-                        <strong style="color:#fff;">Cadastral Receita Federal (<code>2 créditos/CNPJ</code>)</strong>
-                        <div style="font-size:.84rem;color:var(--muted);">Razão social, nome fantasia, situação cadastral, CNAE, porte, capital social, endereço e prova ECDSA.</div>
+                        <strong style="color:#fff;">Cadastral Receita Federal (<code>2 créditos/CNPJ · ~R$ 0,04 a R$ 0,06 no Pix</code>)</strong>
+                        <div style="font-size:.84rem;color:var(--muted);">Razão social, nome fantasia, situação cadastral, CNAE, porte, capital social, endereço e selo digital de autenticidade.</div>
                     </div>
                 </label>
                 <label class="mode-card" for="mode-dossier" id="card-mode-dossier">
                     <input type="radio" name="batch_mode" id="mode-dossier" value="dossier" style="margin-top:.25rem;" />
                     <div>
-                        <strong style="color:var(--cyan);">Dossiê 360º KYB + Sanções CGU (<code>10 créditos/CNPJ</code>)</strong>
-                        <div style="font-size:.84rem;color:var(--muted);">Receita Federal + Simples Nacional/MEI + CGU CEIS/CNEP + Score e Veredito (APPROVED/FLAGGED/REJECTED) + PDF individual.</div>
+                        <strong style="color:var(--cyan);">Dossiê 360º KYB + Sanções CGU (<code>10 créditos/CNPJ · ~R$ 0,19 a R$ 0,30 no Pix</code>)</strong>
+                        <div style="font-size:.84rem;color:var(--muted);">Receita Federal + Simples Nacional/MEI + Sanções CGU (CEIS/CNEP) + Nota de risco, veredito e PDF individual.</div>
                     </div>
                 </label>
             </div>
@@ -195,7 +227,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             <div class="stat-box"><div class="stat-val" id="stat-valid">0</div><div class="stat-lbl">CNPJs válidos únicos</div></div>
             <div class="stat-box"><div class="stat-val" id="stat-dups">0</div><div class="stat-lbl">Duplicados removidos</div></div>
             <div class="stat-box"><div class="stat-val" id="stat-invalid">0</div><div class="stat-lbl">Inválidos descartados</div></div>
-            <div class="stat-box"><div class="stat-val" id="stat-cost" style="color:var(--cyan);">0 cr</div><div class="stat-lbl">Custo total do lote</div></div>
+            <div class="stat-box"><div class="stat-val" id="stat-cost" style="color:var(--cyan);">0 cr</div><div class="stat-lbl" id="stat-cost-brl">Custo total do lote</div></div>
         </div>
 
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
@@ -225,10 +257,13 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     <!-- Saldo Session Pass & Pix Inline -->
     <section class="card no-print" aria-labelledby="pass-section-title">
-        <h2 id="pass-section-title" style="margin-top:0;font-size:1.1rem;">3. Session Pass e Pagamento via Pix (Automático)</h2>
+        <h2 id="pass-section-title" style="margin-top:0;font-size:1.1rem;">3. Pagamento via Pix ou Código de Saldo (Session Pass)</h2>
+        <p style="font-size:.88rem;color:var(--muted);margin:0 0 .9rem;">
+            Não precisa ter cadastro nem saldo antes: ao pagar o Pix abaixo, seu código de saldo (<code>Session Pass</code>) é criado e preenchido automaticamente neste navegador.
+        </p>
         <div class="grid-2" style="align-items:end;">
             <div>
-                <label for="lote-pass-token">Seu Session Pass (<code>pass_g402_...</code>) — opcional se ainda vai comprar:</label>
+                <label for="lote-pass-token">Já tem um código de saldo (<code>pass_g402_...</code>)? Cole aqui — opcional se for pagar agora:</label>
                 <input type="text" id="lote-pass-token" class="input" placeholder="pass_g402_..." />
             </div>
             <div style="display:flex;gap:.6rem;flex-wrap:wrap;">
@@ -280,14 +315,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
             <h2 style="margin:0;font-size:1.15rem;">4. Resultados do Lote (<span id="progress-label">0 / 0</span>)</h2>
             <div class="no-print" style="display:flex;gap:.6rem;flex-wrap:wrap;">
-                <button type="button" class="btn btn-pix" id="btn-export-csv" disabled>⬇ Baixar CSV / Excel (UTF-8)</button>
+                <button type="button" class="btn btn-pix" id="btn-export-csv" disabled>⬇ Baixar planilha pronta para Excel (.csv)</button>
                 <button type="button" class="btn btn-outline" id="btn-print-summary" disabled>🖨 Imprimir Resumo (A4)</button>
             </div>
         </div>
         <div class="progress-track no-print"><div class="progress-fill" id="batch-progress-fill"></div></div>
         <div class="stats-bar">
-            <div class="stat-box"><div class="stat-val" id="res-ok-count" style="color:var(--green);">0</div><div class="stat-lbl">Concluídos (HTTP 200)</div></div>
-            <div class="stat-box"><div class="stat-val" id="res-err-count" style="color:var(--red);">0</div><div class="stat-lbl">Falhas (0 cr cobrado)</div></div>
+            <div class="stat-box"><div class="stat-val" id="res-ok-count" style="color:var(--green);">0</div><div class="stat-lbl">Consultados com sucesso</div></div>
+            <div class="stat-box"><div class="stat-val" id="res-err-count" style="color:var(--red);">0</div><div class="stat-lbl">Com erro (não cobrados)</div></div>
             <div class="stat-box"><div class="stat-val" id="res-credits-used">0 cr</div><div class="stat-lbl">Créditos debitados</div></div>
             <div class="stat-box"><div class="stat-val" id="res-credits-left">—</div><div class="stat-lbl">Saldo restante</div></div>
         </div>
@@ -308,6 +343,27 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 <tbody id="results-tbody"></tbody>
             </table>
         </div>
+    </section>
+
+    <!-- Dúvidas Frequentes -->
+    <section class="card no-print" aria-labelledby="faq-title">
+        <h2 id="faq-title" style="margin-top:0;font-size:1.1rem;">Dúvidas rápidas antes de começar</h2>
+        <details class="faq-item">
+            <summary>Preciso converter minha planilha do Excel para CSV?</summary>
+            <p class="faq-answer">Não é obrigatório. Você pode simplesmente selecionar a coluna de CNPJs no Excel (<code>Ctrl+C</code>) e colar direto na caixa de texto acima (<code>Ctrl+V</code>), ou se preferir usar arquivo, baixe nossa planilha modelo em <code>.csv</code> e preencha no Excel.</p>
+        </details>
+        <details class="faq-item">
+            <summary>Pago por CNPJs inválidos, repetidos ou que derem erro na consulta?</summary>
+            <p class="faq-answer">Não. CNPJs inválidos e duplicados são removidos gratuitamente no seu navegador antes de começar. Durante o processamento, você só paga pelas consultas concluídas com sucesso — qualquer falha desconta <strong>0 créditos</strong>.</p>
+        </details>
+        <details class="faq-item">
+            <summary>Como funciona o pagamento e o que acontece se meu saldo acabar no meio?</summary>
+            <p class="faq-answer">Você compra apenas um pacote de créditos via Pix (a partir de R$ 4,90), sem cadastro nem assinatura. Se o saldo terminar no meio de um lote, a fila pausa preservando tudo o que já foi baixado; basta fazer uma recarga no mesmo QR Code Pix e clicar em <strong>Retomar</strong>. Créditos que sobrarem continuam válidos para os próximos lotes.</p>
+        </details>
+        <details class="faq-item">
+            <summary>A minha lista de fornecedores fica salva no servidor?</summary>
+            <p class="faq-answer">Não. A leitura da planilha, validação de dígitos, montagem do CSV enriquecido e exibição da tabela acontecem 100% no seu navegador. O servidor processa apenas cada consulta individual sem armazenar sua lista ou histórico de CNPJs.</p>
+        </details>
     </section>
 </main>
 
@@ -439,6 +495,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         $('stat-cost').textContent = needed + ' cr';
 
         const withinCap = count > 0 && count <= MAX_VALID_CNPJS;
+        const suggestedForCost = PACKAGES.find((p) => p.credits >= needed) || PACKAGES[PACKAGES.length - 1];
+        if (withinCap && needed > 0 && suggestedForCost) {
+            const estBrl = (needed * (suggestedForCost.price / suggestedForCost.credits))
+                .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            $('stat-cost-brl').textContent = 'Custo total (~' + estBrl + ' no pacote ' + suggestedForCost.tier.charAt(0).toUpperCase() + suggestedForCost.tier.slice(1) + ')';
+        } else {
+            $('stat-cost-brl').textContent = 'Custo total do lote';
+        }
+
         $('btn-free-preview').disabled = !withinCap;
 
         const hasSufficientBalance = (currentBalance !== null && currentBalance >= needed && needed > 0);
@@ -453,7 +518,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 $('deficit-title').textContent = currentBalance === null
                     ? ('Este lote precisa de ' + needed + ' créditos')
                     : ('Saldo atual (' + currentBalance + ' cr) insuficiente: faltam ' + deficit + ' créditos');
-                $('deficit-desc').textContent = 'Sugerimos o pacote ' + suggested.label + (getToken() ? ' (será creditado no mesmo token).' : '.');
+                $('deficit-desc').textContent = 'Sugerimos o pacote ' + suggested.label + (getToken() ? ' (será creditado no mesmo código de saldo).' : ' (gera seu código automaticamente).');
             } else {
                 $('deficit-box').style.display = 'none';
             }
@@ -624,7 +689,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 rows.push(
                     '<tr>'
                     + '<td><code>' + formatCnpj(cnpj) + '</code></td>'
-                    + '<td colspan="5" style="color:#FCA5A5;">Falha HTTP ' + escapeHtml(String(item.status || 0)) + ': ' + escapeHtml(item.error || 'Erro upstream (0 cr cobrado)') + '</td>'
+                    + '<td colspan="5" style="color:#FCA5A5;">Não consultado (0 cr cobrados) — ' + escapeHtml(item.error || 'Erro temporário na origem') + '</td>'
                     + '<td class="no-print">—</td>'
                     + '</tr>'
                 );
@@ -803,10 +868,25 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     $('cnpj-list-input').addEventListener('input', (e) => parseInputText(e.target.value));
 
+    function downloadTemplateCsv() {
+        const bom = '\uFEFF';
+        const content = ['CNPJ', '00.000.000/0001-91', '33.000.167/0001-01', '60.701.190/0001-04'].join('\r\n');
+        const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'modelo-lote-cnpj-grid402.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
     $('btn-load-sample').addEventListener('click', () => {
         $('cnpj-list-input').value = "00.000.000/0001-91\n33.000.167/0001-01\n60.701.190/0001-04";
         parseInputText($('cnpj-list-input').value);
     });
+    $('btn-download-template').addEventListener('click', downloadTemplateCsv);
     $('btn-clear-list').addEventListener('click', () => {
         $('cnpj-list-input').value = '';
         $('csv-file-input').value = '';
