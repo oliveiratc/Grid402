@@ -84,7 +84,7 @@ function au_create_dfat_xlsx_fixture(string $destPath): void {
         'Entity',
         'Primary Name',
         'Autonomous Sanctions',
-        '2025-02-10',
+        '46073',
         'Australia',
         'ACME AU TRADING',
         'aka',
@@ -356,6 +356,7 @@ au_create_dfat_xlsx_fixture($xlsxFixture);
 $parsedDfat = grid402_sanctions_parse_au_dfat($xlsxFixture);
 au_assert(count($parsedDfat['records']) === 1, 'Parser DFAT indexa apenas Entity e descarta Individual', 'count=' . count($parsedDfat['records']));
 au_assert(($parsedDfat['records'][0]['name'] ?? '') === 'ACME SANCTIONED PTY LTD' && in_array('ACME AU TRADING', $parsedDfat['records'][0]['aliases'] ?? [], true), 'Parser DFAT agrupa Primary Name e aka por Reference');
+au_assert(($parsedDfat['records'][0]['listed_date'] ?? '') === '2026-02-20', 'Parser DFAT converte data serial Excel para YYYY-MM-DD', 'got=' . (string) ($parsedDfat['records'][0]['listed_date'] ?? ''));
 
 // Cria fixtures minimas para os outros 4 blocos
 file_put_contents($tmpBase . '/fixtures/ofac_sdn.xml', '<sdnList><sdnEntry><uid>100</uid><lastName>EVIL ENTITY</lastName><sdnType>Entity</sdnType><programList><program>NPWMD</program></programList></sdnEntry></sdnList>');
@@ -410,6 +411,27 @@ grid402_atomic_write($adminStorageDir . '/summary_free.json', [
     'status' => 'OPERATIONAL',
     'services' => [],
 ]);
+grid402_atomic_write($adminStorageDir . '/wallet_balance_cache.json', [
+    'cached_at' => time(),
+    'oracle_address' => '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
+    'usdc_balance' => 0.0,
+    'eth_balance' => 0.0,
+    'rpc_operational' => true,
+]);
+grid402_atomic_write($adminStorageDir . '/x402scan_cache.json', [
+    'status' => 'cached',
+    'stale' => false,
+    'cached_at' => time(),
+    'cache_ttl_sec' => 300,
+    'server_url' => 'https://www.x402scan.com',
+    'wallets' => ['evm' => '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90', 'solana' => 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C'],
+    'origin' => ['id' => 'test', 'title' => 'Grid402', 'has_x402_v2' => true, 'updated_at' => gmdate('c')],
+    'windows' => [
+        'd1' => ['transactions' => 0, 'volume_usdc' => 0.0, 'unique_buyers' => 0, 'latest_tx_at' => null],
+        'd7' => ['transactions' => 0, 'volume_usdc' => 0.0, 'unique_buyers' => 0, 'latest_tx_at' => null],
+        'd30' => ['transactions' => 0, 'volume_usdc' => 0.0, 'unique_buyers' => 0, 'latest_tx_at' => null],
+    ],
+]);
 
 $adminSrv = grid402_start_server([
     'docroot' => __DIR__ . '/../public_html',
@@ -424,7 +446,7 @@ $adminSrv = grid402_start_server([
 ]);
 
 try {
-    $adminHttp = static function (string $method, string $url, array $headers = [], ?string $body = null, ?string $cookieFile = null): array {
+    $adminHttp = static function (string $method, string $url, array $headers = [], $body = null, ?string $cookieFile = null): array {
         $ch = curl_init($url);
         $opts = [
             CURLOPT_CUSTOMREQUEST => $method,
@@ -453,6 +475,12 @@ try {
         'POST /admin?action=sync_sanctions sem sessao retorna HTTP 401',
         "code={$rSyncUnauth['code']}"
     );
+    $rUploadUnauth = $adminHttp('POST', $adminSrv['base_url'] . '/admin?action=upload_dfat_xlsx');
+    au_assert(
+        $rUploadUnauth['code'] === 401 && ($rUploadUnauth['json']['success'] ?? true) === false,
+        'POST /admin?action=upload_dfat_xlsx sem sessao retorna HTTP 401',
+        "code={$rUploadUnauth['code']}"
+    );
 
     $cookieFile = $adminStorageDir . '/admin_cookies.txt';
     $rLoginPage = $adminHttp('GET', $adminSrv['base_url'] . '/admin', [], null, $cookieFile);
@@ -479,8 +507,11 @@ try {
         $rCockpit['code'] === 200
         && str_contains($rCockpit['body'], 'id="btn-sync-sanctions"')
         && str_contains($rCockpit['body'], 'triggerSanctionsSync()')
+        && str_contains($rCockpit['body'], 'id="btn-upload-dfat"')
+        && str_contains($rCockpit['body'], 'uploadDfatXlsx(')
         && $sessionCsrf !== '',
-        'Cockpit /admin renderiza botao btn-sync-sanctions e handler triggerSanctionsSync()'
+        'Cockpit /admin renderiza botoes sync_sanctions e upload_dfat_xlsx com handlers JS',
+        "code={$rCockpit['code']} len=" . strlen($rCockpit['body']) . " csrf_len=" . strlen($sessionCsrf)
     );
 
     $rBadCsrf = $adminHttp(
@@ -513,6 +544,40 @@ try {
         $rStatusAfter['code'] === 200
         && ((int) ($rStatusAfter['json']['sanctions_index']['lists_counts']['au_dfat']['records'] ?? 0)) >= 1,
         'GET /status reflete imediatamente au_dfat no sanctions_index apos sync no /admin'
+    );
+
+    // Upload invalido (.txt) deve retornar HTTP 400
+    $badTxtFile = $tmpBase . '/not_xlsx.txt';
+    file_put_contents($badTxtFile, str_repeat('NOT_A_ZIP_', 20));
+    $rBadUpload = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=upload_dfat_xlsx',
+        ['Accept: application/json', 'X-CSRF-Token: ' . $sessionCsrf],
+        ['csrf_token' => $sessionCsrf, 'dfat_xlsx' => new CURLFile($badTxtFile, 'text/plain', 'not_xlsx.txt')],
+        $cookieFile
+    );
+    au_assert($rBadUpload['code'] === 400, 'POST /admin?action=upload_dfat_xlsx rejeita arquivo invalido com HTTP 400', "code={$rBadUpload['code']}");
+
+    // Remove fixture DFAT do dir para provar que upload_dfat_xlsx grava e usa au_dfat_last_good.xlsx
+    $uploadedXlsx = $tmpBase . '/manual_dfat_upload.xlsx';
+    @copy($xlsxFixture, $uploadedXlsx);
+    @unlink($xlsxFixture);
+    $rGoodUpload = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=upload_dfat_xlsx',
+        ['Accept: application/json', 'X-CSRF-Token: ' . $sessionCsrf],
+        ['csrf_token' => $sessionCsrf, 'dfat_xlsx' => new CURLFile($uploadedXlsx, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Australian_Sanctions_Consolidated_List.xlsx')],
+        $cookieFile
+    );
+    au_assert(
+        $rGoodUpload['code'] === 200
+        && ($rGoodUpload['json']['success'] ?? false) === true
+        && ($rGoodUpload['json']['dfat_sync_status'] ?? '') === 'uploaded_local'
+        && ((int) ($rGoodUpload['json']['dfat_entities_imported'] ?? 0)) === 1
+        && ((int) ($rGoodUpload['json']['lists_counts']['au_dfat']['records'] ?? 0)) === 1
+        && is_file($adminStorageDir . '/au_dfat_last_good.xlsx'),
+        'POST /admin?action=upload_dfat_xlsx importa XLSX valido, persiste au_dfat_last_good.xlsx e consolida 5 blocos',
+        substr($rGoodUpload['body'], 0, 260)
     );
 } finally {
     grid402_stop_server($adminSrv);

@@ -69,7 +69,7 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
 }
 
 if (!function_exists('grid402_sanctions_download_to_file')) {
-    function grid402_sanctions_download_to_file(string $url, string $destPath): void {
+    function grid402_sanctions_download_to_file(string $url, string $destPath, int $timeoutSec = 300): void {
         $fp = @fopen($destPath, 'wb');
         if (!$fp) {
             throw new RuntimeException("Falha ao criar arquivo temporario de download: {$destPath}");
@@ -80,7 +80,7 @@ if (!function_exists('grid402_sanctions_download_to_file')) {
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 5,
             CURLOPT_CONNECTTIMEOUT => 15,
-            CURLOPT_TIMEOUT => 300,
+            CURLOPT_TIMEOUT => max(5, $timeoutSec),
             CURLOPT_ENCODING => '',
             CURLOPT_USERAGENT => 'Grid402-Sanctions-Sync/1.0 (+https://grid402.online)',
             CURLOPT_SSL_VERIFYPEER => true,
@@ -120,7 +120,7 @@ if (!function_exists('grid402_sanctions_ensure_memory_limit')) {
 }
 
 if (!function_exists('grid402_run_sanctions_sync')) {
-    function grid402_run_sanctions_sync(?string $fromDir = null, ?string $outputDir = null, ?string $syncedAt = null): array {
+    function grid402_run_sanctions_sync(?string $fromDir = null, ?string $outputDir = null, ?string $syncedAt = null, bool $preferLocalDfat = false): array {
         grid402_sanctions_ensure_memory_limit(536870912);
         if (php_sapi_name() === 'cli') {
             @set_time_limit(0);
@@ -146,7 +146,15 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                 $localFile = null;
                 $usedFallbackCopy = false;
 
-                if ($fromDir !== null && trim($fromDir) !== '') {
+                $lowerUrl = strtolower($meta['url']);
+                $ext = str_ends_with($lowerUrl, '.xlsx') ? '.xlsx' : (str_ends_with($lowerUrl, '.csv') ? '.csv' : '.xml');
+                $lastGood = dirname($targetDir) . '/' . $sourceKey . '_last_good' . $ext;
+
+                if ($isOptional && $sourceKey === 'au_dfat' && $preferLocalDfat && is_file($lastGood) && is_readable($lastGood)) {
+                    $localFile = $lastGood;
+                    $usedFallbackCopy = true;
+                    $dfatSyncStatus = 'uploaded_local';
+                } elseif ($fromDir !== null && trim($fromDir) !== '') {
                     $baseFrom = rtrim(trim($fromDir), '/\\');
                     foreach ($meta['fixture_candidates'] as $cand) {
                         $p = $baseFrom . '/' . $cand;
@@ -157,27 +165,32 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                     }
                     if ($localFile === null) {
                         if ($isOptional) {
-                            if ($sourceKey === 'au_dfat') {
-                                $dfatSyncStatus = 'skipped_missing_fixture';
+                            if ($sourceKey === 'au_dfat' && is_file($lastGood) && is_readable($lastGood)) {
+                                $localFile = $lastGood;
+                                $usedFallbackCopy = true;
+                                $dfatSyncStatus = 'local_cached';
+                            } else {
+                                if ($sourceKey === 'au_dfat') {
+                                    $dfatSyncStatus = 'skipped_missing_fixture';
+                                }
+                                continue;
                             }
-                            continue;
+                        } else {
+                            throw new RuntimeException("Fixture nao encontrada para {$sourceKey} em {$baseFrom}");
                         }
-                        throw new RuntimeException("Fixture nao encontrada para {$sourceKey} em {$baseFrom}");
                     }
                 } else {
-                    $lowerUrl = strtolower($meta['url']);
-                    $ext = str_ends_with($lowerUrl, '.xlsx') ? '.xlsx' : (str_ends_with($lowerUrl, '.csv') ? '.csv' : '.xml');
                     $localFile = $tmpWorkDir . '/' . $sourceKey . $ext;
+                    $dlTimeout = ($sourceKey === 'au_dfat') ? 15 : 300;
                     try {
-                        grid402_sanctions_download_to_file($meta['url'], $localFile);
+                        grid402_sanctions_download_to_file($meta['url'], $localFile, $dlTimeout);
                     } catch (Throwable $dlErr) {
                         if ($isOptional) {
-                            $lastGood = $targetDir . '/../' . $sourceKey . '_last_good' . $ext;
                             if (is_file($lastGood) && is_readable($lastGood)) {
                                 $localFile = $lastGood;
                                 $usedFallbackCopy = true;
                                 if ($sourceKey === 'au_dfat') {
-                                    $dfatSyncStatus = 'stale_cache';
+                                    $dfatSyncStatus = 'local_cached';
                                 }
                             } else {
                                 if ($sourceKey === 'au_dfat') {
@@ -202,7 +215,7 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                         }
                         @copy($localFile, $lastGoodDir . '/' . $sourceKey . '_last_good.xlsx');
                         $dfatSyncStatus = 'synced';
-                    } elseif ($isOptional && $sourceKey === 'au_dfat' && $fromDir !== null) {
+                    } elseif ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && $fromDir !== null) {
                         $dfatSyncStatus = 'synced';
                     }
 

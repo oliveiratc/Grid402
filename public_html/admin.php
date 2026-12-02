@@ -980,6 +980,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // 3.0a2. Sincronizacao manual autenticada do indice de sancoes (5 blocos: OFAC, ONU, UE, UK, DFAT)
+    $emitSanctionsSyncResult = static function (array $syncRes, ?int $dfatEntitiesImported = null): void {
+        $summary = grid402_sanctions_index_summary();
+        if (is_file(GRID402_FILE_FREE)) {
+            $freePayload = json_decode((string) @file_get_contents(GRID402_FILE_FREE), true);
+            if (is_array($freePayload)) {
+                $freePayload['sanctions_index'] = $summary;
+                grid402_atomic_write(GRID402_FILE_FREE, $freePayload);
+            }
+        }
+        $manifest = is_array($syncRes['manifest'] ?? null) ? $syncRes['manifest'] : [];
+        $dfatStatus = (string) ($syncRes['dfat_sync_status'] ?? 'unknown');
+        $totalEntities = (int) ($manifest['total_entities'] ?? ($summary['total_entities'] ?? 0));
+        $totalAddresses = (int) ($manifest['total_addresses'] ?? ($summary['total_addresses'] ?? 0));
+        $listsCounts = is_array($summary['lists_counts'] ?? null) ? $summary['lists_counts'] : [];
+        $payload = [
+            'success' => true,
+            'synced_at' => (string) ($manifest['synced_at'] ?? ($summary['last_synced_at'] ?? gmdate('c'))),
+            'dfat_sync_status' => $dfatStatus,
+            'total_entities' => $totalEntities,
+            'total_addresses' => $totalAddresses,
+            'lists_counts' => $listsCounts,
+            'sanctions_index' => $summary,
+            'message' => $dfatEntitiesImported !== null
+                ? "XLSX DFAT importado ({$dfatEntitiesImported} entidades) e índice consolidado ({$totalEntities} ent. · {$totalAddresses} wallets)."
+                : "Índice sincronizado com sucesso ({$totalEntities} ent. · {$totalAddresses} wallets · DFAT: {$dfatStatus}).",
+        ];
+        if ($dfatEntitiesImported !== null) {
+            $payload['dfat_entities_imported'] = $dfatEntitiesImported;
+        }
+        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    };
+
     if ($action === 'sync_sanctions') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$isLoggedIn) {
@@ -1003,34 +1035,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : '';
         try {
             $syncRes = grid402_run_sanctions_sync($testFromDir !== '' ? $testFromDir : null);
-            $summary = grid402_sanctions_index_summary();
-            if (is_file(GRID402_FILE_FREE)) {
-                $freePayload = json_decode((string) @file_get_contents(GRID402_FILE_FREE), true);
-                if (is_array($freePayload)) {
-                    $freePayload['sanctions_index'] = $summary;
-                    grid402_atomic_write(GRID402_FILE_FREE, $freePayload);
-                }
-            }
-            $manifest = is_array($syncRes['manifest'] ?? null) ? $syncRes['manifest'] : [];
-            $dfatStatus = (string) ($syncRes['dfat_sync_status'] ?? 'unknown');
-            $totalEntities = (int) ($manifest['total_entities'] ?? ($summary['total_entities'] ?? 0));
-            $totalAddresses = (int) ($manifest['total_addresses'] ?? ($summary['total_addresses'] ?? 0));
-            $listsCounts = is_array($summary['lists_counts'] ?? null) ? $summary['lists_counts'] : [];
-            echo json_encode([
-                'success' => true,
-                'synced_at' => (string) ($manifest['synced_at'] ?? ($summary['last_synced_at'] ?? gmdate('c'))),
-                'dfat_sync_status' => $dfatStatus,
-                'total_entities' => $totalEntities,
-                'total_addresses' => $totalAddresses,
-                'lists_counts' => $listsCounts,
-                'sanctions_index' => $summary,
-                'message' => "Índice sincronizado com sucesso ({$totalEntities} ent. · {$totalAddresses} wallets · DFAT: {$dfatStatus}).",
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $emitSanctionsSyncResult($syncRes);
         } catch (Throwable $e) {
             http_response_code(500);
             echo json_encode([
                 'success' => false,
                 'error' => 'Falha ao sincronizar sanções: ' . $e->getMessage(),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        exit;
+    }
+
+    // 3.0a3. Importacao autenticada do XLSX oficial da DFAT (Entity-Only)
+    if ($action === 'upload_dfat_xlsx') {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!$isLoggedIn) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'error' => 'Sessao administrativa expirada ou nao autenticada.']);
+            exit;
+        }
+        if (!grid402_validate_csrf($submittedCsrf)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Token CSRF de seguranca ausente ou invalido.']);
+            exit;
+        }
+        $fileInfo = $_FILES['dfat_xlsx'] ?? null;
+        if (!is_array($fileInfo) || (int) ($fileInfo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Envie um arquivo .xlsx valido no campo dfat_xlsx.']);
+            exit;
+        }
+        $origName = (string) ($fileInfo['name'] ?? '');
+        $tmpPath = (string) ($fileInfo['tmp_name'] ?? '');
+        $fileSize = (int) ($fileInfo['size'] ?? 0);
+        if (!str_ends_with(strtolower($origName), '.xlsx') || $fileSize < 100 || $fileSize > 15 * 1024 * 1024 || !is_file($tmpPath)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Arquivo invalido. Aceito apenas .xlsx entre 100 bytes e 15 MB.']);
+            exit;
+        }
+        $magic = @file_get_contents($tmpPath, false, null, 0, 4);
+        if ($magic !== "PK\x03\x04") {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Cabecalho ZIP/XLSX invalido. Baixe o .xlsx oficial em dfat.gov.au.']);
+            exit;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(360);
+        require_once __DIR__ . '/sync_sanctions.php';
+        try {
+            $parsedCheck = grid402_sanctions_parse_au_dfat($tmpPath);
+            $dfatCount = count($parsedCheck['records'] ?? []);
+            if ($dfatCount <= 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'error' => 'Planilha DFAT sem registros Entity validos.']);
+                exit;
+            }
+            $lastGoodDir = dirname(grid402_sanctions_index_dir());
+            if (!is_dir($lastGoodDir)) {
+                @mkdir($lastGoodDir, 0700, true);
+            }
+            $destPath = $lastGoodDir . '/au_dfat_last_good.xlsx';
+            $tmpDest = $destPath . '.tmp.' . bin2hex(random_bytes(4));
+            if (!@copy($tmpPath, $tmpDest) || !@rename($tmpDest, $destPath)) {
+                @unlink($tmpDest);
+                throw new RuntimeException('Nao foi possivel persistir au_dfat_last_good.xlsx.');
+            }
+            @chmod($destPath, 0600);
+            $testFromDir = (defined('GRID402_TESTING') && GRID402_TESTING === true)
+                ? trim((string) getenv('GRID402_TEST_SANCTIONS_FROM_DIR'))
+                : '';
+            $syncRes = grid402_run_sanctions_sync($testFromDir !== '' ? $testFromDir : null, null, null, true);
+            $emitSanctionsSyncResult($syncRes, $dfatCount);
+        } catch (Throwable $e) {
+            http_response_code(500);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Falha ao processar XLSX da DFAT: ' . $e->getMessage(),
             ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
         exit;

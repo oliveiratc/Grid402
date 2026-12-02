@@ -1293,6 +1293,12 @@ function grid402_sanctions_parse_au_dfat(string $filePath): array {
             $nameType = strtolower(trim((string) ($assoc['name type'] ?? '')));
             $committee = trim((string) ($assoc['committees'] ?? $assoc['committee'] ?? ''));
             $controlDate = trim((string) ($assoc['control date'] ?? $assoc['date'] ?? ''));
+            if (preg_match('/^\d{5}(\.\d+)?$/', $controlDate) === 1) {
+                $serial = (int) floor((float) $controlDate);
+                if ($serial >= 25569 && $serial <= 80000) {
+                    $controlDate = gmdate('Y-m-d', ($serial - 25569) * 86400);
+                }
+            }
             $citizenship = trim((string) ($assoc['citizenship'] ?? $assoc['country'] ?? ''));
 
             if (!isset($grouped[$uid])) {

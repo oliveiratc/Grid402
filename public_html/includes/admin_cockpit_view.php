@@ -1356,9 +1356,14 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="health-label">Índice de Sanções (5 Blocos)</div>
                         <div class="health-val" id="health-sanctions-val" style="color: <?php echo ($sanctionsAvail && $sanctionsFreshness === 'FRESH') ? '#10B981' : ($sanctionsAvail ? '#F59E0B' : '#EF4444'); ?>;"><?php echo htmlspecialchars($sanctionsAvail ? $sanctionsFreshness : 'AUSENTE', ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="health-sub" id="health-sanctions-sub"><?php echo $sanctionsAvail ? (number_format($sanctionsEntities, 0, ',', '.') . ' ent. · ' . number_format($sanctionsAddresses, 0, ',', '.') . ' wallets' . ($sanctionsAgeHours !== null ? ' · ' . number_format((float) $sanctionsAgeHours, 1, ',', '.') . 'h' : '')) : 'Fail-closed ativo (/ofac 503)'; ?></div>
-                        <div style="margin-top:0.55rem;">
+                        <div style="margin-top:0.55rem; display:flex; flex-wrap:wrap; gap:0.4rem; align-items:center;">
                             <button type="button" id="btn-sync-sanctions" class="btn-outline" style="font-size:0.75rem; padding:0.32rem 0.65rem;" onclick="triggerSanctionsSync()">🔄 Sincronizar Agora</button>
-                            <div id="sync-sanctions-feedback" role="status" aria-live="polite" style="font-size:0.72rem; margin-top:0.3rem; color:#94A3B8; display:none;"></div>
+                            <input type="file" id="input-dfat-xlsx" accept=".xlsx" style="display:none;" onchange="uploadDfatXlsx(this)">
+                            <button type="button" id="btn-upload-dfat" class="btn-outline" style="font-size:0.75rem; padding:0.32rem 0.65rem;" onclick="document.getElementById('input-dfat-xlsx')?.click()">📤 Importar XLSX DFAT</button>
+                        </div>
+                        <div style="margin-top:0.3rem;">
+                            <a href="https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list" target="_blank" rel="noopener noreferrer" style="font-size:0.7rem; color:#38BDF8; text-decoration:none;">Baixar XLSX oficial (dfat.gov.au) ↗</a>
+                            <div id="sync-sanctions-feedback" role="status" aria-live="polite" style="font-size:0.72rem; margin-top:0.25rem; color:#94A3B8; display:none;"></div>
                         </div>
                     </div>
                     <div class="health-tile">
@@ -2915,6 +2920,71 @@ $x402scanMaskAddr = static function (?string $addr): string {
             } finally {
                 btn.disabled = false;
                 btn.textContent = origText;
+            }
+        }
+
+        async function uploadDfatXlsx(inputEl) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const btn = document.getElementById('btn-upload-dfat');
+            const fb = document.getElementById('sync-sanctions-feedback');
+            const origText = btn ? btn.textContent : '📤 Importar XLSX DFAT';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Importando XLSX...';
+            }
+            if (fb) {
+                fb.style.display = 'block';
+                fb.style.color = '#94A3B8';
+                fb.textContent = 'Validando XLSX da DFAT e consolidando os 5 blocos...';
+            }
+            try {
+                const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const fd = new FormData();
+                fd.append('csrf_token', csrfVal);
+                fd.append('dfat_xlsx', file);
+                const res = await fetch('/admin?action=upload_dfat_xlsx', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+                    body: fd
+                });
+                if (res.status === 401) {
+                    window.location.href = '/admin?expired=idle_timeout';
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.success) {
+                    const sanV = document.getElementById('health-sanctions-val');
+                    const sanS = document.getElementById('health-sanctions-sub');
+                    if (sanV) {
+                        sanV.textContent = 'FRESH';
+                        sanV.style.color = '#10B981';
+                    }
+                    if (sanS) {
+                        sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+                    }
+                    if (fb) {
+                        fb.style.color = '#10B981';
+                        fb.textContent = data.message || 'XLSX DFAT importado com sucesso.';
+                    }
+                    if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+                } else {
+                    if (fb) {
+                        fb.style.color = '#EF4444';
+                        fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao importar XLSX.';
+                    }
+                }
+            } catch (err) {
+                if (fb) {
+                    fb.style.color = '#EF4444';
+                    fb.textContent = 'Erro de rede ou arquivo inválido ao enviar XLSX da DFAT.';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = origText;
+                }
+                if (inputEl) inputEl.value = '';
             }
         }
 
