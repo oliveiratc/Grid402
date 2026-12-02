@@ -2,7 +2,7 @@
   "name": "Grid402",
   "description": "Global M2M verifiable public-data, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents over HTTP x402 v2 and MCP.",
   "url": "https://grid402.online",
-  "version": "3.4.0",
+  "version": "3.9.0",
   "provider": {
     "organization": "Grid402 Network Intelligence",
     "url": "https://grid402.online"
@@ -252,10 +252,23 @@
   "authentication": {
     "schemes": ["x402", "session-pass", "none"]
   },
+  "governance": {
+    "failClosedHttp503": true,
+    "zeroSyntheticFallbacks": true,
+    "zeroBillingOnUpstreamError": true,
+    "privacyRegimes": ["LGPD", "GDPR", "ePrivacy", "CDC_Decreto_7962_2013"],
+    "ramOnlyEmailVerification": "POST /api/v1/email-verify",
+    "trustManifest": "https://grid402.online/.well-known/trust.json"
+  },
   "endpoints": {
     "mcp": "https://grid402.online/mcp",
     "openapi": "https://grid402.online/openapi.json",
     "pricing": "https://grid402.online/pricing.json",
+    "trust": "https://grid402.online/.well-known/trust.json",
+    "terms": "https://grid402.online/terms?format=json",
+    "privacy": "https://grid402.online/privacy?format=json",
+    "cookies": "https://grid402.online/cookies?format=json",
+    "dpa": "https://grid402.online/dpa?format=json",
     "agentManifest": "https://grid402.online/.well-known/ai-agent.json"
   }
 }

@@ -386,3 +386,17 @@ Ou conecte diretamente via transporte **Streamable HTTP** (`@x402/mcp` nativo):
 - [Growth Program](https://grid402.online/growth): Starter, Builder Rewards e Referrals para agentes
 - [Builder Reputation](https://grid402.online/reputation): Builders validados (pseudonimo, sem PII)
 - [Payment Dashboard](https://grid402.online/payment-dashboard): Pay-per-Request vs Session Pass em uma unica tela
+
+
+## 8. Trust, Privacy by Design, Fail-Closed e Descoberta Legal M2M (v3.9.0)
+
+Para garantir confianca verificavel em pipelines autonomos e conformidade com LGPD (Brasil), GDPR (UE), ePrivacy e CDC / Decreto 7.962/2013:
+
+- **Fail-Closed Zero Billing (`HTTP 503`):** Nenhum endpoint fabrica dados sinteticos ou mocks quando um provedor upstream falha. Em caso de indisponibilidade, o gateway retorna `HTTP 503` sem debitar USDC (x402) nem creditos do Session Pass.
+- **Rastreabilidade e Proveniencia (`official_open_data` vs `third_party_api`):** Os metadados e o manifesto `/.well-known/trust.json` distinguem fontes publicas oficiais (Receita Federal CNPJ, SEC EDGAR, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF LEI, ICANN RDAP) de APIs complementares de terceiros. Consultas CNPJ preservam a natureza juridica `213-5` (MEI / Empresario Individual) sem truncamento, e a triagem de sancoes cobre simultaneamente pessoa juridica (PJ) e carteiras cripto.
+- **Privacidade por Padrao em `/api/v1/email-verify`:** O endpoint migrado para `POST /api/v1/email-verify` (corpo JSON `{"email":"..."}`) executa validacao sintatica, DNS MX, SPF e DMARC inteiramente em memoria volatil (RAM), sem gravacao de PII em banco de dados ou logs de disco (`GET` mantido como legado depreciado).
+- **Direitos dos Titulares e Opt-out em `/extract`:** O scraper `/api/v1/extract` respeita bloqueios da tabela `DomainOptOut` (retornando `HTTP 451`), logs operacionais anonimizam enderecos IP com salt diario rotativo e o portal utiliza apenas cookies estritamente necessarios.
+- **Descoberta M2M e Documentos Legais Estruturados:**
+  - Manifesto M2M de Governanca: `GET https://grid402.online/.well-known/trust.json` (anunciado globalmente via header HTTP `Link` RFC 8288 `rel="describedby"`).
+  - Feeds Legais JSON (`?format=json`): `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json` e `/dpa?format=json`.
+  - Centro de Confianca Humano: `GET https://grid402.online/trust` e `GET https://grid402.online/.well-known/security.txt`.

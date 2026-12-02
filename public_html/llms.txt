@@ -1,6 +1,6 @@
 # Grid402 (HTTP x402 v2 M2M Oracle)
 
-> Zero-PII, machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum), Grid402 Session Pass (Pix, Card, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 33 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`).
+> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum), Grid402 Session Pass (Pix, Card, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 33 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
 
 ## Payment Options and Free Trials
 
@@ -39,7 +39,7 @@
 - [Hash Notarization](https://grid402.online/api/v1/notarize?hash=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855): `GET /api/v1/notarize` — Signed oracle timestamp attestation (`0.0050` USDC)
 - [Global Markets](https://grid402.online/api/v1/global-markets): `GET /api/v1/global-markets` — Global equities and benchmark indices (`0.0050` USDC)
 - [Web Metadata Extract](https://grid402.online/api/v1/extract?url=https://grid402.online): `GET /api/v1/extract` — SSRF-hardened web metadata extraction (`0.0050` USDC)
-- [Email Verification](https://grid402.online/api/v1/email-verify?email=dev@grid402.online): `GET /api/v1/email-verify` — Disposable domain and MX verification (`0.0050` USDC)
+- [Email Verification](https://grid402.online/api/v1/email-verify): `POST /api/v1/email-verify` (JSON body `{"email":"dev@grid402.online"}`) — RAM-only disposable domain, SPF, DMARC, and MX verification, zero PII logged (`0.0050` USDC). Legacy `GET` query string is deprecated.
 - [Token Safety Audit](https://grid402.online/api/v1/token-safety?chain=base?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913): `GET /api/v1/token-safety` — Multi-chain EVM (Base, Ethereum, Polygon, Arbitrum) and SPL token security score, honeypot flags, buy/sell taxes, and DEX liquidity audit via GoPlus and DexScreener (`0.0150` USDC)
 - [Prediction Markets](https://grid402.online/api/v1/prediction-markets?q=bitcoin): `GET /api/v1/prediction-markets` — Normalized implied probability odds (0-100%), volume, and liquidity across Polymarket Gamma and Kalshi (`0.0100` USDC)
 - [Multi-Service Batch Execution](https://grid402.online/api/v1/batch): `POST /api/v1/batch` — Execute 1 to 5 paid services in one HTTP call with exact dynamic sum pricing and automatic Session Pass partial refund (`0.0050`+ USDC dynamic)
@@ -49,11 +49,23 @@
 - [Session Pass Issuer](https://grid402.online/api/v1/pass): `GET /api/v1/pass` — Issue a 400-credit Starter Session Pass via x402 (`2.0000` USDC)
 - [Oracle Proof Verifier](https://grid402.online/api/v1/verify): `GET /api/v1/verify` — Free secp256k1 oracle signature verification (Free)
 
+## Trust, Privacy by Design and Fail-Closed Guarantees
+
+- **Zero Synthetic Fallbacks (HTTP 503 Fail-Closed):** Upstream data providers (ReceitaWS, BrasilAPI, Google DNS, OSV.dev, SEC EDGAR, CoinGecko, GoPlus, DefiLlama) never degrade to mock or invented values. When an upstream fails, Grid402 returns HTTP 503 with zero USDC or Session Pass credit deduction.
+- **Data Provenance:** Every API payload distinguishes `official_open_data` (SEC EDGAR, Receita Federal CNPJ, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF, ICANN RDAP) from `third_party_api` enrichments, and preserves legal nuances such as Brazilian MEI (`213-5` Empresario Individual) status and dual corporate plus crypto wallet sanctions checks.
+- **Privacy by Design (LGPD, GDPR, ePrivacy and CDC):** `POST /api/v1/email-verify` processes emails exclusively in volatile RAM with zero database or disk retention. Telemetry hashes IPs with daily rotating salts, cookies are strictly necessary only (zero ad/tracking cookies), and `/api/v1/extract` honors `DomainOptOut` takedowns.
+- **Machine-Readable Governance and Legal Feeds:** Full compliance, upstream SLA, and ECDSA oracle guarantees are published at `/.well-known/trust.json`, and all legal documents expose `?format=json` (`terms`, `privacy`, `cookies`, `dpa`).
+
 ## Machine Discovery and Developer Endpoints
 
+- [Trust and Governance Manifest](https://grid402.online/.well-known/trust.json): Machine-readable Privacy by Design, Fail-Closed SLA, and upstream provenance guarantees
+- [Trust Center (Human)](https://grid402.online/trust): Security, ECDSA Oracle Proof, compliance architecture, and version changelog
 - [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, promo activation, and x402 payment header examples
 - [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 33 tools
 - [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract
+- [AI Agent Manifest](https://grid402.online/.well-known/ai-agent.json): Full capabilities and payment discovery manifest
+- [A2A Agent Card](https://grid402.online/.well-known/agent-card.json): Agent-to-Agent discovery card
 - [AI Plugin Manifest](https://grid402.online/.well-known/ai-plugin.json): Agent plugin metadata
 - [Full LLM Documentation](https://grid402.online/llms-full.txt): Extended technical specification and integration reference
+- [Legal JSON Feeds](https://grid402.online/privacy?format=json): Structured legal metadata on `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json`, and `/dpa?format=json`
 - [Live Network Status](https://grid402.online/status): Public uptime and telemetry summary (Free)

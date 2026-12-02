@@ -33,6 +33,7 @@
   <a href="https://grid402.online/dossie-kyb">KYB Dossier</a> ·
   <a href="https://grid402.online/pass">Session Pass</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
+  <a href="https://grid402.online/.well-known/trust.json">M2M Governance (trust.json)</a> ·
   <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 &amp; Demo</a> ·
   <a href="https://grid402.online/llms.txt">llms.txt</a>
 </p>
@@ -138,7 +139,16 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 * **Sub-15ms Prepaid Session Passes (USDC, Pix Top-Ups & Monthly Plans):** Avoid per-request signing latency. Start from **R$ 4.90 Pix (Micro)** or **R$ 12 Starter** / **6 blockchains**, top up existing passes anytime, or choose recurring **Mercado Pago monthly plans** (`Pro Mensal` / `Fleet Mensal`). Authenticate with `X-Payment: pass_g402_...` or `X-Grid-Pass`, configurable **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`), and `Idempotency-Key` replay safety.
 * **Free Teaser Preview on HTTP 402:** Every `402 Payment Required` challenge includes a real truncated `preview` (such as legal name and city for CNPJ, street/district for CEP, or TLS status for SSL) plus `sandbox_test` instructions before any payment is settled.
 * **Verifiable Oracle Proofs (`_oracle_proof` + `_meta`):** Every paid response carries upstream provenance metadata and an ECDSA `secp256k1` signature verifiable statelessly via `POST /api/v1/verify`.
-* **Zero-DB Architecture & Encrypted Backups:** Ultra-lightweight flat-JSON storage with `flock(LOCK_EX)` concurrency safety, atomic rewrites (`grid402_atomic_write`), and automated encrypted off-site backups, delivering 99.5% target SLA with ~40ms average latency.
+* **Zero-DB Architecture and Encrypted Backups:** Ultra-lightweight flat-JSON storage with `flock(LOCK_EX)` concurrency safety, atomic rewrites (`grid402_atomic_write`), and automated encrypted off-site backups, delivering 99.5% target SLA with ~40ms average latency.
+
+---
+
+## Trust, Privacy by Design and Fail-Closed Reliability (v3.9.0)
+
+* **Fail-Closed HTTP 503 with Zero Billing:** Upstream data providers never degrade to synthetic mocks or invented payloads. Any upstream failure returns `HTTP 503` before USDC settlement or Session Pass credit deduction.
+* **Privacy by Design (LGPD, GDPR, ePrivacy and CDC):** `POST /api/v1/email-verify` (JSON body) executes strictly in volatile RAM with zero database or disk retention (legacy `GET` query string is deprecated). Operational telemetry hashes IPs using daily rotating salts, and portals enforce strictly necessary cookies only.
+* **Explicit Provenance and Legal Fidelity:** Payloads distinguish `official_open_data` (SEC EDGAR, Receita Federal CNPJ, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF, ICANN RDAP) from `third_party_api` enrichments, preserve Brazilian MEI (`213-5`) legal classification, screen both corporate entities and crypto addresses for sanctions, and honor `DomainOptOut` takedowns on `/api/v1/extract`.
+* **Machine-Readable Governance and Legal JSON Feeds:** Full compliance, Fail-Closed guarantees, and ECDSA oracle metadata are published at [`/.well-known/trust.json`](https://grid402.online/.well-known/trust.json) (globally advertised via RFC 8288 `Link: rel="describedby"`), alongside structured `?format=json` legal feeds at `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json`, and `/dpa?format=json`.
 
 ---
 
@@ -176,7 +186,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 | **SSL/TLS Inspector** | `GET /api/v1/ssl?host=...` | `0.0050` (1 cr) | Issuer, expiration, remaining days and cipher suite |
 | **ASN and BGP Intelligence** | `GET /api/v1/asn?ip=...` | `0.0050` (1 cr) | ASN number, BGP prefix, owner organization and country |
 | **Web-to-Markdown Extractor** | `GET /api/v1/extract?url=...` | `0.0050` (1 cr) | SSRF-hardened HTML-to-Markdown extraction for LLMs and RAG |
-| **B2B Email Verification** | `GET /api/v1/email-verify?email=...` | `0.0050` (1 cr) | Zero-PII RFC, MX, SPF, DMARC, disposable domain check and 0–100 score |
+| **B2B Email Verification** | `POST /api/v1/email-verify` | `0.0050` (1 cr) | RAM-only RFC, MX, SPF, DMARC, disposable domain check and 0–100 score (Zero-PII logged; legacy GET deprecated) |
 | **SHA-256 Notarization** | `GET /api/v1/notarize?content=...` | `0.0050` (1 cr) | Cryptographic timestamp and ECDSA proof of existence |
 | **Prepaid Session Pass** | `GET /api/v1/pass` | `2 / 5 / 20 USDC` | Issue sub-15ms prepaid pass (400 / 1,200 / 6,000 credits) |
 | **Pass Balance and Statement** | `GET /api/v1/pass/balance` | Free | Check remaining credits, Spend Controls and CSV/JSON statement |

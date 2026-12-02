@@ -33,6 +33,7 @@
   <a href="https://grid402.online/dossie-kyb">Dossiê KYB</a> ·
   <a href="https://grid402.online/pass">Session Pass</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
+  <a href="https://grid402.online/.well-known/trust.json">Governança M2M (trust.json)</a> ·
   <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 &amp; Demo</a> ·
   <a href="https://grid402.online/llms.txt">llms.txt</a>
 </p>
@@ -142,6 +143,15 @@ Opere fluxos de KYB direto no navegador sem escrever código, ou teste nossos ut
 
 ---
 
+## Confiança, Privacy by Design e Confiabilidade Fail-Closed (v3.9.0)
+
+* **Fail-Closed `HTTP 503` com Cobrança Zero:** Nenhum provedor upstream degrada para dados sintéticos ou mocks. Em caso de indisponibilidade externa, o gateway retorna `HTTP 503` antes da liquidação em USDC ou da dedução de créditos no Session Pass.
+* **Privacy by Design (LGPD, GDPR, ePrivacy e CDC):** `POST /api/v1/email-verify` (corpo JSON) processa endereços exclusivamente em RAM volátil sem persistência em banco ou logs de disco (o modo `GET` legado está depreciado). Logs operacionais anonimizam IPs com salt diário rotativo e o portal utiliza apenas cookies estritamente necessários.
+* **Proveniência Explícita e Fidelidade Jurídica:** As respostas separam fontes públicas oficiais (`official_open_data`: SEC EDGAR, Receita Federal CNPJ, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF, ICANN RDAP) de APIs complementares (`third_party_api`), preservam a natureza jurídica MEI (`213-5`), cobrem pessoa jurídica + carteiras cripto em sanções e respeitam bloqueios `DomainOptOut` no `/api/v1/extract`.
+* **Governança M2M e Feeds Jurídicos em JSON:** As garantias de compliance, Fail-Closed e prova criptográfica são publicadas em [`/.well-known/trust.json`](https://grid402.online/.well-known/trust.json) (anunciado globalmente via cabeçalho RFC 8288 `Link: rel="describedby"`) e nos feeds `?format=json` de `/terms`, `/privacy`, `/cookies` e `/dpa`.
+
+---
+
 ## Catálogo de APIs (31 Micro-Serviços Pagos e Utilitários)
 
 `1 crédito = 0.0050 USDC` (`5.000 raw units` na Base Mainnet).
@@ -176,7 +186,7 @@ Opere fluxos de KYB direto no navegador sem escrever código, ou teste nossos ut
 | **Inspetor SSL/TLS** | `GET /api/v1/ssl?host=...` | `0.0050` (1 cr) | Emissor, validade, dias restantes e cipher suite |
 | **Inteligência ASN/BGP** | `GET /api/v1/asn?ip=...` | `0.0050` (1 cr) | Número ASN, prefixo BGP, organização detentora e país |
 | **Extrator Web para Markdown** | `GET /api/v1/extract?url=...` | `0.0050` (1 cr) | Extração anti-SSRF de páginas HTML para Markdown limpo (LLMs e RAG) |
-| **Auditoria de E-mail B2B** | `GET /api/v1/email-verify?email=...` | `0.0050` (1 cr) | Validação Zero-PII (RFC, MX, SPF, DMARC, domínios descartáveis e score 0–100) |
+| **Auditoria de E-mail B2B** | `POST /api/v1/email-verify` | `0.0050` (1 cr) | Validação em RAM (RFC, MX, SPF, DMARC, domínios descartáveis e score 0–100; Zero-PII em log; GET legado depreciado) |
 | **Notarização SHA-256** | `GET /api/v1/notarize?content=...` | `0.0050` (1 cr) | Carimbo do tempo criptográfico e prova de existência ECDSA |
 | **Session Pass x402** | `GET /api/v1/pass` | `2 / 5 / 20 USDC` | Emissão de passe pré-pago sub-15ms (400 / 1.200 / 6.000 créditos) |
 | **Saldo e Extrato do Passe** | `GET /api/v1/pass/balance` | Gratuito | Consulta de créditos restantes, Spend Controls e extrato CSV/JSON |

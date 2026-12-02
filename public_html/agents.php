@@ -771,14 +771,18 @@ curl -X POST "https://grid402.online/api/v1/verify" \
 
         <!-- Manifestos e Arquivos de Descoberta -->
         <h2 class="section-title" data-i18n="agents.manifests.title">Manifests for Automated Discovery</h2>
-        <p class="section-sub" data-i18n="agents.manifests.sub">Open standards for LLMs and autonomous agents to map Grid402.</p>
+        <p class="section-sub" data-i18n="agents.manifests.sub">Open standards for LLMs and autonomous agents to map Grid402, including Fail-Closed HTTP 503 guarantees (zero billing on upstream outages), RAM-only POST /api/v1/email-verify, and M2M legal JSON feeds.</p>
 
         <div class="manifest-links">
+            <a href="/.well-known/trust.json" class="manifest-btn">.well-known/trust.json (Trust &amp; Governance)</a>
+            <a href="/trust" class="manifest-btn">/trust (Trust Center)</a>
             <a href="/llms.txt" class="manifest-btn">llms.txt (LLM Summary)</a>
             <a href="/llms-full.txt" class="manifest-btn">llms-full.txt (Full Context)</a>
             <a href="/.well-known/mcp.json" class="manifest-btn">.well-known/mcp.json (MCP Tools)</a>
             <a href="/.well-known/ai-plugin.json" class="manifest-btn">ai-plugin.json (AI Plugin)</a>
             <a href="/openapi.json" class="manifest-btn">openapi.json (OpenAPI 3.1)</a>
+            <a href="/privacy?format=json" class="manifest-btn">/privacy?format=json (Privacy JSON)</a>
+            <a href="/dpa?format=json" class="manifest-btn">/dpa?format=json (DPA JSON)</a>
         </div>
 
         <footer>

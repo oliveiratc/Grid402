@@ -1,0 +1,160 @@
+{
+  "$schema": "https://grid402.online/schemas/trust-governance-v1.json",
+  "schema_version": "1.0",
+  "service": "Grid402",
+  "release": "3.9.0",
+  "updated_at": "2026-12-01",
+  "canonical_url": "https://grid402.online",
+  "trust_center_url": "https://grid402.online/trust",
+  "sla_target_pct": 99.5,
+  "sla_model": "Best-Effort",
+  "billing_guarantees": {
+    "fail_closed_http_503": true,
+    "zero_synthetic_fallbacks": true,
+    "auto_refund_on_non_200": true,
+    "idempotency_ttl_seconds": 300,
+    "pre_payment_teasers": true,
+    "cdc_cooling_off_days_brazil": 7,
+    "eu_directive_2011_83_art_16m_clickwrap": true,
+    "subscription_cancel_methods": [
+      "subscription_id_plus_pass_token",
+      "subscription_id_plus_payer_email_hash"
+    ]
+  },
+  "privacy_and_compliance": {
+    "data_protection_policy": "Minimized-PII",
+    "frameworks": [
+      "LGPD (Law No. 13.709/2018)",
+      "GDPR (Regulation (EU) 2016/679)",
+      "ePrivacy Directive (2002/58/EC)",
+      "Marco Civil da Internet (Law No. 12.965/2014 Art. 15)",
+      "CDC (Law No. 8.078/1990 Art. 49) and Decree No. 7.962/2013",
+      "EU Directive 2011/83/EU Art. 16(m)",
+      "EU AI Act Transparency (Deterministic Rule Classification)"
+    ],
+    "mei_213_5_cpf_scrub_and_city_uf_masking": true,
+    "sanctions_index_scope": "legal_entities_and_crypto_addresses_only",
+    "email_verify_preferred_method": "POST",
+    "email_verify_preferred_content_type": "application/json",
+    "email_verify_legacy_get_deprecated": true,
+    "payment_dashboard_url_token_scrubbing_302": true,
+    "session_cookie_flags": [
+      "HttpOnly",
+      "SameSite=Lax",
+      "Secure"
+    ],
+    "external_google_fonts": false,
+    "tracking_cookies": false,
+    "external_geoip_lookup_default": false,
+    "log_retention_days": 180,
+    "offsite_backup_pii_segregated_targets": [
+      "telegram",
+      "github"
+    ],
+    "offsite_backup_full_targets": [
+      "local",
+      "gcs"
+    ],
+    "extract_domain_optout_http_status": 403,
+    "extract_domain_optout_error_code": "DomainOptOut"
+  },
+  "upstream_provenance": {
+    "official_open_data": [
+      {
+        "source": "Banco Central do Brasil (PTAX Olinda)",
+        "services": ["forex", "market-snapshot"],
+        "license": "Brazilian LAI (Law No. 12.527/2011) and Decree No. 8.777/2016"
+      },
+      {
+        "source": "Banco Central do Brasil (SGS) with BrasilAPI fallback",
+        "services": ["indicators", "market-snapshot"],
+        "license": "Brazilian LAI (Law No. 12.527/2011)"
+      },
+      {
+        "source": "Receita Federal do Brasil (CNPJ / Simples / MEI)",
+        "services": ["cnpj", "simples", "compliance", "dossier", "kyb-audit"],
+        "license": "Brazilian LAI (Law No. 12.527/2011) — MEI 213-5 CPF scrubbing and address masking active"
+      },
+      {
+        "source": "CGU Portal da Transparencia (CEIS and CNEP)",
+        "services": ["sanctions", "compliance", "dossier"],
+        "license": "Brazilian Anti-Corruption Act (Law No. 12.846/2013) — Leniency agreements excluded; fail-closed HTTP 503"
+      },
+      {
+        "source": "RIPE Stat and RIR RDAP",
+        "services": ["asn", "domain-audit"],
+        "license": "Public RIR Routing Policies"
+      },
+      {
+        "source": "GLEIF Global LEI Registry",
+        "services": ["lei", "kyb-audit"],
+        "license": "CC0 1.0 Universal (Public Domain Dedication)"
+      },
+      {
+        "source": "US SEC EDGAR",
+        "services": ["sec-company"],
+        "license": "17 U.S.C. 105 US Government Public Domain"
+      },
+      {
+        "source": "OFAC SDN, UN Consolidated, EU FSFi, UK HM Treasury OFSI",
+        "services": ["ofac", "kyb-audit"],
+        "license": "17 U.S.C. 105, UN Public Lists, EU Open Data, UK OFSI Open Government Licence v3.0 (PJ and Crypto scope)"
+      },
+      {
+        "source": "European Central Bank (ECB Reference Rates XML)",
+        "services": ["global-markets"],
+        "license": "EU Open Data Directive 2019/1024 (No official ECB endorsement)"
+      }
+    ],
+    "third_party_api": [
+      {
+        "source": "OSV.dev and CISA KEV",
+        "services": ["vuln-audit"],
+        "license": "OSV.dev CC-BY 4.0 Attribution + CISA KEV Public Domain"
+      },
+      {
+        "source": "Binance Public Market Ticker",
+        "services": ["crypto", "market-snapshot"],
+        "license": "Third-party market feed (Zero hardcoded fallback)"
+      },
+      {
+        "source": "GoPlus Security and DexScreener",
+        "services": ["token-safety"],
+        "license": "Third-party public security and DEX telemetry"
+      },
+      {
+        "source": "Polymarket Gamma and Kalshi Trade API v2",
+        "services": ["prediction-markets"],
+        "license": "Third-party probability feeds"
+      },
+      {
+        "source": "Public Blockchain RPCs and DeFiLlama",
+        "services": ["chain-telemetry"],
+        "license": "Public RPC and DeFiLlama open telemetry"
+      },
+      {
+        "source": "ViaCEP and IBGE Municipal Directory",
+        "services": ["cep"],
+        "license": "Public addressing and IBGE geocoding data"
+      }
+    ]
+  },
+  "oracle_verification": {
+    "algorithm": "ECDSA secp256k1 + SHA-256 (RFC 8785 Canonical JSON)",
+    "verify_endpoint": "https://grid402.online/api/v1/verify",
+    "oracle_wallet": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
+    "notarize_disclaimer": "Technical cryptographic attestation only; not equivalent to public notary act, ICP-Brasil ITI, or eIDAS QTS."
+  },
+  "legal_endpoints": {
+    "terms_html": "https://grid402.online/terms",
+    "terms_json": "https://grid402.online/terms?format=json",
+    "privacy_html": "https://grid402.online/privacy",
+    "privacy_json": "https://grid402.online/privacy?format=json",
+    "cookies_html": "https://grid402.online/cookies",
+    "cookies_json": "https://grid402.online/cookies?format=json",
+    "dpa_html": "https://grid402.online/dpa",
+    "dpa_json": "https://grid402.online/dpa?format=json",
+    "trust_center": "https://grid402.online/trust",
+    "security_txt": "https://grid402.online/.well-known/security.txt"
+  }
+}

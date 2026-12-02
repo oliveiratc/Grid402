@@ -2,8 +2,18 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Grid402 // Global M2M Open Data & Network Utilities Hub",
-    "version": "3.8.0",
-    "description": "High-performance autonomous M2M public data, US SEC EDGAR filings, package/CVE vulnerability audit (OSV + CISA KEV), multi-chain RPC + DeFiLlama telemetry, token safety audit, normalized prediction markets, multi-service batch orchestration, web-to-markdown extraction, Zero-PII email audit, global compliance (GLEIF LEI, OFAC SDN, Web3 AML), cryptographic notarization, world markets (ECB), and network utilities oracle designed for AI agents, crawlers, and automation pipelines. Settled via gasless HTTP x402 v2 (PayAI across Base, Polygon, Arbitrum) or Prepaid Session Passes (<15ms).",
+    "version": "3.9.0",
+    "termsOfService": "https://grid402.online/terms",
+    "description": "Autonomous M2M public data, US SEC EDGAR filings, package/CVE vulnerability audit (OSV CC-BY 4.0 + CISA KEV), multi-chain RPC + DeFiLlama telemetry, token safety audit, normalized prediction markets, multi-service batch orchestration, transient web-to-markdown extraction (domain opt-out enforced), RAM-only B2B email audit, global compliance (GLEIF LEI CC0, PJ+Crypto sanctions OFAC/UN/EU/UK OFSI OGL v3.0), cryptographic notarization, world markets (ECB), and network utilities oracle. Strict Fail-Closed HTTP 503 with zero synthetic fallbacks and zero charge on upstream failure; Privacy by Design aligned with LGPD, GDPR, ePrivacy, and CDC. Settled via gasless HTTP x402 v2 or Prepaid Session Passes (<15ms).",
+    "x-governance": {
+      "trust_manifest": "https://grid402.online/.well-known/trust.json",
+      "trust_center": "https://grid402.online/trust",
+      "privacy_policy": "https://grid402.online/privacy",
+      "cookies_policy": "https://grid402.online/cookies",
+      "dpa": "https://grid402.online/dpa",
+      "fail_closed_http_503": true,
+      "zero_synthetic_fallbacks": true
+    },
     "contact": {
       "name": "Grid402 Support",
       "url": "https://grid402.online",
@@ -1486,9 +1496,68 @@
       }
     },
     "/api/v1/email-verify": {
+      "post": {
+        "summary": "RAM-Only B2B Email Deliverability Audit (Preferred — Privacy by Design)",
+        "description": "Validates RFC syntax, DNS MX records, SPF/DMARC posture, disposable domain list, free provider detection and role-based address scoring strictly in volatile RAM without storing raw email addresses on disk or exposing them in URLs/logs. Price: 0.0050 USDC (1 Session Pass credit).",
+        "tags": [
+          "DNS"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "contato@grid402.online"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deliverability verdict (VALID/RISKY/INVALID), score 0-100, MX/SPF/DMARC telemetry and ECDSA oracle proof"
+          },
+          "400": {
+            "description": "InvalidEmailParameter"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "UpstreamUnavailable (Fail-Closed — zero x402 settlement / automatic Session Pass refund)"
+          }
+        },
+        "x-payment-info": {
+          "price": {
+            "amount": "0.0050",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        }
+      },
       "get": {
-        "summary": "Zero-PII B2B Email Deliverability Audit (RFC/MX/SPF/DMARC/Disposable)",
-        "description": "Validates RFC syntax, DNS MX records, SPF/DMARC posture, disposable domain list, free provider detection and role-based address scoring without ever storing raw email addresses on disk. Price: 0.0050 USDC (1 Session Pass credit).",
+        "deprecated": true,
+        "summary": "Legacy GET Email Audit (Deprecated — Prefer POST JSON)",
+        "description": "Legacy query-string entrypoint maintained for backward compatibility only. Emits HTTP headers Deprecation: true and X-Privacy-Notice. Prefer POST /api/v1/email-verify with JSON body to prevent email exposure in access URLs. Price: 0.0050 USDC (1 Session Pass credit).",
         "tags": [
           "DNS"
         ],
@@ -1502,7 +1571,7 @@
             "name": "email",
             "in": "query",
             "required": true,
-            "description": "Email address to audit (never persisted on disk)",
+            "description": "Email address to audit (deprecated via query string; prefer POST JSON)",
             "schema": {
               "type": "string",
               "format": "email",
@@ -1519,6 +1588,9 @@
           },
           "402": {
             "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "UpstreamUnavailable (Fail-Closed — zero charge)"
           }
         },
         "x-payment-info": {

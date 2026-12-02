@@ -2,7 +2,7 @@
   "name": "Grid402",
   "description": "Global M2M verifiable public-data, SEC EDGAR, vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch orchestration, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents. Settled pay-per-call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum) or sub-15ms Prepaid Session Passes, with ECDSA secp256k1 _oracle_proof signatures.",
   "url": "https://grid402.online",
-  "version": "3.8.0",
+  "version": "3.9.0",
   "capabilities": [
     {
       "id": "summary",
@@ -549,9 +549,9 @@
     {
       "id": "email-verify",
       "name": "grid402_email_verify",
-      "description": "Zero-PII B2B email deliverability audit: RFC syntax, DNS MX, SPF, DMARC, disposable domain and role-based score (0.0050 USDC / 1 credit).",
+      "description": "Zero-PII B2B email deliverability audit processed strictly in volatile RAM with zero disk or database retention: RFC syntax, DNS MX, SPF, DMARC, disposable domain and role-based score (0.0050 USDC / 1 credit). Legacy GET query mode is deprecated.",
       "url": "https://grid402.online/api/v1/email-verify",
-      "method": "GET",
+      "method": "POST",
       "priceUsd": 0.005,
       "inputSchema": {
         "type": "object",
@@ -835,6 +835,19 @@
     "manifest": "https://grid402.online/.well-known/mcp.json",
     "serverCard": "https://grid402.online/.well-known/mcp/server-card.json"
   },
+  "governance": {
+    "failClosedPolicy": "HTTP 503 returned on upstream outage with zero USDC or Session Pass billing and zero synthetic fallbacks.",
+    "privacyByDesign": "LGPD, GDPR, ePrivacy and CDC aligned; daily rotating salted IP hashing; zero ad or tracking cookies; POST /api/v1/email-verify is RAM-only.",
+    "provenance": "Explicit separation between official_open_data and third_party_api sources, MEI 213-5 preserved, dual PJ plus crypto wallet sanctions screening, DomainOptOut HTTP 451 enforcement on extract.",
+    "trustManifest": "https://grid402.online/.well-known/trust.json",
+    "legalJsonFeeds": {
+      "terms": "https://grid402.online/terms?format=json",
+      "privacy": "https://grid402.online/privacy?format=json",
+      "cookies": "https://grid402.online/cookies?format=json",
+      "dpa": "https://grid402.online/dpa?format=json"
+    }
+  },
+  "trust": "https://grid402.online/.well-known/trust.json",
   "openapi": "https://grid402.online/openapi.json",
   "agentCard": "https://grid402.online/.well-known/agent-card.json",
   "llms": "https://grid402.online/llms.txt",

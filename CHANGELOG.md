@@ -4,6 +4,20 @@ Todas as mudanças relevantes de arquitetura, catálogo de serviços, segurança
 
 ---
 
+## [3.9.0] - 2026-12-01
+
+### Adicionado (Governança, Privacy by Design, Fail-Closed e Descoberta M2M)
+- **Conformidade Jurídica e Regulatória Integral (`LGPD`, `GDPR`, `ePrivacy`, `CDC / Decreto 7.962/2013`, `Diretiva 2011/83/UE`, `Marco Civil Art. 15`, `EU AI Act`):**
+  - Novos documentos jurídicos bilíngues publicados em `/terms`, `/privacy`, `/cookies` e `/dpa`, todos com feed estruturado `?format=json` para consumo automatizado M2M e de agentes de IA.
+  - Hardening de cookies para modo estritamente necessário apenas (`Zero Ad / Tracking Cookies`), anonimização de endereços IP com salt diário rotativo e preservação da natureza jurídica MEI (`213-5`) em consultas CNPJ sem perda de sinal cadastral.
+- **Política Fail-Closed Estendida com Zero Cobrança (`HTTP 503`) e Proveniência de Dados:**
+  - Eliminação de fallbacks sintéticos ou mocks em todos os provedores upstream (`ReceitaWS`, `BrasilAPI`, `Google DNS`, `OSV.dev`, `SEC EDGAR`, `CoinGecko`, `GoPlus`, `DefiLlama`): falhas de provedor externo retornam `HTTP 503` antes da dedução de USDC (x402) ou créditos do Session Pass.
+  - Distinção explícita entre fontes públicas oficiais (`official_open_data`: SEC EDGAR, Receita Federal CNPJ, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF, ICANN RDAP) e enriquecimentos de terceiros (`third_party_api`), com cobertura dupla Pessoa Jurídica + Carteiras Cripto na triagem de sanções e respeito a `DomainOptOut` em `/api/v1/extract`.
+- **Migração `Zero-PII` em `/api/v1/email-verify`:**
+  - Novo contrato principal `POST /api/v1/email-verify` (corpo JSON) processado exclusivamente em RAM volátil sem gravação de PII em disco ou logs operacionais (`GET` via query string mantido como legado depreciado).
+- **Manifesto M2M e Camada de Descoberta de Agentes:**
+  - Publicado manifesto `GET /.well-known/trust.json` (RFC 8615) referenciado globalmente pelo cabeçalho `Link` (`rel="describedby"`, RFC 8288), em `.well-known/security.txt`, `sitemap.xml`, `openapi.json`, `llms.txt`, `llms-full.txt`, `.well-known/ai-agent.json`, `.well-known/agent-card.json`, `.well-known/mcp.json`, `.well-known/mcp/server-card.json`, `/trust`, `/agents` e `README`s.
+
 ## [Unreleased]
 
 ### Adicionado (Onda 3A — `sec-company`, `vuln-audit` e `chain-telemetry`)
