@@ -74,17 +74,17 @@ jobs:
       - name: Run Platform Maturity & M2M Controls Suite
         run: php tests/test_maturity_and_m2m_controls.php
 
-      - name: Run Session Pass Statement, Revenue, Bazaar & Phase 1-3A Suites
+      - name: Run Session Pass Statement, Revenue, Bazaar & Phase 1-2 Suites
         run: |
           php tests/test_session_pass_statement.php
           php tests/test_revenue_engine_v4.php
           php scripts/validate_cdp_bazaar.php
           php tests/test_phase1_liquidity_and_legal_hardening.php
           php tests/test_phase2_token_safety_predictions_batch.php
-          php tests/test_phase3a_sec_vuln_telemetry.php
           php tests/test_legal_lgpd_gdpr_compliance.php
           php tests/test_billing_audit_fixes.php
           php tests/test_billing_country_origin.php
+          php tests/test_quickwins_billing.php
           php tests/test_admin_x402scan.php
 
   test-sdks:

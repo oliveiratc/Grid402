@@ -30,7 +30,7 @@
 - [Forex Spot Rates](https://grid402.online/api/v1/forex?pair=USD-BRL): `GET /api/v1/forex` — Real-time fiat currency exchange rates (`0.0050` USDC)
 - [Crypto Ticker](https://grid402.online/api/v1/crypto?symbol=BTC): `GET /api/v1/crypto` — Real-time crypto spot market data (`0.0050` USDC)
 - [DNS Records](https://grid402.online/api/v1/dns?domain=base.org): `GET /api/v1/dns` — Authoritative DNS records lookup (`0.0050` USDC)
-- [SSL/TLS Certificate](https://grid402.online/api/v1/ssl?domain=base.org): `GET /api/v1/ssl` — TLS handshake and certificate validity (`0.0050` USDC)
+- [SSL/TLS Certificate](https://grid402.online/api/v1/ssl?host=base.org): `GET /api/v1/ssl` — TLS handshake and certificate validity (`0.0050` USDC)
 - [ASN / IP Network](https://grid402.online/api/v1/asn?ip=1.1.1.1): `GET /api/v1/asn` — BGP ASN, ISP, and IP intelligence (`0.0050` USDC)
 - [CEP Postal Lookup](https://grid402.online/api/v1/cep?cep=01310100): `GET /api/v1/cep` — Brazilian postal code address lookup (`0.0050` USDC)
 - [BCB Economic Indicators](https://grid402.online/api/v1/indicators): `GET /api/v1/indicators` — Selic, CDI, IPCA, and IGP-M macro rates (`0.0050` USDC)
@@ -40,7 +40,7 @@
 - [Global Markets](https://grid402.online/api/v1/global-markets): `GET /api/v1/global-markets` — Global equities and benchmark indices (`0.0050` USDC)
 - [Web Metadata Extract](https://grid402.online/api/v1/extract?url=https://grid402.online): `GET /api/v1/extract` — SSRF-hardened web metadata extraction (`0.0050` USDC)
 - [Email Verification](https://grid402.online/api/v1/email-verify): `POST /api/v1/email-verify` (JSON body `{"email":"dev@grid402.online"}`) — RAM-only disposable domain, SPF, DMARC, and MX verification, zero PII logged (`0.0050` USDC). Legacy `GET` query string is deprecated.
-- [Token Safety Audit](https://grid402.online/api/v1/token-safety?chain=base?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913): `GET /api/v1/token-safety` — Multi-chain EVM (Base, Ethereum, Polygon, Arbitrum) and SPL token security score, honeypot flags, buy/sell taxes, and DEX liquidity audit via GoPlus and DexScreener (`0.0150` USDC)
+- [Token Safety Audit](https://grid402.online/api/v1/token-safety?chain=base&address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913): `GET /api/v1/token-safety` — Multi-chain EVM (Base, Ethereum, Polygon, Arbitrum) and SPL token security score, honeypot flags, buy/sell taxes, and DEX liquidity audit via GoPlus and DexScreener (`0.0150` USDC)
 - [Prediction Markets](https://grid402.online/api/v1/prediction-markets?q=bitcoin): `GET /api/v1/prediction-markets` — Normalized implied probability odds (0-100%), volume, and liquidity across Polymarket Gamma and Kalshi (`0.0100` USDC)
 - [Multi-Service Batch Execution](https://grid402.online/api/v1/batch): `POST /api/v1/batch` — Execute 1 to 5 paid services in one HTTP call with exact dynamic sum pricing and automatic Session Pass partial refund (`0.0050`+ USDC dynamic)
 - [SEC EDGAR Company Lookup](https://grid402.online/api/v1/sec-company?ticker=AAPL): `GET /api/v1/sec-company` — US SEC EDGAR company profile (CIK, SIC, exchanges), filtered 10-K/10-Q/8-K filings, and optional bounded XBRL facts (`0.0100` USDC)

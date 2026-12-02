@@ -18,7 +18,7 @@ Este guia contém todas as informações, descrições, metadados e tags atualiz
 - **Settlement Networks:** Base Mainnet (Chain ID 8453), Polygon (137), Arbitrum (42161), Solana (101)
 - **Settlement Asset:** USDC
 - **Recebedor Oficial de Pagamentos (EVM):** `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`
-- **Recebedor Oficial (Solana):** `7hK48bT8LcxRsqG9F1W5LgNf3B9fP4M5m2L6q4Q3k7E`
+- **Recebedor Oficial (Solana):** `CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C`
 
 ---
 

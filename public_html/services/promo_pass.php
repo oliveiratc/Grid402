@@ -83,21 +83,25 @@ function grid402_promo_campaigns(): array {
     if ($mcptryStartsAt === '' || strtotime($mcptryStartsAt) === false) {
         $mcptryStartsAt = '2026-11-30T00:00:00Z';
     }
+    $mcptryEndsAt = trim((string) grid402_env('GRID402_PROMO_MCPTRY50_ENDS_AT', '2027-12-31T23:59:59Z'));
+    if ($mcptryEndsAt === '' || strtotime($mcptryEndsAt) === false) {
+        $mcptryEndsAt = '2027-12-31T23:59:59Z';
+    }
 
     return [
         'MCPTRY50' => [
             'code' => 'MCPTRY50',
             'storage_key' => 'MCPTRY50_v2',
-            'title' => 'Cyber Monday x402 — mcptry Exclusive',
+            'title' => 'Grid402 x402 — mcptry Starter Credits',
             'partner' => 'mcptry',
-            'description' => '50 free credits (up to 50 API/MCP calls across all 27 tools) via instant prepaid Session Pass. No wallet, card, or signup required.',
+            'description' => '50 free credits (up to 50 API/MCP calls across all 33 tools / 31 APIs) via instant prepaid Session Pass. No wallet, card, or signup required.',
             'credits' => 50,
             'validity_days' => 30,
             'daily_credit_limit' => 25,
             'max_claims' => $mcptryMax,
-            // Ativo de 30/nov 00:00 UTC (Cyber Monday) até 08/dez 08:00 UTC com teto de 250 vagas
+            // Campanha evergreen ativa de 30/nov/2026 00:00 UTC até 31/dez/2027 23:59:59 UTC com teto de 250 vagas
             'starts_at' => $mcptryStartsAt,
-            'ends_at' => '2026-12-08T08:00:00Z',
+            'ends_at' => $mcptryEndsAt,
             'enabled' => true,
         ],
     ];

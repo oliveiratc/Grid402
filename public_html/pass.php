@@ -105,8 +105,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
     <h1 data-i18n-html="pass.title">Buy Session Pass <code>pass_g402_...</code></h1>
     <p data-i18n-html="pass.subtitle">Pay once in <strong>BRL (Pix or Card via Mercado Pago)</strong> or in <strong>USDC on the Base network</strong> and instantly receive a token loaded with thousands of requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.</p>
 
-    <?php if ($promoCampaign || $requestedPromo !== ''): ?>
-    <!-- Cyber Monday / Promo Code Claim Box -->
+    <!-- Promo Code Claim Box (sempre acessível em /pass) -->
     <section id="promo-claim-section" aria-label="Promo Code Redemption" style="margin:1.25rem 0; background:linear-gradient(135deg, rgba(0,82,255,.16), rgba(0,240,255,.10)); border:1px solid <?php echo $promoCampaign ? 'var(--cyan)' : 'rgba(0,240,255,.35)'; ?>; border-radius:12px; padding:1.25rem; <?php echo $promoCampaign ? 'box-shadow:0 8px 28px rgba(0,240,255,.16);' : ''; ?>">
         <?php if ($promoCampaign): ?>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
@@ -143,7 +142,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <?php else: ?>
             <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between;">
                 <div style="font-size:.9rem; color:#E2E8F0;">
-                    <strong>🎁 Have a promo code?</strong> <span style="color:var(--muted);">Redeem free starter credits with zero signup or wallet required.</span>
+                    <strong>🎁 Have a promo code?</strong> <span style="color:var(--muted);">Try <code>MCPTRY50</code> for 50 free starter credits across all 33 tools / 31 APIs — zero signup or wallet required.</span>
                 </div>
                 <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
                     <input type="text" id="promo-code-input" class="input" style="min-width:170px; max-width:210px; text-transform:uppercase;" placeholder="e.g. MCPTRY50" value="<?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Promo code" />
@@ -157,7 +156,6 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             </div>
         <?php endif; ?>
     </section>
-    <?php endif; ?>
 
     <?php if ($isSandbox): ?>
     <div class="note" style="border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08);" data-i18n-html="pass.sandbox_note">

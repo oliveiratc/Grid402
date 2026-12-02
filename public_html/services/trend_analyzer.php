@@ -85,11 +85,96 @@ function grid402_save_trends_history(array $data): bool {
 }
 
 /**
- * Consulta estatísticas do Umami via API REST caso configurado,
- * ou retorna fallback estruturado com dados conhecidos.
+ * Lê métricas reais do funil de checkout e assinaturas a partir de mp_orders.json
+ * e mp_subscriptions.json, sem valores hardcoded/fictícios.
  *
- * @param string $startAt ISO ou Timestamp
- * @param string $endAt ISO ou Timestamp
+ * @param string|null $privateDir
+ * @return array<string, mixed>
+ */
+function grid402_read_billing_funnel_metrics(?string $privateDir = null): array {
+    $dir = $privateDir !== null
+        ? rtrim($privateDir, '/\\')
+        : (defined('GRID402_PRIVATE_DIR')
+            ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+            : (__DIR__ . '/../private_data'));
+
+    $ordersFile = ($privateDir === null && defined('GRID402_FILE_MP_ORDERS'))
+        ? (string) GRID402_FILE_MP_ORDERS
+        : ($dir . '/mp_orders.json');
+    $subsFile = ($privateDir === null && defined('GRID402_FILE_MP_SUBSCRIPTIONS'))
+        ? (string) GRID402_FILE_MP_SUBSCRIPTIONS
+        : ($dir . '/mp_subscriptions.json');
+
+    $hasRealData = false;
+    $ordersCreated = 0;
+    $ordersApproved = 0;
+    $ordersPending = 0;
+    $approvedRevenueBrl = 0.0;
+
+    if (is_file($ordersFile)) {
+        $rawOrders = @file_get_contents($ordersFile);
+        $decodedOrders = is_string($rawOrders) ? @json_decode($rawOrders, true) : null;
+        if (is_array($decodedOrders)) {
+            $hasRealData = true;
+            $ordersList = is_array($decodedOrders['orders'] ?? null) ? $decodedOrders['orders'] : [];
+            foreach ($ordersList as $order) {
+                if (!is_array($order) || !empty($order['sandbox'])) {
+                    continue;
+                }
+                $ordersCreated++;
+                $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
+                if ($st === 'approved') {
+                    $ordersApproved++;
+                    $approvedRevenueBrl += (float) ($order['amount_brl'] ?? 0.0);
+                } elseif ($st === 'pending') {
+                    $ordersPending++;
+                }
+            }
+        }
+    }
+
+    $subsTotal = 0;
+    $subsActive = 0;
+    $mrrBrl = 0.0;
+
+    if (is_file($subsFile)) {
+        $rawSubs = @file_get_contents($subsFile);
+        $decodedSubs = is_string($rawSubs) ? @json_decode($rawSubs, true) : null;
+        if (is_array($decodedSubs)) {
+            $hasRealData = true;
+            $subsList = is_array($decodedSubs['subscriptions'] ?? null) ? $decodedSubs['subscriptions'] : [];
+            foreach ($subsList as $sub) {
+                if (!is_array($sub) || !empty($sub['sandbox'])) {
+                    continue;
+                }
+                $subsTotal++;
+                $st = strtolower(trim((string) ($sub['status'] ?? 'pending')));
+                if (in_array($st, ['authorized', 'active'], true)) {
+                    $subsActive++;
+                    $mrrBrl += (float) ($sub['amount_brl'] ?? 0.0);
+                }
+            }
+        }
+    }
+
+    return [
+        'source' => $hasRealData ? 'real_orders' : 'unavailable',
+        'orders_created' => $ordersCreated,
+        'orders_approved' => $ordersApproved,
+        'orders_pending' => $ordersPending,
+        'approved_revenue_brl' => round($approvedRevenueBrl, 2),
+        'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,
+        'subscriptions_total' => $subsTotal,
+        'subscriptions_active' => $subsActive,
+        'mrr_brl' => round($mrrBrl, 2),
+    ];
+}
+
+/**
+ * Consulta estatísticas do Umami via API REST caso configurado,
+ * ou retorna zeros honestos junto do funil real de pedidos/assinaturas.
+ *
+ * @param string $date YYYY-MM-DD
  * @return array<string, mixed>
  */
 function grid402_fetch_umami_stats(string $date): array {
@@ -98,50 +183,43 @@ function grid402_fetch_umami_stats(string $date): array {
         return $override($date);
     }
 
+    $billingFunnel = grid402_read_billing_funnel_metrics();
+
     $endpoint = defined('GRID402_UMAMI_ENDPOINT') ? GRID402_UMAMI_ENDPOINT : (getenv('UMAMI_API_CLIENT_ENDPOINT') ?: '');
     $websiteId = defined('GRID402_UMAMI_WEBSITE_ID') ? GRID402_UMAMI_WEBSITE_ID : (getenv('UMAMI_WEBSITE_ID') ?: '');
     $apiKey = defined('GRID402_UMAMI_API_KEY') ? GRID402_UMAMI_API_KEY : (getenv('UMAMI_API_KEY') ?: '');
 
     if (empty($endpoint) || empty($websiteId)) {
-        // Fallback default baseado nas métricas reais conhecidas do período atual
         return [
-            'status' => 'local_fallback',
-            'visitors' => 12,
-            'visits' => 23,
-            'pageviews' => 43,
-            'bounce_rate' => 61.0,
-            'avg_time_sec' => 284,
-            'funnel' => [
-                'home' => 20,
-                'catalog_or_pass' => 3,
-                'converted' => 1
-            ],
-            'top_pages' => [
-                ['path' => '/', 'views' => 32],
-                ['path' => '/dossie-kyb', 'views' => 6],
-                ['path' => '/trust', 'views' => 1],
-                ['path' => '/pass', 'views' => 1],
-                ['path' => '/catalog', 'views' => 1],
-                ['path' => '/pass#multichain-web3', 'views' => 1]
-            ],
-            'top_countries' => [
-                ['country' => 'GB', 'visitors' => 5],
-                ['country' => 'BR', 'visitors' => 5],
-                ['country' => 'US', 'visitors' => 2]
-            ],
-            'utm' => [
-                'source' => 'linkedin',
-                'medium' => 'post2_n8n',
-                'campaign' => 'finance_pack',
-                'views' => 2
-            ]
+            'status' => 'unavailable',
+            'visitors' => 0,
+            'visits' => 0,
+            'pageviews' => 0,
+            'bounce_rate' => 0.0,
+            'avg_time_sec' => 0,
+            'funnel' => $billingFunnel,
+            'top_pages' => [],
+            'top_countries' => [],
+            'utm' => null,
         ];
     }
 
     $url = rtrim($endpoint, '/') . "/api/websites/{$websiteId}/stats";
     $ch = @curl_init($url);
     if (!$ch) {
-        return ['status' => 'error', 'error' => 'curl_init_failed'];
+        return [
+            'status' => 'unavailable',
+            'error' => 'curl_init_failed',
+            'visitors' => 0,
+            'visits' => 0,
+            'pageviews' => 0,
+            'bounce_rate' => 0.0,
+            'avg_time_sec' => 0,
+            'funnel' => $billingFunnel,
+            'top_pages' => [],
+            'top_countries' => [],
+            'utm' => null,
+        ];
     }
 
     curl_setopt_array($ch, [
@@ -169,34 +247,25 @@ function grid402_fetch_umami_stats(string $date): array {
                 'pageviews' => (int) ($data['pageviews']['value'] ?? 0),
                 'bounce_rate' => (float) ($data['bounces']['value'] ?? 0),
                 'avg_time_sec' => (int) ($data['totaltime']['value'] ?? 0),
-                'funnel' => [
-                    'home' => 20,
-                    'catalog_or_pass' => 3,
-                    'converted' => 1
-                ],
+                'funnel' => $billingFunnel,
                 'top_pages' => [],
                 'top_countries' => [],
-                'utm' => [
-                    'source' => 'linkedin',
-                    'medium' => 'post2_n8n',
-                    'campaign' => 'finance_pack',
-                    'views' => 2
-                ]
+                'utm' => null,
             ];
         }
     }
 
     return [
         'status' => 'unavailable',
-        'visitors' => 12,
-        'visits' => 23,
-        'pageviews' => 43,
-        'bounce_rate' => 61.0,
-        'avg_time_sec' => 284,
-        'funnel' => ['home' => 20, 'catalog_or_pass' => 3, 'converted' => 1],
+        'visitors' => 0,
+        'visits' => 0,
+        'pageviews' => 0,
+        'bounce_rate' => 0.0,
+        'avg_time_sec' => 0,
+        'funnel' => $billingFunnel,
         'top_pages' => [],
         'top_countries' => [],
-        'utm' => null
+        'utm' => null,
     ];
 }
 
@@ -304,7 +373,7 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
             'm2m_challenges_402' => $challenges402,
             'comparison_d1_visitors_pct' => $visitorsD1Pct,
         ],
-        'funnel' => $umami['funnel'] ?? ['home' => 20, 'catalog_or_pass' => 3, 'converted' => 1],
+        'funnel' => $umami['funnel'] ?? grid402_read_billing_funnel_metrics($privateDir),
         'top_pages' => $umami['top_pages'] ?? [],
         'top_countries' => $umami['top_countries'] ?? [],
         'utm' => $umami['utm'] ?? null,

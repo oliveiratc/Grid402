@@ -5,7 +5,7 @@
 
 Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 31 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (33 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL).
 
-Compatível nativamente com **Claude Desktop**, **Cursor**, **Smithery.ai**, **Glama**, **Coinbase AgentKit** e qualquer orquestrador compatível com a especificação MCP da Anthropic.
+Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **Coinbase AgentKit** e qualquer orquestrador compatível com a especificação MCP da Anthropic.
 
 ---
 
@@ -51,23 +51,39 @@ Compatível nativamente com **Claude Desktop**, **Cursor**, **Smithery.ai**, **G
 
 ## 🚀 Como Configurar e Instalar
 
-### 1. Instalação em 1 Clique via Smithery.ai
+> 🎁 **50 Créditos Grátis (`MCPTRY50`):** Resgate **50 créditos gratuitos** imediatamente em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (sem cartão e sem carteira cripto) para testar qualquer uma das 33 ferramentas em produção.
 
-Se você utiliza a CLI do Smithery, instale diretamente no cliente desejado:
+### 1. Remote MCP HTTP (Zero Install — Recomendado)
 
-```bash
-# Para Claude Desktop
-npx -y @smithery/cli install grid402-mcp --client claude
+Conecte diretamente ao servidor MCP Streamable HTTP oficial no **Claude**, **Cursor**, **Windsurf** ou qualquer cliente compatível com MCP remoto, sem instalar pacotes locais:
 
-# Para Cursor
-npx -y @smithery/cli install grid402-mcp --client cursor
+```text
+https://grid402.online/mcp
 ```
 
-O Smithery criará e injetará as configurações automaticamente no seu ambiente.
+Exemplo em `mcp.json` (Cursor / Windsurf / clientes remotos):
+
+```json
+{
+  "mcpServers": {
+    "grid402": {
+      "url": "https://grid402.online/mcp"
+    }
+  }
+}
+```
 
 ---
 
-### 2. Configuração Manual no Claude Desktop
+### 2. Execução Local via stdio (`npx -y grid402-mcp`)
+
+Execute diretamente via `npx`:
+
+```bash
+npx -y grid402-mcp
+```
+
+#### Claude Desktop (`claude_desktop_config.json`)
 
 Adicione ao seu arquivo de configuração (`claude_desktop_config.json`):
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
@@ -92,9 +108,11 @@ Adicione ao seu arquivo de configuração (`claude_desktop_config.json`):
 }
 ```
 
+> 💡 **50 Créditos Grátis (`MCPTRY50`):** Ative seu Session Pass gratuito com o cupom **`MCPTRY50`** em `https://grid402.online/pass?promo=MCPTRY50` e informe `"GRID402_SESSION_PASS": "pass_g402_..."` para execução em `<15ms` sem chave privada.
+>
 > 💡 **Modo Sandbox Gratuito:** Você pode definir `"GRID402_SANDBOX": "true"` para testar todas as ferramentas sem gastar USDC nem configurar chave privada (limite de 3 consultas por dia por IP).
 >
-> 💡 **Session Pass (Sem Chave Privada):** Se preferir não informar `GRID402_PRIVATE_KEY`, adquira um passe pré-pago em `https://grid402.online/pass` e defina `"GRID402_SESSION_PASS": "pass_g402_..."` para execução em `<15ms`.
+> 💡 **Session Pass Pré-Pago (a partir de R$ 4,90):** Adquira pacotes a partir do **Micro (R$ 4,90 / 50 créditos)** ou **Starter (R$ 12 / 400 créditos)** via Pix ou USDC em `https://grid402.online/pass`.
 >
 > 💡 **Auto-Payer Multi-Chain (Base, Polygon, Arbitrum e Solana):** O módulo `x402_payer.mjs` suporta liquidação automática Multi-Chain tanto para carteiras EVM (`GRID402_PRIVATE_KEY` em `base`, `polygon`, `arbitrum`, `optimism`, `ethereum`, com suporte a modo gasless EIP-3009 `GRID402_X402_GASLESS=true`) quanto para carteiras **Solana SPL USDC** (`GRID402_SOLANA_PRIVATE_KEY` em Base58 ou JSON array com `GRID402_PAYMENT_NETWORK=solana`, on-chain ou gasless PayAI SVM). As chaves são processadas estritamente na sua máquina local e nunca são enviadas ao servidor do Grid402.
 

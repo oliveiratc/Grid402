@@ -275,9 +275,40 @@ function grid402_mp_sandbox_qr_base64(string $orderId, float $amountBrl): string
 }
 
 /**
+ * Lista oficial de endpoints permitidos no pacote dedicado finance_pack.
+ *
+ * @return array<int, string>
+ */
+function grid402_mp_finance_pack_endpoints(): array {
+    return ['forex', 'workdays', 'holidays', 'indicators'];
+}
+
+/**
+ * Verifica se o Session Pass alvo é compatível com recarga (top-up) de finance_pack.
+ * Apenas passes já restritos ao escopo finance_pack (allowed_endpoints não-vazio e subconjunto
+ * exclusivo dos endpoints financeiros, com tier finance_pack) podem receber top-up finance_pack.
+ */
+function grid402_mp_is_finance_pack_compatible_pass(array $passStatus): bool {
+    $targetTier = strtolower(trim((string) ($passStatus['tier'] ?? '')));
+    if ($targetTier !== 'finance_pack') {
+        return false;
+    }
+    $rawAllowed = is_array($passStatus['allowed_endpoints'] ?? null) ? $passStatus['allowed_endpoints'] : [];
+    $allowed = array_values(array_unique(array_filter(array_map(
+        static fn($ep): string => strtolower(trim((string) $ep)),
+        $rawAllowed
+    ))));
+    if (empty($allowed)) {
+        return false;
+    }
+    $financeEndpoints = grid402_mp_finance_pack_endpoints();
+    return empty(array_diff($allowed, $financeEndpoints));
+}
+
+/**
  * Valida token opcional para recarga (top-up) antes de abrir cobranca no Mercado Pago.
  */
-function grid402_mp_validate_topup_token(string $topupToken): array {
+function grid402_mp_validate_topup_token(string $topupToken, string $tier = ''): array {
     $clean = strtolower(trim($topupToken));
     if ($clean === '') {
         return ['valid' => true, 'token' => ''];
@@ -299,6 +330,14 @@ function grid402_mp_validate_topup_token(string $topupToken): array {
             'message' => 'Session Pass informado para recarga nao foi encontrado.',
         ];
     }
+    if (strtolower(trim($tier)) === 'finance_pack' && !grid402_mp_is_finance_pack_compatible_pass($status)) {
+        return [
+            'valid' => false,
+            'code' => 400,
+            'error' => 'IncompatibleTopupTier',
+            'message' => 'Top-up do pacote finance_pack so e permitido em Session Passes restritos ao finance_pack (forex, workdays, holidays, indicators). Para passes irrestritos, crie um novo finance_pack ou recarregue com micro, starter, pro ou fleet.',
+        ];
+    }
     return [
         'valid' => true,
         'token' => (string) ($status['pass_token'] ?? $clean),
@@ -317,7 +356,7 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
     }
     $pkg = $packages[$tierKey];
 
-    $topupCheck = grid402_mp_validate_topup_token($topupToken);
+    $topupCheck = grid402_mp_validate_topup_token($topupToken, $tierKey);
     if (empty($topupCheck['valid'])) {
         return [
             'ok' => false,
@@ -489,7 +528,7 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
     }
     $pkg = $packages[$tierKey];
 
-    $topupCheck = grid402_mp_validate_topup_token($topupToken);
+    $topupCheck = grid402_mp_validate_topup_token($topupToken, $tierKey);
     if (empty($topupCheck['valid'])) {
         return [
             'ok' => false,
@@ -725,6 +764,23 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
     $isTopupOrder = ($topupTokenTarget !== '');
 
     if ($isTopupOrder) {
+        // Protecao defensiva no webhook/confirmacao: nunca creditar 10.000 creditos finance_pack em pass irrestrito
+        if (strtolower(trim((string) ($orderSnapshot['tier'] ?? ''))) === 'finance_pack') {
+            $targetStatus = grid402_get_session_pass_status($topupTokenTarget);
+            if (empty($targetStatus['ok']) || !grid402_mp_is_finance_pack_compatible_pass($targetStatus)) {
+                grid402_mp_log_gateway_error(
+                    'topup_blocked_finance_pack',
+                    'Top-up finance_pack bloqueado defensivamente na ordem ' . $orderId . ' (pass alvo incompativel/irrestrito).',
+                    400
+                );
+                return [
+                    'ok' => false,
+                    'code' => 400,
+                    'error' => 'IncompatibleTopupTier',
+                    'message' => 'Top-up de finance_pack bloqueado: o Session Pass alvo nao e restrito ao finance_pack.',
+                ];
+            }
+        }
         $topupCredits = (int) ($orderSnapshot['credits'] ?? 0);
         $topupExtendDays = (int) ($orderSnapshot['ttl_days'] ?? 180);
         $topupRes = grid402_topup_session_pass(
@@ -761,16 +817,21 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
         }
         if (($orderSnapshot['tier'] ?? '') === 'finance_pack') {
             if (function_exists('grid402_update_session_pass_limits')) {
-                grid402_update_session_pass_limits((string) $issued['pass_token'], null, ['forex', 'workdays', 'holidays', 'indicators']);
+                grid402_update_session_pass_limits((string) $issued['pass_token'], null, grid402_mp_finance_pack_endpoints());
             }
             $passesFile = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (dirname(__DIR__) . '/private_data/session_passes.json');
             $fpPass = @fopen($passesFile, 'c+');
             if ($fpPass && flock($fpPass, LOCK_EX)) {
                 $passesStore = grid402_read_locked_json($fpPass, []);
                 $passId = (string) ($issued['pass_id'] ?? '');
+                if ($passId === '' && !empty($issued['pass_token'])) {
+                    $passId = (string) (grid402_pass_verify_token_format((string) $issued['pass_token']) ?? '');
+                }
                 if ($passId !== '' && isset($passesStore[$passId]) && is_array($passesStore[$passId])) {
                     $expEpoch = time() + (365 * 86400);
                     $passesStore[$passId]['tier'] = 'finance_pack';
+                    $passesStore[$passId]['allowed_endpoints'] = grid402_mp_finance_pack_endpoints();
+                    $passesStore[$passId]['locked_limits'] = true;
                     $passesStore[$passId]['credits_total'] = 10000;
                     $passesStore[$passId]['credits_remaining'] = 10000;
                     $passesStore[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);

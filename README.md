@@ -71,22 +71,39 @@ Example signed response (truncated):
 }
 ```
 
-### Add All 33 Tools to Claude Desktop or Cursor (1 Command)
+### Add All 33 Tools to Claude, Cursor, or Windsurf
+
+#### Option 1: Remote MCP HTTP (Zero Install — Recommended)
+
+Connect directly to the hosted Streamable HTTP MCP endpoint in Claude, Cursor, Windsurf, or any MCP-compatible client:
+
+```text
+https://grid402.online/mcp
+```
+
+Example remote MCP config (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "grid402": {
+      "url": "https://grid402.online/mcp"
+    }
+  }
+}
+```
+
+#### Option 2: Local stdio via `npx`
 
 ```bash
-# Claude Desktop (via Smithery)
-npx -y @smithery/cli install grid402-mcp --client claude
-
-# Cursor (via Smithery)
-npx -y @smithery/cli install grid402-mcp --client cursor
-
-# Or run directly via stdio
 npx -y grid402-mcp
 ```
 
+> **Free 50-Credit Starter Trial (`MCPTRY50`):** Claim **50 free credits** with promo code **`MCPTRY50`** at [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (no credit card or crypto wallet required).
+
 #### Go From Free Sandbox to Production in 10 Seconds (`claude_desktop_config.json` / Cursor `mcp.json`)
 
-The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited sub-15ms calls with a prepaid Session Pass (from R$ 4.90 Pix Micro / R$ 12 Pix Starter, monthly subscriptions, or 2 USDC at `https://grid402.online/pass`) or autonomous gasless x402 payments (`GRID402_PRIVATE_KEY`), add `env`:
+The MCP server runs 3 free Sandbox calls/day automatically. To unlock sub-15ms calls with your **50 free `MCPTRY50` credits** or a prepaid Session Pass (from **R$ 4.90 Pix Micro / 50 credits**, R$ 12 Pix Starter, monthly subscriptions, or 2 USDC at [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50)) or autonomous gasless x402 payments (`GRID402_PRIVATE_KEY`), add `env`:
 
 ```json
 {
@@ -223,8 +240,8 @@ Official recipient wallets:
 
 ## Framework Integrations
 
-### 1. MCP Server (`grid402-mcp` + `smithery.yaml`)
-Configure in Claude Desktop or Cursor using a Session Pass (no private key required):
+### 1. MCP Server (Remote HTTP `https://grid402.online/mcp` + `npx -y grid402-mcp`)
+Connect directly via Streamable HTTP (`https://grid402.online/mcp`), or configure stdio in Claude Desktop / Cursor using a Session Pass (claim **50 free credits** with **`MCPTRY50`** at `https://grid402.online/pass?promo=MCPTRY50`):
 
 ```json
 {
