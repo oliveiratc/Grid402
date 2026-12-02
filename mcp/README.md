@@ -138,7 +138,17 @@ No seu projeto ou globalmente em `~/.cursor/mcp.json`:
 
 ---
 
-### 4. Agentes Autônomos com Coinbase AgentKit (CDP)
+### 4. Instalação via Smithery
+
+Você também pode instalar e gerenciar o `grid402-mcp` diretamente pelo CLI da [Smithery](https://smithery.ai) (utilizando o manifesto `smithery.yaml` na raiz):
+
+```bash
+npx -y @smithery/cli install grid402-mcp --client claude
+```
+
+---
+
+### 5. Agentes Autônomos com Coinbase AgentKit (CDP)
 
 Para robôs que operam nativamente na Base utilizando o Coinbase AgentKit, utilize o provedor de ações pronto em TypeScript ou Python:
 
