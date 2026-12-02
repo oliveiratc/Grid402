@@ -18,6 +18,7 @@ if (!defined('GRID402_EXEC')) {
 }
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/services/mercadopago.php';
+require_once __DIR__ . '/includes/legal_footer.php';
 require_once __DIR__ . '/metrics.php';
 
 if (function_exists('grid402_record_page_visit')) {
@@ -46,9 +47,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     'card' => 'dossie-kyb',
     'locale' => 'pt_BR',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -292,6 +291,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             <?php if (!$mpConfigured): ?>
             <p style="font-size:.82rem;color:#FCA5A5;margin:.5rem 0 0;">Checkout Pix indisponível neste servidor. Use um Session Pass USDC ou <a href="/pass#multichain-web3" style="color:var(--cyan);">Web3 Top-Up</a>.</p>
             <?php endif; ?>
+            <?php echo grid402_render_clickwrap_consent('lote-clickwrap-consent', 'margin-top:.85rem;margin-bottom:0;'); ?>
 
             <div class="pix-box" id="lote-pix-box">
                 <div class="qr-frame"><img id="lote-pix-qr" src="" alt="QR Code Pix para lote Grid402" /></div>
@@ -365,6 +365,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             <p class="faq-answer">Não. A leitura da planilha, validação de dígitos, montagem do CSV enriquecido e exibição da tabela acontecem 100% no seu navegador. O servidor processa apenas cada consulta individual sem armazenar sua lista ou histórico de CNPJs.</p>
         </details>
     </section>
+    <?php echo grid402_render_legal_footer(); ?>
 </main>
 
 <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
@@ -601,6 +602,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     }
 
     async function generatePixForLote() {
+        const consentCb = $('lote-clickwrap-consent');
+        if (consentCb && !consentCb.checked) {
+            showAlert('Marque a caixa de aceite dos Termos, Privacidade e ciência CDC Art. 49 / Diretiva UE Art. 16(m) antes de gerar o Pix.', 'err');
+            consentCb.focus();
+            return;
+        }
         const tier = $('pix-tier-select').value || 'starter';
         const existingTok = getToken();
         const body = { tier: tier };

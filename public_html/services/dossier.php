@@ -82,35 +82,37 @@ function grid402_dossier_compute_verdict(array $company, array $taxRegime, array
         $status = 'REJECTED';
         $riskLevel = 'HIGH';
         if ($hasSanctions && $situacao !== 'ATIVA') {
-            $summary = "Contratação não recomendada: empresa com situação {$situacao} na Receita Federal e sanção ativa registrada no CEIS/CNEP da CGU (score {$score}/100).";
+            $summary = "Classificação determinística de alto risco: empresa com situação {$situacao} na Receita Federal e {$totalSanctions} registro(s) no CEIS/CNEP da CGU (score {$score}/100). Uso exclusivamente informativo.";
         } elseif ($hasSanctions) {
-            $summary = "Contratação não recomendada: empresa consta com {$totalSanctions} sanção(ões) ativa(s) no CEIS/CNEP da CGU (score {$score}/100).";
+            $summary = "Classificação determinística de alto risco: empresa consta com {$totalSanctions} registro(s) ativo(s) no CEIS/CNEP da CGU (score {$score}/100). Recomenda-se verificação documental humana antes de decisão negocial.";
         } else {
-            $summary = "Contratação não recomendada: empresa encontra-se com situação cadastral {$situacao} na Receita Federal (score {$score}/100).";
+            $summary = "Classificação determinística de alto risco: empresa encontra-se com situação cadastral {$situacao} na Receita Federal (score {$score}/100). Uso exclusivamente informativo.";
         }
     } elseif ($score < 70 || $hasAttentionAlert) {
         $status = 'FLAGGED';
         $riskLevel = 'MEDIUM';
-        $summary = "Empresa ATIVA na Receita Federal e sem sanções no CEIS/CNEP, porém com pontos de atenção que recomendam revisão antes de aprovação automática (score {$score}/100).";
+        $summary = "Empresa ATIVA na Receita Federal e sem apontamentos no CEIS/CNEP, porém com pontos de atenção cadastrais (score {$score}/100). Uso informativo; recomenda-se revisão humana.";
     } else {
         $status = 'APPROVED';
         $riskLevel = 'LOW';
-        $summary = "Empresa ATIVA na Receita Federal, sem sanções registradas no CEIS/CNEP da CGU e com alta integridade cadastral (score {$score}/100).";
+        $summary = "Empresa ATIVA na Receita Federal, sem registros no CEIS/CNEP da CGU e com alta consistência cadastral pelas regras aplicadas (score {$score}/100). Uso exclusivamente informativo.";
     }
 
     return [
         'status' => $status,
         'score' => $score,
         'risk_level' => $riskLevel,
+        'classification_engine' => 'deterministic_rule_based',
+        'label' => 'Classificação Determinística de Regras (Pronta para IA)',
         'alerts' => $alerts,
         'summary' => $summary,
     ];
 }
 
 /**
- * Executa a agregação completa do Dossiê 360º KYB para um CNPJ (Zero-DB com cache atômico 24h).
+ * Executa a agregação completa do Dossiê 360º KYB para um CNPJ (Zero-DB com cache atômico 24h e CGU fail-closed).
  */
-function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array {
+function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $isSandbox = false): array {
     $clean = preg_replace('/\D/', '', trim($cnpj));
 
     if (!grid402_validate_cnpj_digits($clean)) {
@@ -126,14 +128,14 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
     $cacheFile = GRID402_PRIVATE_DIR . '/dossier_' . $clean . '.json';
     $cacheTtlSeconds = 86400; // 24 horas
 
-    if (!$bypassCache && file_exists($cacheFile)) {
+    if (!$bypassCache && !$isSandbox && file_exists($cacheFile)) {
         $mtime = @filemtime($cacheFile);
         $age = time() - ($mtime ?: 0);
         if ($mtime && $age < $cacheTtlSeconds) {
             $rawContent = @file_get_contents($cacheFile);
             if ($rawContent) {
                 $cached = @json_decode($rawContent, true);
-                if (is_array($cached) && isset($cached['verdict']['status'])) {
+                if (is_array($cached) && isset($cached['verdict']['status']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
                     $cached['cached'] = true;
                     $cached['cache_age_seconds'] = $age;
                     return $cached;
@@ -142,22 +144,47 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
         }
     }
 
-    // 1. Consulta Cadastral Receita Federal
-    $cnpjData = grid402_service_cnpj($clean, $bypassCache);
-    if (!($cnpjData['success'] ?? false)) {
-        return $cnpjData;
+    // 1. Consulta Sanções CGU (CEIS e CNEP) — fail-closed antes de aprovar qualquer dossiê
+    $sanctionsData = grid402_service_sanctions($clean, $bypassCache, $isSandbox);
+    if (!($sanctionsData['success'] ?? false)) {
+        return $sanctionsData;
     }
 
-    // 2. Consulta Enquadramento Tributário (Simples Nacional e MEI)
+    // 2. Consulta Cadastral Receita Federal (com minimização LGPD automática para MEI/EI 213-5)
+    $cnpjData = grid402_service_cnpj($clean, $bypassCache);
+    if (!($cnpjData['success'] ?? false)) {
+        if ($isSandbox && !empty($sanctionsData['sandbox_mock'])) {
+            $cnpjData = [
+                'success' => true,
+                'razao_social' => 'EMPRESA SANDBOX DEMONSTRACAO LTDA',
+                'nome_fantasia' => '',
+                'situacao_cadastral' => 'ATIVA',
+                'data_abertura' => '2020-01-10',
+                'natureza_juridica' => '206-2 - Sociedade Empresária Limitada',
+                'cnae_fiscal' => 6201501,
+                'cnae_fiscal_descricao' => 'Desenvolvimento de programas de computador sob encomenda',
+                'capital_social' => 100000.0,
+                'endereco' => ['municipio' => 'SAO PAULO', 'uf' => 'SP'],
+                'endereco_mascarado_lgpd' => false,
+            ];
+        } else {
+            return $cnpjData;
+        }
+    }
+
+    // 3. Consulta Enquadramento Tributário (Simples Nacional e MEI)
     $simplesData = grid402_service_simples($clean, $bypassCache);
+    if (!($simplesData['success'] ?? false) && $isSandbox && !empty($sanctionsData['sandbox_mock'])) {
+        $simplesData = ['success' => true, 'optante_simples' => false, 'optante_simei' => false, 'situacao_atual' => 'NAO_OPTANTE'];
+    }
 
-    // 3. Consulta Sanções CGU (CEIS e CNEP)
-    $sanctionsData = grid402_service_sanctions($clean, $bypassCache);
+    // 4. Consulta Compliance Score 360 consolidado (também fail-closed)
+    $complianceData = grid402_service_compliance($clean, $bypassCache, $isSandbox);
+    if (!($complianceData['success'] ?? false)) {
+        return $complianceData;
+    }
 
-    // 4. Consulta Compliance Score 360 consolidado
-    $complianceData = grid402_service_compliance($clean, $bypassCache);
-
-    // Projeção estrita por allowlist de Pessoa Jurídica (Garantia absoluta de Zero PII / sem QSA ou CPF)
+    // Projeção estrita por allowlist de Pessoa Jurídica (sem QSA ou CPF; MEI com endereço já restrito a município/UF)
     $endereco = is_array($cnpjData['endereco'] ?? null) ? $cnpjData['endereco'] : [];
     $company = [
         'razao_social' => (string) ($cnpjData['razao_social'] ?? ''),
@@ -170,6 +197,7 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
         'capital_social' => (float) ($cnpjData['capital_social'] ?? 0),
         'municipio' => (string) ($endereco['municipio'] ?? ($cnpjData['municipio'] ?? '')),
         'uf' => (string) ($endereco['uf'] ?? ($cnpjData['uf'] ?? '')),
+        'endereco_mascarado_lgpd' => !empty($cnpjData['endereco_mascarado_lgpd']),
     ];
 
     $optSimples = !empty($simplesData['optante_simples']);
@@ -186,6 +214,7 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
     $sanctions = [
         'has_sanctions' => !empty($sanctionsData['has_sanctions']),
         'total_sanctions' => (int) ($sanctionsData['total_sanctions'] ?? count($sanctionsRecords)),
+        'cadastros_consultados' => $sanctionsData['cadastros_consultados'] ?? ['CEIS', 'CNEP'],
         'records' => $sanctionsRecords,
     ];
 
@@ -193,6 +222,7 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
 
     $result = [
         'success' => true,
+        'schema_version' => 2,
         'service' => 'dossier',
         'cnpj' => grid402_format_cnpj($clean),
         'cnpj_raw' => $clean,
@@ -202,15 +232,19 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false): array
         'sanctions' => $sanctions,
         'compliance_score' => [
             'score' => (int) ($complianceData['score'] ?? $verdict['score']),
+            'classification_engine' => 'deterministic_rule_based',
             'factors' => is_array($complianceData['flags'] ?? null) ? $complianceData['flags'] : [],
         ],
         'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016)',
-        'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Exclusivo para Pessoa Jurídica — Zero PII / Sem QSA ou CPF)',
+        'legal_disclaimer' => 'Classificação Determinística de Regras (Pronta para IA) com caráter exclusivamente informativo. Não substitui decisão humana, auditoria jurídica/contábil ou análise de crédito regulada (LGPD Art. 20 / GDPR Art. 22).',
+        'data_protection_compliance' => $cnpjData['data_protection_compliance'] ?? 'LGPD Art. 1º e GDPR Recital 14 (Sem QSA ou CPF de sócios)',
         'cached' => false,
         'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
     ];
 
-    grid402_atomic_write($cacheFile, $result);
+    if (empty($sanctionsData['sandbox_mock'])) {
+        grid402_atomic_write($cacheFile, $result);
+    }
 
     return $result;
 }
@@ -224,7 +258,7 @@ function grid402_teaser_dossier(string $cnpj): array {
     $formattedCnpj = grid402_validate_cnpj_digits($clean) ? grid402_format_cnpj($clean) : $cnpj;
     $preview = [
         'cnpj' => $formattedCnpj,
-        'modelo_analise' => 'Dossiê 360º KYB + Veredito Sintetizado para IA',
+        'modelo_analise' => 'Dossiê 360º KYB + Classificação Determinística de Regras (Pronta para IA)',
         'fontes_cruzadas' => 'Receita Federal (CNPJ), Simples Nacional/MEI e CGU (CEIS/CNEP)',
         'veredito_tipo' => 'APPROVED, FLAGGED ou REJECTED',
         'preview_mode' => 'static_schema_sample',

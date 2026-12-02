@@ -160,8 +160,8 @@ if (!function_exists('grid402_atomic_write')) {
     function grid402_atomic_write(string $filePath, mixed $data): bool {
         $dir = dirname($filePath);
         if (!is_dir($dir)) {
-            @mkdir($dir, 0775, true);
-            @chmod($dir, 0775);
+            @mkdir($dir, 0700, true);
+            @chmod($dir, 0700);
         }
         $content = is_array($data) ? (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : (string)$data;
         $tmp = $filePath . '.' . bin2hex(random_bytes(6)) . '.tmp';
@@ -169,8 +169,9 @@ if (!function_exists('grid402_atomic_write')) {
         // 1. Tentar escrita atômica via arquivo temporário + rename
         $written = @file_put_contents($tmp, $content, LOCK_EX);
         if ($written !== false) {
+            @chmod($tmp, 0600);
             if (@rename($tmp, $filePath)) {
-                @chmod($filePath, 0664);
+                @chmod($filePath, 0600);
                 return true;
             }
             @unlink($tmp);
@@ -179,7 +180,7 @@ if (!function_exists('grid402_atomic_write')) {
         // 2. Fallback imediato: escrita direta com trava exclusiva caso rename seja restrito pelo SO/host
         $directWritten = @file_put_contents($filePath, $content, LOCK_EX);
         if ($directWritten !== false) {
-            @chmod($filePath, 0664);
+            @chmod($filePath, 0600);
             return true;
         }
 
@@ -600,7 +601,9 @@ define('GRID402_ORACLE_ALGORITHM', 'secp256k1-sha256');
 define('GRID402_TIMEOUT_MS', (int) grid402_env('GRID402_TIMEOUT_MS', 2800));
 define('GRID402_CONNECT_TIMEOUT_MS', (int) grid402_env('GRID402_CONNECT_TIMEOUT_MS', 1500));
 define('GRID402_USER_AGENT', (string) grid402_env('GRID402_PROBE_USER_AGENT', 'Grid402-Telemetry-Probe/1.0 (+https://grid402.online)'));
-define('GRID402_SSL_VERIFY', (bool) grid402_env('GRID402_SSL_VERIFY', false)); // false por padrão para compatibilidade com cadeias ICP-Brasil SEFAZ
+$grid402SslVerifyRaw = strtolower(trim((string) grid402_env('GRID402_SSL_VERIFY', 'true')));
+define('GRID402_SSL_VERIFY', !in_array($grid402SslVerifyRaw, ['0', 'false', 'off', 'no'], true));
+unset($grid402SslVerifyRaw);
 
 // 4. Caminhos de Arquivos e Armazenamento Privado (Persistente e Zero-DB)
 function grid402_get_storage_dir(): string {
@@ -623,8 +626,8 @@ function grid402_get_storage_dir(): string {
     if (!$isLocalDev && $parentDir !== __DIR__ && is_dir($parentDir) && is_writable($parentDir)) {
         $externalDir = $parentDir . '/grid402_storage';
         if (!is_dir($externalDir)) {
-            @mkdir($externalDir, 0775, true);
-            @chmod($externalDir, 0775);
+            @mkdir($externalDir, 0700, true);
+            @chmod($externalDir, 0700);
         }
         if (is_dir($externalDir) && is_writable($externalDir)) {
             $storageDir = $externalDir;
@@ -635,8 +638,8 @@ function grid402_get_storage_dir(): string {
     // 2. Fallback: private_data dentro de public_html
     $internalDir = __DIR__ . '/private_data';
     if (!is_dir($internalDir)) {
-        @mkdir($internalDir, 0775, true);
-        @chmod($internalDir, 0775);
+        @mkdir($internalDir, 0700, true);
+        @chmod($internalDir, 0700);
     }
     $storageDir = $internalDir;
     return $storageDir;
@@ -725,30 +728,61 @@ define('GRID402_PAYAI_SETTLE_PATH', '/' . ltrim((string) grid402_env('GRID402_PA
 define('GRID402_SANCTIONS_INDEX_DIR', rtrim((string) grid402_env('GRID402_SANCTIONS_INDEX_DIR', GRID402_PRIVATE_DIR . '/sanctions_index'), '/\\'));
 define('GRID402_SANCTIONS_STALE_HOURS', max(1, (int) grid402_env('GRID402_SANCTIONS_STALE_HOURS', 72)));
 define('GRID402_SOLANA_RPC_URL', trim((string) grid402_env('GRID402_SOLANA_RPC_URL', '')));
+define('GRID402_CGU_API_KEY', trim((string) grid402_env('GRID402_CGU_API_KEY', '')));
 
-// 5. Catálogo Oficial dos 25 Micro-Serviços Core de Dados Públicos e Rede
+/**
+ * Retorna a identificacao legal do operador e do Encarregado (DPO) parametrizada via .env.
+ * Nunca expoe segredos ou chaves de API como GRID402_CGU_API_KEY.
+ *
+ * @return array{legal_name:string,legal_doc:string,legal_address:string,dpo_name:string,dpo_email:string,support_email:string,operator_brand:string,is_placeholder:bool}
+ */
+function grid402_legal_identity(): array {
+    $legalName = trim((string) grid402_env('GRID402_LEGAL_NAME', ''));
+    $legalDoc = trim((string) grid402_env('GRID402_LEGAL_DOC', ''));
+    $legalAddress = trim((string) grid402_env('GRID402_LEGAL_ADDRESS', ''));
+    $dpoName = trim((string) grid402_env('GRID402_DPO_NAME', ''));
+    $dpoEmail = trim((string) grid402_env('GRID402_DPO_EMAIL', 'privacidade@grid402.online'));
+    $supportEmail = trim((string) grid402_env('GRID402_SUPPORT_EMAIL', 'contato@grid402.online'));
+
+    $isPlaceholder = ($legalName === '' || $legalDoc === '' || $legalAddress === '');
+
+    return [
+        'legal_name' => $legalName !== '' ? $legalName : '[Razão Social do Operador a configurar no .env]',
+        'legal_doc' => $legalDoc !== '' ? $legalDoc : '[CNPJ/CPF a configurar no .env]',
+        'legal_address' => $legalAddress !== '' ? $legalAddress : '[Endereço físico completo a configurar no .env]',
+        'dpo_name' => $dpoName !== '' ? $dpoName : 'Encarregado de Dados (DPO) — Grid402',
+        'dpo_email' => $dpoEmail !== '' ? $dpoEmail : 'privacidade@grid402.online',
+        'support_email' => $supportEmail !== '' ? $supportEmail : 'contato@grid402.online',
+        'operator_brand' => defined('GRID402_OPERATOR_NAME') ? GRID402_OPERATOR_NAME : 'Grid402 Network Intelligence',
+        'is_placeholder' => $isPlaceholder,
+    ];
+}
+
+// 5. Catálogo Oficial dos Micro-Serviços Core de Dados Públicos, Rede e Utilidades
 function grid402_get_utility_services(): array {
     return [
         'forex' => [
             'id' => 'forex',
             'name' => 'Forex and Currencies',
-            'description' => 'Real-time exchange rates for USD, EUR, GBP to BRL with daily fluctuation',
+            'description' => 'Official BRL exchange rates (USD, EUR, GBP) from Banco Central do Brasil PTAX Olinda',
             'endpoint' => '/api/v1/forex',
             'category' => 'Market',
             'type' => 'cached',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Banco Central do Brasil (PTAX Olinda) / AwesomeAPI FX',
+            'upstream_source' => 'Banco Central do Brasil (PTAX Olinda)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 300,
         ],
         'crypto' => [
             'id' => 'crypto',
             'name' => 'Crypto Tickers',
-            'description' => 'Live spot prices for BTC, ETH, SOL, USDC, and BASE in USD and BRL',
+            'description' => 'Live spot prices for BTC, ETH, SOL, and USDC in USD via third-party market feed',
             'endpoint' => '/api/v1/crypto',
             'category' => 'Market',
             'type' => 'cached',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Coinbase Spot API / CoinGecko Public Feed',
+            'upstream_source' => 'Binance Public Spot API (Third-Party Market Feed)',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 120,
         ],
         'dns' => [
@@ -760,6 +794,7 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
             'upstream_source' => 'Authoritative DNS Resolvers (IETF RFC 1035 / DoH)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 60,
         ],
         'ssl' => [
@@ -771,17 +806,19 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
             'upstream_source' => 'Direct TLS 1.3 / X.509 Handshake Probe (IETF RFC 5280)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 300,
         ],
         'asn' => [
             'id' => 'asn',
             'name' => 'ASN and IP Info',
-            'description' => 'BGP routing telemetry, Autonomous System Number (ASN), CIDR IP block, and country',
+            'description' => 'BGP routing telemetry, Autonomous System Number (ASN), CIDR IP block, and country via RIPE Stat / RDAP',
             'endpoint' => '/api/v1/asn',
             'category' => 'Network',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'RIPE Stat / BGP Routing Registry (IETF RFC 4271)',
+            'upstream_source' => 'RIPE Stat / RIR RDAP Routing Registry (IETF RFC 4271)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'domain-audit' => [
@@ -792,40 +829,44 @@ function grid402_get_utility_services(): array {
             'category' => 'Network',
             'type' => 'on_demand',
             'price_usdc' => '0.0150',
-            'upstream_source' => 'Composite Probe: Authoritative DNS + TLS X.509 + RIPE BGP/ASN',
+            'upstream_source' => 'Composite Probe: Authoritative DNS + TLS X.509 + RIPE Stat BGP/ASN',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 300,
         ],
         'kyb-audit' => [
             'id' => 'kyb-audit',
             'name' => 'KYB and Compliance Audit (CNPJ + OFAC + LEI)',
-            'description' => 'Full corporate entity audit in 1 call: CNPJ registry, OFAC/UN sanctions screening, and GLEIF LEI',
+            'description' => 'Full corporate entity audit in 1 call: CNPJ registry, OFAC/UN/EU/UK entity sanctions screening, and GLEIF LEI',
             'endpoint' => '/api/v1/kyb-audit',
             'category' => 'Compliance',
             'type' => 'on_demand',
             'price_usdc' => GRID402_PRICE_KYB_AUDIT,
-            'upstream_source' => 'Composite Registry: Receita Federal (CNPJ) + US Treasury OFAC SDN + GLEIF LEI',
+            'upstream_source' => 'Composite Registry: Receita Federal (CNPJ) + OFAC/UN/EU/UK Sanctions + GLEIF LEI',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'dossier' => [
             'id' => 'dossier',
-            'name' => 'KYB 360 Dossier and AI Verdict (CNPJ + Simples + CGU + Score)',
-            'description' => 'All-in-one Brazilian corporate risk dossier with deterministic AI verdict (APPROVED, FLAGGED, REJECTED), score 0-100, RFB registry, Simples/MEI and CGU CEIS/CNEP sanctions',
+            'name' => 'KYB 360 Dossier and Deterministic Rule Classification (CNPJ + Simples + CGU + Score)',
+            'description' => 'All-in-one Brazilian corporate risk dossier with deterministic rule-based classification (APPROVED, FLAGGED, REJECTED), score 0-100, RFB registry, Simples/MEI and CGU CEIS/CNEP sanctions',
             'endpoint' => '/api/v1/dossier',
             'category' => 'Compliance Premium',
             'type' => 'on_demand',
             'price_usdc' => GRID402_PRICE_DOSSIER,
-            'upstream_source' => 'Composite Oracle: Receita Federal (CNPJ + Simples/MEI) + CGU (CEIS/CNEP) + AI Verdict Engine',
+            'upstream_source' => 'Composite Oracle: Receita Federal (CNPJ + Simples/MEI) + CGU (CEIS/CNEP) + Deterministic Rule Engine',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'market-snapshot' => [
             'id' => 'market-snapshot',
             'name' => 'Market Snapshot (Forex + Crypto + Indicators)',
-            'description' => 'Consolidated financial snapshot in 1 call: PTAX Forex rates, crypto spot prices, and macro indicators',
+            'description' => 'Consolidated financial snapshot in 1 call: BCB PTAX Forex rates, third-party crypto spot prices, and BCB macro indicators',
             'endpoint' => '/api/v1/market-snapshot',
             'category' => 'Financial',
             'type' => 'on_demand',
             'price_usdc' => '0.0150',
-            'upstream_source' => 'Composite Feed: BCB PTAX + Coinbase Spot + BCB SGS (Selic/CDI/IPCA)',
+            'upstream_source' => 'Composite Feed: BCB Olinda PTAX + Binance Spot API (Third-Party) + BCB SGS',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 180,
         ],
         'cep' => [
@@ -836,40 +877,44 @@ function grid402_get_utility_services(): array {
             'category' => 'Open Data',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'BrasilAPI / ViaCEP + Diretório Municipal IBGE',
+            'upstream_source' => 'BrasilAPI / ViaCEP (Third-Party) + Diretório Municipal IBGE',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 86400,
         ],
         'cnpj' => [
             'id' => 'cnpj',
             'name' => 'Company Registry (CNPJ)',
-            'description' => 'Registration status, legal name, tax activity (CNAE), opening date, and corporate address',
+            'description' => 'Registration status, legal name, tax activity (CNAE), opening date, and corporate address (LGPD minimized for MEI)',
             'endpoint' => '/api/v1/cnpj',
             'category' => 'Corporate',
             'type' => 'on_demand',
             'price_usdc' => GRID402_PRICE_CNPJ,
-            'upstream_source' => 'Receita Federal do Brasil (Base Pública CNPJ - LAI Decreto 8.777/2016)',
+            'upstream_source' => 'Receita Federal do Brasil (Base Pública CNPJ via BrasilAPI/MinhaReceita - LAI Decreto 8.777/2016)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'indicators' => [
             'id' => 'indicators',
             'name' => 'Economic Indicators',
-            'description' => 'Official central bank rates (Selic target and daily), annual and daily CDI, 12m and monthly IPCA',
+            'description' => 'Official central bank rates (Selic target and daily), annual and daily CDI, 12m and monthly IPCA via BCB SGS',
             'endpoint' => '/api/v1/indicators',
             'category' => 'Market',
             'type' => 'cached',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Banco Central do Brasil (SGS Séries 432, 11, 12, 433) e IBGE',
+            'upstream_source' => 'Banco Central do Brasil (SGS Séries 432, 1178, 4389, 433) e IBGE',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'holidays' => [
             'id' => 'holidays',
             'name' => 'Banking Holidays Calendar',
-            'description' => 'Official national holidays and banking non-business days (ANBIMA and Febraban) deterministically computed',
+            'description' => 'Brazilian national holidays and banking non-business days deterministically computed from federal statutes',
             'endpoint' => '/api/v1/holidays',
             'category' => 'Open Data',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Calendário Oficial ANBIMA / Febraban + Algoritmo Computus (Leis Federais)',
+            'upstream_source' => 'Leis Federais Brasileiras + Algoritmo Computus (Independent Calendar)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'workdays' => [
@@ -880,18 +925,20 @@ function grid402_get_utility_services(): array {
             'category' => 'Financial',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Motor Determinístico ANBIMA / Febraban (Calendário Bancário Nacional)',
+            'upstream_source' => 'Motor Determinístico Base 252 (Leis Federais / Regras Públicas Bancárias)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'sanctions' => [
             'id' => 'sanctions',
             'name' => 'Sanctions and Debarment (CEIS/CNEP)',
-            'description' => 'Official CGU government registry check for administrative penalties and contracting bans',
+            'description' => 'Official CGU government registry check for administrative penalties (CEIS and CNEP) fail-closed',
             'endpoint' => '/api/v1/sanctions',
             'category' => 'Compliance',
             'type' => 'on_demand',
             'price_usdc' => '0.0100',
-            'upstream_source' => 'Controladoria-Geral da União (CGU Portal da Transparência - CEIS/CNEP)',
+            'upstream_source' => 'Controladoria-Geral da União (CGU Portal da Transparência - CEIS e CNEP)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 21600,
         ],
         'simples' => [
@@ -902,18 +949,20 @@ function grid402_get_utility_services(): array {
             'category' => 'Tax Registry',
             'type' => 'on_demand',
             'price_usdc' => '0.0100',
-            'upstream_source' => 'Receita Federal do Brasil ( Enquadramento Simples Nacional / SIMEI )',
+            'upstream_source' => 'Receita Federal do Brasil (Enquadramento Simples Nacional / SIMEI)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'compliance' => [
             'id' => 'compliance',
             'name' => 'Compliance Score 360',
-            'description' => 'Unified entity integrity score (0 to 100) combining Federal Revenue, CGU, and corporate checks',
+            'description' => 'Unified entity integrity score (0 to 100) combining Federal Revenue, CGU CEIS/CNEP, and corporate checks',
             'endpoint' => '/api/v1/compliance',
             'category' => 'Compliance',
             'type' => 'on_demand',
             'price_usdc' => '0.0300',
-            'upstream_source' => 'Motor Público Grid402 (Receita Federal CNPJ + Simples + CGU CEIS/CNEP)',
+            'upstream_source' => 'Motor Determinístico Grid402 (Receita Federal CNPJ + Simples + CGU CEIS/CNEP)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 21600,
         ],
         'lei' => [
@@ -925,83 +974,91 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '0.0100',
             'upstream_source' => 'Global Legal Entity Identifier Foundation (GLEIF API v1 - CC0 1.0)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'ofac' => [
             'id' => 'ofac',
             'name' => 'Global Sanctions (OFAC/UN/EU/UK) and Web3 AML',
-            'description' => 'Multi-asset crypto and entity screening across US OFAC SDN, UN, EU FSFi, and UK OFSI + Base RPC AML inspection',
+            'description' => 'Multi-asset crypto and Legal Entity screening across US OFAC SDN, UN, EU FSFi, and UK OFSI (OGL v3.0) + Base RPC',
             'endpoint' => '/api/v1/ofac',
             'category' => 'Global Compliance',
             'type' => 'on_demand',
             'price_usdc' => '0.0200',
-            'upstream_source' => 'US Treasury OFAC SDN + UN Consolidated + EU FSFi + UK OFSI + Base Mainnet RPC',
+            'upstream_source' => 'US Treasury OFAC SDN + UN Consolidated + EU FSFi + UK OFSI (OGL v3.0) + Base Mainnet RPC',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
         ],
         'notarize' => [
             'id' => 'notarize',
-            'name' => 'M2M Timestamp and Notarization',
-            'description' => 'Issues a proof-of-existence and UTC timestamp certificate signed with secp256k1 ECDSA for agent logs and contracts',
+            'name' => 'M2M Timestamp and Cryptographic Proof',
+            'description' => 'Issues a technical proof-of-existence and UTC timestamp certificate signed with secp256k1 ECDSA for agent logs',
             'endpoint' => '/api/v1/notarize',
             'category' => 'Cryptography',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
             'upstream_source' => 'Grid402 Cryptographic Time-Stamp Oracle (ECDSA secp256k1 + SHA-256)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
         'global-markets' => [
             'id' => 'global-markets',
             'name' => 'World Markets and 30+ FX (ECB)',
-            'description' => 'Global exchange settlement calendar (US NYSE/Fed, EU TARGET2, UK LSE, BR B3) + 30+ official ECB reference currencies',
+            'description' => 'Global exchange settlement calendar (US, EU, UK, BR) + 30+ official ECB reference currencies',
             'endpoint' => '/api/v1/global-markets',
             'category' => 'Global Market',
             'type' => 'cached',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'European Central Bank (ECB EuroFXRef) + NYSE/TARGET2/LSE/B3 Calendars',
+            'upstream_source' => 'European Central Bank (ECB EuroFXRef / Frankfurter) + Independent Statutory Calendars',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'extract' => [
             'id' => 'extract',
             'name' => 'Web Page to Clean Markdown Extractor',
-            'description' => 'Transient SSRF-hardened page-to-Markdown extractor respecting robots.txt, X-Robots-Tag, Content-Signal, and paywalls',
+            'description' => 'Transient SSRF-hardened page-to-Markdown extractor respecting robots.txt, X-Robots-Tag, Content-Signal, opt-out, and paywalls',
             'endpoint' => '/api/v1/extract',
             'category' => 'AI Utilities',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Grid402 Transient SSRF-Hardened Fetcher (robots.txt + Anti-AI Directives)',
+            'upstream_source' => 'Grid402 Transient SSRF-Hardened Fetcher (robots.txt + Anti-AI Directives + Domain Opt-Out)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
         'email-verify' => [
             'id' => 'email-verify',
             'name' => 'B2B Email and Domain Deliverability Audit',
-            'description' => 'Zero-PII email audit: RFC syntax, MX records, SPF/DMARC policies, free/disposable detection, and deliverability verdict',
+            'description' => 'Stateless email audit via POST JSON or legacy GET: RFC syntax, MX records, SPF/DMARC policies, and disposable detection',
             'endpoint' => '/api/v1/email-verify',
             'category' => 'AI Utilities',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Authoritative DNS (MX/SPF/DMARC) + Disposable Domain Intelligence (Zero-PII)',
+            'upstream_source' => 'Authoritative DNS (MX/SPF/DMARC) + Disposable Domain Intelligence',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'token-safety' => [
             'id' => 'token-safety',
             'name' => 'Multi-Chain Token & Contract Safety Audit',
-            'description' => 'Deterministic token risk score (0-100) and verdict across Base, Ethereum, Polygon, Arbitrum, and Solana via GoPlus + DexScreener',
+            'description' => 'Deterministic token risk score (0-100) across Base, Ethereum, Polygon, Arbitrum, and Solana via third-party GoPlus + DexScreener',
             'endpoint' => '/api/v1/token-safety',
             'category' => 'Web3 Security',
             'type' => 'on_demand',
             'price_usdc' => '0.0150',
-            'upstream_source' => 'GoPlus Security Public API + DexScreener Public API',
+            'upstream_source' => 'GoPlus Security Public API + DexScreener Public API (Third-Party)',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 300,
         ],
         'prediction-markets' => [
             'id' => 'prediction-markets',
             'name' => 'Normalized Prediction Markets Oracle',
-            'description' => 'Aggregated real-time probabilities, 24h volume, and liquidity from Polymarket Gamma and Kalshi Public Trade API',
+            'description' => 'Aggregated probabilities, 24h volume, and liquidity from third-party Polymarket Gamma and Kalshi Public Trade API',
             'endpoint' => '/api/v1/prediction-markets',
             'category' => 'Global Market',
             'type' => 'on_demand',
             'price_usdc' => '0.0100',
-            'upstream_source' => 'Polymarket Gamma Public API + Kalshi Public Trade API v2',
+            'upstream_source' => 'Polymarket Gamma Public API + Kalshi Public Trade API v2 (Third-Party)',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 120,
         ],
         'batch' => [
@@ -1013,6 +1070,7 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
             'upstream_source' => 'Grid402 Multi-Service Batch Orchestrator (Exact Item-Sum Pricing)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
         'sec-company' => [
@@ -1024,28 +1082,31 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '0.0100',
             'upstream_source' => 'US SEC EDGAR Public API (data.sec.gov)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
         ],
         'vuln-audit' => [
             'id' => 'vuln-audit',
             'name' => 'Package & CVE Vulnerability Audit (OSV + CISA KEV)',
-            'description' => 'Deterministic vulnerability and active-exploitation audit across npm, PyPI, Go, Maven, Packagist, Cargo, NuGet, and RubyGems',
+            'description' => 'Deterministic vulnerability and active-exploitation audit using OSV.dev (CC-BY 4.0) and CISA KEV catalog',
             'endpoint' => '/api/v1/vuln-audit',
             'category' => 'Security',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'OSV.dev Public API + CISA KEV Official Catalog',
+            'upstream_source' => 'OSV.dev Public API (CC-BY 4.0) + CISA KEV Official Catalog',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 900,
         ],
         'chain-telemetry' => [
             'id' => 'chain-telemetry',
             'name' => 'Multi-Chain Live Telemetry (RPC + DeFiLlama)',
-            'description' => 'Real-time block/slot height, gas/priority fees, RPC latency, and DeFiLlama TVL across Base, Ethereum, Polygon, Arbitrum, and Solana',
+            'description' => 'Real-time block/slot height, gas/priority fees, RPC latency, and third-party DeFiLlama TVL across Base, ETH, Polygon, Arbitrum, Solana',
             'endpoint' => '/api/v1/chain-telemetry',
             'category' => 'Web3 Security',
             'type' => 'on_demand',
             'price_usdc' => '0.0050',
-            'upstream_source' => 'Public Network RPCs + DeFiLlama Chains API',
+            'upstream_source' => 'Public Network RPCs + DeFiLlama Chains API (Third-Party)',
+            'source_category' => 'third_party_api',
             'cache_ttl_sec' => 60,
         ],
         'pass' => [
@@ -1057,6 +1118,7 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => '2.0000',
             'upstream_source' => 'Grid402 Prepaid Session Engine (Base Mainnet USDC / Pix)',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
         'verify' => [
@@ -1068,6 +1130,7 @@ function grid402_get_utility_services(): array {
             'type' => 'on_demand',
             'price_usdc' => 'Gratuito',
             'upstream_source' => 'Grid402 Deterministic ECDSA secp256k1 Verifier',
+            'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
     ];
@@ -1248,6 +1311,7 @@ function grid402_attach_provenance_meta(array $data, string $serviceId): array {
         'service_id' => $serviceId,
         'upstream_source' => $upstream,
         'source_authority' => $upstream,
+        'source_category' => (string) ($svc['source_category'] ?? ($data['source_category'] ?? 'official_open_data')),
         'fetched_at' => $fetchedAt,
         'cache_status' => !empty($data['cached']) ? 'HIT' : ($ttl > 0 ? 'DYNAMIC' : 'REALTIME'),
         'cache_ttl_sec' => $ttl,

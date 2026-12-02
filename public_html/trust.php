@@ -108,13 +108,14 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
     </div>
 
     <h2 data-i18n="trust.s1.title">1. Institutional Identity and Operator Governance</h2>
+    <?php $legalId = grid402_legal_identity(); ?>
     <div class="card">
         <ul data-i18n-html="trust.s1.list">
-            <li><strong>Operator and Maintainer:</strong> Grid402 Network Intelligence (Technical Lead: Thiago Campos — São Paulo, SP, Brazil).</li>
+            <li><strong>Controller / Operator:</strong> <?php echo htmlspecialchars((string) $legalId['legal_name'], ENT_QUOTES, 'UTF-8'); ?> · <strong>Document:</strong> <?php echo htmlspecialchars((string) $legalId['legal_doc'], ENT_QUOTES, 'UTF-8'); ?> · <strong>Address:</strong> <?php echo htmlspecialchars((string) $legalId['legal_address'], ENT_QUOTES, 'UTF-8'); ?>.</li>
             <li><strong>Official Oracle and Recipient Wallet (Base Mainnet - Chain ID 8453):</strong> <code>0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90</code> (<a href="https://basescan.org/address/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90" target="_blank" rel="noopener noreferrer">Audit on BaseScan</a>).</li>
             <li><strong>Availability Policy (SLA):</strong> Operated on a <em>Best-Effort</em> basis with a technical availability target of <strong>99.5%</strong> across oracle routes and resilient local caching to protect against upstream government source fluctuations.</li>
             <li><strong>Official Repository and Open-Source SDKs/MCP:</strong> <a href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer">github.com/oliveiratc/Grid402</a> · Official packages: <a href="https://www.npmjs.com/package/grid402" target="_blank" rel="noopener noreferrer">npm: grid402</a>, <a href="https://www.npmjs.com/package/grid402-mcp" target="_blank" rel="noopener noreferrer">npm: grid402-mcp</a>, <a href="https://pypi.org/project/grid402/" target="_blank" rel="noopener noreferrer">PyPI: grid402</a>.</li>
-            <li><strong>Support Contact, DPO (LGPD/GDPR), and Vulnerability Disclosure:</strong> <a href="mailto:contato@grid402.online">contato@grid402.online</a> · Security manifest: <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</li>
+            <li><strong>Support, DPO (LGPD/GDPR) &amp; Legal Instruments:</strong> Support <a href="mailto:<?php echo htmlspecialchars((string) $legalId['support_email'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars((string) $legalId['support_email'], ENT_QUOTES, 'UTF-8'); ?></a> · DPO (<?php echo htmlspecialchars((string) $legalId['dpo_name'], ENT_QUOTES, 'UTF-8'); ?>): <a href="mailto:<?php echo htmlspecialchars((string) $legalId['dpo_email'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars((string) $legalId['dpo_email'], ENT_QUOTES, 'UTF-8'); ?></a> · <a href="/terms">/terms</a> · <a href="/privacy">/privacy</a> · <a href="/cookies">/cookies</a> · <a href="/dpa">/dpa</a> · <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</li>
         </ul>
     </div>
 
@@ -161,7 +162,7 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
                 </tr>
                 <tr>
                     <td><strong>Privacy (LGPD/GDPR)</strong></td>
-                    <td>Strictly <strong>Zero-PII</strong> architecture: processes exclusively Legal Entities and macroeconomic/network facts, filtering individual tax IDs at the source.</td>
+                    <td>Corporate-only focus + Privacy-by-Design minimization: MEI (<code>213-5</code>) CPF scrubbing &amp; city/UF masking; PJ+Crypto-only sanctions index; checkout email stored as <code>SHA-256</code> only; 180-day log purge; Zero-PII Telegram/GitHub backups; <a href="/privacy">Privacy</a>, <a href="/cookies">Cookies</a>, <a href="/dpa">DPA</a>.</td>
                     <td>Queries on natural person tax IDs (CPF), presumed individual income, and personal consumer history.</td>
                 </tr>
                 <tr>
@@ -181,7 +182,8 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
                 <tr>
                     <th data-i18n="trust.s4.th1">Endpoint</th>
                     <th data-i18n="trust.s4.th2">Service</th>
-                    <th data-i18n="trust.s4.th3">Upstream Official Source</th>
+                    <th data-i18n="trust.s4.th3">Upstream Source</th>
+                    <th>Category</th>
                     <th data-i18n="trust.s4.th4">Cache TTL</th>
                     <th data-i18n="trust.s4.th5">Fee (USDC / Pass)</th>
                 </tr>
@@ -191,11 +193,13 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
                 $price = (string)($svc['price_usdc'] ?? GRID402_PRICE_DISPLAY);
                 $priceLabel = ($price === 'Gratuito') ? 'Free' : $price;
                 $credits = ($price === 'Gratuito') ? '0 credits' : (($svcId === 'pass') ? '400 to 6,000 credits' : ((int)ceil(((float)$price * 1000000) / 5000) . ' credit(s)'));
+                $srcCat = (string)($svc['source_category'] ?? 'third_party_api');
             ?>
                 <tr>
                     <td><code><?php echo htmlspecialchars((string)$svc['endpoint']); ?></code></td>
                     <td><strong data-i18n="svc.<?php echo htmlspecialchars((string)$svcId); ?>.name"><?php echo htmlspecialchars((string)$svc['name']); ?></strong></td>
                     <td><?php echo htmlspecialchars((string)($svc['upstream_source'] ?? 'Official Public Source')); ?></td>
+                    <td><code><?php echo htmlspecialchars($srcCat, ENT_QUOTES, 'UTF-8'); ?></code></td>
                     <td><code><?php echo (int)($svc['cache_ttl_sec'] ?? 0); ?>s</code></td>
                     <td><code<?php echo $price === 'Gratuito' ? ' data-i18n="agents.free"' : ''; ?>><?php echo htmlspecialchars($priceLabel); ?></code> <span style="color:var(--muted);font-size:.82rem;">(<?php echo htmlspecialchars($credits); ?>)</span></td>
                 </tr>
@@ -229,9 +233,10 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
     <h2>7. Global Sanctions Index Integrity &amp; Transient Web Extraction Policy</h2>
     <div class="card">
         <ul>
-            <li><strong>4-Block Official Sanctions Index (<code>/api/v1/ofac</code> &amp; <code>/api/v1/kyb-audit</code>):</strong> US Treasury OFAC SDN (<code>sdn_advanced.xml</code>, 17 U.S.C. § 105), UN Security Council Consolidated, European Union FSFi, and UK HM Treasury OFSI (OGL v3.0).</li>
+            <li><strong>4-Block Official Sanctions Index (<code>/api/v1/ofac</code> &amp; <code>/api/v1/kyb-audit</code> — PJ + Crypto Scope):</strong> US Treasury OFAC SDN (<code>sdn_advanced.xml</code>, 17 U.S.C. § 105), UN Security Council Consolidated, European Union FSFi, and UK HM Treasury OFSI (OGL v3.0). Natural person names are filtered at ingestion.</li>
             <li><strong>Live Index Telemetry:</strong> Status <code><?php echo htmlspecialchars((string) ($sanctionsSummary['freshness_status'] ?? 'MISSING')); ?></code> · Last Sync: <code><?php echo htmlspecialchars((string) ($sanctionsSummary['last_synced_at'] ?? 'not-synced')); ?></code> · Entities: <code><?php echo (int) ($sanctionsSummary['total_entities'] ?? 0); ?></code> · Crypto Addresses: <code><?php echo (int) ($sanctionsSummary['total_addresses'] ?? 0); ?></code><?php if (!empty($sanctionsSummary['dataset_sha256'])): ?> · SHA-256: <code><?php echo htmlspecialchars(substr((string) $sanctionsSummary['dataset_sha256'], 0, 16)); ?>...</code><?php endif; ?>. Paid calls operate strictly <em>fail-closed</em> (HTTP 503 before debit) if the official index is missing.</li>
-            <li><strong>Transient Web-to-Markdown Policy (<code>/api/v1/extract</code>):</strong> 100% transient execution (zero third-party text or Markdown cached on disk), enforcing SSRF protection, <code>robots.txt</code> (RFC 9309), <code>X-Robots-Tag</code>, <code>Content-Signal</code>, HTML anti-AI meta directives, and HTTP 401/403/paywall blocking.</li>
+            <li><strong>Transient Web-to-Markdown Policy (<code>/api/v1/extract</code>):</strong> 100% transient execution (zero third-party text or Markdown cached on disk), enforcing SSRF protection, domain opt-out blocklist (<code>HTTP 403 DomainOptOut</code>), <code>robots.txt</code> (RFC 9309), <code>X-Robots-Tag</code>, <code>Content-Signal</code>, HTML anti-AI meta directives, and HTTP 401/403/paywall blocking.</li>
+            <li><strong>Third-Party Licenses &amp; Non-Affiliation:</strong> OSV.dev vulnerability telemetry is attributed under <code>CC-BY 4.0</code>; ECB FX rates carry no official ECB endorsement; references to ANBIMA, FEBRABAN, B3, NYSE, and LSE are descriptive only with no affiliation or endorsement.</li>
         </ul>
     </div>
 </div>

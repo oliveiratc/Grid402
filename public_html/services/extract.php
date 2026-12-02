@@ -881,6 +881,57 @@ function grid402_teaser_extract(string $url): array {
 }
 
 /**
+ * Verifica se o host ou algum dominio pai esta na lista de opt-out para extracao.
+ */
+function grid402_extract_is_domain_opted_out(string $host): bool {
+    $cleanHost = strtolower(trim($host, " .\t\n\r"));
+    if ($cleanHost === '') {
+        return false;
+    }
+
+    $blocked = [];
+    if (function_exists('grid402_env')) {
+        $envRaw = (string) grid402_env('GRID402_EXTRACT_BLOCKED_DOMAINS', '');
+        foreach (explode(',', $envRaw) as $item) {
+            $dom = strtolower(trim($item, " .\t\n\r"));
+            if ($dom !== '') {
+                $blocked[$dom] = true;
+            }
+        }
+    }
+
+    if (function_exists('grid402_get_storage_dir')) {
+        $optoutFile = grid402_get_storage_dir() . '/extract_optout_domains.json';
+        if (is_file($optoutFile)) {
+            $decoded = @json_decode((string) @file_get_contents($optoutFile), true);
+            if (is_array($decoded)) {
+                $list = isset($decoded['domains']) && is_array($decoded['domains']) ? $decoded['domains'] : $decoded;
+                foreach ($list as $item) {
+                    if (!is_string($item)) {
+                        continue;
+                    }
+                    $dom = strtolower(trim($item, " .\t\n\r"));
+                    if ($dom !== '') {
+                        $blocked[$dom] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (empty($blocked)) {
+        return false;
+    }
+
+    foreach (array_keys($blocked) as $dom) {
+        if ($cleanHost === $dom || str_ends_with($cleanHost, '.' . $dom)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Servico principal: GET /api/v1/extract?url=... (100% transiente, sem gravacao de texto em disco).
  */
 function grid402_service_extract(
@@ -890,6 +941,20 @@ function grid402_service_extract(
     ?callable $dnsResolver = null,
     ?callable $robotsFetcher = null
 ): array {
+    $preParsed = @parse_url(trim($url));
+    $preScheme = strtolower((string) ($preParsed['scheme'] ?? ''));
+    $preHost = strtolower(trim((string) ($preParsed['host'] ?? '')));
+    if (in_array($preScheme, ['http', 'https'], true) && $preHost !== '' && grid402_extract_is_domain_opted_out($preHost)) {
+        return [
+            'success' => false,
+            'status' => 'error',
+            'service' => 'extract',
+            'error' => 'DomainOptOut',
+            'message' => 'Dominio protegido por solicitacao de opt-out / bloqueio editorial (GRID402_EXTRACT_BLOCKED_DOMAINS). Nenhum debito foi mantido.',
+            'code' => 403,
+        ];
+    }
+
     $check = grid402_extract_validate_public_url($url, $dnsResolver);
     if (!$check['ok']) {
         return [

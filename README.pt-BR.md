@@ -126,7 +126,7 @@ Opere fluxos de KYB direto no navegador sem escrever código, ou teste nossos ut
 | Ferramenta | URL | Acesso | O que faz |
 |---|---|---|---|
 | **Lote CSV de CNPJs** | [`/lote-cnpj`](https://grid402.online/lote-cnpj) | Session Pass (`X-Grid-Pass` / Pix) | Suba até **500 CNPJs** em CSV no navegador; exporte **CSV UTF-8 BOM** enriquecido e **Dossiê KYB em PDF** com `_oracle_proof` |
-| **Dossiê KYB** | [`/dossie-kyb`](https://grid402.online/dossie-kyb) | Session Pass / Pix | Relatório KYB auditável por CNPJ combinando Receita Federal, QSA, Simples Nacional e sanções CGU |
+| **Dossiê KYB** | [`/dossie-kyb`](https://grid402.online/dossie-kyb) | Session Pass / Pix | Relatório KYB auditável por CNPJ combinando Receita Federal (CNPJ/Simples Nacional/MEI sem expor CPFs ou QSA), sanções CGU (CEIS/CNEP) e assinatura `_oracle_proof` |
 | **Dias Úteis ANBIMA** | [`/calculadora-dias-uteis-anbima`](https://grid402.online/calculadora-dias-uteis-anbima) | **Gratuito (sem cadastro)** | Contagem de dias úteis bancários e vencimentos D+N seguindo o calendário oficial ANBIMA/Febraban |
 | **Verificador de E-mail B2B** | [`/verificador-email-b2b`](https://grid402.online/verificador-email-b2b) | **Gratuito (sem cadastro)** | Checagem instantânea de sintaxe RFC, registros MX, SPF, DMARC e domínios descartáveis para qualificação de leads |
 

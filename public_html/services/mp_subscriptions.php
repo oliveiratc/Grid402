@@ -618,14 +618,17 @@ function grid402_mp_sub_get_status(string $subscriptionId): array {
 /**
  * Cancela assinatura mensal mediante prova de posse do pass_g402_... vinculado.
  */
-function grid402_mp_sub_cancel(string $subscriptionId, string $passToken): array {
+function grid402_mp_sub_cancel(string $subscriptionId, string $passToken = '', string $payerEmail = ''): array {
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', trim($subscriptionId));
     $cleanPass = strtolower(trim($passToken));
+    $cleanEmail = strtolower(trim($payerEmail));
     if ($cleanId === '') {
         return ['ok' => false, 'code' => 400, 'error' => 'MissingSubscriptionId', 'message' => 'Parametro subscription_id obrigatorio.'];
     }
-    if ($cleanPass === '' || grid402_pass_verify_token_format($cleanPass) === null) {
-        return ['ok' => false, 'code' => 403, 'error' => 'Forbidden', 'message' => 'Token pass_g402_... valido obrigatorio para cancelar a assinatura.'];
+    $hasValidPassFormat = ($cleanPass !== '' && grid402_pass_verify_token_format($cleanPass) !== null);
+    $hasValidEmailFormat = ($cleanEmail !== '' && filter_var($cleanEmail, FILTER_VALIDATE_EMAIL) !== false);
+    if (!$hasValidPassFormat && !$hasValidEmailFormat) {
+        return ['ok' => false, 'code' => 403, 'error' => 'Forbidden', 'message' => 'Informe um token pass_g402_... valido ou o e-mail do titular para cancelar a assinatura.'];
     }
 
     $sub = grid402_mp_with_subscriptions(static function (array &$store) use ($cleanId): array {
@@ -636,8 +639,12 @@ function grid402_mp_sub_cancel(string $subscriptionId, string $passToken): array
     }
 
     $boundToken = strtolower(trim((string) ($sub['pass_token'] ?? '')));
-    if ($boundToken === '' || !hash_equals($boundToken, $cleanPass)) {
-        return ['ok' => false, 'code' => 403, 'error' => 'Forbidden', 'message' => 'O Session Pass informado nao corresponde ao titular desta assinatura.'];
+    $boundEmailHash = strtolower(trim((string) ($sub['payer_email_hash'] ?? '')));
+    $tokenMatches = ($hasValidPassFormat && $boundToken !== '' && hash_equals($boundToken, $cleanPass));
+    $emailMatches = ($hasValidEmailFormat && $boundEmailHash !== '' && hash_equals($boundEmailHash, hash('sha256', $cleanEmail)));
+
+    if (!$tokenMatches && !$emailMatches) {
+        return ['ok' => false, 'code' => 403, 'error' => 'Forbidden', 'message' => 'O Session Pass ou e-mail informado nao corresponde ao titular desta assinatura.'];
     }
 
     $hasTransport = is_callable($GLOBALS['grid402_mp_http_transport'] ?? null);

@@ -13,17 +13,69 @@ if (is_file(__DIR__ . '/services/mp_subscriptions.php')) {
     require_once __DIR__ . '/services/mp_subscriptions.php';
 }
 
+$rawSubmittedToken = trim((string) ($_POST['token'] ?? $_GET['token'] ?? ''));
+$hasGetToken = isset($_GET['token']) && trim((string) $_GET['token']) !== '';
+$hasPostToken = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST' && array_key_exists('token', $_POST);
+$filterEndpoint = trim((string) ($_POST['endpoint'] ?? $_GET['endpoint'] ?? ''));
+$filterOutcome = trim((string) ($_POST['outcome'] ?? $_GET['outcome'] ?? ''));
+
+$tokenRegex = '/^pass_g402_[a-z0-9_]{8,24}_[a-f0-9]{16}$/i';
+$isHttpsReq = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+    || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+
+if ($hasGetToken || $hasPostToken) {
+    if ($rawSubmittedToken !== '' && preg_match($tokenRegex, $rawSubmittedToken) === 1) {
+        if (!headers_sent()) {
+            setcookie('g402_pass_token', $rawSubmittedToken, [
+                'expires' => time() + 2592000,
+                'path' => '/',
+                'secure' => $isHttpsReq,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        $_COOKIE['g402_pass_token'] = $rawSubmittedToken;
+    } elseif ($hasPostToken && $rawSubmittedToken === '') {
+        if (!headers_sent()) {
+            setcookie('g402_pass_token', '', [
+                'expires' => time() - 3600,
+                'path' => '/',
+                'secure' => $isHttpsReq,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        unset($_COOKIE['g402_pass_token']);
+    }
+
+    if ($hasGetToken || $hasPostToken) {
+        $cleanQuery = [];
+        if ($filterEndpoint !== '') {
+            $cleanQuery['endpoint'] = $filterEndpoint;
+        }
+        if ($filterOutcome !== '') {
+            $cleanQuery['outcome'] = $filterOutcome;
+        }
+        $redirectTarget = '/payment-dashboard' . (!empty($cleanQuery) ? ('?' . http_build_query($cleanQuery)) : '');
+        if (!headers_sent()) {
+            header('Cache-Control: no-store');
+            header('Location: ' . $redirectTarget, true, 302);
+        }
+        if (empty($GLOBALS['grid402_test_no_exit'])) {
+            exit;
+        }
+    }
+}
+
 $userIdleStats = grid402_get_user_idle_pass_stats();
 
-$token = trim((string) ($_GET['token'] ?? ''));
-if ($token === '' && !empty($_COOKIE['g402_pass_token'])) {
+$token = '';
+if (!empty($_COOKIE['g402_pass_token'])) {
     $cookieTok = trim((string) $_COOKIE['g402_pass_token']);
-    if (preg_match('/^pass_g402_[a-z0-9_]{8,24}_[a-f0-9]{16}$/i', $cookieTok) === 1) {
+    if (preg_match($tokenRegex, $cookieTok) === 1) {
         $token = $cookieTok;
     }
 }
-$filterEndpoint = trim((string) ($_GET['endpoint'] ?? ''));
-$filterOutcome = trim((string) ($_GET['outcome'] ?? ''));
 
 $pass = ($token !== '') ? grid402_get_session_pass_status($token) : null;
 $statement = ($pass && !empty($pass['ok']))
@@ -34,9 +86,7 @@ $metrics = grid402_get_metrics();
 $passesStats = grid402_get_passes_stats();
 $utilityServices = grid402_get_utility_services();
 
-$baseQuery = [
-    'token' => $token,
-];
+$baseQuery = [];
 if ($filterEndpoint !== '') {
     $baseQuery['endpoint'] = $filterEndpoint;
 }
@@ -116,8 +166,8 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
     </div>
 
     <h2 style="margin-top:2rem;" data-i18n="paydash.status.title">Pass Status and Usage Statement</h2>
-    <form method="get" action="/payment-dashboard">
-        <label for="token" data-i18n="paydash.status.label">Token pass_g402... (optional)</label>
+    <form method="post" action="/payment-dashboard">
+        <label for="token" data-i18n="paydash.status.label">Token pass_g402... (optional — stored in secure cookie, never in URL)</label>
         <input id="token" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>" placeholder="pass_g402_...">
         <button type="submit" data-i18n="paydash.status.btn">Check</button>
     </form>
@@ -130,7 +180,7 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
             $legacyThreshold = (int) ($growthCfg['low_balance_threshold'] ?? 10);
             $lowBalanceThreshold = max($legacyThreshold, 20, (int) ceil($totalCredits * 0.15));
             $isLow = $remaining <= $lowBalanceThreshold;
-            $topupUrl = '/pass?topup=' . rawurlencode($token) . '&method=pix';
+            $topupUrl = '/pass?method=pix';
         ?>
         <?php if ($isLow): ?>
             <div class="card" style="margin-top:1rem;border-color:#F59E0B;background:#241A06;">
@@ -182,7 +232,6 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
                 </div>
 
                 <form method="get" action="/payment-dashboard" class="filters-row">
-                    <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
                     <div>
                         <label for="stmt-endpoint" data-i18n="paydash.stmt.filter_endpoint">Endpoint filter</label>
                         <select id="stmt-endpoint" name="endpoint">
@@ -314,16 +363,15 @@ async function cancelLinkedSub(subId, btn) {
     }
 }
 (function () {
-    var params = new URLSearchParams(window.location.search);
-    var urlToken = (params.get('token') || '').trim();
-    if (window.Grid402PassStorage) {
-        if (urlToken && window.Grid402PassStorage.isValidToken(urlToken)) {
-            window.Grid402PassStorage.save(urlToken);
-        } else if (!urlToken && !<?php echo $token !== '' ? 'true' : 'false'; ?>) {
-            var stored = window.Grid402PassStorage.load();
-            if (stored) {
-                params.set('token', stored);
-                window.location.replace(window.location.pathname + '?' + params.toString());
+    if (!window.Grid402PassStorage) return;
+    var hasServerCookieToken = <?php echo $token !== '' ? 'true' : 'false'; ?>;
+    if (!hasServerCookieToken) {
+        var stored = window.Grid402PassStorage.load();
+        if (stored) {
+            window.Grid402PassStorage.save(stored);
+            if (!sessionStorage.getItem('g402_dash_cookie_synced')) {
+                sessionStorage.setItem('g402_dash_cookie_synced', '1');
+                window.location.reload();
             }
         }
     }

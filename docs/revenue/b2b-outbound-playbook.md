@@ -2,6 +2,24 @@
 
 > **Objetivo:** Fechar os primeiros **10 a 30 compradores pagantes reais** via Pix (`R$ 12 / R$ 29 / R$ 115`) ou recorrência em 14 dias, mirando empresas e profissionais que **já pagam caro** (R$ 300 a R$ 1.500/mês) ou perdem tempo checando CNPJ, Simples Nacional e Sanções CGU manualmente.
 
+---
+
+## 0. Salvaguardas Jurídicas e de Privacidade Obrigatórias (LGPD / GDPR / ePrivacy)
+
+> Antes de executar qualquer abordagem descrita neste playbook, observe rigorosamente as regras estabelecidas na avaliação de legítimo interesse ([`docs/legal/LIA.md`](../legal/LIA.md)):
+
+1. **Base Legal B2B (LIA — LGPD Art. 7º, IX e Art. 10 / GDPR Art. 6(1)(f)):** A abordagem aplica-se **exclusivamente a contatos corporativos/profissionais** no contexto estrito da função empresarial do destinatário, utilizando apenas dados tornados manifestamente públicos ou canais profissionais de negócio.
+2. **Proibições Estritas:**
+   - **Proibido scraping automatizado** de perfis pessoais, extração em massa de telefones/e-mails privados ou compra de mailings de origem não comprovada;
+   - **Proibido disparo automatizado / em massa não solicitado no WhatsApp** ou envio a contatos de consumidores finais (B2C); utilize WhatsApp apenas quando houver contato comercial público da empresa ou solicitação prévia do destinatário;
+   - **Diretiva ePrivacy (UE/EEE):** Não enviar cold e-mail para caixas postais nominais de titulares sediados na União Europeia/EEE onde a legislação nacional exigir opt-in prévio expresso; priorizar caixas funcionais corporativas (`contato@`, `compras@`, `compliance@`) ou canais com permissão prévia.
+3. **Opt-Out Obrigatório em Toda Mensagem (1 Clique + Supressão Imediata):**
+   - Em cold e-mails automatizados/individuais, incluir obrigatoriamente cabeçalho SMTP **`List-Unsubscribe`** (`<mailto:contato@grid402.online?subject=opt-out>`) e rodapé visível com link direto de descadastramento e link para `/privacy`;
+   - Em mensagens diretas (LinkedIn / WhatsApp comercial), finalizar sempre com aviso claro de descadastramento imediato (*"Se preferir não receber contatos sobre este tema, basta responder SAIR que removo na hora."*);
+   - Registrar todo pedido de opt-out em lista permanente de bloqueio antes do próximo ciclo diário.
+
+---
+
 ## 1. Perfis de Cliente Ideal (ICP) com Dor Imediata
 
 | Segmento ICP | Dor Principal | Oferta Grid402 que Fecha na Hora | Ticket Esperado |
@@ -15,70 +33,72 @@
 
 ## 2. Cadência Diária Enxuta (45 min/dia — Meta: 15 abordagens qualificadas/dia)
 
-1. **Lista diária (10 min):** Buscar no LinkedIn / Google Maps / grupos de n8n Brasil e contabilidade 15 decisores reais (Sócio-Contador, Head de Automação, Analista de Compras/Compliance, Founder de SaaS B2B).
-2. **Dossiê Isca Personalizado (10 min):** Acessar `https://grid402.online/dossie-kyb`, consultar o CNPJ de uma empresa pública conhecida (ou da própria empresa prospectada) e gerar 1 link / print limpo do relatório PDF.
-3. **Envio direto (25 min):** Enviar 1 mensagem curta, sem spam, sem link genérico frio — direto ao ponto com prova visual + link direto para testar grátis a prévia em `/dossie-kyb`.
+1. **Lista diária manual e qualificada (10 min):** Identificar manualmente no LinkedIn ou diretórios corporativos públicos até 15 decisores B2B reais (sem scraping automatizado e filtrando fora quem constar na lista de opt-out).
+2. **Dossiê Isca Personalizado (10 min):** Acessar `https://grid402.online/dossie-kyb`, consultar o CNPJ público de exemplo (sem expor CPF/dados de sócio) e preparar uma prévia ilustrativa.
+3. **Envio direto (25 min):** Enviar 1 mensagem curta, contextualizada ao cargo, sem anexos pesados e com aviso explícito de opt-out e link `/privacy`.
 
 ---
 
-## 3. Scripts Prontos (WhatsApp, LinkedIn DM e Cold E-mail)
+## 3. Scripts Prontos (LinkedIn DM / Canal Comercial Autorizado e Cold E-mail B2B)
 
-### Script A — LinkedIn DM / WhatsApp para Escritórios de Contabilidade e BPO Financeiro
-> Olá [Nome], tudo bem? Vi que você lidera a operação na [Empresa].
+### Script A — LinkedIn DM para Escritórios de Contabilidade e BPO Financeiro
+> Olá [Nome], tudo bem? Vi que você lidera a operação contábil/financeira na [Empresa].
 >
-> Criei uma ferramenta 100% online sem cadastro e sem mensalidade que gera um **Dossiê 360º de CNPJ em PDF** em 2 segundos (juntando Receita Federal + Simples Nacional/MEI + Sanções CGU CEIS/CNEP + Veredito de Risco).
+> Desenvolvemos uma ferramenta online sem assinatura fixa que gera um **Dossiê 360º de CNPJ em PDF** (Receita Federal + Simples/MEI + Sanções CGU CEIS/CNEP + Classificação Determinística de Regras) para apoio à conferência cadastral.
 >
-> Em vez de pagar birô caro ou consultar 3 sites separados, dá para ver a prévia grátis e gerar **40 dossiês completos por R$ 12 no Pix** (R$ 0,30 cada):
+> Dá para ver a prévia grátis e gerar **40 dossiês completos por R$ 12 no Pix** (R$ 0,30 cada):
 > https://grid402.online/dossie-kyb
 >
-> Se quiser testar com um CNPJ seu agora, me avisa o que achou!
+> Se preferir não receber mensagens sobre este tema, basta avisar que removo imediatamente. Política de privacidade: https://grid402.online/privacy
 
 ### Script B — LinkedIn DM / Comunidades para Agências de Automação (n8n / Make / IA)
 > Fala [Nome]! Vi seu trabalho com automações B2B e n8n.
 >
-> Lançamos no Grid402 **25 APIs prontas para n8n e Agentes IA** sem mensalidade e sem chave burocrática — incluindo:
-> - `/api/v1/dossier` (CNPJ + Simples + Sanções CGU + Veredito IA em 1 GET)
-> - `/api/v1/extract` (URL para Markdown limpo para LLM/RAG)
-> - `/api/v1/email-verify` (MX/SPF/DMARC + bloqueio de descartáveis Zero-PII)
-> - `/api/v1/workdays` (dias úteis ANBIMA D+N)
+> Lançamos no Grid402 **31 APIs prontas para n8n e Agentes IA** sem mensalidade e sem chave burocrática — incluindo:
+> - `/api/v1/dossier` (CNPJ + Simples + Sanções CGU CEIS/CNEP em 1 chamada)
+> - `/api/v1/extract` (URL para Markdown limpo em RAM para LLM/RAG)
+> - `POST /api/v1/email-verify` (MX/SPF/DMARC + descartáveis com corpo JSON sem exposição em URL)
+> - `/api/v1/workdays` (dias úteis bancários D+N)
 >
-> Com **R$ 12 no Pix** você pega 400 créditos na hora (`pass_g402_...`) e já pluga num nó HTTP Request do n8n:
+> Com **R$ 12 no Pix** você pega 400 créditos na hora (`pass_g402_...`) para conectar num nó HTTP Request:
 > https://grid402.online/pass?tier=starter&method=pix
 >
-> Se quiser, te mando o JSON pronto do fluxo de qualificação de CNPJ/Leads no n8n!
+> Caso não tenha interesse, só avisar para eu não enviar novos contatos. Privacidade: https://grid402.online/privacy
 
-### Script C — Cold E-mail Curto para Compras / Compliance / Factoring
-- **Assunto:** Dossiê CNPJ + Sanções CGU em PDF por R$ 0,30 (sem mensalidade)
+### Script C — Cold E-mail Curto B2B para Compras / Compliance / Factoring
+- **Headers obrigatórios:** `List-Unsubscribe: <mailto:contato@grid402.online?subject=opt-out>, <https://grid402.online/privacy>`
+- **Assunto:** Dossiê CNPJ + Sanções CGU (CEIS/CNEP) em PDF por R$ 0,30
 - **Corpo:**
   > Olá [Nome],
   >
   > Vocês hoje checam situação cadastral, Simples Nacional e sanções federais da CGU (CEIS/CNEP) na homologação de novos fornecedores/clientes?
   >
-  > No **Grid402** consolidamos essas 3 fontes oficiais em um **Dossiê 360º KYB** com veredito determinístico (`APPROVED` / `FLAGGED` / `REJECTED`), exportação em PDF e assinatura criptográfica ECDSA para trilha de auditoria — estritamente Zero-PII (LGPD Art. 1º).
+  > No **Grid402** consolidamos essas fontes públicas oficiais em um **Dossiê 360º KYB** com classificação determinística explicável, exportação em PDF e assinatura criptográfica ECDSA para trilha técnica de auditoria — com foco corporativo e minimização de dados (LGPD / GDPR).
   >
-  > - Sem contrato e sem mensalidade
+  > - Sem contrato e sem mensalidade obrigatória
   > - **Starter Pass:** R$ 12 no Pix = 400 créditos (= **40 dossiês completos**, validade 180 dias)
-  > - **Pro Pass:** R$ 29 no Pix = 1.200 créditos (= **120 dossiês**, +20% bônus, validade 180 dias)
-  > - **Fleet Pass:** R$ 115 no Pix = 6.000 créditos (= **600 dossiês**, +50% bônus, validade 365 dias)
+  > - **Pro Pass:** R$ 29 no Pix = 1.200 créditos (= **120 dossiês**, validade 180 dias)
+  > - **Fleet Pass:** R$ 115 no Pix = 6.000 créditos (= **600 dossiês**, validade 365 dias)
   >
-  > Teste uma prévia gratuita agora (sem cadastro): https://grid402.online/dossie-kyb
+  > Teste uma prévia gratuita agora: https://grid402.online/dossie-kyb
   >
-  > Abraço,
-  > Thiago — Grid402 (https://grid402.online)
+  > ---
+  > Identificação e Privacidade: https://grid402.online/privacy · Termos: https://grid402.online/terms  
+  > Para não receber mais contatos comerciais, responda este e-mail com **"Descadastrar"** ou escreva para `contato@grid402.online` (remoção imediata).
 
 ### Script D — Comunidades Web3 / AI Agents (Discord Base, PayAI, Solana, MCP)
-> We just shipped **Grid402 v3.4 / MCP v2.0.0** — 25 verifiable public-data & agent utility endpoints with **gasless x402 v2 settlement via PayAI across Base, Polygon, Arbitrum, and Solana**:
-> - `GET /api/v1/extract?url=...` — SSRF-hardened Web-to-Markdown for RAG (`0.0050 USDC`)
-> - `GET /api/v1/email-verify?email=...` — Zero-PII RFC/MX/SPF/DMARC/disposable audit (`0.0050 USDC`)
-> - `GET /api/v1/dossier?cnpj=...` — Brazilian KYB 360 AI Dossier (`0.0500 USDC`)
-> - 27 MCP tools (`npx -y grid402-mcp`) + ECDSA secp256k1 `_oracle_proof` on every response.
+> We just shipped **Grid402 — 31 verifiable public-data & agent utility endpoints** with **gasless x402 v2 settlement via PayAI across Base, Polygon, Arbitrum, and Solana**:
+> - `GET /api/v1/extract?url=...` — SSRF-hardened Web-to-Markdown in RAM (`0.0050 USDC`)
+> - `POST /api/v1/email-verify` — JSON-body RFC/MX/SPF/DMARC/disposable audit (`0.0050 USDC`)
+> - `GET /api/v1/dossier?cnpj=...` — Brazilian KYB 360 Deterministic Rule-Classified Dossier (`0.0500 USDC`)
+> - 33 MCP tools (`npx -y grid402-mcp`) + ECDSA secp256k1 `_oracle_proof` on every response.
 > Try free (3 req/day): `curl -sL -H "X-Payment: demo" "https://grid402.online/api/v1/extract?url=https://example.com"`
 
 ---
 
 ## 4. Acompanhamento de Conversão (Métrica Diária)
-Acompanhe diariamente via painel `/admin` ou `/collector.php?action=metrics&token=...`:
+Acompanhe diariamente via painel `/admin` (ou métricas agregadas sem PII):
 - **Cliques / visitas em `/dossie-kyb` e `/pass`**
-- **Pedidos Pix gerados vs. Pix aprovados** (taxa de conversão alvo: > 25%)
+- **Pedidos Pix gerados vs. Pix aprovados**
 - **Liquidações x402 via PayAI por rede** (`Base`, `Polygon`, `Arbitrum`, `Solana`)
-- **Follow-up D+2 e D+5** apenas para quem abriu/respondeu pedindo exemplo técnico.
+- **Controle obrigatório de opt-out / descadastramento imediato** antes de qualquer follow-up.

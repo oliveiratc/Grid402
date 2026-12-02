@@ -41,9 +41,7 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
     'card' => 'global',
     'locale' => 'pt_BR',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",

@@ -13,16 +13,26 @@ function check(bool $cond, string $msg): void {
     else { $failed++; echo "  [FAIL] $msg\n"; }
 }
 
-// TC1: Mock local - CNPJ sancionado no CEIS retorna has_sanctions=true sem upstream
-$r1 = grid402_service_sanctions('11111111000191');
+// TC1: Mock transport sandbox/test - CNPJ sancionado no CEIS retorna has_sanctions=true
+$GLOBALS['grid402_compliance_http_transport'] = static function (string $ep, string $cnpj): array {
+    if ($ep === 'ceis' && $cnpj === '11111111000191') {
+        return ['ok' => true, 'status' => 200, 'data' => [['tipoSancao' => ['descricaoResumida' => 'Inidoneidade CEIS'], 'orgaoSancionador' => ['nome' => 'CGU'], 'dataInicioSancao' => '2025-01-01', 'dataFimSancao' => '2027-01-01']], 'error' => null];
+    }
+    if ($ep === 'cnep' && $cnpj === '22222222000191') {
+        return ['ok' => true, 'status' => 200, 'data' => [['tipoSancao' => ['descricaoResumida' => 'Multa CNEP'], 'orgaoSancionador' => ['nome' => 'CGU'], 'dataInicioSancao' => '2025-01-01']], 'error' => null];
+    }
+    return ['ok' => true, 'status' => 200, 'data' => [], 'error' => null];
+};
+$r1 = grid402_service_sanctions('11111111000191', false, true);
 check($r1['success'] === true, 'CNPJ com mock local de sanção: success=true');
 check($r1['has_sanctions'] === true, 'CNPJ sancionado (mock): has_sanctions=true');
 check(count($r1['sanctions']) > 0, 'CNPJ sancionado (mock): sanctions não vazio');
 
 // TC2: Mock local - CNPJ CNEP retorna sanções
-$r2 = grid402_service_sanctions('22222222000191');
+$r2 = grid402_service_sanctions('22222222000191', false, true);
 check($r2['success'] === true, 'CNPJ CNEP mock: success=true');
 check($r2['has_sanctions'] === true, 'CNPJ CNEP mock: has_sanctions=true');
+unset($GLOBALS['grid402_compliance_http_transport']);
 
 // TC3: CNPJ inválido rejeitado
 $r3 = grid402_service_sanctions('12345');

@@ -441,8 +441,9 @@ function grid402_geoip_external_lookup(string $ip): ?string {
         }
     }
 
-    $disabled = function_exists('grid402_env') ? trim((string) grid402_env('GRID402_DISABLE_GEOIP_LOOKUP', '')) : '';
-    if ($disabled === '1' || !function_exists('curl_init')) {
+    $enabledOptIn = function_exists('grid402_env') ? strtolower(trim((string) grid402_env('GRID402_ENABLE_EXTERNAL_GEOIP_LOOKUP', 'false'))) : 'false';
+    $disabledLegacy = function_exists('grid402_env') ? trim((string) grid402_env('GRID402_DISABLE_GEOIP_LOOKUP', '')) : '';
+    if (!in_array($enabledOptIn, ['1', 'true', 'yes', 'on'], true) || $disabledLegacy === '1' || !function_exists('curl_init')) {
         return null;
     }
 

@@ -61,7 +61,9 @@ function grid402_service_notarize(string $rawData = '', string $providedHash = '
             'signature_scheme' => 'ECDSA secp256k1 + SHA-256 (RFC 8785 Canonical JSON)',
             'verification_endpoint' => GRID402_CANONICAL_DOMAIN . '/api/v1/verify',
         ],
+        'source_category' => 'cryptographic_attestation',
         'legal_license' => 'Public Cryptographic Attestation (RFC 8785 Canonical JSON / Zero-Retention — Platform Copyright (c) Grid402 All Rights Reserved)',
+        'legal_disclaimer' => 'Atestacao criptografica tecnica (hash SHA-256 e assinatura ECDSA secp256k1). Nao possui fe publica notarial, nao substitui ato de tabeliao de notas nem equivale a carimbo do tempo ICP-Brasil (ITI) ou Qualified Timestamping Service (eIDAS QTS).',
         'timestamp' => $isoUtc,
     ];
 }

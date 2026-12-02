@@ -24,24 +24,32 @@ $phpBin = defined('PHP_BINARY') && !empty(PHP_BINARY) ? PHP_BINARY : 'php';
 /**
  * Executa requisição HTTP GET retornando status, headers brutos e body.
  */
-function stmt_http_get(string $url, array $headers = []): array
+function stmt_http_get(string $url, array $headers = [], bool $followRedirects = false, ?string $cookieJar = null): array
 {
     $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    $opts = [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HEADER => true,
         CURLOPT_TIMEOUT => 10,
         CURLOPT_HTTPHEADER => $headers,
-    ]);
+        CURLOPT_FOLLOWLOCATION => $followRedirects,
+    ];
+    if ($cookieJar !== null) {
+        $opts[CURLOPT_COOKIEJAR] = $cookieJar;
+        $opts[CURLOPT_COOKIEFILE] = $cookieJar;
+    }
+    curl_setopt_array($ch, $opts);
     $raw = (string) curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $hdrSize = (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
     curl_close($ch);
 
     return [
         'code' => $code,
         'headers' => substr($raw, 0, $hdrSize),
         'body' => substr($raw, $hdrSize),
+        'effective_url' => $effectiveUrl,
     ];
 }
 
@@ -145,6 +153,22 @@ try {
     grid402_issue_session_pass('0x' . bin2hex(random_bytes(32)), 2000000, false);
     $stmtRawAfterPurge = (string) file_get_contents(GRID402_FILE_PASS_STATEMENTS);
     t_assert('Extrato de passe expirado ha > 7 dias foi expurgado', !str_contains($stmtRawAfterPurge, $expiredPassId));
+
+    // Seed de cache real recente de forex para operacao 100% offline sem fallback sintetico hardcoded
+    @file_put_contents($tmpDir . '/forex_cache.json', json_encode([
+        'success' => true,
+        'service' => 'forex',
+        'status' => 'UP',
+        'base' => 'BRL',
+        'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+        'rates' => [
+            'USD' => ['code' => 'USD', 'bid' => 5.10, 'ask' => 5.12],
+            'EUR' => ['code' => 'EUR', 'bid' => 5.50, 'ask' => 5.55],
+            'GBP' => ['code' => 'GBP', 'bid' => 6.40, 'ask' => 6.45],
+        ],
+        'source' => 'Banco Central do Brasil (PTAX Olinda)',
+        'source_category' => 'official_open_data',
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
     // -------------------------------------------------------------------------
     // [5/6] Fluxo HTTP E2E: 200 consumed, idempotent_replay, 403, 429, Zero-PII, API Statement & Dashboard
@@ -268,18 +292,26 @@ try {
             !str_contains($rCsv['body'], '00000000000191')
         );
 
-        // i) Interface HTML /payment-dashboard em Ingles padrao + estado vazio de filtro
-        $rDash = stmt_http_get("{$baseUrl}/payment-dashboard?token=" . urlencode($liveToken));
-        t_assert('GET /payment-dashboard?token=... retorna 200 com extrato em ingles e botoes CSV/JSON',
+        // i) Interface HTML /payment-dashboard: redirect HTTP 302 limpa ?token= da URL e grava cookie seguro HttpOnly
+        $cookieJar = $tmpDir . '/dash_cookies.txt';
+        $rDashRedir = stmt_http_get("{$baseUrl}/payment-dashboard?token=" . urlencode($liveToken), [], false, $cookieJar);
+        t_assert('GET /payment-dashboard?token=... responde HTTP 302 limpando token da URL e definindo cookie HttpOnly',
+            $rDashRedir['code'] === 302 &&
+            stripos($rDashRedir['headers'], 'Set-Cookie: g402_pass_token=') !== false &&
+            !str_contains($rDashRedir['headers'], 'Location: /payment-dashboard?token=')
+        );
+
+        $rDash = stmt_http_get("{$baseUrl}/payment-dashboard", [], false, $cookieJar);
+        t_assert('GET /payment-dashboard autenticado por cookie retorna 200 com extrato em ingles e botoes CSV/JSON sem token na URL',
             $rDash['code'] === 200 &&
             str_contains($rDash['body'], 'Session Pass Consumption Statement') &&
             str_contains($rDash['body'], 'format=csv') &&
             str_contains($rDash['body'], 'format=json') &&
-            str_contains($rDash['body'], 'contato@grid402.online') &&
+            !str_contains($rDash['body'], 'format=csv' . chr(38) . 'token=') &&
             str_contains($rDash['body'], 'endpoint_restricted')
         );
 
-        $rDashEmpty = stmt_http_get("{$baseUrl}/payment-dashboard?token=" . urlencode($liveToken) . '&endpoint=notarize');
+        $rDashEmpty = stmt_http_get("{$baseUrl}/payment-dashboard?endpoint=notarize", [], false, $cookieJar);
         t_assert('Filtro sem resultados renderiza estado vazio amigavel no /payment-dashboard',
             $rDashEmpty['code'] === 200 &&
             str_contains($rDashEmpty['body'], 'No statement events match the selected filters yet.')

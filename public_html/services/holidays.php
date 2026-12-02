@@ -88,9 +88,11 @@ function grid402_service_holidays(?int $year = null, bool $forceRefresh = false)
         ['date' => sprintf('%04d-10-12', $year), 'name' => 'Nossa Senhora Aparecida', 'type' => 'national', 'banking' => true],
         ['date' => sprintf('%04d-11-02', $year), 'name' => 'Finados', 'type' => 'national', 'banking' => true],
         ['date' => sprintf('%04d-11-15', $year), 'name' => 'Proclamacao da Republica', 'type' => 'national', 'banking' => true],
-        ['date' => sprintf('%04d-11-20', $year), 'name' => 'Dia Nacional de Zumbi e da Consciencia Negra', 'type' => 'national', 'banking' => true],
-        ['date' => sprintf('%04d-12-25', $year), 'name' => 'Natal', 'type' => 'national', 'banking' => true],
     ];
+    if ($year >= 2024) {
+        $rawHolidays[] = ['date' => sprintf('%04d-11-20', $year), 'name' => 'Dia Nacional de Zumbi e da Consciencia Negra', 'type' => 'national', 'banking' => true];
+    }
+    $rawHolidays[] = ['date' => sprintf('%04d-12-25', $year), 'name' => 'Natal', 'type' => 'national', 'banking' => true];
 
     // Ultimo dia util do ano (sem expediente bancario ao publico)
     $lastDayTs = gmmktime(0, 0, 0, 12, 31, $year);
@@ -128,11 +130,14 @@ function grid402_service_holidays(?int $year = null, bool $forceRefresh = false)
     $result = [
         'status' => 'success',
         'service' => 'holidays',
+        'schema_version' => 2,
+        'source_category' => 'official_open_data',
         'year' => $year,
         'total_holidays' => count($holidaysList),
         'holidays' => $holidaysList,
-        'source' => 'Calendario Nacional e ANBIMA / Febraban',
+        'source' => 'Calendario Nacional Legislativo (Leis 662/1949, 6.802/1980 e 14.759/2023) e regras de compensacao bancaria',
         'legal_license' => 'Domínio Público / Legislação Federal (Leis nº 662/1949, nº 6.802/1980, nº 14.759/2023 e Lei nº 9.610/1998 Art. 8º, IV)',
+        'trademark_disclaimer' => 'Referencias nominais a ANBIMA e FEBRABAN possuem carater meramente descritivo; o Grid402 nao possui afiliacao, patrocinio ou endosso dessas entidades.',
         'cached' => false
     ];
 

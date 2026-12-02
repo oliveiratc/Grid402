@@ -226,10 +226,10 @@ if ($paymentProof === '') {
 
 // Cabeçalhos Globais de IA, Protocolo, Segurança e Conformidade de Dados
 header('Vary: Accept, User-Agent');
-header('Link: </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="help"; type="text/markdown", </.well-known/ai-agent.json>; rel="describedby"; type="application/json", </.well-known/agent-card.json>; rel="agent-card"; type="application/json", </.well-known/mcp.json>; rel="mcp"; type="application/json", </.well-known/mcp/server-card.json>; rel="service-meta"; type="application/json", </pricing.json>; rel="pricing"; type="application/json", </sitemap.xml>; rel="sitemap"; type="application/xml", </terms>; rel="terms-of-service"; type="text/html", </privacy>; rel="privacy-policy"; type="text/html"');
+header('Link: </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="help"; type="text/markdown", </.well-known/ai-agent.json>; rel="describedby"; type="application/json", </.well-known/agent-card.json>; rel="agent-card"; type="application/json", </.well-known/mcp.json>; rel="mcp"; type="application/json", </.well-known/mcp/server-card.json>; rel="service-meta"; type="application/json", </pricing.json>; rel="pricing"; type="application/json", </sitemap.xml>; rel="sitemap"; type="application/xml", </terms>; rel="terms-of-service"; type="text/html", </privacy>; rel="privacy-policy"; type="text/html", </cookies>; rel="cookies-policy"; type="text/html", </dpa>; rel="dpa"; type="text/html"');
 header('X-Agent-Protocol: x402; networks=base,polygon,arbitrum,solana; default_chain_id=8453');
 header('X-Micropayment-Pricing: 0.0050-0.0500 USDC; token=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913; pricing=/catalog');
-header('X-Data-Protection-Policy: Zero-PII; Corporate-Entities-Only; LGPD-Art1-Compliant; GDPR-Recital14-Compliant; CCPA-Compliant');
+header('X-Data-Protection-Policy: Minimized-PII; Corporate-OpenData; LGPD-GDPR-Aligned; Policy=/privacy; Cookies=/cookies; DPA=/dpa');
 header('X-Open-Data-Licenses: CC0-1.0, US-Public-Domain-17USC105, BR-LAI-12527, EU-Open-Data-2019-1024, IETF-Public-Standards');
 header('X-Copyright: Copyright (c) ' . date('Y') . ' Grid402 Network Intelligence. All rights reserved. Proprietary Software & Architecture (Law 9.609/1998 & Law 9.610/1998).');
 header('X-Content-Type-Options: nosniff');
@@ -311,9 +311,7 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
     'card' => 'global',
     'locale' => 'en_US',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <style>
         :root {
             --bg: #060B19;
@@ -385,6 +383,8 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
                 <a href="/contact" data-i18n="nav.contact">Contact</a>
                 <a href="/terms" data-i18n="nav.terms">Terms</a>
                 <a href="/privacy" data-i18n="nav.privacy">Privacy</a>
+                <a href="/cookies" data-i18n="nav.cookies">Cookies</a>
+                <a href="/dpa" data-i18n="nav.dpa">DPA</a>
                 <a href="/llms.txt">llms.txt</a>
                 <a href="mailto:contato@grid402.online">contato@grid402.online</a>
             </div>
@@ -476,92 +476,32 @@ if ($pageParam === 'contact' || $requestPath === '/contact') {
     }
 }
 
+$legalPageSlug = null;
 if ($pageParam === 'terms' || $requestPath === '/terms') {
-    if (!$isJsonExplicit && !isset($_GET['format'])) {
-        $termsBody = '<div data-i18n-html="inst.terms.body">
-        <p>Terms of Service, Open Data Legal Basis, and International Regulatory Compliance for the Grid402 global M2M microservices hub.</p>
-        <h2>1. Provided "AS-IS"</h2>
-        <p>Grid402 is a technical M2M oracle infrastructure provided strictly "AS-IS", without warranties of fitness for a particular commercial purpose, legal counsel, or credit underwriting.</p>
-        <h2>2. Public Domain Legal Basis and Open Data Licenses</h2>
-        <p>All 22 Grid402 endpoints process exclusively public-domain records, non-copyrightable facts, and open government registries:</p>
-        <ul>
-            <li><strong>Global LEI (/api/v1/lei):</strong> Global Legal Entity Identifier Foundation (GLEIF) under <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>, ISO 17442 standard.</li>
-            <li><strong>Global Sanctions (/api/v1/ofac):</strong> US Treasury OFAC SDN (US Federal Public Domain under <strong>17 U.S.C. § 105</strong>) and United Nations Security Council Consolidated Lists.</li>
-            <li><strong>World Markets and FX (/api/v1/global-markets, /api/v1/forex, /api/v1/crypto):</strong> European Central Bank reference rates (<strong>EU Open Data Directive 2019/1024</strong>), Central Bank of Brazil (Decree 8.777/2016), and non-copyrightable market facts (<strong>17 U.S.C. § 102(b)</strong> and <strong>Brazilian Law 9.610/1998 Art. 8, I</strong>).</li>
-            <li><strong>Corporate & Statutory Calendars (/api/v1/cnpj, /api/v1/sanctions, /api/v1/simples, /api/v1/compliance, /api/v1/indicators, /api/v1/holidays, /api/v1/workdays, /api/v1/cep):</strong> Brazilian Access to Information Act (<strong>Law 12.527/2011 - LAI</strong>), Open Data Policy (<strong>Decree 8.777/2016</strong>), Anti-Corruption Act (Law 12.846/2013), and mathematical calendar algorithms (Law 9.610/1998 Art. 8, II & IV).</li>
-            <li><strong>Network Telemetry & Notarization (/api/v1/dns, /api/v1/ssl, /api/v1/asn, /api/v1/notarize):</strong> Open Internet Engineering Task Force standards (IETF RFC 1035, RFC 5280, RFC 4271, and RFC 8785).</li>
-        </ul>
-        <h2>3. x402 Micropayments and Session Passes</h2>
-        <p>Micropayments settled via HTTP 402 and Prepaid Session Passes issued on Base Mainnet (EVM 8453) compensate strictly for computational normalization and ECDSA secp256k1 cryptographic attestation, and are final and non-refundable on-chain.</p>
-        <h2>4. Copyright and All Rights Reserved (Intellectual Property)</h2>
-        <p>© ' . date('Y') . ' <strong>Grid402 Network Intelligence</strong>. <strong>All rights reserved.</strong> The Grid402 platform software, HTTP 402 settlement engine, Session Pass architecture, visual design, brand, and documentation are the exclusive intellectual property of Grid402, protected by the <strong>Software Protection Act (Law 9.609/1998)</strong>, <strong>Copyright Act (Law 9.610/1998)</strong>, and international treaties (Berne Convention). Unauthorized reproduction, redistribution, or reverse engineering of the platform is strictly prohibited. We claim no proprietary exclusivity over government registries or public-domain facts returned by the APIs.</p></div>';
-        grid402_render_page_html('Terms of Service - Grid402', 'Terms of Service, copyright protection, and open-data legal framework (CC0, 17 U.S.C. 105, LAI) for Grid402.', '/terms', 'Terms of Service', $termsBody);
-    } else {
-        header('Content-Type: application/json; charset=utf-8');
-        grid402_log_request(['service' => 'terms', 'status' => 200, 'payment_source' => 'free']);
-        echo json_encode([
-            'document' => 'Terms of Service, Intellectual Property & Open Data Legal Framework',
-            'version' => '3.0.5',
-            'hub' => 'Grid402',
-            'copyright' => 'Copyright (c) ' . date('Y') . ' Grid402 Network Intelligence. Todos os direitos reservados / All rights reserved.',
-            'intellectual_property' => 'Software, marca, interface e arquitetura proprietarios com todos os direitos reservados (Lei nº 9.609/1998, Lei nº 9.610/1998 e Convencao de Berna).',
-            'disclaimer_as_is' => 'O Grid402 e um hub informativo de utilitarios publicos de rede fornecido NO ESTADO EM QUE SE ENCONTRA (AS-IS), sem garantias de adequacao a fins comerciais especificos.',
-            'open_data_legal_basis' => [
-                'gleif_lei' => 'CC0 1.0 Universal (Public Domain Dedication - ISO 17442)',
-                'us_ofac_sdn' => '17 U.S.C. § 105 (US Government Works in the Public Domain) & UN Security Council Open Lists',
-                'eu_ecb_fx' => 'EU Open Data Directive (Directive (EU) 2019/1024) & ECB Statistical Data Reuse Policy',
-                'br_public_records' => 'Lei nº 12.527/2011 (Lei de Acesso a Informacao - LAI), Decreto nº 8.777/2016 (Politica de Dados Abertos) e Lei nº 12.846/2013 (CEIS/CNEP)',
-                'market_and_calendar_facts' => 'Lei nº 9.610/1998 Art. 8º, I, II e IV (Fatos economicos, algoritmos matematicos de calendario e textos legais) e 17 U.S.C. § 102(b)',
-                'network_protocols' => 'IETF RFC 1035 (DNS), RFC 5280 (X.509 TLS), RFC 4271 (BGP/ASN), RFC 8785 (JCS Canonical JSON)',
-            ],
-            'settlement' => 'Micropagamentos via x402 e Session Passes liquidados na Base Mainnet (EVM 8453) remuneram o processamento computacional e atestacao ECDSA, sendo definitivos e irreversiveis.',
-            'software_license' => 'Proprietary — All Rights Reserved (Grid402 Network Intelligence)',
-            'contact' => 'contato@grid402.online',
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        exit;
-    }
+    $legalPageSlug = 'terms';
+} elseif ($pageParam === 'privacy' || $requestPath === '/privacy') {
+    $legalPageSlug = 'privacy';
+} elseif ($pageParam === 'cookies' || $requestPath === '/cookies') {
+    $legalPageSlug = 'cookies';
+} elseif ($pageParam === 'dpa' || $requestPath === '/dpa') {
+    $legalPageSlug = 'dpa';
 }
 
-if ($pageParam === 'privacy' || $requestPath === '/privacy') {
+if ($legalPageSlug !== null) {
+    require_once __DIR__ . '/includes/legal_pages.php';
+    $legalDoc = grid402_build_legal_page($legalPageSlug);
     if (!$isJsonExplicit && !isset($_GET['format'])) {
-        $privacyBody = '<div data-i18n-html="inst.privacy.body">
-        <p>Privacy, data protection, and international regulatory compliance guidelines (GDPR, LGPD, and CCPA/CPRA) for the Grid402 hub.</p>
-        <h2>1. Zero-PII Architecture and Corporate-Only Scope (GDPR Recital 14 / LGPD Art. 1)</h2>
-        <p>Grid402 operates strictly on <strong>Legal Entity (corporate)</strong> records, macroeconomic indicators, and network telemetry. Pursuant to <strong>Recital 14 of the EU GDPR (Regulation (EU) 2016/679)</strong> and <strong>Article 1 of the Brazilian LGPD (Law 13.709/2018)</strong>, data concerning legal persons does not constitute personal data of natural persons. Across corporate lookup endpoints (<code>/api/v1/cnpj</code>, <code>/api/v1/compliance</code>), Grid402 <strong>strictly strips and discards at ingestion</strong> shareholder/director lists (QSA), individual tax IDs (CPFs), personal phone numbers, and private emails.</p>
-        <h2>2. Data Minimization, IP Pseudonymization, and Zero-Retention (/api/v1/notarize)</h2>
-        <ul>
-            <li><strong>IP Masking & HMAC Pseudonymization:</strong> IP addresses in operational telemetry are irreversibly truncated (e.g., <code>189.40.xxx.xxx</code>) and Sandbox rate-limiter keys use salted <code>HMAC-SHA256</code> cryptographic hashes (compliant with GDPR Art. 25 & LGPD Art. 13).</li>
-            <li><strong>Zero-Retention Notarization:</strong> In <code>/api/v1/notarize</code>, submitted payloads are processed exclusively in volatile RAM to compute the <code>SHA-256</code> digest and immediately discarded, with zero disk retention or raw text echoing.</li>
-        </ul>
-        <h2>3. Statutory Logs and Anti-Fraud Security</h2>
-        <p>Minimal technical connection logs are kept confidentially as required by <strong>Art. 15 of the Brazilian Civil Rights Framework for the Internet (Law 12.965/2014)</strong>, and public Base Mainnet transaction hashes (<code>X-Payment</code>) are cached for 7 days strictly for anti-replay security (GDPR Art. 6(1)(f) & LGPD Art. 7, IX).</p>
-        <h2>4. Data Subject Rights & Data Protection Officer (DPO)</h2>
-        <p>Grid402 uses zero advertising/tracking cookies and never sells or shares personal information (CCPA/CPRA). For any privacy, compliance, or DPO inquiry, contact <a href="mailto:contato@grid402.online">contato@grid402.online</a>.</p></div>';
-        grid402_render_page_html('Privacy Policy - Grid402', 'Privacy guidelines, Zero-PII architecture, and GDPR, LGPD, and CCPA compliance for Grid402.', '/privacy', 'Privacy Policy', $privacyBody);
+        grid402_render_page_html(
+            $legalDoc['title'],
+            $legalDoc['description'],
+            '/' . $legalPageSlug,
+            $legalDoc['heading'],
+            $legalDoc['html']
+        );
     } else {
         header('Content-Type: application/json; charset=utf-8');
-        grid402_log_request(['service' => 'privacy', 'status' => 200, 'payment_source' => 'free']);
-        echo json_encode([
-            'document' => 'Privacy Policy & Global Data Protection Compliance',
-            'version' => '3.0.4',
-            'hub' => 'Grid402',
-            'regulatory_frameworks' => [
-                'BR_LGPD' => 'Lei Geral de Proteção de Dados (Lei nº 13.709/2018 - Art. 1º, Art. 6º, III e Art. 7º, IX)',
-                'BR_MCI' => 'Marco Civil da Internet (Lei nº 12.965/2014 - Art. 15)',
-                'EU_GDPR' => 'General Data Protection Regulation (Regulation (EU) 2016/679 - Recital 14, Art. 5(1)(c), Art. 6(1)(f) & Art. 25)',
-                'US_CCPA_CPRA' => 'California Consumer Privacy Act (Zero sale/sharing of personal information, Zero tracking cookies)',
-            ],
-            'zero_pii_safeguards' => [
-                'corporate_cnpj_filtering' => 'Strict stripping of QSA (shareholders/directors names), CPFs, personal phones, and private emails at ingestion.',
-                'ip_anonymization' => 'Irreversible IPv4/IPv6 subnet masking in telemetry (xxx.xxx) and HMAC-SHA256 pseudonymization in rate limiters.',
-                'notarize_zero_retention' => 'In-memory SHA-256 hashing only; raw input payloads are never stored on disk or echoed in certificates.',
-            ],
-            'data_retention' => [
-                'connection_logs' => 'Retained confidentially for 6 months strictly as mandated by Art. 15 of Brazilian Law 12.965/2014.',
-                'onchain_tx_hashes' => 'Public Base Mainnet transaction hashes cached for 7 days strictly for anti-replay protection.',
-            ],
-            'contact_dpo' => 'contato@grid402.online',
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        grid402_log_request(['service' => $legalPageSlug, 'status' => 200, 'payment_source' => 'free']);
+        echo json_encode($legalDoc['json'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         exit;
     }
 }
@@ -742,7 +682,8 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     } elseif ($requestPath === '/api/v1/pass/mp-subscription-cancel' && $method === 'POST') {
         $subId = (string) ($input['subscription_id'] ?? '');
         $passTok = (string) ($input['pass_token'] ?? $_SERVER['HTTP_X_PAYMENT'] ?? '');
-        $res = grid402_mp_sub_cancel($subId, $passTok);
+        $payerEmail = (string) ($input['email'] ?? $input['payer_email'] ?? '');
+        $res = grid402_mp_sub_cancel($subId, $passTok, $payerEmail);
     } elseif ($requestPath === '/api/v1/pass/mp-subscription-sandbox-approve' && $method === 'POST') {
         $res = grid402_mp_sub_sandbox_approve((string) ($input['subscription_id'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-webhook' && $method === 'POST') {
@@ -969,14 +910,14 @@ $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
 $validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
-$isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/admin', '/dashboard', '/agents'], true);
+$isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
 // 3. Rota Inexistente: Retorna HTTP 404 Real (Issue 3)
 if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalRoute && !$isVerifyRoute) {
     http_response_code(404);
     if (str_contains($acceptHeader, 'text/html') && !str_starts_with($userAgent, 'curl/')) {
         header('Content-Type: text/html; charset=utf-8');
-        echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="theme-color" content="#060B19"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"><link rel="manifest" href="/site.webmanifest?v=3"><title>404 - Pagina Nao Encontrada | Grid402</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet"><style>body{background:#060B19;color:#F8FAFC;font-family:\'Inter\',sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;flex-direction:column;text-align:center;padding:1rem}h1{font-family:\'Space Grotesk\',sans-serif;font-size:4rem;margin:0.5rem 0 0.25rem;color:#00F0FF;letter-spacing:-1px}p{color:#94A3B8;font-size:1.1rem;margin:0.5rem 0 1.5rem}a{background:#0052FF;color:#FFF;padding:0.75rem 1.5rem;border-radius:8px;text-decoration:none;font-weight:600;transition:opacity 0.2s}a:hover{opacity:0.9}</style></head><body><img src="/assets/favicon.svg?v=3" alt="Grid402" width="64" height="64"><h1>404</h1><p>A pagina ou rota solicitada nao existe no Grid402.</p><p><a href="/">Voltar a pagina inicial</a></p></body></html>';
+        echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="theme-color" content="#060B19"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"><link rel="manifest" href="/site.webmanifest?v=3"><title>404 - Pagina Nao Encontrada | Grid402</title><style>body{background:#060B19;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;flex-direction:column;text-align:center;padding:1rem}h1{font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:4rem;margin:0.5rem 0 0.25rem;color:#00F0FF;letter-spacing:-1px}p{color:#94A3B8;font-size:1.1rem;margin:0.5rem 0 1.5rem}a{background:#0052FF;color:#FFF;padding:0.75rem 1.5rem;border-radius:8px;text-decoration:none;font-weight:600;transition:opacity 0.2s}a:hover{opacity:0.9}</style></head><body><img src="/assets/favicon.svg?v=3" alt="Grid402" width="64" height="64"><h1>404</h1><p>A pagina ou rota solicitada nao existe no Grid402.</p><p><a href="/">Voltar a pagina inicial</a></p></body></html>';
     } else {
         header('Content-Type: application/json; charset=utf-8');
         grid402_log_request(['service' => 'not_found', 'status' => 404, 'payment_source' => 'none', 'error' => 'NotFound']);
@@ -1020,6 +961,8 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/contact',
                 '/terms',
                 '/privacy',
+                '/cookies',
+                '/dpa',
                 '/llms.txt',
                 '/openapi.json',
                 '/pricing.json',
@@ -1245,7 +1188,7 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
                 $isSandbox
             );
         case 'dossier':
-            return grid402_service_dossier((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'));
+            return grid402_service_dossier((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'), false, $isSandbox);
         case 'market-snapshot':
             return grid402_service_market_snapshot();
         case 'cep':
@@ -1259,11 +1202,11 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
         case 'workdays':
             return grid402_service_workdays($params);
         case 'sanctions':
-            return grid402_service_sanctions((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'));
+            return grid402_service_sanctions((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'), false, $isSandbox);
         case 'simples':
             return grid402_service_simples((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'));
         case 'compliance':
-            return grid402_service_compliance((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'));
+            return grid402_service_compliance((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'), false, $isSandbox);
         case 'lei':
             return grid402_service_lei((string) ($params['lei'] ?? ''), (string) ($params['q'] ?? ''));
         case 'ofac':
@@ -1343,16 +1286,37 @@ if ($isValidApiAction) {
         if (preg_match('/^Bearer\s+(pass_g402_[a-z0-9_]+)$/i', $authHeaderRaw, $bearerMatch)) {
             $bearerToken = trim($bearerMatch[1]);
         }
-        $statementToken = trim((string) ($_GET['token'] ?? $_GET['pass'] ?? ''));
-        if ($statementToken === '' && str_starts_with(strtolower($paymentProof), 'pass_g402_')) {
-            $statementToken = trim($paymentProof);
-        }
-        if ($statementToken === '' && $bearerToken !== '') {
+        $statementToken = '';
+        $usedLegacyQueryToken = false;
+        if ($bearerToken !== '') {
             $statementToken = $bearerToken;
+        } elseif (str_starts_with(strtolower($paymentProof), 'pass_g402_')) {
+            $statementToken = trim($paymentProof);
+        } elseif (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST') {
+            $postJsonStmt = $rawRequestBody !== '' ? @json_decode($rawRequestBody, true) : null;
+            if (is_array($postJsonStmt) && !empty($postJsonStmt['token'])) {
+                $statementToken = trim((string) $postJsonStmt['token']);
+            } elseif (!empty($_POST['token'])) {
+                $statementToken = trim((string) $_POST['token']);
+            }
+        }
+        if ($statementToken === '' && !empty($_COOKIE['g402_pass_token'])) {
+            $statementToken = trim((string) $_COOKIE['g402_pass_token']);
+        }
+        $legacyQueryToken = trim((string) ($_GET['token'] ?? $_GET['pass'] ?? ''));
+        if ($legacyQueryToken !== '') {
+            $usedLegacyQueryToken = true;
+            if ($statementToken === '') {
+                $statementToken = $legacyQueryToken;
+            }
+        }
+        if ($usedLegacyQueryToken) {
+            header('Deprecation: true');
+            header('X-Privacy-Notice: Passing Session Pass tokens in query strings is deprecated; use Authorization Bearer, X-Payment header, or HttpOnly cookie.');
         }
         $statementFilters = [
-            'endpoint' => $_GET['endpoint'] ?? null,
-            'outcome' => $_GET['outcome'] ?? null,
+            'endpoint' => $_POST['endpoint'] ?? $_GET['endpoint'] ?? null,
+            'outcome' => $_POST['outcome'] ?? $_GET['outcome'] ?? null,
         ];
         $statement = grid402_get_session_pass_statement($statementToken, $statementFilters);
         $statusCode = (int) ($statement['code'] ?? 200);
@@ -1624,8 +1588,15 @@ if ($isValidApiAction) {
             }
         }
     } elseif ($apiParam === 'email-verify') {
-        if (array_key_exists('email', $_GET)) {
-            $emailInputRaw = trim((string) ($_GET['email'] ?? ''));
+        $emailPostData = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+        $hasEmailPost = is_array($emailPostData) && array_key_exists('email', $emailPostData);
+        $hasEmailGet = array_key_exists('email', $_GET);
+        if ($hasEmailGet && !$hasEmailPost) {
+            header('Deprecation: true');
+            header('X-Privacy-Notice: Query parameter ?email= is deprecated; send POST /api/v1/email-verify with JSON body {"email":"..."}.');
+        }
+        if ($hasEmailPost || $hasEmailGet) {
+            $emailInputRaw = trim((string) ($hasEmailPost ? $emailPostData['email'] : ($_GET['email'] ?? '')));
             $emailCheck = grid402_email_verify_validate_input($emailInputRaw);
             if (!$emailCheck['ok']) {
                 http_response_code((int) ($emailCheck['code'] ?? 400));
@@ -1915,7 +1886,10 @@ if ($isValidApiAction) {
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
         } elseif ($apiParam === 'email-verify') {
-            $emailInput = (string) ($_GET['email'] ?? 'contato@grid402.online');
+            $emailPostPreview = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+            $emailInput = (string) ((is_array($emailPostPreview) && !empty($emailPostPreview['email']))
+                ? $emailPostPreview['email']
+                : ($_POST['email'] ?? $_GET['email'] ?? 'contato@grid402.online'));
             $teaser = grid402_teaser_email_verify($emailInput);
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
@@ -2439,7 +2413,7 @@ if ($isValidApiAction) {
             break;
         case 'dossier':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
-            $result = grid402_service_dossier($cnpjVal);
+            $result = grid402_service_dossier($cnpjVal, false, !empty($validation['sandbox']));
             break;
         case 'market-snapshot':
             $result = grid402_service_market_snapshot();
@@ -2464,7 +2438,7 @@ if ($isValidApiAction) {
             break;
         case 'sanctions':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
-            $result = grid402_service_sanctions($cnpjVal);
+            $result = grid402_service_sanctions($cnpjVal, false, !empty($validation['sandbox']));
             break;
         case 'simples':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
@@ -2472,7 +2446,7 @@ if ($isValidApiAction) {
             break;
         case 'compliance':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
-            $result = grid402_service_compliance($cnpjVal);
+            $result = grid402_service_compliance($cnpjVal, false, !empty($validation['sandbox']));
             break;
         case 'lei':
             $leiVal = (string) ($_GET['lei'] ?? '');
@@ -2509,7 +2483,14 @@ if ($isValidApiAction) {
             $result = grid402_service_extract($urlVal, $maxCharsVal);
             break;
         case 'email-verify':
-            $emailVal = (string) ($_GET['email'] ?? 'contato@grid402.online');
+            $emailPostExec = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+            $emailVal = (string) ((is_array($emailPostExec) && !empty($emailPostExec['email']))
+                ? $emailPostExec['email']
+                : ($_POST['email'] ?? $_GET['email'] ?? 'contato@grid402.online'));
+            if (!empty($_GET['email']) && empty($emailPostExec['email'])) {
+                header('Deprecation: true');
+                header('X-Privacy-Notice: Query parameter ?email= is deprecated; use POST /api/v1/email-verify with JSON body.');
+            }
             $result = grid402_service_email_verify($emailVal);
             break;
         case 'token-safety':
@@ -3067,9 +3048,7 @@ grid402_log_public_visit('/');
     'card' => 'global',
     'locale' => 'en_US',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <style>
         :root {
             --bg: #060B19;
@@ -5249,7 +5228,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             </div>
             <div class="footer-legal">
                 <p><strong data-i18n="footer.ip.title">Copyright and Intellectual Property Reserved:</strong> <span data-i18n="footer.ip.desc">© <?php echo date('Y'); ?> Grid402 Network Intelligence. All rights reserved (Brazilian Law No. 9.609/1998 and Law No. 9.610/1998). The platform software, HTTP 402 settlement engine, Session Pass architecture, brand, design, and documentation are the exclusive property of Grid402, and unauthorized reproduction or redistribution is prohibited. The technical data queried comes from open government public registries, CC0 licenses, and open internet protocols (DNS, BGP/ASN, TLS/SSL), over which we claim no proprietary exclusivity.</span></p>
-                <p style="margin-top: 0.5rem;"><strong data-i18n="footer.disclaimer.title">Disclaimer and Public Data:</strong> <span data-i18n="footer.disclaimer.desc">Grid402 is a utility hub providing access to public domain data and open network protocols on an 'AS-IS' basis. We do not process sensitive personal data (PII) and operate in strict compliance with the Brazilian General Data Protection Law (LGPD - Law No. 13.709/2018), GDPR, and Marco Civil da Internet (Law No. 12.965/2014).</span></p>
+                <p style="margin-top: 0.5rem;"><strong data-i18n="footer.disclaimer.title">Disclaimer and Public Data:</strong> <span data-i18n="footer.disclaimer.desc">Grid402 is a utility hub providing access to public domain data, official government APIs, and third-party technical feeds on an 'AS-IS' basis. Personal data in payment or builder workflows are minimized under LGPD (Law No. 13.709/2018), GDPR, and Marco Civil da Internet (Law No. 12.965/2014). See Privacy, Cookies, and DPA policies.</span></p>
             </div>
         </footer>
 
@@ -5445,6 +5424,8 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <a href="/contact" data-i18n="nav.contact">Contact</a>
                 <a href="/terms" target="_blank" data-i18n="nav.terms">Terms of Service</a>
                 <a href="/privacy" target="_blank" data-i18n="nav.privacy">Privacy Policy</a>
+                <a href="/cookies" target="_blank" data-i18n="nav.cookies">Cookies</a>
+                <a href="/dpa" target="_blank" data-i18n="nav.dpa">DPA</a>
                 <a href="/llms.txt" target="_blank">llms.txt</a>
                 <a href="/.well-known/mcp.json" target="_blank">MCP Manifest</a>
                 <a href="/openapi.json" target="_blank">OpenAPI 3.1</a>

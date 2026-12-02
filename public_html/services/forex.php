@@ -1,128 +1,191 @@
 <?php
 /**
  * Grid402 // Serviço de Cotações de Câmbio (Forex)
- * Fontes: awesomeapi (primária) -> open.er-api.com (fallback) -> cache local -> valores de segurança.
- * Cada resposta carrega 'source' e 'data_age_seconds' para transparência.
+ * Fonte oficial primária: Banco Central do Brasil (PTAX Olinda).
+ * Zero valores sintéticos hardcoded: falha de upstream devolve apenas cache real anterior marcado (stale: true) ou HTTP 503.
  */
 
 declare(strict_types=1);
 
+if (!defined('GRID402_EXEC')) {
+    define('GRID402_EXEC', true);
+}
+require_once __DIR__ . '/../config.php';
+
+/**
+ * Executa requisição HTTP GET para fontes de câmbio com suporte a transporte injetável em testes.
+ *
+ * @return array{ok:bool,status:int,body:string,error:?string}
+ */
+function grid402_forex_http_get(string $url, int $timeoutSec = 4): array {
+    $transport = $GLOBALS['grid402_forex_http_transport'] ?? null;
+    if (is_callable($transport)) {
+        return $transport($url, $timeoutSec);
+    }
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => $timeoutSec,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_USERAGENT => 'Grid402-OpenData/2.0 (+https://grid402.online)',
+        CURLOPT_SSL_VERIFYPEER => defined('GRID402_SSL_VERIFY') ? (bool) GRID402_SSL_VERIFY : true,
+        CURLOPT_SSL_VERIFYHOST => (defined('GRID402_SSL_VERIFY') && !GRID402_SSL_VERIFY) ? 0 : 2,
+        CURLOPT_HTTPHEADER => ['Accept: application/json'],
+    ]);
+    $raw = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    return [
+        'ok' => ($httpCode === 200 && is_string($raw) && $raw !== ''),
+        'status' => $httpCode,
+        'body' => is_string($raw) ? $raw : '',
+        'error' => $err !== '' ? $err : ($httpCode !== 200 ? "HTTP {$httpCode}" : null),
+    ];
+}
+
+/**
+ * Consulta boletins oficiais BCB Olinda PTAX dos últimos 7 dias para uma moeda (USD, EUR, GBP).
+ *
+ * @return array<string, mixed>|null
+ */
+function grid402_forex_fetch_bcb_ptax_currency(string $currencyCode, string $currencyName): ?array {
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $endDt = new DateTimeImmutable('now', $tzBrt);
+    $startDt = $endDt->modify('-7 days');
+
+    $dataInicial = $startDt->format('m-d-Y');
+    $dataFinal = $endDt->format('m-d-Y');
+    $amp = chr(38);
+    $url = 'https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/'
+        . "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+        . "?@moeda='" . rawurlencode($currencyCode) . "'"
+        . $amp . "@dataInicial='{$dataInicial}'"
+        . $amp . "@dataFinalCotacao='{$dataFinal}'"
+        . $amp . '$orderby=' . rawurlencode('dataHoraCotacao desc')
+        . $amp . '$top=10'
+        . $amp . '$format=json';
+
+    $resp = grid402_forex_http_get($url, 4);
+    if (empty($resp['ok'])) {
+        return null;
+    }
+
+    $json = @json_decode((string) $resp['body'], true);
+    $rows = is_array($json['value'] ?? null) ? $json['value'] : [];
+    if (empty($rows)) {
+        return null;
+    }
+
+    // Prioriza boletim de Fechamento PTAX, ou boletim mais recente disponível
+    $selected = $rows[0];
+    $previous = $rows[1] ?? null;
+    foreach ($rows as $idx => $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $tipo = strtolower((string) ($row['tipoBoletim'] ?? ''));
+        if (str_contains($tipo, 'fechamento')) {
+            $selected = $row;
+            $previous = $rows[$idx + 1] ?? $previous;
+            break;
+        }
+    }
+
+    $bid = (float) ($selected['cotacaoCompra'] ?? 0);
+    $ask = (float) ($selected['cotacaoVenda'] ?? $bid);
+    if ($bid <= 0.0 && $ask <= 0.0) {
+        return null;
+    }
+
+    $prevBid = is_array($previous) ? (float) ($previous['cotacaoCompra'] ?? 0) : 0.0;
+    $pctChange = ($prevBid > 0.0) ? round((($bid - $prevBid) / $prevBid) * 100, 4) : 0.0;
+
+    $rawQuoteTime = trim((string) ($selected['dataHoraCotacao'] ?? ''));
+    $quoteIso = gmdate('Y-m-d\TH:i:s\Z');
+    if ($rawQuoteTime !== '') {
+        try {
+            $qDt = new DateTimeImmutable($rawQuoteTime, $tzBrt);
+            $quoteIso = $qDt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+        } catch (Throwable $e) {
+            // Mantém UTC atual se data do boletim não puder ser convertida
+        }
+    }
+
+    return [
+        'code' => $currencyCode,
+        'name' => $currencyName,
+        'bid' => $bid,
+        'ask' => $ask,
+        'high' => max($bid, $ask),
+        'low' => min($bid, $ask),
+        'pctChange' => $pctChange,
+        'boletim' => (string) ($selected['tipoBoletim'] ?? 'PTAX'),
+        'quote_timestamp' => $quoteIso,
+        'timestamp' => $quoteIso,
+    ];
+}
+
 function grid402_service_forex(bool $forceRefresh = false): array {
     $cacheFile = GRID402_FILE_FOREX;
-    $cacheTtl = 60; // 60 segundos de TTL
+    $cacheTtl = 300; // 5 minutos de TTL
+    $useOverride = is_callable($GLOBALS['grid402_forex_http_transport'] ?? null);
 
-    if (!$forceRefresh && file_exists($cacheFile)) {
+    if (!$forceRefresh && !$useOverride && file_exists($cacheFile)) {
         $mtime = filemtime($cacheFile);
         if ($mtime !== false && (time() - $mtime) < $cacheTtl) {
             $cached = @json_decode((string) @file_get_contents($cacheFile), true);
-            if (is_array($cached) && isset($cached['rates'])) {
+            if (is_array($cached) && isset($cached['rates']) && !empty($cached['rates']['USD']['bid'])) {
+                $cached['cached'] = true;
                 return $cached;
             }
         }
     }
 
-    // Cadeia de fallback de fontes abertas
-    $source = null;
-    $raw = null;
-    $httpCode = 0;
-    $sources = [
-        'awesomeapi' => 'https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,GBP-BRL',
-        'open_er_api' => 'https://open.er-api.com/v6/latest/USD',
+    $isoNow = gmdate('Y-m-d\TH:i:s\Z');
+    $currencies = [
+        'USD' => 'Dólar Americano (PTAX BCB)',
+        'EUR' => 'Euro (PTAX BCB)',
+        'GBP' => 'Libra Esterlina (PTAX BCB)',
     ];
-    foreach ($sources as $srcName => $srcUrl) {
-        $ch = curl_init($srcUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 4,
-            CURLOPT_CONNECTTIMEOUT => 2,
-            CURLOPT_USERAGENT => 'Grid402-OpenData/2.0',
-            CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
-        $raw = curl_exec($ch);
-        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($httpCode === 200 && is_string($raw)) {
-            $probe = @json_decode($raw, true);
-            if (is_array($probe)) {
-                if ($srcName === 'awesomeapi' && isset($probe['USDBRL'])) {
-                    $source = 'awesomeapi';
-                    break;
-                }
-                if ($srcName === 'open_er_api' && isset($probe['rates']['BRL'])) {
-                    $source = 'open_er_api';
-                    break;
-                }
-            }
-        }
-    }
 
     $rates = [];
-    $isoNow = gmdate('Y-m-d\TH:i:s\Z');
-
-    if ($source === 'awesomeapi' && is_string($raw)) {
-        $json = @json_decode($raw, true);
-        if (is_array($json)) {
-            foreach (['USDBRL' => 'USD', 'EURBRL' => 'EUR', 'GBPBRL' => 'GBP'] as $pairKey => $code) {
-                if (isset($json[$pairKey])) {
-                    $item = $json[$pairKey];
-                    $quoteEpoch = isset($item['timestamp']) && is_numeric($item['timestamp']) ? (int)$item['timestamp'] : time();
-                    $quoteTimeIso = gmdate('Y-m-d\TH:i:s\Z', $quoteEpoch);
-                    $rates[$code] = [
-                        'code' => $code,
-                        'name' => (string) ($item['name'] ?? $code),
-                        'bid' => (float) ($item['bid'] ?? 0),
-                        'ask' => (float) ($item['ask'] ?? 0),
-                        'high' => (float) ($item['high'] ?? 0),
-                        'low' => (float) ($item['low'] ?? 0),
-                        'pctChange' => (float) ($item['pctChange'] ?? 0),
-                        'quote_timestamp' => $quoteTimeIso,
-                        'timestamp' => $quoteTimeIso,
-                    ];
-                }
-            }
-        }
-    } elseif ($source === 'open_er_api' && is_string($raw)) {
-        $json = @json_decode($raw, true);
-        if (is_array($json) && isset($json['rates']['BRL'])) {
-            $brl = (float) $json['rates']['BRL'];
-            $names = ['USD' => 'Dólar Comercial', 'EUR' => 'Euro', 'GBP' => 'Libra Esterlina'];
-            foreach (['USD', 'EUR', 'GBP'] as $code) {
-                $rate = $brl;
-                if ($code !== 'USD' && isset($json['rates'][$code]) && (float)$json['rates'][$code] > 0) {
-                    $rate = $brl / (float)$json['rates'][$code];
-                }
-                $rates[$code] = [
-                    'code' => $code,
-                    'name' => $names[$code],
-                    'bid' => $rate,
-                    'ask' => $rate,
-                    'high' => $rate,
-                    'low' => $rate,
-                    'pctChange' => 0.0,
-                    'quote_timestamp' => $isoNow,
-                    'timestamp' => $isoNow,
-                ];
-            }
+    foreach ($currencies as $code => $name) {
+        $entry = grid402_forex_fetch_bcb_ptax_currency($code, $name);
+        if (is_array($entry)) {
+            $rates[$code] = $entry;
         }
     }
 
-    // Fallback de segurança se as fontes externas oscilarem
+    $source = 'Banco Central do Brasil (PTAX Olinda)';
+    $sourceCategory = 'official_open_data';
+
     if (empty($rates)) {
-        if (file_exists($cacheFile)) {
+        if (!$useOverride && file_exists($cacheFile)) {
             $prev = @json_decode((string) @file_get_contents($cacheFile), true);
-            if (is_array($prev) && isset($prev['rates'])) {
+            if (is_array($prev) && isset($prev['rates']) && !empty($prev['rates'])) {
+                $prev['cached'] = true;
+                $prev['stale'] = true;
+                $prev['stale_warning'] = 'BCB Olinda PTAX temporarily unavailable; serving last verified real cache.';
                 return $prev;
             }
         }
-        $rates = [
-            'USD' => ['code' => 'USD', 'name' => 'Dólar Comercial', 'bid' => 5.4210, 'ask' => 5.4230, 'pctChange' => 0.0, 'quote_timestamp' => $isoNow, 'timestamp' => $isoNow],
-            'EUR' => ['code' => 'EUR', 'name' => 'Euro', 'bid' => 5.8920, 'ask' => 5.8950, 'pctChange' => 0.0, 'quote_timestamp' => $isoNow, 'timestamp' => $isoNow],
-            'GBP' => ['code' => 'GBP', 'name' => 'Libra Esterlina', 'bid' => 7.0250, 'ask' => 7.0310, 'pctChange' => 0.0, 'quote_timestamp' => $isoNow, 'timestamp' => $isoNow],
+
+        return [
+            'success' => false,
+            'service' => 'forex',
+            'status' => 'DOWN',
+            'error' => 'UpstreamUnavailable',
+            'message' => 'Banco Central do Brasil (PTAX Olinda) is temporarily unavailable and no cached rates exist. No synthetic values generated and no fee charged.',
+            'code' => 503,
+            'timestamp' => $isoNow,
         ];
     }
 
     $payload = [
+        'success' => true,
         'service' => 'forex',
         'status' => 'UP',
         'base' => 'BRL',
@@ -130,12 +193,20 @@ function grid402_service_forex(bool $forceRefresh = false): array {
         'response_timestamp' => $isoNow,
         'ttl_seconds' => $cacheTtl,
         'rates' => $rates,
-        'source' => $source !== null ? $source : 'Banco Central / Dados Abertos',
-        'legal_license' => 'Fatos Econômicos e Cotações de Domínio Público (Lei nº 9.610/1998 Art. 8º, I e Decreto nº 8.777/2016)',
+        'source' => $source,
+        'source_category' => $sourceCategory,
+        'legal_license' => 'Dados Abertos Governamentais do Banco Central do Brasil (Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016)',
+        'cached' => false,
+        'stale' => false,
     ];
 
-    // Persistência em cache atômico
-    @file_put_contents($cacheFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    if (!$useOverride) {
+        if (function_exists('grid402_atomic_write')) {
+            grid402_atomic_write($cacheFile, $payload);
+        } else {
+            @file_put_contents($cacheFile, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+        }
+    }
 
     return $payload;
 }

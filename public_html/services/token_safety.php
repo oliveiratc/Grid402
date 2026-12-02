@@ -546,6 +546,7 @@ function grid402_service_token_safety(string $address, string $chain = ''): arra
             'goplus' => $gpOk ? 'ok' : ('unavailable (' . (string) ($gpResp['error'] ?? 'error') . ')'),
             'dexscreener' => $dexOk ? 'ok' : ('unavailable (' . (string) ($dexResp['error'] ?? 'error') . ')'),
         ],
+        'source_category' => 'third_party_api',
         'legal_disclaimer' => 'Automated technical contract and DEX liquidity analysis derived from public third-party feeds (GoPlus Security, DexScreener). Informational only; does not constitute financial, legal, or investment advice.',
         'cached' => false,
         'cached_at' => time(),

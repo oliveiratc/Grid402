@@ -818,7 +818,6 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
     case 'email-verify':
     case 'email_verify':
       path = '/api/v1/email-verify';
-      if (params.email) queryParams.set('email', params.email);
       break;
     case 'token-safety':
     case 'token_safety':
@@ -893,14 +892,18 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
   const queryString = queryParams.toString();
   const url = `${endpoint}${path}${queryString ? '?' + queryString : ''}`;
   const isBatchPost = service === 'batch';
-  const batchBodyStr = isBatchPost ? JSON.stringify({ items: Array.isArray(params.items) ? params.items : [] }) : undefined;
+  const isEmailVerifyPost = service === 'email-verify' || service === 'email_verify';
+  const isJsonPost = isBatchPost || isEmailVerifyPost;
+  const postBodyStr = isBatchPost
+    ? JSON.stringify({ items: Array.isArray(params.items) ? params.items : [] })
+    : (isEmailVerifyPost ? JSON.stringify({ email: params.email || '' }) : undefined);
 
   const headers = {
     'Accept': 'application/json',
     'User-Agent': 'Grid402-MCP-Server/2.1.0',
     'X-Grid402-Channel': 'mcp',
   };
-  if (isBatchPost) {
+  if (isJsonPost) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -939,8 +942,8 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
   }
 
   // 1. Primeira tentativa de requisição
-  const fetchInit = isBatchPost
-    ? { method: 'POST', headers, body: batchBodyStr, redirect: 'error' }
+  const fetchInit = isJsonPost
+    ? { method: 'POST', headers, body: postBodyStr, redirect: 'error' }
     : { headers, redirect: 'error' };
   const response = await fetch(url, fetchInit);
 
@@ -1000,8 +1003,8 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
         if (paymentResult.network && paymentResult.network !== 'base') {
           headers['X-Payment-Network'] = paymentResult.network;
         }
-        const retryFetchInit = isBatchPost
-          ? { method: 'POST', headers, body: batchBodyStr, redirect: 'error' }
+        const retryFetchInit = isJsonPost
+          ? { method: 'POST', headers, body: postBodyStr, redirect: 'error' }
           : { headers, redirect: 'error' };
         const retryResponse = await fetch(url, retryFetchInit);
 

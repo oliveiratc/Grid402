@@ -22,6 +22,9 @@ const GRID402_I18N = {
         'nav.contact': 'Contato',
         'nav.terms': 'Termos',
         'nav.privacy': 'Privacidade',
+        'nav.cookies': 'Cookies',
+        'nav.dpa': 'DPA',
+        'legal.clickwrap.label': 'Li e concordo com os <a href="/terms" target="_blank" rel="noopener" style="color:#00F0FF;">Termos de Uso</a>, <a href="/privacy" target="_blank" rel="noopener" style="color:#00F0FF;">Política de Privacidade</a> e <a href="/cookies" target="_blank" rel="noopener" style="color:#00F0FF;">Política de Cookies</a>. Para consumidores no Brasil, aplica-se o direito de arrependimento em 7 dias corridos (CDC Art. 49) para saldo não utilizado; para consumidores na União Europeia, solicito e consinto com a execução digital imediata ciente da perda do direito de desistência após o consumo dos créditos (Diretiva 2011/83/UE Art. 16(m)).',
         'badge.live': 'Base · Polygon · Arbitrum · Solana • {count}/{total} Serviços Operantes',
 
         // Hero
@@ -393,7 +396,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'footer.ip.title': 'Direitos Autorais e Propriedade Intelectual Reservados:',
         'footer.ip.desc': '© 2026 Grid402 Network Intelligence. Todos os direitos reservados (Lei nº 9.609/1998 e Lei nº 9.610/1998). O software da plataforma, motor de liquidação HTTP 402, arquitetura de Session Pass, marca, design e documentações são de propriedade exclusiva do Grid402, sendo vedada a reprodução ou redistribuição não autorizada. Os dados técnicos consultados provêm de registros públicos governamentais abertos, licenças CC0 e protocolos livres da internet (DNS, BGP/ASN, TLS/SSL), sobre os quais não reivindicamos exclusividade proprietária.',
         'footer.disclaimer.title': 'Isenção de Responsabilidade e Dados Públicos:',
-        'footer.disclaimer.desc': 'O Grid402 é um hub utilitário de acesso a dados de domínio público e protocolos abertos de rede fornecido "NO ESTADO EM QUE SE ENCONTRA" (AS-IS). Não tratamos dados pessoais sensíveis (PII) e operamos em estrita observância à Lei Geral de Proteção de Dados (Lei nº 13.709/2018), ao GDPR (UE 2016/679) e ao Marco Civil da Internet (Lei nº 12.965/2014).',
+        'footer.disclaimer.desc': 'O Grid402 é um hub utilitário de acesso a dados de domínio público, APIs governamentais oficiais e feeds técnicos de terceiros fornecido "NO ESTADO EM QUE SE ENCONTRA" (AS-IS). Os dados pessoais mínimos em fluxos de pagamento ou builders seguem a LGPD (Lei nº 13.709/2018), GDPR e Marco Civil da Internet (Lei nº 12.965/2014). Consulte as políticas de Privacidade, Cookies e DPA.',
         'footer.contributors': '© 2026 Grid402 Network Intelligence. Todos os direitos reservados. Protegido pela Lei nº 9.609/1998 e Lei nº 9.610/1998.',
 
         // Modal Legal
@@ -815,36 +818,45 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
             </ul>
         `,
         'inst.terms.body': `
-            <p>Termos de serviço, licenciamento de dados públicos e conformidade regulatória internacional do hub global de micro-serviços e utilitários M2M Grid402.</p>
-            <h2>1. Fornecimento no Estado em que se Encontra (AS-IS)</h2>
-            <p>O Grid402 é uma infraestrutura técnica de oráculo M2M fornecida estritamente "NO ESTADO EM QUE SE ENCONTRA" (AS-IS), sem garantias de adequação a finalidades comerciais exclusivas, aconselhamento jurídico ou decisões de crédito.</p>
-            <h2>2. Base Legal de Dados Públicos, Domínio Público e Licenças Abertas</h2>
-            <p>Todas as 31 rotas do Grid402 processam exclusivamente informações de domínio público, fatos econômicos e registros governamentais abertos, livres de restrições proprietárias:</p>
+            <p>Estes Termos de Uso regulam o acesso ao hub de APIs e utilitários M2M/web <strong>Grid402</strong> (31 serviços de dados públicos, indicadores oficiais, utilitários de rede e verificação criptográfica).</p>
+            <h2>1. Objeto e Fornecimento "AS-IS"</h2>
+            <p>O Grid402 consolida e assina criptograficamente dados obtidos de fontes governamentais abertas (<code>official_open_data</code>) e feeds técnicos de terceiros (<code>third_party_api</code>). Os resultados são informativos, baseados em <strong>regras determinísticas explícitas</strong> ("Pronto para IA") e <strong>não constituem</strong> decisão automatizada vinculante, assessoria jurídica, consultoria financeira ou emissão de crédito.</p>
+            <h2>2. Escopo das Fontes e Licenças Upstream</h2>
             <ul>
-                <li><strong>Global LEI (/api/v1/lei):</strong> Global Legal Entity Identifier Foundation (GLEIF) sob licença <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>, padrão ISO 17442.</li>
-                <li><strong>Sanções Internacionais (/api/v1/ofac):</strong> US Treasury OFAC SDN (domínio público federal sob <strong>17 U.S.C. § 105</strong>) e listas consolidadas públicas do Conselho de Segurança da ONU.</li>
-                <li><strong>Mercados Globais e Câmbio (/api/v1/global-markets, /api/v1/forex, /api/v1/crypto):</strong> Taxas de referência do Banco Central Europeu (<strong>EU Open Data Directive 2019/1024</strong>), Banco Central do Brasil (Decreto nº 8.777/2016) e fatos econômicos de mercado não passíveis de copyright (<strong>Lei nº 9.610/1998 Art. 8º, I</strong> e <strong>17 U.S.C. § 102(b)</strong>).</li>
-                <li><strong>Dados Corporativos e Feriados Nacionais (/api/v1/cnpj, /api/v1/sanctions, /api/v1/simples, /api/v1/compliance, /api/v1/indicators, /api/v1/holidays, /api/v1/workdays, /api/v1/cep):</strong> Lei de Acesso à Informação (<strong>Lei nº 12.527/2011 - LAI</strong>), Política de Dados Abertos (<strong>Decreto nº 8.777/2016</strong>), Lei Anticorrupção (Lei nº 12.846/2013) e algoritmos matemáticos de calendário civil (Lei nº 9.610/1998 Art. 8º, II e IV).</li>
-                <li><strong>Telemetria de Rede e Notarização (/api/v1/dns, /api/v1/ssl, /api/v1/asn, /api/v1/notarize):</strong> Protocolos abertos da Internet (IETF RFC 1035, RFC 5280, RFC 4271 e RFC 8785).</li>
+                <li><strong>Dados Públicos Oficiais Brasileiros:</strong> Receita Federal (CNPJ/Simples), Banco Central do Brasil (PTAX Olinda e SGS), CGU (CEIS/CNEP — sem base de acordos de leniência) sob a LAI (Lei nº 12.527/2011) e Decreto nº 8.777/2016. Em MEI (<code>213-5</code>), suprimimos CPF da razão social e mascaramos endereço para município e UF.</li>
+                <li><strong>Sanções Internacionais (PJ e Cripto):</strong> Índice particionado de Pessoas Jurídicas e endereços cripto (OFAC SDN, ONU, EU FSFi, UK OFSI sob <em>Open Government Licence v3.0</em>). Pessoas naturais não integram o índice nominal.</li>
+                <li><strong>Licenças de Terceiros e Não Afiliação:</strong> Vulnerabilidades (OSV.dev sob <code>CC-BY 4.0</code> e CISA KEV), taxas ECB sem endosso e calendários descritivos sem afiliação com ANBIMA, FEBRABAN, B3, NYSE ou LSE.</li>
+                <li><strong>Atestação Criptográfica (/api/v1/notarize):</strong> Atestação técnica SHA-256 com ECDSA secp256k1 (RFC 8785), sem fé pública notarial nem equivalência a ICP-Brasil (ITI) ou eIDAS QTS.</li>
+                <li><strong>Extração Web (/api/v1/extract):</strong> Transiente em memória com respeito a <code>robots.txt</code>, proteção SSRF e opt-out de domínios (<code>HTTP 403 DomainOptOut</code>).</li>
             </ul>
-            <h2>3. Micropagamentos x402 e Session Passes</h2>
-            <p>Pagamentos efetuados via protocolo HTTP 402 e emissões de Session Pass liquidados em USDC na Base Mainnet (EVM 8453) remuneram exclusivamente a infraestrutura computacional, normalização e assinatura criptográfica ECDSA secp256k1 do Oráculo, sendo definitivos e irreversíveis on-chain.</p>
-            <h2>4. Direitos Autorais e Propriedade Intelectual Reservados</h2>
-            <p>© 2026 <strong>Grid402 Network Intelligence</strong>. <strong>Todos os direitos reservados.</strong> O software da plataforma Grid402, motor de liquidação x402, arquitetura de Session Pass, design visual, marca e documentações são de propriedade exclusiva do Grid402, protegidos pela <strong>Lei do Software (Lei nº 9.609/1998)</strong>, <strong>Lei de Direitos Autorais (Lei nº 9.610/1998)</strong> e tratados internacionais (Convenção de Berna). É vedada a reprodução, redistribuição ou engenharia reversa da plataforma sem autorização expressa. Os dados técnicos retornados pelas APIs provêm de registros públicos abertos e fatos de domínio público, sobre os quais não reivindicamos exclusividade proprietária.</p>
+            <h2>3. Pagamentos x402, Session Pass, Arrependimento (CDC) e Diretiva UE</h2>
+            <ul>
+                <li><strong>Zero Cobrança em Falha:</strong> Falhas HTTP 503 antes da entrega abortam x402 ou geram estorno automático dos créditos.</li>
+                <li><strong>Arrependimento Brasil (CDC Art. 49):</strong> Até 7 dias corridos para saldo integralmente não utilizado de Session Pass adquirido em BRL.</li>
+                <li><strong>Consumidores na UE (Diretiva 2011/83/UE Art. 16(m)):</strong> Aceite prévio no checkout para início imediato do fornecimento digital ciente da perda de desistência quanto a créditos consumidos.</li>
+                <li><strong>Cancelamento de Assinatura BRL:</strong> Disponível em <a href="/payment-dashboard">/payment-dashboard</a> ou <a href="/pass">/pass</a> por <code>subscription_id</code> com token ou e-mail do titular.</li>
+            </ul>
+            <h2>4. Direitos Autorais</h2>
+            <p>© 2026 <strong>Grid402 Network Intelligence</strong>. Todos os direitos reservados quanto ao software, arquitetura HTTP 402 e documentação (Leis nº 9.609/1998 e nº 9.610/1998).</p>
         `,
         'inst.privacy.body': `
-            <p>Diretrizes de privacidade, proteção de dados e conformidade regulatória nacional e internacional (LGPD, GDPR e CCPA) do hub Grid402.</p>
-            <h2>1. Arquitetura Zero-PII e Exclusão de Dados de Pessoas Físicas (LGPD Art. 1º / GDPR Recital 14)</h2>
-            <p>O Grid402 opera estritamente com dados de <strong>Pessoas Jurídicas</strong>, indicadores macroeconômicos e telemetria de rede. Em conformidade com o <strong>Art. 1º da LGPD (Lei nº 13.709/2018)</strong> e o <strong>Considerando 14 (Recital 14) do GDPR Europeu (Regulamento UE 2016/679)</strong>, registros de pessoas jurídicas não constituem dados pessoais de pessoas naturais. Em consultas de CNPJ, o Grid402 <strong>filtra e descarta na origem</strong> o Quadro de Sócios e Administradores (QSA), nomes de sócios, CPFs, telefones pessoais e e-mails privados.</p>
-            <h2>2. Minimização, Pseudonimização e Zero-Retention (/api/v1/notarize)</h2>
+            <p>Diretrizes de privacidade, proteção de dados pessoais minimizados e conformidade com a <strong>LGPD (Lei nº 13.709/2018)</strong>, o <strong>GDPR (UE 2016/679)</strong> e o <strong>Marco Civil da Internet (Lei nº 12.965/2014)</strong>.</p>
+            <h2>1. Escopo Corporativo e Minimização (Privacy by Design)</h2>
             <ul>
-                <li><strong>Mascaramento e HMAC de IP:</strong> Endereços IP em métricas operacionais são truncados de forma irreversível (ex: <code>189.40.xxx.xxx</code>) e chaves de controle de taxa de Sandbox utilizam hash criptográfico <code>HMAC-SHA256</code> (pseudonimização conforme Art. 13 da LGPD e Art. 25 do GDPR).</li>
-                <li><strong>Notarização Zero-Retention:</strong> No endpoint <code>/api/v1/notarize</code>, o conteúdo enviado é processado exclusivamente em memória RAM volátil para cálculo do digest <code>SHA-256</code> e descartado imediatamente, sem gravação ou exibição de texto bruto.</li>
+                <li><strong>Pessoas Jurídicas e Mascaramento MEI:</strong> Consultas corporativas focam em PJs (LGPD Art. 1º e GDPR Considerando 14). Em MEI (<code>213-5</code>), removemos CPF da razão social e mascaramos endereço para município/UF.</li>
+                <li><strong>Pagamentos e Assinaturas:</strong> E-mails informados no checkout são guardados apenas como resumo criptográfico <code>SHA-256</code> (<code>payer_email_hash</code>).</li>
+                <li><strong>Verificador de E-mail:</strong> Utilize <code>POST /api/v1/email-verify</code> com corpo JSON; processamento estritamente em memória RAM.</li>
+                <li><strong>Programa Builders (/growth):</strong> Requer consentimento explícito prévio e suporta exclusão DSAR imediata.</li>
+                <li><strong>Logs, GeoIP e Backups Segregados:</strong> Logs técnicos utilizam IP truncado/HMAC com expurgo em <strong>180 dias</strong>, GeoIP externo desativado por padrão e backups em Telegram/GitHub estritamente segregados em modo <strong>Zero-PII</strong>.</li>
             </ul>
-            <h2>3. Guarda Legal de Registros e Prevenção a Fraudes</h2>
-            <p>Registros técnicos estritos de conexão são mantidos sob sigilo pelo prazo legal em cumprimento ao <strong>Art. 15 do Marco Civil da Internet (Lei nº 12.965/2014)</strong>, e hashes públicos de transações na Base Mainnet (<code>X-Payment</code>) são retidos em cache temporário de 7 dias exclusivamente para prevenção de ataques de repetição (Replay Attack), com base no legítimo interesse e segurança cibernética (Art. 7º, IX da LGPD e Art. 6(1)(f) do GDPR).</p>
-            <h2>4. Direitos do Titular e Encarregado de Dados (DPO)</h2>
-            <p>O Grid402 não utiliza cookies de rastreamento publicitário e não vende ou compartilha informações pessoais (CCPA/CPRA). Para qualquer solicitação de conformidade, auditoria ou exercício de direitos perante o Encarregado de Dados (DPO), contate <a href="mailto:contato@grid402.online">contato@grid402.online</a>.</p>
+            <h2>2. Direitos dos Titulares (DSAR) e Documentos Complementares</h2>
+            <p>Consulte a <a href="/cookies">Política de Cookies</a> e o <a href="/dpa">DPA B2B</a>. Solicitações de acesso, correção ou eliminação podem ser enviadas ao DPO pelo canal indicado no cabeçalho desta página.</p>
+        `,
+        'inst.cookies.body': `
+            <p>O Grid402 utiliza apenas mecanismos estritamente necessários à sessão do Session Pass (cookie <code>g402_pass_token</code> HttpOnly) e preferências locais (idioma), sem cookies de publicidade, sem Google Fonts externo e com telemetria Umami sem cookies.</p>
+        `,
+        'inst.dpa.body': `
+            <p>O Acordo de Tratamento de Dados B2B (LGPD Art. 39 e GDPR Art. 28) rege integrações empresariais sobre APIs transientes do Grid402, prevendo processamento estritamente em RAM, criptografia AES-256-GCM em repouso, lista pública de suboperadores, Cláusulas-Padrão (SCCs) e notificação de incidentes em até 48 horas.</p>
         `
     },
     en: {
@@ -864,6 +876,9 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'nav.contact': 'Contact',
         'nav.terms': 'Terms',
         'nav.privacy': 'Privacy',
+        'nav.cookies': 'Cookies',
+        'nav.dpa': 'DPA',
+        'legal.clickwrap.label': 'I have read and agree to the <a href="/terms" target="_blank" rel="noopener" style="color:#00F0FF;">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener" style="color:#00F0FF;">Privacy Policy</a>, and <a href="/cookies" target="_blank" rel="noopener" style="color:#00F0FF;">Cookies Policy</a>. For consumers in Brazil, a 7-day cooling-off right applies (CDC Art. 49) to unused credits; for consumers in the European Union, I request and consent to immediate digital execution and acknowledge the loss of withdrawal rights for consumed credits (Directive 2011/83/EU Art. 16(m)).',
         'badge.live': 'Base · Polygon · Arbitrum · Solana • {count}/{total} Services Operational',
 
         // Hero
@@ -1234,8 +1249,8 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'footer.fee': 'Rate: US$ {price} / query',
         'footer.ip.title': 'Copyright and All Rights Reserved:',
         'footer.ip.desc': '© 2026 Grid402 Network Intelligence. All rights reserved (Protected by Copyright & Software Laws 9.609/1998, 9.610/1998 & Berne Convention). The Grid402 platform software, HTTP 402 settlement engine, Session Pass architecture, brand, design, and documentation are the exclusive property of Grid402; unauthorized reproduction or redistribution is prohibited. Returned technical data originates from open public records, CC0 registries, and internet standards (DNS, BGP/ASN, TLS/SSL), free of proprietary exclusivity.',
-        'footer.disclaimer.title': 'Disclaimer and Open Public Data:',
-        'footer.disclaimer.desc': 'Grid402 is an open utility gateway providing access to public domain data and standard network protocols provided "AS IS". We do not process sensitive personally identifiable information (PII) and operate in compliance with international data protection laws (GDPR, LGPD, and CCPA).',
+        'footer.disclaimer.title': 'Disclaimer and Public Data:',
+        'footer.disclaimer.desc': 'Grid402 is a utility hub providing access to public domain data, official government APIs, and third-party technical feeds on an "AS-IS" basis. Minimal personal data in payment or builder workflows are governed by LGPD (Law No. 13.709/2018), GDPR, and Marco Civil da Internet (Law No. 12.965/2014). See Privacy, Cookies, and DPA policies.',
         'footer.contributors': '© 2026 Grid402 Network Intelligence. All rights reserved. Protected by Copyright Laws 9.609/1998 & 9.610/1998.',
 
         // Legal Modal
@@ -1657,36 +1672,45 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
             </ul>
         `,
         'inst.terms.body': `
-            <p>Terms of Service, Open Data Legal Basis, and International Regulatory Compliance for the Grid402 global M2M microservices hub.</p>
-            <h2>1. Provided "AS-IS"</h2>
-            <p>Grid402 is a technical M2M oracle infrastructure provided strictly "AS-IS", without warranties of fitness for a particular commercial purpose, legal counsel, or credit underwriting.</p>
-            <h2>2. Public Domain Legal Basis and Open Data Licenses</h2>
-            <p>All 31 Grid402 endpoints process exclusively public-domain records, non-copyrightable facts, and open government registries:</p>
+            <p>These Terms of Service govern access to the <strong>Grid402</strong> M2M and web utility hub (31 public data, official economic indicator, network telemetry, and cryptographic verification endpoints).</p>
+            <h2>1. Scope and "AS-IS" Provision</h2>
+            <p>Grid402 normalizes and cryptographically signs data from official open government sources (<code>official_open_data</code>) and third-party technical feeds (<code>third_party_api</code>). Outputs use <strong>explicit deterministic rules</strong> ("AI-ready") and do <strong>not</strong> constitute binding automated decisions, legal counsel, financial advice, or credit underwriting.</p>
+            <h2>2. Upstream Sources and Disclaimers</h2>
             <ul>
-                <li><strong>Global LEI (/api/v1/lei):</strong> Global Legal Entity Identifier Foundation (GLEIF) under <strong>CC0 1.0 Universal (Public Domain Dedication)</strong>, ISO 17442 standard.</li>
-                <li><strong>Global Sanctions (/api/v1/ofac):</strong> US Treasury OFAC SDN (US Federal Public Domain under <strong>17 U.S.C. § 105</strong>) and United Nations Security Council Consolidated Lists.</li>
-                <li><strong>World Markets and FX (/api/v1/global-markets, /api/v1/forex, /api/v1/crypto):</strong> European Central Bank reference rates (<strong>EU Open Data Directive 2019/1024</strong>), Central Bank of Brazil (Decree 8.777/2016), and non-copyrightable market facts (<strong>17 U.S.C. § 102(b)</strong> and <strong>Brazilian Law 9.610/1998 Art. 8, I</strong>).</li>
-                <li><strong>Corporate & Statutory Calendars (/api/v1/cnpj, /api/v1/sanctions, /api/v1/simples, /api/v1/compliance, /api/v1/indicators, /api/v1/holidays, /api/v1/workdays, /api/v1/cep):</strong> Brazilian Access to Information Act (<strong>Law 12.527/2011 - LAI</strong>), Open Data Policy (<strong>Decree 8.777/2016</strong>), Anti-Corruption Act (Law 12.846/2013), and mathematical calendar algorithms (Law 9.610/1998 Art. 8, II & IV).</li>
-                <li><strong>Network Telemetry & Notarization (/api/v1/dns, /api/v1/ssl, /api/v1/asn, /api/v1/notarize):</strong> Open Internet Engineering Task Force standards (IETF RFC 1035, RFC 5280, RFC 4271, and RFC 8785).</li>
+                <li><strong>Brazilian Public Records:</strong> Receita Federal (CNPJ/Simples), Central Bank of Brazil (PTAX Olinda and SGS), and CGU (CEIS/CNEP only, excluding leniency agreements) under LAI (Law 12.527/2011) and Decree 8.777/2016. MEI records (<code>213-5</code>) undergo CPF scrubbing and municipality/UF address masking.</li>
+                <li><strong>International Sanctions (Legal Entities and Crypto):</strong> Partitioned Legal Entity and crypto wallet index (OFAC SDN, UN, EU FSFi, UK OFSI under <em>Open Government Licence v3.0</em>). Natural person names are filtered out at ingestion.</li>
+                <li><strong>Third-Party Licenses and Non-Affiliation:</strong> Package advisories (OSV.dev under <code>CC-BY 4.0</code> plus CISA KEV), ECB reference rates without official endorsement, and descriptive calendar rules with no affiliation or endorsement from ANBIMA, FEBRABAN, B3, NYSE, or LSE.</li>
+                <li><strong>Cryptographic Attestation (/api/v1/notarize):</strong> Technical SHA-256 and ECDSA secp256k1 attestation (RFC 8785); not a public notary act, ICP-Brasil ITI certificate, or eIDAS QTS timestamp.</li>
+                <li><strong>Web Extraction (/api/v1/extract):</strong> Transient in-memory extraction respecting <code>robots.txt</code>, SSRF guards, and domain opt-out rules (<code>HTTP 403 DomainOptOut</code>).</li>
             </ul>
-            <h2>3. x402 Micropayments and Session Passes</h2>
-            <p>Micropayments settled via HTTP 402 and Prepaid Session Passes issued on Base Mainnet (EVM 8453) compensate strictly for computational normalization and ECDSA secp256k1 cryptographic attestation, and are final and non-refundable on-chain.</p>
-            <h2>4. Copyright and All Rights Reserved (Intellectual Property)</h2>
-            <p>© 2026 <strong>Grid402 Network Intelligence</strong>. <strong>All rights reserved.</strong> The Grid402 platform software, HTTP 402 settlement engine, Session Pass architecture, visual design, brand, and documentation are the exclusive intellectual property of Grid402, protected by the <strong>Software Protection Act (Law 9.609/1998)</strong>, <strong>Copyright Act (Law 9.610/1998)</strong>, and international treaties (Berne Convention). Unauthorized reproduction, redistribution, or reverse engineering of the platform is strictly prohibited. We claim no proprietary exclusivity over government registries or public-domain facts returned by the APIs.</p>
+            <h2>3. Payments, Cancellation, CDC Cooling-Off, and EU Directive</h2>
+            <ul>
+                <li><strong>No Charge on Failure:</strong> HTTP 503 upstream failures prior to delivery abort x402 settlement or automatically refund Session Pass credits.</li>
+                <li><strong>Brazil 7-Day Cooling-Off (CDC Art. 49):</strong> Available within 7 calendar days for unused BRL Session Pass credits.</li>
+                <li><strong>EU Consumers (Directive 2011/83/EU Art. 16(m)):</strong> Explicit clickwrap confirmation prior to checkout acknowledging immediate digital performance and loss of withdrawal rights once credits are consumed.</li>
+                <li><strong>Subscription Cancellation:</strong> Available anytime at <a href="/payment-dashboard">/payment-dashboard</a> or <a href="/pass">/pass</a> using <code>subscription_id</code> plus token or payer email.</li>
+            </ul>
+            <h2>4. Intellectual Property</h2>
+            <p>© 2026 <strong>Grid402 Network Intelligence</strong>. All rights reserved regarding the platform software, HTTP 402 engine, Session Pass system, and documentation (Brazilian Laws 9.609/1998 and 9.610/1998).</p>
         `,
         'inst.privacy.body': `
-            <p>Privacy, data protection, and international regulatory compliance guidelines (GDPR, LGPD, and CCPA/CPRA) for the Grid402 hub.</p>
-            <h2>1. Zero-PII Architecture and Corporate-Only Scope (GDPR Recital 14 / LGPD Art. 1)</h2>
-            <p>Grid402 operates strictly on <strong>Legal Entity (corporate)</strong> records, macroeconomic indicators, and network telemetry. Pursuant to <strong>Recital 14 of the EU GDPR (Regulation (EU) 2016/679)</strong> and <strong>Article 1 of the Brazilian LGPD (Law 13.709/2018)</strong>, data concerning legal persons does not constitute personal data of natural persons. Across corporate lookup endpoints (<code>/api/v1/cnpj</code>, <code>/api/v1/compliance</code>), Grid402 <strong>strictly strips and discards at ingestion</strong> shareholder/director lists (QSA), individual tax IDs (CPFs), personal phone numbers, and private emails.</p>
-            <h2>2. Data Minimization, IP Pseudonymization, and Zero-Retention (/api/v1/notarize)</h2>
+            <p>Privacy and data protection notice aligned with Brazilian <strong>LGPD (Law No. 13.709/2018)</strong>, EU <strong>GDPR (Regulation (EU) 2016/679)</strong>, and Brazilian <strong>Marco Civil da Internet (Law No. 12.965/2014)</strong>.</p>
+            <h2>1. Corporate Focus and Data Minimization (Privacy by Design)</h2>
             <ul>
-                <li><strong>IP Masking & HMAC Pseudonymization:</strong> IP addresses in operational telemetry are irreversibly truncated (e.g., <code>189.40.xxx.xxx</code>) and Sandbox rate-limiter keys use salted <code>HMAC-SHA256</code> cryptographic hashes (compliant with GDPR Art. 25 & LGPD Art. 13).</li>
-                <li><strong>Zero-Retention Notarization:</strong> In <code>/api/v1/notarize</code>, submitted payloads are processed exclusively in volatile RAM to compute the <code>SHA-256</code> digest and immediately discarded, with zero disk retention or raw text echoing.</li>
+                <li><strong>Legal Entities and MEI Masking:</strong> Corporate endpoints focus on legal entities (LGPD Art. 1 and GDPR Recital 14). MEI records (<code>213-5</code>) scrub CPFs and mask street details to municipality/UF.</li>
+                <li><strong>Payments and Subscriptions:</strong> Checkout emails are stored only as irreversible <code>SHA-256</code> hashes (<code>payer_email_hash</code>).</li>
+                <li><strong>Email Verifier:</strong> Use <code>POST /api/v1/email-verify</code> with JSON body to avoid exposing addresses in URLs; processing is transient in RAM.</li>
+                <li><strong>Builders Program (/growth):</strong> Requires explicit prior consent and supports immediate DSAR erasure.</li>
+                <li><strong>Logs, GeoIP, and Segregated Backups:</strong> Technical logs use truncated/HMAC IPs purged automatically after <strong>180 days</strong>, external GeoIP lookup is disabled by default, and Telegram/GitHub backups are strictly <strong>Zero-PII</strong> segregated.</li>
             </ul>
-            <h2>3. Statutory Logs and Anti-Fraud Security</h2>
-            <p>Minimal technical connection logs are kept confidentially as required by <strong>Art. 15 of the Brazilian Civil Rights Framework for the Internet (Law 12.965/2014)</strong>, and public Base Mainnet transaction hashes (<code>X-Payment</code>) are cached for 7 days strictly for anti-replay security (GDPR Art. 6(1)(f) & LGPD Art. 7, IX).</p>
-            <h2>4. Data Subject Rights & Data Protection Officer (DPO)</h2>
-            <p>Grid402 uses zero advertising/tracking cookies and never sells or shares personal information (CCPA/CPRA). For any privacy, compliance, or DPO inquiry, contact <a href="mailto:contato@grid402.online">contato@grid402.online</a>.</p>
+            <h2>2. Data Subject Rights (DSAR) and Related Policies</h2>
+            <p>See our <a href="/cookies">Cookies Policy</a> and <a href="/dpa">B2B DPA</a>. Submit access, rectification, or erasure requests to the DPO listed at the top of this page.</p>
+        `,
+        'inst.cookies.body': `
+            <p>Grid402 uses strictly necessary mechanisms only: the <code>g402_pass_token</code> HttpOnly session cookie for authenticated Session Pass access and browser local preferences (language), with zero advertising cookies, zero external Google Fonts, and cookieless Umami analytics.</p>
+        `,
+        'inst.dpa.body': `
+            <p>Our B2B Data Processing Agreement (LGPD Art. 39 and GDPR Art. 28) governs enterprise integrations over transient Grid402 APIs, providing volatile RAM processing, AES-256-GCM encryption at rest, transparent subprocessor disclosures, EU Standard Contractual Clauses (SCCs), and 48-hour incident notification.</p>
         `
     }
 };

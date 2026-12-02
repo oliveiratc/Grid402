@@ -42,10 +42,47 @@ function grid402_dossier_pdf_validate_payload(array $payload): array {
                 'message' => 'Amostra ilustrativa permitida apenas para o CNPJ de demonstracao oficial (00.000.000/0001-91).',
             ];
         }
-        // Em modo amostra, utiliza estritamente o dossiê oficial gerado server-side para o CNPJ demo,
-        // ignorando quaisquer campos arbitrários injetados pelo cliente
-        require_once __DIR__ . '/dossier.php';
-        $sampleDossier = grid402_service_dossier('00000000000191');
+        // Em modo amostra, utiliza estritamente fixture estatica server-side para o CNPJ demo,
+        // ignorando quaisquer campos arbitrários injetados pelo cliente e sem depender de CGU key.
+        $sampleDossier = [
+            'success' => true,
+            'service' => 'dossier',
+            'cnpj' => '00.000.000/0001-91',
+            'cnpj_raw' => '00000000000191',
+            'verdict' => [
+                'status' => 'APPROVED',
+                'score' => 95,
+                'risk_level' => 'LOW',
+                'classification_engine' => 'deterministic_rule_based',
+                'alerts' => [],
+                'summary' => 'Amostra ilustrativa: entidade exemplo ATIVA, sem apontamentos no CEIS/CNEP da CGU. Uso exclusivamente informativo.',
+            ],
+            'company' => [
+                'razao_social' => 'BANCO DO BRASIL S.A. (AMOSTRA ILUSTRATIVA)',
+                'nome_fantasia' => 'DIRECAO GERAL (EXEMPLO)',
+                'situacao_cadastral' => 'ATIVA',
+                'data_abertura' => '1966-08-01',
+                'capital_social' => 120000000000.0,
+                'cnae_fiscal' => 6422100,
+                'cnae_fiscal_descricao' => 'Bancos multiplos, com carteira comercial',
+                'municipio' => 'BRASILIA',
+                'uf' => 'DF',
+            ],
+            'tax_regime' => [
+                'opcao_pelo_simples' => false,
+                'opcao_pelo_mei' => false,
+                'regime_resumido' => 'NAO_OPTANTE',
+            ],
+            'sanctions' => [
+                'has_sanctions' => false,
+                'total_sanctions' => 0,
+                'records' => [],
+            ],
+            '_meta' => [
+                'source_authority' => 'Receita Federal + Simples/MEI + CGU CEIS/CNEP (Amostra Ilustrativa)',
+                'fetched_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            ],
+        ];
         return [
             'ok' => true,
             'code' => 200,
@@ -147,6 +184,25 @@ function grid402_pdf_encode_winansi(string $text): string {
     return $out;
 }
 
+function grid402_pdf_utf8_len(string $s): int {
+    if (function_exists('mb_strlen')) {
+        return mb_strlen($s, 'UTF-8');
+    }
+    $chars = preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY);
+    return is_array($chars) ? count($chars) : strlen($s);
+}
+
+function grid402_pdf_utf8_slice(string $s, int $start, int $len): string {
+    if (function_exists('mb_substr')) {
+        return mb_substr($s, $start, $len, 'UTF-8');
+    }
+    $chars = preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY);
+    if (!is_array($chars)) {
+        return substr($s, $start, $len);
+    }
+    return implode('', array_slice($chars, $start, $len));
+}
+
 /**
  * Quebra uma string UTF-8 em múltiplas linhas respeitando largura aproximada em caracteres.
  *
@@ -164,15 +220,15 @@ function grid402_pdf_wrap_lines(string $text, int $maxChars = 84): array {
     $maxChars = max(10, $maxChars);
 
     foreach ($words as $word) {
-        $wLen = mb_strlen($word, 'UTF-8');
+        $wLen = grid402_pdf_utf8_len($word);
         if ($current === '') {
             if ($wLen <= $maxChars) {
                 $current = $word;
             } else {
-                // Quebra palavras gigantes em tempo linear O(N) com mb_substr
+                // Quebra palavras gigantes em tempo linear O(N) sem exigir mbstring
                 $offset = 0;
                 while ($offset < $wLen) {
-                    $chunk = mb_substr($word, $offset, $maxChars, 'UTF-8');
+                    $chunk = grid402_pdf_utf8_slice($word, $offset, $maxChars);
                     if ($offset + $maxChars < $wLen) {
                         $lines[] = $chunk;
                     } else {
@@ -184,7 +240,7 @@ function grid402_pdf_wrap_lines(string $text, int $maxChars = 84): array {
             continue;
         }
 
-        $cLen = mb_strlen($current, 'UTF-8');
+        $cLen = grid402_pdf_utf8_len($current);
         if ($cLen + 1 + $wLen <= $maxChars) {
             $current .= ' ' . $word;
         } else {
@@ -194,7 +250,7 @@ function grid402_pdf_wrap_lines(string $text, int $maxChars = 84): array {
             } else {
                 $offset = 0;
                 while ($offset < $wLen) {
-                    $chunk = mb_substr($word, $offset, $maxChars, 'UTF-8');
+                    $chunk = grid402_pdf_utf8_slice($word, $offset, $maxChars);
                     if ($offset + $maxChars < $wLen) {
                         $lines[] = $chunk;
                     } else {
@@ -574,7 +630,7 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
     $summaryLines = grid402_pdf_wrap_lines($verdictSummary, 66);
     $verdictCardH = max(56.0, 34.0 + count($summaryLines) * 12.0);
     $drawRect(36.0, $y, 523.28, $verdictCardH, $verdictColors['bg'], $verdictColors['border'], 1.1);
-    $drawText(48.0, $y - 16.0, 'VEREDITO DETERMINISTICO KYB: ' . $verdictStatus, 'F2', 11.5, $verdictColors['fg']);
+    $drawText(48.0, $y - 16.0, 'CLASSIFICACAO DETERMINISTICA KYB: ' . $verdictStatus, 'F2', 11.0, $verdictColors['fg']);
     $drawText(450.0, $y - 16.0, "SCORE: {$score}/100", 'F2', 11.5, $verdictColors['fg']);
     $sumY = $y - 32.0;
     foreach ($summaryLines as $sLine) {
@@ -584,7 +640,7 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
     $y -= ($verdictCardH + 14.0);
 
     // Seção 1: Identidade Cadastral
-    $drawSectionTitle('1. Identidade Cadastral (Receita Federal - Zero-PII)');
+    $drawSectionTitle('1. Identidade Cadastral (Receita Federal - Sem QSA)');
     $capSocial = isset($company['capital_social']) && is_numeric($company['capital_social'])
         ? ('R$ ' . number_format((float) $company['capital_social'], 2, ',', '.'))
         : '—';
@@ -640,7 +696,7 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
     $drawKvRows([
         ['Status CEIS / CNEP', $hasSanctions ? 'CONSTA SANCAO ATIVA (Atencao)' : 'NADA CONSTA (Sem sancoes ativas)'],
         ['Total de Ocorrencias', (string) $totalSanctions],
-        ['Bases Auditadas', 'CGU CEIS, CGU CNEP e Acordos de Leniencia (Dados Abertos LAI)'],
+        ['Bases Auditadas', 'Receita Federal (CNPJ/Simples), CGU CEIS e CGU CNEP (Dados Abertos LAI)'],
     ]);
     if (!empty($sanctionRecords)) {
         foreach (array_slice($sanctionRecords, 0, 5) as $idxS => $recS) {
@@ -720,7 +776,14 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
     }
     $appendCmd('Q');
 
-    $drawText(36.0, 26.0, 'Grid402 Network Intelligence (https://grid402.online) · LGPD Art. 1 / LAI 12.527/2011 · Pagina ' . ($pageIdx + 1) . ' de ' . count($pages), 'F1', 7.5, [0.45, 0.50, 0.60]);
+    $legalId = function_exists('grid402_legal_identity') ? grid402_legal_identity() : [
+        'legal_name' => 'Grid402 Network Intelligence',
+        'legal_doc' => 'N/A',
+        'dpo_email' => 'privacidade@grid402.online',
+    ];
+    $legalFooterLine = $legalId['legal_name'] . ' | Doc: ' . $legalId['legal_doc'] . ' | Privacidade/DPO: ' . $legalId['dpo_email'];
+    $drawText(36.0, 36.0, 'Aviso: classificacao deterministica exclusivamente informativa (nao substitui diligencia humana ou parecer juridico).', 'F1', 7.0, [0.40, 0.45, 0.55]);
+    $drawText(36.0, 25.0, $legalFooterLine . ' · https://grid402.online · Pagina ' . ($pageIdx + 1) . ' de ' . count($pages), 'F1', 7.2, [0.45, 0.50, 0.60]);
 
     // Monta objetos binários PDF 1.4 em memória
     $objects = [];

@@ -298,17 +298,120 @@ function grid402_log_request(array $event): bool {
         if (is_file($logFile)) {
             $currentSize = (int) @filesize($logFile);
             if ($currentSize >= $maxBytes) {
-                $rotated = $logFile . '.1';
-                @unlink($rotated);
-                @rename($logFile, $rotated);
+                $archiveName = dirname($logFile) . '/requests_archive_' . gmdate('Ymd_His') . '.jsonl';
+                if (file_exists($archiveName)) {
+                    $archiveName = dirname($logFile) . '/requests_archive_' . gmdate('Ymd_His') . '_' . bin2hex(random_bytes(2)) . '.jsonl';
+                }
+                if (@rename($logFile, $archiveName)) {
+                    @chmod($archiveName, 0600);
+                }
             }
         }
         $ok = (@file_put_contents($logFile, $line, FILE_APPEND) !== false);
+        if ($ok) {
+            @chmod($logFile, 0600);
+        }
         flock($lockFp, LOCK_UN);
     }
     fclose($lockFp);
 
     return $ok;
+}
+
+/**
+ * Expurga registros de log mais antigos que $retentionDays dias (padrão 180 dias — Marco Civil Art. 15 / LGPD Art. 16).
+ *
+ * @return array{ok:bool,retention_days:int,files_deleted:int,lines_pruned:int,cutoff_iso:string}
+ */
+function grid402_purge_expired_logs(int $retentionDays = 180): array {
+    $envDays = function_exists('grid402_env') ? (int) grid402_env('GRID402_LOG_RETENTION_DAYS', 0) : 0;
+    $effectiveDays = $envDays > 0 ? $envDays : $retentionDays;
+    $effectiveDays = max(1, min(3650, $effectiveDays));
+
+    $cutoffTs = time() - ($effectiveDays * 86400);
+    $cutoffIso = gmdate('Y-m-d\TH:i:s\Z', $cutoffTs);
+    $logFile = function_exists('grid402_get_request_log_path') ? grid402_get_request_log_path() : '';
+    $logDir = $logFile !== '' ? dirname($logFile) : (function_exists('grid402_get_storage_dir') ? grid402_get_storage_dir() : '');
+
+    $filesDeleted = 0;
+    $linesPruned = 0;
+    if ($logDir === '' || !is_dir($logDir)) {
+        return [
+            'ok' => true,
+            'retention_days' => $effectiveDays,
+            'files_deleted' => 0,
+            'lines_pruned' => 0,
+            'cutoff_iso' => $cutoffIso,
+        ];
+    }
+
+    // 1. Remove arquivos rotacionados antigos (.1 e requests_archive_*.jsonl)
+    $patterns = [
+        $logDir . '/requests_archive_*.jsonl',
+        $logDir . '/requests.jsonl.*',
+    ];
+    foreach ($patterns as $pattern) {
+        $matches = glob($pattern) ?: [];
+        foreach ($matches as $arch) {
+            if (!is_file($arch) || str_ends_with($arch, '.lock')) {
+                continue;
+            }
+            $mtime = @filemtime($arch);
+            if ($mtime !== false && $mtime < $cutoffTs) {
+                if (@unlink($arch)) {
+                    $filesDeleted++;
+                }
+            }
+        }
+    }
+
+    // 2. Poda entradas vencidas no arquivo ativo requests.jsonl sob flock
+    if ($logFile !== '' && is_file($logFile)) {
+        $lockFile = $logFile . '.lock';
+        $lockFp = @fopen($lockFile, 'c+');
+        if ($lockFp && flock($lockFp, LOCK_EX)) {
+            $rawLines = @file($logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (is_array($rawLines)) {
+                $kept = [];
+                foreach ($rawLines as $rawLine) {
+                    $decoded = @json_decode($rawLine, true);
+                    if (!is_array($decoded)) {
+                        continue;
+                    }
+                    $tsRaw = trim((string) ($decoded['ts'] ?? ''));
+                    $entryTs = $tsRaw !== '' ? @strtotime($tsRaw) : false;
+                    if ($entryTs !== false && $entryTs < $cutoffTs) {
+                        $linesPruned++;
+                        continue;
+                    }
+                    $kept[] = $rawLine;
+                }
+                if ($linesPruned > 0) {
+                    $tmpFile = $logFile . '.purge.' . bin2hex(random_bytes(4));
+                    $newContent = empty($kept) ? '' : (implode("\n", $kept) . "\n");
+                    if (@file_put_contents($tmpFile, $newContent) !== false) {
+                        @chmod($tmpFile, 0600);
+                        @rename($tmpFile, $logFile);
+                        @chmod($logFile, 0600);
+                    } else {
+                        @unlink($tmpFile);
+                    }
+                }
+            }
+            flock($lockFp, LOCK_UN);
+            fclose($lockFp);
+        } elseif ($lockFp) {
+            fclose($lockFp);
+        }
+    }
+
+    return [
+        'ok' => true,
+        'retention_days' => $effectiveDays,
+        'files_deleted' => $filesDeleted,
+        'lines_pruned' => $linesPruned,
+        'cutoff_iso' => $cutoffIso,
+    ];
 }
 
 /**

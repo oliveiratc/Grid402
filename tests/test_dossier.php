@@ -74,7 +74,26 @@ echo "\n[2] Validando serviço grid402_service_dossier (CNPJ inválido, válido 
 $invalidRes = grid402_service_dossier('12345678000100');
 check(($invalidRes['success'] ?? true) === false && ($invalidRes['code'] ?? 0) === 400 && ($invalidRes['error'] ?? '') === 'InvalidCNPJ', 'CNPJ inválido retorna HTTP 400 InvalidCNPJ');
 
-$validRes = grid402_service_dossier('00.000.000/0001-91');
+$GLOBALS['grid402_cnpj_http_transport'] = static function (string $url): array {
+    return [
+        'http_code' => 200,
+        'data' => [
+            'cnpj' => '00000000000191',
+            'razao_social' => 'BANCO DO BRASIL SA',
+            'situacao_cadastral' => 2,
+            'descricao_situacao_cadastral' => 'ATIVA',
+            'capital_social' => 120000000000.0,
+            'data_inicio_atividade' => '1966-08-01',
+            'municipio' => 'BRASILIA',
+            'uf' => 'DF',
+            'opcao_pelo_simples' => false,
+            'opcao_pelo_mei' => false,
+        ],
+    ];
+};
+$GLOBALS['grid402_compliance_http_transport'] = static fn(): array => ['ok' => true, 'status' => 200, 'data' => [], 'error' => null];
+$validRes = grid402_service_dossier('00.000.000/0001-91', true);
+unset($GLOBALS['grid402_cnpj_http_transport'], $GLOBALS['grid402_compliance_http_transport']);
 check(($validRes['success'] ?? false) === true && ($validRes['service'] ?? '') === 'dossier', 'CNPJ formatado é normalizado e retorna service=dossier');
 check(isset($validRes['verdict']['status'], $validRes['company']['razao_social'], $validRes['tax_regime'], $validRes['sanctions'], $validRes['compliance_score']), 'Payload consolidado contém todos os blocos obrigatórios');
 

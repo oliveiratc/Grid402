@@ -43,9 +43,7 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
     'card' => 'global',
     'locale' => 'pt_BR',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -151,7 +149,7 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
     <section class="upsell-box" aria-labelledby="upsell-email-title">
         <h2 id="upsell-email-title" style="margin-top:0;font-size:1.25rem;color:#34D399;">Valide leads automaticamente antes de gastar tokens de IA ou disparos de e-mail</h2>
         <p style="margin:.4rem 0 1rem;color:#E2E8F0;">
-            Integre <code>GET /api/v1/email-verify</code> no <strong>n8n, Make, CRM ou MCP</strong> por apenas <strong>1 crédito</strong> por verificação (R$ 12 no Pix = 400 leads auditados).
+            Integre <code>POST /api/v1/email-verify</code> (JSON body) no <strong>n8n, Make, CRM ou MCP</strong> por apenas <strong>1 crédito</strong> por verificação (R$ 12 no Pix = 400 leads auditados).
         </p>
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
             <a href="/pass?tier=starter&method=pix" class="btn btn-pix">⚡ Comprar Starter Pass Pix (R$ 12 = 400 créditos)</a>

@@ -100,9 +100,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'email' => (string)($_POST['email'] ?? ''),
                 'url' => (string)($_POST['url'] ?? ''),
                 'proof_id' => $ipHash,
+                'privacy_consent' => !empty($_POST['privacy_consent']),
             ]);
             if (!empty($result['error'])) {
-                $err = 'Não foi possível validar os dados do builder.';
+                $err = ($result['error'] === 'privacy_consent_required')
+                    ? 'É obrigatório marcar o consentimento de privacidade (LGPD/GDPR) para cadastrar seu contato.'
+                    : 'Não foi possível validar os dados do builder.';
             } else {
                 $msg = 'Cadastro de builder criado. Aguarda validação administrativa.';
             }
@@ -197,6 +200,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input id="email" name="email" type="email" required placeholder="you@example.com">
             <label for="url" data-i18n="growth.s2.url">Integration repository/URL</label>
             <input id="url" name="url" type="url" placeholder="https://github.com/your-org/agent-integration">
+            <label style="display:flex;align-items:flex-start;gap:.55rem;margin-top:.85rem;font-size:.82rem;color:#CBD5E1;cursor:pointer;">
+                <input id="privacy_consent" name="privacy_consent" type="checkbox" value="1" required style="width:auto;margin-top:.2rem;">
+                <span>Concordo com o tratamento dos meus dados de contato para análise e validação do Programa Builders, conforme a <a href="/privacy" target="_blank" rel="noopener">Política de Privacidade</a> e <a href="/terms" target="_blank" rel="noopener">Termos de Uso</a> (LGPD Art. 7º, I / GDPR Art. 6(1)(a)).</span>
+            </label>
             <input type="hidden" name="action" value="register_builder">
             <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($csrf); ?>">
             <button type="submit" data-i18n="growth.s2.btn">Register as builder</button>

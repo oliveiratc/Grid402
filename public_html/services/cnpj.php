@@ -73,6 +73,32 @@ function grid402_format_cnpj(string $clean): string {
 }
 
 /**
+ * Detecta se a natureza juridica ou enquadramento indica MEI ou Empresario Individual (natureza 213-5).
+ */
+function grid402_cnpj_is_mei_or_ei(array $raw): bool {
+    if (!empty($raw['opcao_pelo_mei'])) {
+        return true;
+    }
+    $nat = strtoupper(trim((string) ($raw['natureza_juridica'] ?? '')));
+    if ($nat === '') {
+        return false;
+    }
+    if (str_contains($nat, '213-5') || str_contains($nat, '2135')) {
+        return true;
+    }
+    return str_contains($nat, 'EMPRESARIO') && str_contains($nat, 'INDIVIDUAL');
+}
+
+/**
+ * Remove CPF legado de 11 digitos eventualmente presente na razao social de Empresario Individual / MEI.
+ */
+function grid402_cnpj_strip_legacy_cpf(string $razaoSocial): string {
+    $cleaned = preg_replace('/(?:\b|\s)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?:\b|\s|$)/', ' ', $razaoSocial);
+    $cleaned = preg_replace('/\s{2,}/', ' ', (string) $cleaned);
+    return trim((string) $cleaned, " \t\n\r\0\x0B-");
+}
+
+/**
  * Executa a consulta cadastral com cache local atômico de 7 dias e fallback de upstream
  */
 function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
@@ -92,7 +118,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     $cacheFile = GRID402_PRIVATE_DIR . '/cnpj_' . $clean . '.json';
     $cacheTtlSeconds = 7 * 86400; // 7 dias
 
-    // 1. Tentar leitura de cache local persistente
+    // 1. Tentar leitura de cache local persistente (apenas schema_version >= 2)
     if (!$bypassCache && file_exists($cacheFile)) {
         $mtime = @filemtime($cacheFile);
         $age = time() - ($mtime ?: 0);
@@ -100,7 +126,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
             $rawContent = @file_get_contents($cacheFile);
             if ($rawContent) {
                 $cached = @json_decode($rawContent, true);
-                if (is_array($cached) && isset($cached['cnpj'])) {
+                if (is_array($cached) && isset($cached['cnpj']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
                     $cached['cached'] = true;
                     $cached['cache_age_seconds'] = $age;
                     return $cached;
@@ -144,8 +170,9 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
         ];
     }
 
-    // 5. Normalização defensiva: estritamente dados públicos de PJ (SEM sócios/QSA)
+    // 5. Normalização defensiva: dados de PJ (SEM QSA/sócios) + minimização LGPD para MEI/EI (213-5)
     $raw = $response['data'];
+    $isMeiOrEi = grid402_cnpj_is_mei_or_ei($raw);
 
     // Tratamento de CNAEs secundários
     $cnaesSecundarios = [];
@@ -160,12 +187,35 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
         }
     }
 
+    $razaoSocial = trim((string) ($raw['razao_social'] ?? $raw['nome'] ?? ''));
+    if ($isMeiOrEi && $razaoSocial !== '') {
+        $razaoSocial = grid402_cnpj_strip_legacy_cpf($razaoSocial);
+    }
+
+    $enderecoNormalizado = $isMeiOrEi ? [
+        'municipio' => (string) ($raw['municipio'] ?? ''),
+        'uf' => (string) ($raw['uf'] ?? ''),
+    ] : [
+        'tipo_logradouro' => (string) ($raw['descricao_tipo_de_logradouro'] ?? ''),
+        'logradouro' => (string) ($raw['logradouro'] ?? ''),
+        'numero' => (string) ($raw['numero'] ?? ''),
+        'complemento' => (string) ($raw['complemento'] ?? ''),
+        'bairro' => (string) ($raw['bairro'] ?? ''),
+        'municipio' => (string) ($raw['municipio'] ?? ''),
+        'uf' => (string) ($raw['uf'] ?? ''),
+        'cep' => (string) ($raw['cep'] ?? ''),
+    ];
+
+    $optSimples = !empty($raw['opcao_pelo_simples']);
+    $optMei = !empty($raw['opcao_pelo_mei']);
+
     $payload = [
         'success' => true,
+        'schema_version' => 2,
         'service' => 'cnpj',
         'cnpj' => grid402_format_cnpj($clean),
         'cnpj_raw' => $clean,
-        'razao_social' => trim((string) ($raw['razao_social'] ?? $raw['nome'] ?? '')),
+        'razao_social' => $razaoSocial,
         'nome_fantasia' => trim((string) ($raw['nome_fantasia'] ?? $raw['fantasia'] ?? '')),
         'situacao_cadastral' => strtoupper(trim((string) ($raw['descricao_situacao_cadastral'] ?? $raw['situacao'] ?? 'DESCONHECIDA'))),
         'data_situacao' => (string) ($raw['data_situacao_cadastral'] ?? $raw['data_situacao'] ?? ''),
@@ -175,23 +225,21 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
         'cnae_fiscal' => (int) ($raw['cnae_fiscal'] ?? 0),
         'cnae_fiscal_descricao' => (string) ($raw['cnae_fiscal_descricao'] ?? ''),
         'cnaes_secundarios' => $cnaesSecundarios,
-        'endereco' => [
-            'tipo_logradouro' => (string) ($raw['descricao_tipo_de_logradouro'] ?? ''),
-            'logradouro' => (string) ($raw['logradouro'] ?? ''),
-            'numero' => (string) ($raw['numero'] ?? ''),
-            'complemento' => (string) ($raw['complemento'] ?? ''),
-            'bairro' => (string) ($raw['bairro'] ?? ''),
-            'municipio' => (string) ($raw['municipio'] ?? ''),
-            'uf' => (string) ($raw['uf'] ?? ''),
-            'cep' => (string) ($raw['cep'] ?? ''),
-        ],
+        'opcao_pelo_simples' => $optSimples,
+        'data_opcao_pelo_simples' => $raw['data_opcao_pelo_simples'] ?? null,
+        'opcao_pelo_mei' => $optMei,
+        'data_opcao_pelo_mei' => $raw['data_opcao_pelo_mei'] ?? null,
+        'endereco_mascarado_lgpd' => $isMeiOrEi,
+        'endereco' => $enderecoNormalizado,
         'capital_social' => (float) ($raw['capital_social'] ?? 0.0),
         'cached' => false,
         'cache_age_seconds' => 0,
         'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
-        'source' => 'Dados Públicos Oficiais da Receita Federal (Secretaria da Receita Federal do Brasil)',
-        'legal_license' => 'Domínio Público / Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016)',
-        'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Exclusivo para Pessoa Jurídica — Zero PII / Sem QSA ou CPF)',
+        'source' => 'Dados Públicos Oficiais da Receita Federal (via BrasilAPI/MinhaReceita)',
+        'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016)',
+        'data_protection_compliance' => $isMeiOrEi
+            ? 'LGPD Art. 7º §§ 3º-4º — Minimização aplicada para MEI/Empresário Individual (CPF legado removido e endereço restrito a município/UF)'
+            : 'LGPD Art. 1º e GDPR Recital 14 (Dados de Pessoa Jurídica — Sem QSA ou CPF de sócios)',
     ];
 
     // Gravação atômica em cache local
@@ -208,6 +256,11 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
  * Função utilitária interna de requisição HTTP com cURL e timeout
  */
 function grid402_fetch_cnpj_url(string $url, int $timeoutSeconds = 4): array {
+    $transport = $GLOBALS['grid402_cnpj_http_transport'] ?? null;
+    if (is_callable($transport)) {
+        return $transport($url, $timeoutSeconds);
+    }
+
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,

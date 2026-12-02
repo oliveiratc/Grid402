@@ -107,25 +107,29 @@ function grid402_get_market_holidays(string $market, int $year): array {
     }
 
     if ($market === 'BR') {
-        // B3 / ANBIMA Brasil
+        // Brasil (calculado de forma independente com base em leis federais)
         $carnivalMon = $easter->modify('-48 days')->format('Y-m-d');
         $carnivalTue = $easter->modify('-47 days')->format('Y-m-d');
         $corpusChristi = $easter->modify('+60 days')->format('Y-m-d');
-        return [
-            sprintf('%04d-01-01', $year) => 'Confraternização Universal (B3/ANBIMA)',
-            $carnivalMon => 'Segunda-feira de Carnaval (B3/ANBIMA)',
-            $carnivalTue => 'Terça-feira de Carnaval (B3/ANBIMA)',
-            $goodFriday => 'Sexta-feira da Paixão (B3/ANBIMA)',
-            sprintf('%04d-04-21', $year) => 'Tiradentes (B3/ANBIMA)',
-            sprintf('%04d-05-01', $year) => 'Dia do Trabalho (B3/ANBIMA)',
-            $corpusChristi => 'Corpus Christi (B3/ANBIMA)',
-            sprintf('%04d-09-07', $year) => 'Independência do Brasil (B3/ANBIMA)',
-            sprintf('%04d-10-12', $year) => 'Nossa Senhora Aparecida (B3/ANBIMA)',
-            sprintf('%04d-11-02', $year) => 'Finados (B3/ANBIMA)',
-            sprintf('%04d-11-15', $year) => 'Proclamação da República (B3/ANBIMA)',
-            sprintf('%04d-11-20', $year) => 'Dia da Consciência Negra (B3/ANBIMA)',
-            sprintf('%04d-12-25', $year) => 'Natal (B3/ANBIMA)',
+        $holidaysBr = [
+            sprintf('%04d-01-01', $year) => 'Confraternização Universal (BR)',
+            $carnivalMon => 'Segunda-feira de Carnaval (BR Bancário)',
+            $carnivalTue => 'Terça-feira de Carnaval (BR Bancário)',
+            $goodFriday => 'Sexta-feira da Paixão (BR)',
+            sprintf('%04d-04-21', $year) => 'Tiradentes (BR)',
+            sprintf('%04d-05-01', $year) => 'Dia do Trabalho (BR)',
+            $corpusChristi => 'Corpus Christi (BR Bancário)',
+            sprintf('%04d-09-07', $year) => 'Independência do Brasil (BR)',
+            sprintf('%04d-10-12', $year) => 'Nossa Senhora Aparecida (BR)',
+            sprintf('%04d-11-02', $year) => 'Finados (BR)',
+            sprintf('%04d-11-15', $year) => 'Proclamação da República (BR)',
         ];
+        // Lei nº 14.759/2023 tornou o Dia da Consciência Negra feriado nacional a partir de 2024
+        if ($year >= 2024) {
+            $holidaysBr[sprintf('%04d-11-20', $year)] = 'Dia Nacional de Zumbi e da Consciência Negra (Lei 14.759/2023)';
+        }
+        $holidaysBr[sprintf('%04d-12-25', $year)] = 'Natal (BR)';
+        return $holidaysBr;
     }
 
     // Default: US (NYSE / Federal Reserve)
@@ -144,9 +148,43 @@ function grid402_get_market_holidays(string $market, int $year): array {
 }
 
 /**
- * Obtém as taxas globais do Banco Central Europeu (ECB Reference Rates via Frankfurter Open Data)
+ * Executa HTTP GET para feeds cambiais do BCE/Frankfurter com suporte a transporte mockado em testes.
+ *
+ * @return array{ok:bool,status:int,body:string,error:?string}
  */
-function grid402_fetch_ecb_global_rates(string $base = 'USD'): array {
+function grid402_global_markets_http_get(string $url, int $timeoutSec = 4): array {
+    $transport = $GLOBALS['grid402_global_markets_http_transport'] ?? null;
+    if (is_callable($transport)) {
+        return $transport($url, $timeoutSec);
+    }
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => $timeoutSec,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_USERAGENT => 'Grid402-GlobalOracle/2.0 (+https://grid402.online)',
+        CURLOPT_SSL_VERIFYPEER => defined('GRID402_SSL_VERIFY') ? (bool) GRID402_SSL_VERIFY : true,
+        CURLOPT_SSL_VERIFYHOST => (defined('GRID402_SSL_VERIFY') && !GRID402_SSL_VERIFY) ? 0 : 2,
+    ]);
+    $raw = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    return [
+        'ok' => ($httpCode === 200 && is_string($raw) && $raw !== ''),
+        'status' => $httpCode,
+        'body' => is_string($raw) ? $raw : '',
+        'error' => $err !== '' ? $err : ($httpCode !== 200 ? "HTTP {$httpCode}" : null),
+    ];
+}
+
+/**
+ * Obtém as taxas globais do Banco Central Europeu (Frankfurter / XML oficial BCE).
+ * Zero valores sintéticos hardcoded: falha devolve apenas cache real marcado como stale ou null.
+ */
+function grid402_fetch_ecb_global_rates(string $base = 'USD'): ?array {
     $base = strtoupper(trim($base));
     if (!preg_match('/^[A-Z]{3}$/', $base)) {
         $base = 'USD';
@@ -155,72 +193,103 @@ function grid402_fetch_ecb_global_rates(string $base = 'USD'): array {
     $cacheFile = defined('GRID402_FILE_GLOBAL_MARKETS') ? GRID402_FILE_GLOBAL_MARKETS : (GRID402_PRIVATE_DIR . '/global_markets_cache.json');
     $cacheTtl = 900; // 15 minutos
     $cacheStore = [];
+    $useOverride = is_callable($GLOBALS['grid402_global_markets_http_transport'] ?? null);
 
-    if (file_exists($cacheFile)) {
+    if (!$useOverride && file_exists($cacheFile)) {
         $rawCache = @file_get_contents($cacheFile);
         $cacheStore = $rawCache ? (@json_decode($rawCache, true) ?: []) : [];
-        if (isset($cacheStore[$base]) && (time() - (int)($cacheStore[$base]['cached_at'] ?? 0)) < $cacheTtl) {
+        if (
+            isset($cacheStore[$base]['data'])
+            && ((int) ($cacheStore[$base]['schema_version'] ?? 1)) >= 2
+            && (time() - (int) ($cacheStore[$base]['cached_at'] ?? 0)) < $cacheTtl
+        ) {
             return $cacheStore[$base]['data'];
         }
     }
 
-    $url = 'https://api.frankfurter.app/latest?from=' . rawurlencode($base);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => 3,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT => 'Grid402-GlobalOracle/2.0',
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-    ]);
-    $raw = curl_exec($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
     $ratesData = null;
-    if ($httpCode === 200 && is_string($raw)) {
-        $json = @json_decode($raw, true);
-        if (is_array($json) && isset($json['rates'])) {
+
+    // 1. Primário: Frankfurter Open Data (ECB Reference Rates)
+    $resp = grid402_global_markets_http_get('https://api.frankfurter.app/latest?from=' . rawurlencode($base), 3);
+    if (!empty($resp['ok'])) {
+        $json = @json_decode((string) $resp['body'], true);
+        if (is_array($json) && !empty($json['rates'])) {
             $ratesData = [
                 'base_currency' => (string) ($json['base'] ?? $base),
                 'quote_date' => (string) ($json['date'] ?? gmdate('Y-m-d')),
                 'rates' => $json['rates'],
+                'stale' => false,
             ];
         }
     }
 
+    // 2. Fallback oficial direto: XML diário do Banco Central Europeu (eurofxref-daily.xml)
     if ($ratesData === null) {
-        // Fallback determinístico G10 + Emergentes se offline
-        $ratesData = [
-            'base_currency' => 'USD',
-            'quote_date' => gmdate('Y-m-d'),
-            'rates' => [
-                'EUR' => 0.9215,
-                'GBP' => 0.7890,
-                'JPY' => 153.40,
-                'CHF' => 0.8810,
-                'CAD' => 1.3910,
-                'AUD' => 1.5180,
-                'CNY' => 7.2350,
-                'HKD' => 7.7780,
-                'SGD' => 1.3390,
-                'MXN' => 20.150,
-                'BRL' => 5.4210,
-                'INR' => 84.350,
-                'KRW' => 1395.0,
-                'SEK' => 10.680,
-                'NOK' => 11.020,
-                'NZD' => 1.6750,
-            ],
-        ];
+        $ecbResp = grid402_global_markets_http_get('https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml', 4);
+        if (!empty($ecbResp['ok']) && function_exists('simplexml_load_string')) {
+            $prevErr = libxml_use_internal_errors(true);
+            $xml = @simplexml_load_string((string) $ecbResp['body'], 'SimpleXMLElement', LIBXML_NONET);
+            libxml_clear_errors();
+            libxml_use_internal_errors($prevErr);
+            if ($xml !== false) {
+                $eurRates = ['EUR' => 1.0];
+                $quoteDate = gmdate('Y-m-d');
+                foreach ($xml->xpath('//*[local-name()="Cube"][@time]') ?: [] as $timeCube) {
+                    $tAttr = trim((string) ($timeCube['time'] ?? ''));
+                    if ($tAttr !== '') {
+                        $quoteDate = $tAttr;
+                    }
+                    foreach ($timeCube->xpath('./*[local-name()="Cube"][@currency][@rate]') ?: [] as $cNode) {
+                        $cur = strtoupper(trim((string) ($cNode['currency'] ?? '')));
+                        $rate = (float) ($cNode['rate'] ?? 0);
+                        if ($cur !== '' && $rate > 0.0) {
+                            $eurRates[$cur] = $rate;
+                        }
+                    }
+                }
+                if (isset($eurRates[$base]) && $eurRates[$base] > 0.0) {
+                    $basePerEur = $eurRates[$base];
+                    $converted = [];
+                    foreach ($eurRates as $cur => $val) {
+                        if ($cur !== $base) {
+                            $converted[$cur] = round($val / $basePerEur, 6);
+                        }
+                    }
+                    if (!empty($converted)) {
+                        $ratesData = [
+                            'base_currency' => $base,
+                            'quote_date' => $quoteDate,
+                            'rates' => $converted,
+                            'stale' => false,
+                        ];
+                    }
+                }
+            }
+        }
     }
 
-    $cacheStore[$base] = [
-        'cached_at' => time(),
-        'data' => $ratesData,
-    ];
-    @file_put_contents($cacheFile, json_encode($cacheStore, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    // 3. Fallback apenas com cache real anterior marcado explicitamente como stale
+    if ($ratesData === null) {
+        if (!$useOverride && isset($cacheStore[$base]['data']) && ((int) ($cacheStore[$base]['schema_version'] ?? 1)) >= 2) {
+            $staleData = $cacheStore[$base]['data'];
+            $staleData['stale'] = true;
+            return $staleData;
+        }
+        return null;
+    }
+
+    if (!$useOverride) {
+        $cacheStore[$base] = [
+            'schema_version' => 2,
+            'cached_at' => time(),
+            'data' => $ratesData,
+        ];
+        if (function_exists('grid402_atomic_write')) {
+            grid402_atomic_write($cacheFile, $cacheStore);
+        } else {
+            @file_put_contents($cacheFile, json_encode($cacheStore, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
+        }
+    }
 
     return $ratesData;
 }
@@ -246,6 +315,20 @@ function grid402_service_global_markets(string $market = 'US', string $dateStr =
         $dateStr = $dt->format('Y-m-d');
     }
 
+    $fxData = grid402_fetch_ecb_global_rates($baseCurrency);
+    $isoNow = gmdate('Y-m-d\TH:i:s\Z');
+    if ($fxData === null || empty($fxData['rates'])) {
+        return [
+            'success' => false,
+            'service' => 'global-markets',
+            'status' => 'DOWN',
+            'error' => 'UpstreamUnavailable',
+            'message' => 'ECB/Frankfurter reference FX rates are temporarily unavailable and no cached rates exist. No synthetic FX values generated and no fee charged.',
+            'code' => 503,
+            'timestamp' => $isoNow,
+        ];
+    }
+
     $year = (int) $dt->format('Y');
     $holidays = grid402_get_market_holidays($market, $year);
     $nextYearHolidays = grid402_get_market_holidays($market, $year + 1);
@@ -269,16 +352,14 @@ function grid402_service_global_markets(string $market = 'US', string $dateStr =
     $nextBusinessDay = $cursor->format('Y-m-d');
 
     $marketNames = [
-        'US' => 'United States (NYSE / Federal Reserve)',
-        'EU' => 'Eurozone (ECB / TARGET2 Settlement)',
-        'UK' => 'United Kingdom (London Stock Exchange / Bank of England)',
-        'BR' => 'Brazil (B3 / ANBIMA Financial Calendar)',
+        'US' => 'United States (NYSE / Federal Reserve reference calendar)',
+        'EU' => 'Eurozone (TARGET2 reference calendar)',
+        'UK' => 'United Kingdom (London banking reference calendar)',
+        'BR' => 'Brazil (National statutory banking calendar)',
     ];
 
-    $fxData = grid402_fetch_ecb_global_rates($baseCurrency);
-    $isoNow = gmdate('Y-m-d\TH:i:s\Z');
-
     return [
+        'success' => true,
         'service' => 'global-markets',
         'status' => 'UP',
         'market' => $market,
@@ -291,17 +372,21 @@ function grid402_service_global_markets(string $market = 'US', string $dateStr =
         'holiday_name' => $holidayName,
         'next_business_day' => $nextBusinessDay,
         'fx_reference' => [
-            'provider' => 'European Central Bank (ECB Open Data)',
+            'provider' => 'European Central Bank (ECB Reference Rates)',
             'base_currency' => $fxData['base_currency'],
             'quote_date' => $fxData['quote_date'],
             'currencies_count' => count($fxData['rates']),
             'rates' => $fxData['rates'],
+            'stale' => !empty($fxData['stale']),
         ],
         'market_holidays_calendar' => $holidays,
-        'legal_license' => 'Public Domain Statutory Holiday Rules & European Central Bank (ECB) Open Data Policy',
+        'source_category' => 'official_open_data',
+        'legal_license' => 'Statutory Holiday Rules & European Central Bank (ECB) Reference Rates',
+        'ecb_attribution' => 'Source: European Central Bank (ECB). Published free of charge; the ECB is not responsible for and does not endorse this service.',
+        'trademark_disclaimer' => 'Independent calendar computation; not affiliated with or endorsed by NYSE, Federal Reserve, ECB, LSE, B3, ANBIMA, or Febraban.',
         'timestamp' => $isoNow,
         'response_timestamp' => $isoNow,
-        'source' => 'ECB Reference Rates + Deterministic Exchange Calendar (Public Domain)',
+        'source' => 'ECB Reference Rates + Independent Statutory Exchange Calendar',
     ];
 }
 

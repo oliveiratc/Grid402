@@ -9,6 +9,7 @@ require_once __DIR__ . '/includes/pass-reengagement-banner.php';
 require_once __DIR__ . '/includes/pass-queue-helper.php';
 require_once __DIR__ . '/services/mercadopago.php';
 require_once __DIR__ . '/services/mp_subscriptions.php';
+require_once __DIR__ . '/includes/legal_footer.php';
 require_once __DIR__ . '/services/multichain.php';
 require_once __DIR__ . '/services/promo_pass.php';
 require_once __DIR__ . '/metrics.php';
@@ -254,6 +255,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         </div>
         <button type="button" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
     </div>
+    <?php echo grid402_render_clickwrap_consent('pass-clickwrap-consent'); ?>
     <div class="grid">
         <?php foreach ($packages as $tier => $pkg):
             $isMicro = ($tier === 'micro');
@@ -339,6 +341,28 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <button type="button" class="btn btn-card" style="width:auto;" onclick="approveSandboxSubscription()">Simular Pagamento de Assinatura (Sandbox)</button>
         </div>
         <?php endif; ?>
+
+        <details style="margin-top:1.1rem;padding:.85rem 1rem;border-radius:10px;background:#070E20;border:1px solid var(--border);">
+            <summary style="cursor:pointer;font-size:.88rem;font-weight:700;color:#FCA5A5;">Cancelar Assinatura Existente (com Token ou E-mail do Pagador)</summary>
+            <div style="margin-top:.75rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.65rem;align-items:end;">
+                <div>
+                    <label for="cancel-sub-id" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">ID da Assinatura (subscription_id)</label>
+                    <input type="text" id="cancel-sub-id" class="input" placeholder="sub_..." />
+                </div>
+                <div>
+                    <label for="cancel-sub-token" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">Token Session Pass (opcional se informar e-mail)</label>
+                    <input type="text" id="cancel-sub-token" class="input" placeholder="pass_g402_..." />
+                </div>
+                <div>
+                    <label for="cancel-sub-email" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">E-mail da Assinatura (alternativo ao token)</label>
+                    <input type="email" id="cancel-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" />
+                </div>
+                <div>
+                    <button type="button" class="btn btn-outline" style="border-color:rgba(239,68,68,.55);color:#FCA5A5;" onclick="cancelMpSubAlt(this)">Cancelar Assinatura</button>
+                </div>
+            </div>
+            <div id="cancel-sub-alt-feedback" style="margin-top:.55rem;font-size:.84rem;color:var(--muted);"></div>
+        </details>
     </section>
 
     <section aria-label="Transparent Billing Guarantees" style="margin:1.5rem 0; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.3); border-radius:12px; padding:1.15rem 1.25rem;">
@@ -430,6 +454,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
   "https://grid402.online/api/v1/cnpj?cnpj=00000000000191"</pre>
     <p data-i18n-html="pass.howto.desc">Or set <code>GRID402_SESSION_PASS=pass_g402_...</code> in the MCP server (<code>grid402-mcp</code>) or in your n8n credentials.</p>
     <p><a class="btn btn-outline" style="width:auto;" href="/payment-dashboard" data-i18n="paydash.stmt.title">Session Pass Consumption Statement</a></p>
+    <?php echo grid402_render_legal_footer(); ?>
 </div>
 
 <script>
@@ -718,7 +743,6 @@ function showPanel(title, msg, isOk = false) {
 function showIssuedPass(data) {
     if (window.umami) {
         window.umami.track('purchase_completed', { 
-            order_id: data.order_id || null,
             tier: data.tier || null,
             credits: data.credits || null
         });
@@ -869,7 +893,56 @@ function startPolling(orderId) {
     mpPollTimer = setInterval(() => pollOrderStatus(orderId), 2000);
 }
 
+function ensurePassClickwrapAccepted(feedbackEl) {
+    const cb = document.getElementById('pass-clickwrap-consent');
+    if (cb && !cb.checked) {
+        const msg = 'Marque a caixa de aceite dos Termos, Privacidade e ciência de arrependimento (CDC Art. 49 / UE Art. 16(m)) antes de continuar.';
+        showPanel('Confirmação obrigatória', msg);
+        if (feedbackEl) {
+            feedbackEl.style.color = '#F59E0B';
+            feedbackEl.textContent = msg;
+        }
+        cb.focus();
+        cb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return false;
+    }
+    return true;
+}
+
+async function cancelMpSubAlt(btn) {
+    const subId = (document.getElementById('cancel-sub-id')?.value || '').trim();
+    const tok = (document.getElementById('cancel-sub-token')?.value || '').trim();
+    const email = (document.getElementById('cancel-sub-email')?.value || '').trim();
+    const fb = document.getElementById('cancel-sub-alt-feedback');
+    if (!subId || (!tok && !email)) {
+        if (fb) { fb.style.color = '#F59E0B'; fb.textContent = 'Informe o ID da assinatura e o token Session Pass ou o e-mail do pagador.'; }
+        return;
+    }
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Cancelando...';
+    try {
+        const r = await fetch('/api/v1/pass/mp-subscription-cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subscription_id: subId, pass_token: tok, email: email })
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+            if (fb) { fb.style.color = '#34D399'; fb.textContent = d.message || 'Assinatura cancelada com sucesso.'; }
+        } else {
+            if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = d.message || 'Não foi possível cancelar a assinatura.'; }
+        }
+    } catch (e) {
+        if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = 'Erro de rede ao solicitar cancelamento.'; }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
+}
+
 async function startMpPix(tier, btn) {
+    if (!ensurePassClickwrapAccepted(null)) return;
     const topupToken = getSelectedTopupToken();
     if (window.umami) {
         window.umami.track('checkout_pix_start', { tier, topup: topupToken !== '' });
@@ -910,6 +983,7 @@ async function startMpPix(tier, btn) {
 }
 
 async function startMpCheckoutPro(tier, btn) {
+    if (!ensurePassClickwrapAccepted(null)) return;
     const topupToken = getSelectedTopupToken();
     const orig = btn.textContent;
     btn.disabled = true;
@@ -951,8 +1025,9 @@ async function approveSandboxOrder() {
 }
 
 async function startMpSubscription(plan, btn) {
-    const emailEl = document.getElementById('mp-sub-email') || document.getElementById('mp-email');
     const fb = document.getElementById('mp-sub-feedback');
+    if (!ensurePassClickwrapAccepted(fb)) return;
+    const emailEl = document.getElementById('mp-sub-email') || document.getElementById('mp-email');
     const email = emailEl ? emailEl.value.trim() : '';
     const topupToken = getSelectedTopupToken();
     if (!email) {

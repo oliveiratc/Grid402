@@ -55,6 +55,22 @@ function grid402_backup_allowlist(): array {
 }
 
 /**
+ * Lista estrita dos arquivos da allowlist que contêm dados pessoais / hashes vinculáveis (PII).
+ * Estes arquivos permanecem restritos ao backup Local e Google Cloud Storage (GCS) e NUNCA
+ * são enviados ao Telegram nem ao repositório GitHub (segregação LGPD/GDPR).
+ *
+ * @return string[]
+ */
+function grid402_backup_pii_files(): array {
+    return [
+        'growth.json',
+        'mp_subscriptions.json',
+        'mp_orders.json',
+        'pass_reengagement_queue.json',
+    ];
+}
+
+/**
  * Resolve o diretório de storage Zero-DB ativo.
  */
 function grid402_backup_resolve_storage_dir(?string $storageDir = null): string {
@@ -206,8 +222,9 @@ function grid402_backup_read_file_locked(string $path): string {
 
 /**
  * Coleta arquivos da allowlist, valida UTF-8/JSON e gera payload compactado com manifesto SHA-256.
+ * Quando $excludePii = true, exclui arquivos listados em grid402_backup_pii_files() (bundle Zero-PII).
  */
-function grid402_backup_build_bundle(string $storageDir, ?DateTimeImmutable $now = null): array {
+function grid402_backup_build_bundle(string $storageDir, ?DateTimeImmutable $now = null, bool $excludePii = false): array {
     if (!is_dir($storageDir)) {
         throw new RuntimeException('Diretório de storage não encontrado para backup.');
     }
@@ -218,8 +235,12 @@ function grid402_backup_build_bundle(string $storageDir, ?DateTimeImmutable $now
     $dt = $now ?? new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $manifestFiles = [];
     $filesB64 = [];
+    $piiLookup = $excludePii ? array_flip(grid402_backup_pii_files()) : [];
 
     foreach (grid402_backup_allowlist() as $filename) {
+        if ($excludePii && isset($piiLookup[$filename])) {
+            continue;
+        }
         $fullPath = rtrim($storageDir, '/\\') . DIRECTORY_SEPARATOR . $filename;
         if (!is_file($fullPath)) {
             continue;
@@ -255,6 +276,7 @@ function grid402_backup_build_bundle(string $storageDir, ?DateTimeImmutable $now
     $manifest = [
         'schema_version' => 1,
         'format' => 'grid402-zero-db-bundle',
+        'pii_segregated' => $excludePii,
         'created_at' => $dt->setTimezone(new DateTimeZone('UTC'))->format('c'),
         'files' => $manifestFiles,
     ];
@@ -660,16 +682,28 @@ function grid402_run_backup(array $options = []): array {
         'github_configured' => (bool) $githubConfig['configured'],
         'gcs_ok' => false,
         'gcs_configured' => (bool) $gcsConfig['configured'],
+        'pii_segregated_offsite' => [
+            'local' => false,
+            'gcs' => false,
+            'telegram' => true,
+            'github' => true,
+        ],
         'retention' => ['local_kept' => 0, 'github_kept' => 0, 'gcs_kept' => 0],
         'error' => '',
     ];
 
     $encryptedPayload = '';
+    $encryptedZeroPiiPayload = '';
     try {
         $binaryKey = grid402_backup_parse_encryption_key($options['encryption_key'] ?? null);
         $backupDir = grid402_get_backup_dir($storageDir, $options['backup_dir'] ?? null);
-        $bundle = grid402_backup_build_bundle($storageDir, $dt);
+        $bundle = grid402_backup_build_bundle($storageDir, $dt, false);
         $encryptedPayload = grid402_backup_encrypt_payload($bundle['compressed'], $binaryKey);
+
+        if ($telegramConfig['configured'] || $githubConfig['configured']) {
+            $zeroPiiBundle = grid402_backup_build_bundle($storageDir, $dt, true);
+            $encryptedZeroPiiPayload = grid402_backup_encrypt_payload($zeroPiiBundle['compressed'], $binaryKey);
+        }
 
         $localArtifactPath = rtrim($backupDir, '/\\') . DIRECTORY_SEPARATOR . $artifactName;
         if (!grid402_backup_write_atomic($localArtifactPath, $encryptedPayload)) {
@@ -704,12 +738,12 @@ function grid402_run_backup(array $options = []): array {
 
     $offsiteErrors = [];
 
-    // 1. Off-site gratuito via Telegram sendDocument
+    // 1. Off-site gratuito via Telegram sendDocument (somente pacote Zero-PII)
     if ($telegramConfig['configured']) {
         try {
-            $kb = number_format($result['size_bytes'] / 1024, 1, ',', '.');
-            $caption = "Grid402 Backup ({$tier}) · {$result['files_count']} arq. · {$kb} KB · SHA256: " . substr($result['sha256'], 0, 12);
-            grid402_backup_telegram_send_document($telegramConfig, $artifactName, $encryptedPayload, $caption, $httpTransport);
+            $kb = number_format(strlen($encryptedZeroPiiPayload) / 1024, 1, ',', '.');
+            $caption = "Grid402 Backup ({$tier} Zero-PII) · {$kb} KB · SHA256: " . substr(hash('sha256', $encryptedZeroPiiPayload), 0, 12);
+            grid402_backup_telegram_send_document($telegramConfig, $artifactName, $encryptedZeroPiiPayload, $caption, $httpTransport);
             $result['telegram_ok'] = true;
         } catch (Throwable $e) {
             $result['telegram_ok'] = false;
@@ -717,10 +751,10 @@ function grid402_run_backup(array $options = []): array {
         }
     }
 
-    // 2. Off-site gratuito via Repositório Privado GitHub + rotação GFS
+    // 2. Off-site gratuito via Repositório Privado GitHub + rotação GFS (somente pacote Zero-PII)
     if ($githubConfig['configured']) {
         try {
-            grid402_backup_github_upload_file($githubConfig, $artifactName, $encryptedPayload, $httpTransport);
+            grid402_backup_github_upload_file($githubConfig, $artifactName, $encryptedZeroPiiPayload, $httpTransport);
 
             $remoteGhFiles = grid402_backup_github_list_files($githubConfig, $httpTransport);
             $ghArtifacts = [];

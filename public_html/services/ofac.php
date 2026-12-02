@@ -291,11 +291,12 @@ function grid402_service_ofac(string $address = '', string $entityName = '', boo
         'dataset_metadata' => $datasetMetadata,
         'onchain_profile' => $onchainProfile,
         'source' => $usingOfficialIndex
-            ? 'US Treasury OFAC SDN + UN Security Council + EU FSFi + UK OFSI + Base Mainnet RPC'
+            ? 'US Treasury OFAC SDN + UN Security Council + EU FSFi + UK OFSI (OGL v3.0) + Base Mainnet RPC'
             : 'Demo Sandbox Subset + Base Mainnet RPC',
-        'legal_license' => 'US Public Domain (17 U.S.C. 105), UN Open Data, EU Open Data, UK OGL v3.0',
-        'legal_disclaimer' => 'Best-effort technical screening against official public sanctions registries. Informational output only; does not constitute legal advice or replace regulated KYC/AML obligations.',
-        'data_protection_compliance' => 'Zero PII Storage (Stateless screening of public sanctions registries and public blockchain state)',
+        'screening_scope' => 'Legal Entities and Multi-Asset Crypto Addresses Only (Natural Persons Excluded per LGPD/GDPR)',
+        'legal_license' => 'US Public Domain (17 U.S.C. 105), UN Open Data, EU Open Data, UK HM Treasury OFSI (Open Government Licence v3.0)',
+        'legal_disclaimer' => 'Best-effort technical screening of Legal Entities and Crypto Addresses against official public sanctions registries. Informational output only; does not replace regulated KYC/AML obligations.',
+        'data_protection_compliance' => 'LGPD/GDPR Minimized (Natural persons excluded from local entity index; stateless screening and public blockchain state)',
     ];
 }
 

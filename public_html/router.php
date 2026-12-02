@@ -1,7 +1,7 @@
 <?php
 /**
  * Grid402 - Roteador para Servidor Web Embutido do PHP (CLI -S)
- * Permite testar rotas limpas (/api/v1/*, /badge/*, /status, /workdays, /catalog, /trust, /mcp, /agents, /dossie-kyb, /terms, /privacy) localmente.
+ * Permite testar rotas limpas (/api/v1/*, /badge/*, /status, /workdays, /catalog, /trust, /mcp, /agents, /dossie-kyb, /terms, /privacy, /cookies, /dpa) localmente.
  */
 
 declare(strict_types=1);

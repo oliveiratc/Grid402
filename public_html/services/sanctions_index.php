@@ -338,20 +338,18 @@ function grid402_sanctions_lookup_entity(string $entityName, ?string $dir = null
                 $matchedType = 'EXACT_ENTITY_MATCH';
                 break;
             }
-            if (strlen($normQuery) >= 5 && (str_contains($candName, $normQuery) || (strlen($candName) >= 5 && str_contains($normQuery, $candName)))) {
-                $matchedType = 'SUBSTRING_ENTITY_MATCH';
-            } else {
-                // Todos os tokens da query presentes no candidato
-                $allTokensPresent = true;
-                foreach ($tokens as $tok) {
-                    if (!preg_match('/\b' . preg_quote($tok, '/') . '\b/', $candName)) {
-                        $allTokensPresent = false;
-                        break;
-                    }
+            // Exige correspondência exata por palavra/token completo, evitando falsos positivos por substring curta (ex: SOLAR in SOLARIUM)
+            $candTokens = grid402_sanctions_entity_tokens($candName);
+            $allTokensPresent = count($tokens) > 0;
+            foreach ($tokens as $tok) {
+                if (!preg_match('/\b' . preg_quote($tok, '/') . '\b/', $candName)) {
+                    $allTokensPresent = false;
+                    break;
                 }
-                if ($allTokensPresent && count($tokens) >= 1) {
-                    $matchedType = $matchedType ?? 'TOKEN_ENTITY_MATCH';
-                }
+            }
+            $isStrongSingleToken = (count($tokens) === 1 && strlen($tokens[0]) >= 8 && count($candTokens) === 1 && $candTokens[0] === $tokens[0]);
+            if ($allTokensPresent && (count($tokens) >= 2 || $isStrongSingleToken)) {
+                $matchedType = $matchedType ?? 'TOKEN_ENTITY_MATCH';
             }
         }
 
@@ -395,6 +393,7 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
     }
 
     $featureTypes = [];
+    $partySubTypes = [];
     $sanctionsPrograms = [];
     $programsByParty = [];
     $records = [];
@@ -413,6 +412,14 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                 $el = $xml !== '' ? @simplexml_load_string($xml) : false;
                 if ($id !== '' && $el !== false) {
                     $featureTypes[$id] = trim((string) $el);
+                }
+                unset($xml, $el);
+            } elseif ($localName === 'PartySubType') {
+                $id = (string) $reader->getAttribute('ID');
+                $xml = $reader->readOuterXML();
+                $el = $xml !== '' ? @simplexml_load_string($xml) : false;
+                if ($id !== '' && $el !== false) {
+                    $partySubTypes[$id] = strtolower(trim((string) $el));
                 }
                 unset($xml, $el);
             } elseif ($localName === 'SanctionsProgram') {
@@ -517,18 +524,27 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                 $aliases = array_values(array_unique($aliases));
                 $profileNode = ($el->xpath('.//*[local-name()="Profile"]') ?: [])[0] ?? null;
                 $profileId = $profileNode ? (string) ($profileNode['ID'] ?? $uid) : $uid;
+                $partySubTypeId = $profileNode ? trim((string) ($profileNode['PartySubTypeID'] ?? '')) : '';
+                $partySubTypeLabel = $partySubTypes[$partySubTypeId] ?? '';
+                $isIndividual = ($partySubTypeLabel !== '' && str_contains($partySubTypeLabel, 'individual'));
 
-                $records[] = [
-                    'uid' => $uid,
-                    'source' => 'ofac_sdn',
-                    'source_label' => 'US Treasury OFAC SDN',
-                    'name' => $primaryName,
-                    'aliases' => $aliases,
-                    'program' => 'OFAC SDN',
-                    'listed_date' => null,
-                    'jurisdiction' => 'US/OFAC',
-                    '_profile_id' => $profileId,
-                ];
+                if (!$isIndividual) {
+                    $records[] = [
+                        'uid' => $uid,
+                        'source' => 'ofac_sdn',
+                        'source_label' => 'US Treasury OFAC SDN',
+                        'name' => $primaryName,
+                        'aliases' => $aliases,
+                        'program' => 'OFAC SDN',
+                        'listed_date' => null,
+                        'jurisdiction' => 'US/OFAC',
+                        '_profile_id' => $profileId,
+                    ];
+                }
+
+                $addrEntityLabel = $isIndividual
+                    ? 'Designated Crypto Address (Individual Redacted per LGPD/GDPR)'
+                    : $primaryName;
 
                 foreach ($el->xpath('.//*[local-name()="Feature"]') ?: [] as $feat) {
                     $ftId = (string) ($feat['FeatureTypeID'] ?? '');
@@ -544,7 +560,7 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                                 'uid' => $uid,
                                 'source' => 'ofac_sdn',
                                 'source_label' => 'US Treasury OFAC SDN',
-                                'entity' => $primaryName,
+                                'entity' => $addrEntityLabel,
                                 'program' => 'OFAC SDN',
                                 'asset' => $asset,
                                 'address' => $addrVal,
@@ -557,15 +573,17 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                 }
                 unset($xml, $el);
             } elseif ($localName === 'sdnEntry') {
-                // Suporte ao formato legado sdn.xml
+                // Suporte ao formato legado sdn.xml (exclui sdnType=Individual da indexação nominal)
                 $xml = $reader->readOuterXML();
                 $el = $xml !== '' ? @simplexml_load_string($xml) : false;
                 if ($el === false) {
                     continue;
                 }
                 $uid = trim((string) ($el->uid ?? ''));
+                $sdnType = strtolower(trim((string) ($el->sdnType ?? '')));
+                $isIndividual = ($sdnType === 'individual');
                 $name = trim(trim((string) ($el->firstName ?? '')) . ' ' . trim((string) ($el->lastName ?? '')));
-                if ($uid === '' || $name === '') {
+                if ($uid === '' || ($name === '' && !$isIndividual)) {
                     continue;
                 }
                 $progs = [];
@@ -584,16 +602,21 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                         }
                     }
                 }
-                $records[] = [
-                    'uid' => $uid,
-                    'source' => 'ofac_sdn',
-                    'source_label' => 'US Treasury OFAC SDN',
-                    'name' => $name,
-                    'aliases' => array_values(array_unique($aliases)),
-                    'program' => $program,
-                    'listed_date' => null,
-                    'jurisdiction' => 'US/OFAC',
-                ];
+                if (!$isIndividual && $name !== '') {
+                    $records[] = [
+                        'uid' => $uid,
+                        'source' => 'ofac_sdn',
+                        'source_label' => 'US Treasury OFAC SDN',
+                        'name' => $name,
+                        'aliases' => array_values(array_unique($aliases)),
+                        'program' => $program,
+                        'listed_date' => null,
+                        'jurisdiction' => 'US/OFAC',
+                    ];
+                }
+                $addrEntityLabel = $isIndividual
+                    ? 'Designated Crypto Address (Individual Redacted per LGPD/GDPR)'
+                    : $name;
                 if (isset($el->idList->id)) {
                     foreach ($el->idList->id as $idEl) {
                         $idType = trim((string) ($idEl->idType ?? ''));
@@ -603,7 +626,7 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
                                 'uid' => $uid,
                                 'source' => 'ofac_sdn',
                                 'source_label' => 'US Treasury OFAC SDN',
-                                'entity' => $name,
+                                'entity' => $addrEntityLabel,
                                 'program' => $program,
                                 'asset' => grid402_sanctions_extract_asset_from_label($idType),
                                 'address' => $idNum,
@@ -670,7 +693,8 @@ function grid402_sanctions_parse_un_xml(string $filePath): array {
             if ($reader->nodeType !== XMLReader::ELEMENT) {
                 continue;
             }
-            if ($reader->localName !== 'INDIVIDUAL' && $reader->localName !== 'ENTITY') {
+            // Exclui registros INDIVIDUAL da indexação nominal para conformidade LGPD/GDPR (apenas ENTITY)
+            if ($reader->localName !== 'ENTITY') {
                 continue;
             }
             $xml = $reader->readOuterXML();
@@ -754,6 +778,12 @@ function grid402_sanctions_parse_eu_xml(string $filePath): array {
             $xml = $reader->readOuterXML();
             $el = $xml !== '' ? @simplexml_load_string($xml) : false;
             if ($el === false) {
+                continue;
+            }
+            $subjectTypeNode = ($el->xpath('.//*[local-name()="subjectType"]') ?: [])[0] ?? null;
+            $subjectCode = strtolower(trim((string) ($subjectTypeNode['code'] ?? $subjectTypeNode['classificationCode'] ?? $el['subjectClassificationCode'] ?? '')));
+            if (in_array($subjectCode, ['person', 'individual', 'p'], true)) {
+                unset($xml, $el);
                 continue;
             }
             $uid = trim((string) ($el['logicalId'] ?? $el['euReferenceNumber'] ?? ''));
@@ -846,6 +876,11 @@ function grid402_sanctions_parse_uk_ofsi(string $filePath): array {
                     if ($el === false) {
                         continue;
                     }
+                    $groupTypeDesc = strtolower(trim((string) ($el->GroupTypeDescription ?? $el->GroupType ?? $el->IndividualEntityShip ?? '')));
+                    if ($groupTypeDesc !== '' && str_contains($groupTypeDesc, 'individual')) {
+                        unset($xml, $el);
+                        continue;
+                    }
                     $uid = trim((string) ($el->GroupID ?? $el->OFSI_Group_ID ?? ''));
                     $fullName = trim(implode(' ', array_filter([
                         trim((string) ($el->Name1 ?? '')),
@@ -885,6 +920,11 @@ function grid402_sanctions_parse_uk_ofsi(string $filePath): array {
                     $el = $xml !== '' ? @simplexml_load_string($xml) : false;
                     if ($el === false) {
                         unset($xml);
+                        continue;
+                    }
+                    $ofsiType = strtolower(trim((string) ($el->IndividualEntityShip ?? $el->GroupTypeDescription ?? $el->EntityType ?? '')));
+                    if ($ofsiType !== '' && str_contains($ofsiType, 'individual')) {
+                        unset($xml, $el);
                         continue;
                     }
                     $uid = trim((string) ($el->UniqueID ?? $el->OFSIGroupID ?? ''));
@@ -976,6 +1016,10 @@ function grid402_sanctions_parse_uk_ofsi(string $filePath): array {
             foreach ($headers as $idx => $colName) {
                 $assoc[$colName] = trim((string) ($row[$idx] ?? ''));
             }
+            $groupTypeCsv = strtolower(trim((string) ($assoc['group type'] ?? $assoc['individual/entity/ship'] ?? '')));
+            if ($groupTypeCsv !== '' && str_contains($groupTypeCsv, 'individual')) {
+                continue;
+            }
             $uid = $assoc['group id'] ?? $assoc['ofsi group id'] ?? '';
             $full = trim(implode(' ', array_filter([
                 $assoc['name 1'] ?? '',
@@ -1047,13 +1091,13 @@ function grid402_sanctions_build_index(array $parsedBySource, string $targetDir,
 
     $targetDir = rtrim($targetDir, '/\\');
     $parentDir = dirname($targetDir);
-    if (!is_dir($parentDir) && !@mkdir($parentDir, 0775, true) && !is_dir($parentDir)) {
+    if (!is_dir($parentDir) && !@mkdir($parentDir, 0700, true) && !is_dir($parentDir)) {
         throw new RuntimeException("Diretorio pai inacessivel para indice de sancoes: {$parentDir}");
     }
 
     $rand = bin2hex(random_bytes(5));
     $stagingDir = $targetDir . '.staging.' . $rand;
-    if (!@mkdir($stagingDir, 0775, true)) {
+    if (!@mkdir($stagingDir, 0700, true)) {
         throw new RuntimeException("Falha ao criar diretorio staging: {$stagingDir}");
     }
 
@@ -1165,7 +1209,9 @@ function grid402_sanctions_build_index(array $parsedBySource, string $targetDir,
         $syncedIso = $syncedAt ?? gmdate('Y-m-d\TH:i:s\Z');
         $datasetSha = hash('sha256', implode('|', $hashSeedParts));
         $manifest = [
-            'schema_version' => 1,
+            'schema_version' => 2,
+            'scope' => 'legal_entities_and_crypto_addresses_only',
+            'natural_persons_excluded' => true,
             'synced_at' => $syncedIso,
             'dataset_sha256' => $datasetSha,
             'freshness_ttl_hours' => defined('GRID402_SANCTIONS_STALE_HOURS') ? (int) GRID402_SANCTIONS_STALE_HOURS : 72,

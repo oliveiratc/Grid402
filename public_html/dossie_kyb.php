@@ -6,7 +6,7 @@
  * - Prévia grátis real via HTTP 402 (/api/v1/dossier)
  * - Checkout Pix inline R$ 12 (Starter Pass = 400 créditos = 40 dossiês) via Mercado Pago
  * - Suporte a token pass_g402_... existente com persistência em localStorage
- * - Relatório visual completo (Veredito IA, Receita Federal, Simples/MEI, CGU CEIS/CNEP, _oracle_proof)
+ * - Relatório visual completo (Classificação Determinística de Regras, Receita Federal, Simples/MEI, CGU CEIS/CNEP, _oracle_proof)
  * - Exportação para PDF via folha @media print A4 de alto contraste
  */
 
@@ -17,6 +17,7 @@ if (!defined('GRID402_EXEC')) {
 }
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/services/mercadopago.php';
+require_once __DIR__ . '/includes/legal_footer.php';
 require_once __DIR__ . '/metrics.php';
 
 if (function_exists('grid402_record_page_visit')) {
@@ -47,9 +48,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     'card' => 'dossie-kyb',
     'locale' => 'pt_BR',
 ]); ?>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -59,7 +58,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web",
       "inLanguage": "pt-BR",
-      "description": "Gerador self-service de Dossiê 360º KYB de empresas brasileiras (Receita Federal, Simples Nacional/MEI, Sanções CGU CEIS/CNEP e Veredito IA) com exportação PDF e pagamento via Pix sem mensalidade.",
+      "description": "Gerador self-service de Dossiê 360º KYB de empresas brasileiras (Receita Federal, Simples Nacional/MEI, Sanções CGU CEIS/CNEP e Classificação Determinística de Regras) com exportação PDF e pagamento via Pix sem mensalidade.",
       "offers": {
         "@type": "Offer",
         "name": "Starter Pass (400 créditos = 40 Dossiês KYB)",
@@ -306,7 +305,8 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             </div>
             <?php endif; ?>
             <label for="pix-email">E-mail para recibo Pix (opcional)</label>
-            <input type="email" id="pix-email" class="input" style="margin-bottom:.75rem;font-family:'Inter',sans-serif;" placeholder="financeiro@suaempresa.com.br (opcional)" autocomplete="email" />
+            <input type="email" id="pix-email" class="input" style="margin-bottom:.75rem;font-family:inherit;" placeholder="financeiro@suaempresa.com.br (opcional)" autocomplete="email" />
+            <?php echo grid402_render_clickwrap_consent('kyb-clickwrap-consent', 'margin-bottom:.85rem;'); ?>
             <button type="button" id="btn-gen-pix" class="btn btn-pix" style="width:100%;" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>⚡ Gerar QR Code Pix (Starter — R$ 12,00 = 40 Dossiês)</button>
 
             <div id="pix-panel" class="pix-panel" aria-live="polite">
@@ -384,7 +384,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 
         <div id="verdict-banner" class="verdict-banner verdict-APPROVED">
             <div>
-                <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;opacity:.85;font-weight:700;">Veredito Determinístico KYB 360º</div>
+                <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;opacity:.85;font-weight:700;">Classificação Determinística de Regras (Pronta para IA)</div>
                 <div id="verdict-label" style="font-family:'Space Grotesk',sans-serif;font-size:1.75rem;font-weight:800;line-height:1.2;">APPROVED</div>
                 <div id="verdict-summary" style="font-size:.93rem;margin-top:.25rem;"></div>
             </div>
@@ -439,6 +439,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         <a href="/api-dias-uteis-anbima">API de Dias Úteis ANBIMA</a>
         <a href="/pass">Planos Session Pass (Pix / USDC)</a>
     </nav>
+    <?php echo grid402_render_legal_footer(); ?>
 </main>
 
 <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
@@ -571,7 +572,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     async function loadPreview(cnpjDigits) {
         try {
             if (window.umami) {
-                window.umami.track('dossie_search_cnpj', { cnpj: cnpjDigits });
+                window.umami.track('dossie_search_cnpj');
             }
         } catch (_) {}
         hideAlert();
@@ -615,7 +616,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             ]);
             $('preview-locked').innerHTML =
                 '<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;">' +
-                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP) + Veredito IA + PDF</span>' +
+                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP) + Classificação Determinística + PDF</span>' +
                 '<span class="lock-pill">🔒 Simples Nacional / MEI</span>' +
                 '<span class="lock-pill">🔒 Assinatura Criptográfica (_oracle_proof)</span>' +
                 '</div>' +
@@ -750,6 +751,12 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     }
 
     async function generatePixSelected() {
+        const consentCb = $('kyb-clickwrap-consent');
+        if (consentCb && !consentCb.checked) {
+            showAlert('Marque a caixa de aceite dos Termos, Privacidade e ciência CDC Art. 49 / Diretiva UE Art. 16(m) antes de gerar o Pix.');
+            consentCb.focus();
+            return;
+        }
         try {
             if (window.umami) {
                 window.umami.track('dossie_pix_start', { tier: selectedPixTier });
@@ -815,7 +822,6 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 try {
                     if (window.umami) {
                         window.umami.track('purchase_completed', {
-                            order_id: currentOrderId || null,
                             tier: data.tier || selectedPixTier || null,
                             credits: data.credits || null
                         });

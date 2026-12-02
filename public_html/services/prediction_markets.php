@@ -389,6 +389,7 @@ function grid402_service_prediction_markets(string $q = '', string $source = 'al
         'total_matched' => count($allMarkets),
         'markets' => $sliced,
         'sources_status' => $sourcesStatus,
+        'source_category' => 'third_party_api',
         'legal_disclaimer' => 'Normalized public prediction market snapshots from Polymarket and Kalshi. Informational probability data only; not financial or trading advice.',
         'cached' => false,
         'cached_at' => time(),

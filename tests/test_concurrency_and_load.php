@@ -229,7 +229,8 @@ PHP;
             'ip' => '198.51.100.' . ($n + 1),
         ]);
     }
-    t_assert('Rotacao automatica criou backup .1 ao ultrapassar limite de bytes', is_file($logFile . '.1') && filesize($logFile . '.1') >= 1400);
+    $archives = glob(dirname($logFile) . '/requests_archive_*.jsonl') ?: [];
+    t_assert('Rotacao automatica criou arquivo datado requests_archive_*.jsonl ao ultrapassar limite de bytes', !empty($archives) && filesize($archives[0]) >= 1400);
     t_assert('Arquivo ativo apos rotacao permanece compacto', is_file($logFile) && filesize($logFile) < 1600, 'Size=' . filesize($logFile));
 
     // Limpa overrides locais antes de testar servidor HTTP

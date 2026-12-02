@@ -458,6 +458,7 @@ function grid402_service_chain_telemetry(string $chain = 'base'): array {
         'tvl_usd' => $llamaOk ? ($llamaRes['tvl_usd'] ?? null) : null,
         'partial_data' => !($rpcOk && $llamaOk),
         'sources_status' => $sourcesStatus,
+        'source_category' => 'third_party_api',
         'legal_disclaimer' => 'Real-time public blockchain RPC and DeFiLlama chain telemetry snapshot. Informational network data only.',
         'cached' => false,
         'cached_at' => time(),

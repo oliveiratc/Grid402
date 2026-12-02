@@ -21,6 +21,7 @@ require_once $publicHtml . '/x402.php';
 require_once $publicHtml . '/services/admin_insights.php';
 require_once $publicHtml . '/services/backup_manager.php';
 
+$purgeSummary = function_exists('grid402_purge_expired_logs') ? grid402_purge_expired_logs(180) : null;
 $result = grid402_run_backup();
 
 $summary = [
@@ -36,6 +37,7 @@ $summary = [
     'github_ok' => $result['github_ok'],
     'gcs_configured' => $result['gcs_configured'],
     'gcs_ok' => $result['gcs_ok'],
+    'log_purge' => $purgeSummary,
     'error' => $result['error'],
 ];
 

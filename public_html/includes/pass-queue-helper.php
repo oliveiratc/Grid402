@@ -52,18 +52,20 @@ if (!function_exists('grid402_get_user_idle_pass_stats')) {
             ];
         }
 
-        // Identifica o token do usuário atual
+        // Identifica o token do usuário atual (prioriza cookie seguro, nunca requer URL ?token=)
         $userToken = '';
 
-        // 1. Parâmetro de URL (payment_dashboard.php?token=...)
-        $urlToken = (string) ($_GET['token'] ?? '');
-        if ($urlToken !== '') {
-            $userToken = $urlToken;
+        // 1. Cookie definido após emissão ou redirect 302
+        if (isset($_COOKIE['g402_pass_token'])) {
+            $userToken = trim((string) $_COOKIE['g402_pass_token']);
         }
 
-        // 2. Cookie definido pelo frontend após emissão de pass
-        if ($userToken === '' && isset($_COOKIE['g402_pass_token'])) {
-            $userToken = (string) $_COOKIE['g402_pass_token'];
+        // 2. Fallback POST / GET legado
+        if ($userToken === '' && isset($_POST['token'])) {
+            $userToken = trim((string) $_POST['token']);
+        }
+        if ($userToken === '' && isset($_GET['token'])) {
+            $userToken = trim((string) $_GET['token']);
         }
 
         // Se não há identificação do usuário, retorna stats globais vazias

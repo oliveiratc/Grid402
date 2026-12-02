@@ -15,8 +15,11 @@ function ok(bool $condition, string $msg = ''): void {
     if ($condition) { $pass++; } else { $fail++; echo "FAIL: $msg\n"; }
 }
 
-// Testes de registro de builder
-$result = grid402_growth_register_builder(['name' => 'Test Builder', 'email' => 'test@example.com']);
+// Testes de registro de builder (recusa sem consentimento + aceita com consentimento explicito)
+$noConsent = grid402_growth_register_builder(['name' => 'NoConsent', 'email' => 'noconsent@example.com']);
+ok(($noConsent['error'] ?? '') === 'privacy_consent_required', 'Builder recusado sem consentimento');
+
+$result = grid402_growth_register_builder(['name' => 'Test Builder', 'email' => 'test@example.com', 'privacy_consent' => true]);
 ok(isset($result['builders']), 'Builder registrado');
 
 // Registro de referral

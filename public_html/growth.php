@@ -468,8 +468,15 @@ function grid402_growth_submit_reward_request(array $input, string $actorId): ar
 
 /**
  * Registra um builder da comunidade. Nenhum crédito é emitido automaticamente.
+ * Exige consentimento explícito de privacidade (LGPD Art. 7 I / GDPR Art. 6(1)(a)).
  */
 function grid402_growth_register_builder(array $input): array {
+    $consentRaw = $input['privacy_consent'] ?? false;
+    $hasConsent = ($consentRaw === true || $consentRaw === 1 || $consentRaw === '1' || $consentRaw === 'true' || $consentRaw === 'on');
+    if (!$hasConsent) {
+        return ['error' => 'privacy_consent_required', 'code' => 400];
+    }
+
     return grid402_growth_update(function (array $data) use ($input) {
         $name = grid402_growth_clean_text($input['name'] ?? '', 80);
         $email = grid402_growth_clean_text($input['email'] ?? '', 120);
@@ -481,6 +488,7 @@ function grid402_growth_register_builder(array $input): array {
         $slug = trim($slug, '-') ?: 'builder-' . bin2hex(random_bytes(4));
         $actorId = grid402_growth_actor_id(null, null, (string)($input['proof_id'] ?? $email ?: $name));
         $id = 'bld_' . bin2hex(random_bytes(8));
+        $nowIso = gmdate('Y-m-d\TH:i:s\Z');
         $data['builders'][] = [
             'builder_id' => $id,
             'slug' => $slug,
@@ -491,7 +499,10 @@ function grid402_growth_register_builder(array $input): array {
             'wallet_last4' => '',
             'validated_at' => null,
             'status' => 'pending',
-            'registered_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'registered_at' => $nowIso,
+            'privacy_consent' => true,
+            'privacy_consent_at' => $nowIso,
+            'privacy_policy_version' => '2026-12',
             'paid_requests_tracked' => 0,
         ];
         if (count($data['builders']) > 500) {
@@ -499,6 +510,51 @@ function grid402_growth_register_builder(array $input): array {
         }
         return $data;
     });
+}
+
+/**
+ * Executa eliminação / anonimização DSAR de PII de builder em growth.json (LGPD Art. 18 VI / GDPR Art. 17).
+ */
+function grid402_growth_delete_builder_pii(string $identifier): array {
+    $needle = trim($identifier);
+    if ($needle === '') {
+        return ['ok' => false, 'error' => 'missing_identifier', 'erased_count' => 0];
+    }
+    $needleLower = strtolower($needle);
+    $erasedCount = 0;
+
+    $res = grid402_growth_update(function (array $data) use ($needle, $needleLower, &$erasedCount) {
+        $builders = is_array($data['builders'] ?? null) ? $data['builders'] : [];
+        foreach ($builders as $idx => $b) {
+            if (!is_array($b)) {
+                continue;
+            }
+            $bEmail = strtolower(trim((string) ($b['email'] ?? '')));
+            $bId = trim((string) ($b['builder_id'] ?? ''));
+            $bSlug = strtolower(trim((string) ($b['slug'] ?? '')));
+            if (($bEmail !== '' && hash_equals($bEmail, $needleLower)) || $bId === $needle || ($bSlug !== '' && $bSlug === $needleLower)) {
+                $builders[$idx]['name'] = '[ERASED_DSAR]';
+                $builders[$idx]['email'] = '';
+                $builders[$idx]['url'] = '';
+                $builders[$idx]['actor_id'] = 'dsar_erased_' . substr(hash('sha256', $bId !== '' ? $bId : (string) $idx), 0, 12);
+                $builders[$idx]['wallet_last4'] = '';
+                $builders[$idx]['erased_dsar'] = true;
+                $builders[$idx]['erased_at'] = gmdate('Y-m-d\TH:i:s\Z');
+                $erasedCount++;
+            }
+        }
+        $data['builders'] = $builders;
+        return $data;
+    });
+
+    if (!empty($res['error'])) {
+        return ['ok' => false, 'error' => (string) $res['error'], 'erased_count' => 0];
+    }
+    return [
+        'ok' => true,
+        'erased_count' => $erasedCount,
+        'erased_at' => gmdate('Y-m-d\TH:i:s\Z'),
+    ];
 }
 
 /**
