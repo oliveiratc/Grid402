@@ -1119,7 +1119,144 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    // 3.0b. Configuracao de credenciais Telegram (salvo em private_data/telegram_config.json)
+    // 3.0a4. Emissao autenticada de Partner / Test Session Pass com Spend Controls travados
+    if ($action === 'issue_partner_pass') {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!$isLoggedIn) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'error' => 'Sessao administrativa expirada ou nao autenticada.']);
+            exit;
+        }
+        if (!grid402_validate_csrf($submittedCsrf)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Token CSRF de seguranca ausente ou invalido.']);
+            exit;
+        }
+
+        $rawLabel = trim((string) ($_POST['partner_label'] ?? 'partner-test'));
+        $partnerLabel = trim((string) (preg_replace('/[^a-zA-Z0-9 _.-]+/', '', $rawLabel) ?? ''));
+        if ($partnerLabel === '') {
+            $partnerLabel = 'partner-test';
+        }
+        $partnerLabel = substr($partnerLabel, 0, 40);
+
+        $creditsRaw = trim((string) ($_POST['credits'] ?? '100'));
+        $credits = ($creditsRaw !== '' && preg_match('/^\d+$/', $creditsRaw) === 1) ? (int) $creditsRaw : -1;
+        if ($credits < 1 || $credits > 500) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe credits entre 1 e 500.']);
+            exit;
+        }
+
+        $dailyRaw = trim((string) ($_POST['daily_limit'] ?? '25'));
+        $dailyLimit = ($dailyRaw !== '' && preg_match('/^\d+$/', $dailyRaw) === 1) ? (int) $dailyRaw : -1;
+        if ($dailyLimit < 0 || $dailyLimit > 500) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe daily_limit entre 0 e 500.']);
+            exit;
+        }
+        $effectiveDailyLimit = ($dailyLimit === 0) ? $credits : min($dailyLimit, $credits);
+
+        $daysRaw = trim((string) ($_POST['validity_days'] ?? '30'));
+        $validityDays = ($daysRaw !== '' && preg_match('/^\d+$/', $daysRaw) === 1) ? (int) $daysRaw : -1;
+        if ($validityDays < 1 || $validityDays > 90) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe validity_days entre 1 e 90.']);
+            exit;
+        }
+
+        $allowedRaw = trim((string) ($_POST['allowed_endpoints'] ?? ''));
+        $cleanEndpoints = [];
+        if ($allowedRaw !== '') {
+            $catalogKeys = array_keys(grid402_get_utility_services());
+            $partsEp = preg_split('/[\s,;]+/', strtolower($allowedRaw)) ?: [];
+            foreach ($partsEp as $ep) {
+                $epClean = trim($ep);
+                if ($epClean === '') {
+                    continue;
+                }
+                if ($epClean === 'pass' || !in_array($epClean, $catalogKeys, true)) {
+                    http_response_code(400);
+                    echo json_encode(['success' => false, 'error' => "Endpoint nao suportado em allowed_endpoints: '{$epClean}'."]);
+                    exit;
+                }
+                $cleanEndpoints[] = $epClean;
+            }
+            $cleanEndpoints = array_values(array_unique($cleanEndpoints));
+        }
+
+        require_once __DIR__ . '/services/pass.php';
+        try {
+            $refTx = 'partner_test_' . gmdate('YmdHis') . '_' . bin2hex(random_bytes(4));
+            $issued = grid402_issue_session_pass($refTx, max(5000, $credits * 5000), false);
+            $passToken = (string) ($issued['pass_token'] ?? '');
+            $tokenParts = explode('_', $passToken);
+            $passId = $tokenParts[2] ?? '';
+            if ($passToken === '' || $passId === '') {
+                throw new RuntimeException('Falha ao gerar token de Partner Test Pass.');
+            }
+
+            $nowEpoch = time();
+            $expiresEpoch = $nowEpoch + ($validityDays * 86400);
+            $expiresIso = gmdate('Y-m-d\TH:i:s\Z', $expiresEpoch);
+            $passesFile = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (GRID402_PRIVATE_DIR . '/session_passes.json');
+            $fp = @fopen($passesFile, 'c+');
+            if (!$fp || !flock($fp, LOCK_EX)) {
+                if ($fp) {
+                    fclose($fp);
+                }
+                throw new RuntimeException('Falha ao travar session_passes.json para finalizar Partner Test Pass.');
+            }
+            try {
+                rewind($fp);
+                $rawStore = (string) stream_get_contents($fp);
+                $store = $rawStore !== '' ? (json_decode($rawStore, true) ?: []) : [];
+                if (!isset($store[$passId]) || !is_array($store[$passId])) {
+                    throw new RuntimeException('Registro do Session Pass emitido nao encontrado.');
+                }
+                $store[$passId]['tier'] = 'promo_partner_test';
+                $store[$passId]['usdc_deposited'] = '0.0000 (Partner Test: ' . $partnerLabel . ')';
+                $store[$passId]['credits_total'] = $credits;
+                $store[$passId]['credits_remaining'] = $credits;
+                $store[$passId]['credit_scale'] = 'v2_5000';
+                $store[$passId]['expires_epoch'] = $expiresEpoch;
+                $store[$passId]['expires_at'] = $expiresIso;
+                $store[$passId]['daily_credit_limit'] = $effectiveDailyLimit;
+                $store[$passId]['allowed_endpoints'] = $cleanEndpoints;
+                $store[$passId]['locked_limits'] = true;
+                $store[$passId]['promo_code'] = 'PARTNER_TEST';
+                $store[$passId]['promo_partner'] = $partnerLabel;
+                ftruncate($fp, 0);
+                rewind($fp);
+                fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+                fflush($fp);
+            } finally {
+                flock($fp, LOCK_UN);
+                fclose($fp);
+            }
+
+            echo json_encode([
+                'success' => true,
+                'pass_token' => $passToken,
+                'pass_id' => $passId,
+                'partner_label' => $partnerLabel,
+                'tier' => 'promo_partner_test',
+                'credits_total' => $credits,
+                'daily_credit_limit' => $effectiveDailyLimit,
+                'validity_days' => $validityDays,
+                'expires_at' => $expiresIso,
+                'allowed_endpoints' => $cleanEndpoints,
+                'locked_limits' => true,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } catch (Throwable $e) {
+            http_response_code(500);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Falha ao emitir Partner Test Pass: ' . $e->getMessage(),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        exit;
+    }
     if ($action === 'save_telegram_config') {
         header('Content-Type: application/json; charset=utf-8');
         if (!$isLoggedIn) {

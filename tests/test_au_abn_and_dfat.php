@@ -584,6 +584,94 @@ try {
         'POST /admin?action=upload_dfat_xlsx importa XLSX valido, persiste au_dfat_last_good.xlsx e consolida 5 blocos',
         substr($rGoodUpload['body'], 0, 260)
     );
+
+    // Emissor de Partner / Test Session Pass (/admin?action=issue_partner_pass)
+    $rPartnerUnauth = $adminHttp('POST', $adminSrv['base_url'] . '/admin?action=issue_partner_pass');
+    au_assert(
+        $rPartnerUnauth['code'] === 401 && ($rPartnerUnauth['json']['success'] ?? true) === false,
+        'POST /admin?action=issue_partner_pass sem sessao retorna HTTP 401',
+        "code={$rPartnerUnauth['code']}"
+    );
+    au_assert(
+        str_contains($rCockpit['body'], 'id="partner-pass-form"')
+        && str_contains($rCockpit['body'], 'id="btn-issue-partner-pass"')
+        && str_contains($rCockpit['body'], 'submitPartnerTestPass('),
+        'Cockpit /admin renderiza formulario e handler submitPartnerTestPass()'
+    );
+
+    $rPartnerBadEp = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=issue_partner_pass',
+        ['Accept: application/json', 'X-CSRF-Token: ' . $sessionCsrf],
+        http_build_query([
+            'csrf_token' => $sessionCsrf,
+            'partner_label' => 'agentsettle',
+            'credits' => 100,
+            'daily_limit' => 25,
+            'validity_days' => 30,
+            'allowed_endpoints' => 'ofac,endpoint_fake',
+        ]),
+        $cookieFile
+    );
+    au_assert($rPartnerBadEp['code'] === 400, 'POST /admin?action=issue_partner_pass rejeita endpoint desconhecido com HTTP 400', "code={$rPartnerBadEp['code']}");
+
+    $rPartnerOk = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=issue_partner_pass',
+        ['Accept: application/json', 'X-CSRF-Token: ' . $sessionCsrf],
+        http_build_query([
+            'csrf_token' => $sessionCsrf,
+            'partner_label' => 'agentsettle',
+            'credits' => 100,
+            'daily_limit' => 25,
+            'validity_days' => 30,
+            'allowed_endpoints' => 'ofac,lei',
+        ]),
+        $cookieFile
+    );
+    $partnerToken = (string) ($rPartnerOk['json']['pass_token'] ?? '');
+    au_assert(
+        $rPartnerOk['code'] === 200
+        && ($rPartnerOk['json']['success'] ?? false) === true
+        && str_starts_with($partnerToken, 'pass_g402_')
+        && ($rPartnerOk['json']['tier'] ?? '') === 'promo_partner_test'
+        && ((int) ($rPartnerOk['json']['credits_total'] ?? 0)) === 100
+        && ((int) ($rPartnerOk['json']['daily_credit_limit'] ?? 0)) === 25
+        && ($rPartnerOk['json']['allowed_endpoints'] ?? []) === ['ofac', 'lei']
+        && ($rPartnerOk['json']['locked_limits'] ?? false) === true,
+        'POST /admin?action=issue_partner_pass emite pass promo_partner_test travado para ofac,lei',
+        substr($rPartnerOk['body'], 0, 260)
+    );
+
+    $rPartnerBal = $adminHttp('GET', $adminSrv['base_url'] . '/api/v1/pass/balance', ['X-Payment: ' . $partnerToken]);
+    au_assert(
+        $rPartnerBal['code'] === 200
+        && ((int) ($rPartnerBal['json']['credits_remaining'] ?? 0)) === 100
+        && ((int) ($rPartnerBal['json']['daily_credit_limit'] ?? 0)) === 25
+        && ($rPartnerBal['json']['allowed_endpoints'] ?? []) === ['ofac', 'lei']
+        && !empty($rPartnerBal['json']['locked_limits']),
+        'GET /api/v1/pass/balance confirma saldo e Spend Controls do Partner Test Pass',
+        substr($rPartnerBal['body'], 0, 220)
+    );
+
+    $rPartnerBlockedEp = $adminHttp('GET', $adminSrv['base_url'] . '/api/v1/holidays?year=2026', ['X-Payment: ' . $partnerToken]);
+    au_assert(
+        $rPartnerBlockedEp['code'] === 403 && ($rPartnerBlockedEp['json']['error'] ?? '') === 'PassEndpointRestricted',
+        'Partner Test Pass bloqueia endpoint fora de allowed_endpoints com HTTP 403 PassEndpointRestricted',
+        substr($rPartnerBlockedEp['body'], 0, 200)
+    );
+
+    $rPartnerUnlock = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/api/v1/pass/limits',
+        ['Content-Type: application/json', 'X-Payment: ' . $partnerToken],
+        json_encode(['daily_credit_limit' => 500, 'allowed_endpoints' => []])
+    );
+    au_assert(
+        $rPartnerUnlock['code'] === 403 && ($rPartnerUnlock['json']['error'] ?? '') === 'PassLimitsLocked',
+        'Partner Test Pass bloqueia tentativa de alterar limites com HTTP 403 PassLimitsLocked',
+        substr($rPartnerUnlock['body'], 0, 200)
+    );
 } finally {
     grid402_stop_server($adminSrv);
 }

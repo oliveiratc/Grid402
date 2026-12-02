@@ -1142,6 +1142,48 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 </div>
             </div>
 
+            <!-- Emissor Autenticado de Partner / Test Session Pass (Zero-Revenue / Spend Controls Travados) -->
+            <div id="partner-pass-issuer-panel" class="panel" style="margin-bottom: 1rem;">
+                <div class="panel-title">
+                    <span>🎟️ Emitir Partner / Test Session Pass</span>
+                    <span class="panel-subtitle">Excluído da receita paga (<code>tier: promo_partner_test</code> · <code>locked_limits: true</code>)</span>
+                </div>
+                <form id="partner-pass-form" onsubmit="submitPartnerTestPass(event)" style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:flex-end;">
+                    <div style="flex:1 1 160px;">
+                        <label for="pp-label" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-bottom:0.25rem;">Parceiro / Rótulo</label>
+                        <input type="text" id="pp-label" name="partner_label" value="agentsettle" maxlength="40" required style="width:100%; background:#060B19; border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; color:var(--text-main); font-size:0.82rem; font-family:var(--font-mono);" />
+                    </div>
+                    <div style="flex:0 1 110px;">
+                        <label for="pp-credits" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-bottom:0.25rem;">Créditos (1–500)</label>
+                        <input type="number" id="pp-credits" name="credits" value="100" min="1" max="500" required style="width:100%; background:#060B19; border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; color:var(--text-main); font-size:0.82rem; font-family:var(--font-mono);" />
+                    </div>
+                    <div style="flex:0 1 120px;">
+                        <label for="pp-daily" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-bottom:0.25rem;">Limite diário</label>
+                        <input type="number" id="pp-daily" name="daily_limit" value="25" min="1" max="500" required style="width:100%; background:#060B19; border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; color:var(--text-main); font-size:0.82rem; font-family:var(--font-mono);" />
+                    </div>
+                    <div style="flex:0 1 110px;">
+                        <label for="pp-days" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-bottom:0.25rem;">Validade (dias)</label>
+                        <input type="number" id="pp-days" name="validity_days" value="30" min="1" max="90" required style="width:100%; background:#060B19; border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; color:var(--text-main); font-size:0.82rem; font-family:var(--font-mono);" />
+                    </div>
+                    <div style="flex:1 1 200px;">
+                        <label for="pp-endpoints" style="display:block; font-size:0.74rem; color:var(--text-muted); margin-bottom:0.25rem;">Endpoints permitidos (vazio = todos)</label>
+                        <input type="text" id="pp-endpoints" name="allowed_endpoints" value="ofac,lei" placeholder="ex.: ofac,lei (vazio = todos)" style="width:100%; background:#060B19; border:1px solid var(--border); border-radius:6px; padding:0.45rem 0.6rem; color:var(--text-main); font-size:0.82rem; font-family:var(--font-mono);" />
+                    </div>
+                    <div>
+                        <button type="submit" id="btn-issue-partner-pass" class="btn-outline" style="font-size:0.8rem; padding:0.48rem 0.85rem;">🎟️ Emitir Test Pass</button>
+                    </div>
+                </form>
+                <div id="partner-pass-feedback" role="status" aria-live="polite" style="display:none; margin-top:0.65rem; font-size:0.78rem;"></div>
+                <div id="partner-pass-result" style="display:none; margin-top:0.75rem; background:#060B19; border:1px solid var(--border); border-radius:8px; padding:0.75rem 0.9rem; font-family:var(--font-mono); font-size:0.76rem;">
+                    <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; justify-content:space-between;">
+                        <span id="pp-token-output" style="color:#10B981; word-break:break-all;"></span>
+                        <button type="button" class="btn-outline" style="font-size:0.72rem; padding:0.25rem 0.55rem;" onclick="copyPartnerPassToken()">📋 Copiar Token</button>
+                    </div>
+                    <div id="pp-summary-output" style="color:var(--text-muted); margin-top:0.35rem;"></div>
+                    <div id="pp-curl-output" style="color:#93C5FD; margin-top:0.35rem; word-break:break-all;"></div>
+                </div>
+            </div>
+
             <!-- Painel x402scan — Índice Público On-Chain -->
             <div id="x402scan-panel" class="panel" style="margin-bottom: 1rem;">
                 <div class="panel-title">
@@ -2986,6 +3028,86 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 }
                 if (inputEl) inputEl.value = '';
             }
+        }
+
+        async function submitPartnerTestPass(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-issue-partner-pass');
+            const fb = document.getElementById('partner-pass-feedback');
+            const box = document.getElementById('partner-pass-result');
+            const origText = btn ? btn.textContent : '🎟️ Emitir Test Pass';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Emitindo...';
+            }
+            if (fb) {
+                fb.style.display = 'none';
+            }
+            try {
+                const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const fd = new FormData(document.getElementById('partner-pass-form'));
+                fd.append('csrf_token', csrfVal);
+                const res = await fetch('/admin?action=issue_partner_pass', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+                    body: fd
+                });
+                if (res.status === 401) {
+                    window.location.href = '/admin?expired=idle_timeout';
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.success && data.pass_token) {
+                    const eps = Array.isArray(data.allowed_endpoints) && data.allowed_endpoints.length > 0
+                        ? data.allowed_endpoints.join(', ')
+                        : 'todos (exceto /pass)';
+                    const tokEl = document.getElementById('pp-token-output');
+                    const sumEl = document.getElementById('pp-summary-output');
+                    const curlEl = document.getElementById('pp-curl-output');
+                    if (tokEl) tokEl.textContent = data.pass_token;
+                    if (sumEl) sumEl.textContent = `Parceiro: ${data.partner_label} · ${data.credits_total} cr · ${data.daily_credit_limit} cr/dia · Expira: ${data.expires_at} · Endpoints: ${eps}`;
+                    const sampleEp = (Array.isArray(data.allowed_endpoints) && data.allowed_endpoints.length > 0) ? data.allowed_endpoints[0] : 'lei';
+                    if (curlEl) curlEl.textContent = `curl -H "X-Payment: ${data.pass_token}" "https://grid402.online/api/v1/pass/balance"`;
+                    if (box) box.style.display = 'block';
+                    if (fb) {
+                        fb.style.display = 'block';
+                        fb.style.color = '#10B981';
+                        fb.textContent = `Partner Test Pass emitido com sucesso (id: ${data.pass_id}).`;
+                    }
+                    if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+                } else {
+                    if (box) box.style.display = 'none';
+                    if (fb) {
+                        fb.style.display = 'block';
+                        fb.style.color = '#EF4444';
+                        fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao emitir Partner Test Pass.';
+                    }
+                }
+            } catch (err) {
+                if (fb) {
+                    fb.style.display = 'block';
+                    fb.style.color = '#EF4444';
+                    fb.textContent = 'Erro de rede ao emitir Partner Test Pass.';
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = origText;
+                }
+            }
+        }
+
+        function copyPartnerPassToken() {
+            const tok = document.getElementById('pp-token-output')?.textContent?.trim() || '';
+            if (!tok || !navigator.clipboard) return;
+            navigator.clipboard.writeText(tok).then(() => {
+                const fb = document.getElementById('partner-pass-feedback');
+                if (fb) {
+                    fb.style.display = 'block';
+                    fb.style.color = '#38BDF8';
+                    fb.textContent = 'Token copiado para a área de transferência.';
+                }
+            }).catch(() => {});
         }
 
         function openPasswordModal() {
