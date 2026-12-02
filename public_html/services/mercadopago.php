@@ -20,6 +20,9 @@ if (is_file(dirname(__DIR__) . '/logger.php')) {
     require_once dirname(__DIR__) . '/logger.php';
 }
 require_once __DIR__ . '/pass.php';
+if (is_file(__DIR__ . '/mailer.php')) {
+    require_once __DIR__ . '/mailer.php';
+}
 if (is_file(__DIR__ . '/geoip.php')) {
     require_once __DIR__ . '/geoip.php';
 }
@@ -380,9 +383,13 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
 
     $orderId = 'mp_ord_' . bin2hex(random_bytes(8));
     $cleanEmail = filter_var(trim($email), FILTER_VALIDATE_EMAIL);
+    $customerEmail = null;
     // Nunca enviar e-mail no dominio proprio do vendedor (@grid402.online), prevenindo bloqueio antifraude no Mercado Pago BR.
     if ($cleanEmail !== false && !str_ends_with(strtolower($cleanEmail), '@grid402.online')) {
         $payerEmail = $cleanEmail;
+        if (!str_ends_with(strtolower($cleanEmail), '@pagador.grid402.app')) {
+            $customerEmail = $cleanEmail;
+        }
     } else {
         $fallbackEnv = function_exists('grid402_env') ? trim((string) grid402_env('GRID402_MP_FALLBACK_PAYER_EMAIL', '')) : '';
         if ($fallbackEnv !== '' && filter_var($fallbackEnv, FILTER_VALIDATE_EMAIL) !== false && !str_ends_with(strtolower($fallbackEnv), '@grid402.online')) {
@@ -447,6 +454,9 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
         'topup_applied' => false,
         'payer_country_code' => $payerCountry,
+        'payer_email' => $customerEmail,
+        'email_status' => null,
+        'email_sent_at' => null,
         'created_at' => $now,
         'updated_at' => $now,
     ];
@@ -594,6 +604,12 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
     $payerCountry = function_exists('grid402_resolve_client_country')
         ? grid402_resolve_client_country(null, true, null)
         : null;
+    $cleanProEmail = filter_var(trim($email), FILTER_VALIDATE_EMAIL);
+    $customerEmail = ($cleanProEmail !== false
+        && !str_ends_with(strtolower($cleanProEmail), '@grid402.online')
+        && !str_ends_with(strtolower($cleanProEmail), '@pagador.grid402.app'))
+        ? $cleanProEmail
+        : null;
 
     $orderRecord = [
         'order_id' => $orderId,
@@ -612,6 +628,9 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
         'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
         'topup_applied' => false,
         'payer_country_code' => $payerCountry,
+        'payer_email' => $customerEmail,
+        'email_status' => null,
+        'email_sent_at' => null,
         'created_at' => $now,
         'updated_at' => $now,
     ];
@@ -693,7 +712,7 @@ function grid402_mp_verify_webhook_signature(string $xSignature, string $xReques
 /**
  * Finaliza ordem aprovada e emite Session Pass de forma estritamente idempotente.
  */
-function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId, float $paidAmount, bool $isSandbox): array {
+function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId, float $paidAmount, bool $isSandbox, ?string $payerEmail = null, ?string $customerName = null): array {
     // Passo 1 (lock em mp_orders.json): valida ordem, idempotencia e valor minimo sem segurar dois locks simultaneos
     $precheck = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $paidAmount, $isSandbox): array {
         if (!isset($store['orders'][$orderId])) {
@@ -958,6 +977,63 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
         if (!$isOrderSandbox && function_exists('grid402_notify_telegram_purchase')) {
             grid402_notify_telegram_purchase('pass (' . ($res['tier'] ?? 'starter') . ' Pix/MP)', $usdcEquivalent, $proofId, false, 'base', $orderCountry);
         }
+
+        // E-mail transacional idempotente via Resend (fail-safe e Zero-PII)
+        if (($orderSnapshot['email_status'] ?? '') !== 'sent' && function_exists('grid402_mailer_send_session_pass')) {
+            try {
+                $recipientEmail = '';
+                $candidateMpEmail = trim((string) ($payerEmail ?? ''));
+                $candidateOrderEmail = trim((string) ($orderSnapshot['payer_email'] ?? ''));
+                if ($candidateMpEmail !== '' && grid402_mailer_is_deliverable_email($candidateMpEmail)) {
+                    $recipientEmail = $candidateMpEmail;
+                } elseif ($candidateOrderEmail !== '' && grid402_mailer_is_deliverable_email($candidateOrderEmail)) {
+                    $recipientEmail = $candidateOrderEmail;
+                }
+
+                $amountBrl = (float) ($orderSnapshot['amount_brl'] ?? $paidAmount);
+                $expiresDisplay = (string) ($res['expires_at'] ?? '');
+                if ($expiresDisplay === '') {
+                    $ttlDays = max(1, (int) ($orderSnapshot['ttl_days'] ?? 180));
+                    $expiresDisplay = gmdate('Y-m-d\TH:i:s\Z', time() + ($ttlDays * 86400));
+                }
+
+                $mailRes = grid402_mailer_send_session_pass($recipientEmail, [
+                    'customer_name' => trim((string) ($customerName ?? '')) !== '' ? trim((string) $customerName) : 'Cliente',
+                    'amount_display' => 'R$ ' . number_format($amountBrl, 2, ',', '.'),
+                    'pass_token' => (string) ($res['pass_token'] ?? ''),
+                    'credits_total' => (string) ($res['credits'] ?? $orderSnapshot['credits'] ?? 0),
+                    'tier' => (string) ($orderSnapshot['label'] ?? $res['tier'] ?? 'Session Pass'),
+                    'expires_at' => $expiresDisplay,
+                ]);
+
+                $mailStatus = (string) ($mailRes['status'] ?? 'failed');
+                $mailSent = !empty($mailRes['sent']);
+                $mailSentAt = $mailSent ? gmdate('Y-m-d\TH:i:s\Z') : null;
+
+                grid402_mp_with_orders(static function (array &$store) use ($orderId, $mailStatus, $mailSent, $mailSentAt): array {
+                    if (!isset($store['orders'][$orderId])) {
+                        return [false, false];
+                    }
+                    if (($store['orders'][$orderId]['email_status'] ?? '') === 'sent') {
+                        return [false, false];
+                    }
+                    $store['orders'][$orderId]['email_status'] = $mailStatus;
+                    if ($mailSent && $mailSentAt !== null) {
+                        $store['orders'][$orderId]['email_sent_at'] = $mailSentAt;
+                        unset($store['orders'][$orderId]['payer_email']);
+                    }
+                    $store['orders'][$orderId]['updated_at'] = time();
+                    return [true, true];
+                });
+
+                $res['email_status'] = $mailStatus;
+                if ($mailSentAt !== null) {
+                    $res['email_sent_at'] = $mailSentAt;
+                }
+            } catch (\Throwable $e) {
+                $res['email_status'] = 'failed';
+            }
+        }
     }
 
     return $res;
@@ -988,7 +1064,16 @@ function grid402_mp_sync_payment(string $mpPaymentId, ?string $expectedOrderId =
     if ($mpStatus === 'approved') {
         $paidAmount = (float) ($payment['transaction_amount'] ?? 0);
         $isLive = isset($payment['live_mode']) ? !$payment['live_mode'] : grid402_mp_is_sandbox();
-        return grid402_mp_finalize_approved_order($orderId, (string) ($payment['id'] ?? $mpPaymentId), $paidAmount, $isLive);
+        $mpPayerEmail = trim((string) ($payment['payer']['email'] ?? ''));
+        $mpPayerName = trim((string) ($payment['payer']['first_name'] ?? ''));
+        return grid402_mp_finalize_approved_order(
+            $orderId,
+            (string) ($payment['id'] ?? $mpPaymentId),
+            $paidAmount,
+            $isLive,
+            $mpPayerEmail !== '' ? $mpPayerEmail : null,
+            $mpPayerName !== '' ? $mpPayerName : null
+        );
     }
 
     if (in_array($mpStatus, ['rejected', 'cancelled', 'refunded', 'charged_back'], true)) {
@@ -1188,7 +1273,16 @@ function grid402_mp_get_order_status(string $orderId, ?string $paymentIdHint = n
                     if ($chosenStatus === 'approved') {
                         $paidAmt = (float) ($chosen['transaction_amount'] ?? 0);
                         $isOrderSandbox = isset($chosen['live_mode']) ? !$chosen['live_mode'] : grid402_mp_is_sandbox();
-                        $fin = grid402_mp_finalize_approved_order($orderId, (string) $chosen['id'], $paidAmt, $isOrderSandbox);
+                        $chosenEmail = trim((string) ($chosen['payer']['email'] ?? ''));
+                        $chosenName = trim((string) ($chosen['payer']['first_name'] ?? ''));
+                        $fin = grid402_mp_finalize_approved_order(
+                            $orderId,
+                            (string) $chosen['id'],
+                            $paidAmt,
+                            $isOrderSandbox,
+                            $chosenEmail !== '' ? $chosenEmail : null,
+                            $chosenName !== '' ? $chosenName : null
+                        );
                         if (!empty($fin['pass_token'])) {
                             return $fin;
                         }

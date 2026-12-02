@@ -180,6 +180,37 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         .seo-crosslinks { margin-top: 2.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); font-size: .88rem; color: var(--muted); }
         .seo-crosslinks a { color: var(--cyan); margin-right: 1rem; text-decoration: none; }
         .seo-crosslinks a:hover { text-decoration: underline; }
+        .sub-cta-card {
+            background: linear-gradient(135deg, rgba(0, 82, 255, .14), rgba(0, 240, 255, .07));
+            border: 1px solid rgba(0, 240, 255, .38);
+            border-radius: 14px;
+            padding: 1.35rem 1.5rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1.15rem;
+        }
+        .sub-cta-plans {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .65rem;
+            margin-top: .75rem;
+        }
+        .sub-plan-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            background: rgba(6, 11, 25, .72);
+            border: 1px solid rgba(0, 240, 255, .28);
+            border-radius: 9px;
+            padding: .45rem .8rem;
+            font-size: .84rem;
+            color: #E2E8F0;
+        }
+        .sub-plan-pill strong { color: var(--cyan); font-family: 'Space Grotesk', system-ui, sans-serif; }
+        .sub-cta-card a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
         /* Folha de estilo dedicada para exportação PDF via navegador (@media print) */
         @media print {
@@ -348,6 +379,23 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             <p style="margin-top:1rem;font-size:.82rem;color:var(--muted);">
                 Precisa de mais volume (1.200 ou 6.000 créditos) ou pagar com cartão/USDC? <a href="/pass" style="color:var(--cyan);">Ver planos no /pass →</a>
             </p>
+        </div>
+    </section>
+
+    <section id="monthly-subscriptions-cta" class="sub-cta-card no-print" aria-labelledby="kyb-sub-cta-title">
+        <div style="flex:1;min-width:260px;">
+            <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--cyan);font-weight:700;">Rotina recorrente de compliance ou onboarding B2B?</div>
+            <h2 id="kyb-sub-cta-title" style="margin:.2rem 0 .35rem;font-size:1.18rem;font-family:'Space Grotesk',system-ui,sans-serif;">Assinatura Mensal com Renovação Automática de Créditos</h2>
+            <p style="margin:0;font-size:.88rem;color:var(--muted);max-width:650px;">
+                Reduza o custo por dossiê KYB com créditos renovados automaticamente todo mês via Mercado Pago (cancelamento simples, sem fidelidade):
+            </p>
+            <div class="sub-cta-plans">
+                <span class="sub-plan-pill"><strong>Pro Mensal</strong> R$ 29/mês · 1.500 cr (até 150 dossiês)</span>
+                <span class="sub-plan-pill"><strong>Fleet Mensal</strong> R$ 99/mês · 6.000 cr (até 600 dossiês)</span>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;">
+            <a href="/pass#monthly-subscriptions" class="btn btn-primary" aria-label="Ver planos de assinatura mensal Pro e Fleet em /pass">Assinar Plano Mensal →</a>
         </div>
     </section>
 

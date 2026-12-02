@@ -85,6 +85,7 @@ jobs:
           php tests/test_billing_audit_fixes.php
           php tests/test_billing_country_origin.php
           php tests/test_quickwins_billing.php
+          php tests/test_retention_repurchase_loop.php
           php tests/test_admin_x402scan.php
 
   test-sdks:

@@ -57,10 +57,78 @@ function grid402_emit_api_cors_headers(): void {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, X-Grid402-Channel, x-grid402-channel, Idempotency-Key, X-Request-Id, X-Signature, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host');
-    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
+    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url, X-Grid402-Savings-Hint, X-Pass-Emit-Url, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'OPTIONS') {
         http_response_code(204);
         exit;
+    }
+}
+
+/**
+ * Monta o mapa de headers M2M de retencao e economia para respostas HTTP 200 pagas (sem I/O).
+ *
+ * Modos suportados em $authContext['mode'] (ou inferidos de session_pass/sandbox/source):
+ * - 'session_pass': sempre inclui X-Pass-Remaining; quando credits_total > 0 e
+ *   (credits_remaining / credits_total < 0.15 ou credits_remaining <= 5), inclui
+ *   X-Pass-Low-Balance, X-Pass-Total e X-Pass-Topup-Url.
+ * - 'x402' | 'onchain_tx': inclui X-Grid402-Savings-Hint e X-Pass-Emit-Url.
+ * - 'sandbox' | 'rapidapi' | 'verify_only': nao emite headers de retencao.
+ *
+ * @return array<string, string>
+ */
+function grid402_build_retention_headers(array $authContext): array {
+    $mode = strtolower(trim((string) ($authContext['mode'] ?? '')));
+    if ($mode === '') {
+        $source = strtolower(trim((string) ($authContext['source'] ?? '')));
+        if (!empty($authContext['sandbox']) || $source === 'sandbox') {
+            $mode = 'sandbox';
+        } elseif (!empty($authContext['session_pass']) || $source === 'pass') {
+            $mode = 'session_pass';
+        } elseif ($source === 'rapidapi') {
+            $mode = 'rapidapi';
+        } elseif ($source === 'facilitator_verify_only') {
+            $mode = 'verify_only';
+        } elseif ($source === 'facilitator') {
+            $mode = 'x402';
+        } elseif ($source !== '') {
+            $mode = 'onchain_tx';
+        }
+    }
+
+    if ($mode === 'session_pass') {
+        $creditsRemaining = max(0, (int) ($authContext['credits_remaining'] ?? 0));
+        $creditsTotal = max(0, (int) ($authContext['credits_total'] ?? 0));
+        $headers = [
+            'X-Pass-Remaining' => (string) $creditsRemaining,
+        ];
+        if ($creditsTotal > 0 && (($creditsRemaining / $creditsTotal) < 0.15 || $creditsRemaining <= 5)) {
+            $headers['X-Pass-Low-Balance'] = 'true';
+            $headers['X-Pass-Total'] = (string) $creditsTotal;
+            $headers['X-Pass-Topup-Url'] = 'https://grid402.online/pass';
+        }
+        return $headers;
+    }
+
+    if ($mode === 'x402' || $mode === 'onchain_tx') {
+        return [
+            'X-Grid402-Savings-Hint' => 'Use Session Pass USDC (0% facilitator fee, <15ms) or POST /api/v1/batch',
+            'X-Pass-Emit-Url' => 'https://grid402.online/pass',
+        ];
+    }
+
+    return [];
+}
+
+/**
+ * Emite os headers M2M de retencao na resposta HTTP atual.
+ */
+function grid402_emit_retention_headers(array $authContext): void {
+    $headers = grid402_build_retention_headers($authContext);
+    if (empty($headers) || headers_sent()) {
+        return;
+    }
+    foreach ($headers as $name => $value) {
+        header($name . ': ' . $value);
     }
 }
 
@@ -2256,6 +2324,17 @@ if ($isValidApiAction) {
                 header('Content-Type: application/json; charset=utf-8');
                 header('X-Payment-Status: Accepted');
                 header('X-Idempotent-Replay: true');
+                if ($idempotencyPaymentSource === 'pass' && isset($replayPassStatus) && !empty($replayPassStatus['ok'])) {
+                    grid402_emit_retention_headers([
+                        'mode' => 'session_pass',
+                        'credits_remaining' => (int) ($replayPassStatus['credits_remaining'] ?? 0),
+                        'credits_total' => (int) ($replayPassStatus['credits_total'] ?? 0),
+                    ]);
+                } elseif (in_array($idempotencyPaymentSource, ['facilitator', 'tx_hash', 'solana_spl'], true) || str_starts_with($idempotencyPaymentSource, 'evm_')) {
+                    grid402_emit_retention_headers([
+                        'mode' => ($idempotencyPaymentSource === 'facilitator') ? 'x402' : 'onchain_tx',
+                    ]);
+                }
                 header('Cache-Control: private, no-cache');
                 echo json_encode($cachedIdempotent, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 exit;
@@ -2808,23 +2887,25 @@ if ($isValidApiAction) {
         header('X-Payment-Network: ' . $netDisplayHeader);
     }
     if (!empty($validation['session_pass']) && !$isPassEmitir) {
-        $creditsRemaining = (int)($validation['credits_remaining'] ?? 0);
-        $creditsTotal = max($creditsRemaining, (int)($validation['credits_total'] ?? 0));
-        $growthCfg = function_exists('grid402_growth_read') ? (grid402_growth_read()['config'] ?? []) : [];
-        $legacyThreshold = (int)($growthCfg['low_balance_threshold'] ?? 10);
-        $proactiveThreshold = max(20, (int) ceil($creditsTotal * 0.15));
-        $effectiveLowThreshold = max($legacyThreshold, $proactiveThreshold);
-        $canonicalBase = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
-        $activePassToken = isset($paymentProof) && grid402_pass_verify_token_format((string) $paymentProof) !== null
-            ? strtolower(trim((string) $paymentProof))
-            : '';
+        $creditsRemaining = max(0, (int) ($validation['credits_remaining'] ?? 0));
+        $creditsTotal = max(0, (int) ($validation['credits_total'] ?? 0));
+        $retentionContext = [
+            'mode' => 'session_pass',
+            'credits_remaining' => $creditsRemaining,
+            'credits_total' => $creditsTotal,
+        ];
+        $retentionHeaders = grid402_build_retention_headers($retentionContext);
+        grid402_emit_retention_headers($retentionContext);
 
+        // Headers legados preservados em paralelo ao contrato M2M sem alterar o corpo JSON
         header('X-Pass-Credits-Debited: ' . ($validation['credits_debited'] ?? 1));
         header('X-Pass-Credits-Remaining: ' . $creditsRemaining);
         header('X-Grid402-Credits-Remaining: ' . $creditsRemaining);
-        if ($creditsRemaining <= $effectiveLowThreshold) {
-            header('X-Pass-Low-Balance: true');
-            header('X-Pass-Low-Balance-Threshold: ' . $effectiveLowThreshold);
+        if (($retentionHeaders['X-Pass-Low-Balance'] ?? '') === 'true') {
+            $canonicalBase = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
+            $activePassToken = isset($paymentProof) && grid402_pass_verify_token_format((string) $paymentProof) !== null
+                ? strtolower(trim((string) $paymentProof))
+                : '';
             $topupUrl = $activePassToken !== ''
                 ? ($canonicalBase . '/pass?topup=' . rawurlencode($activePassToken) . '&method=pix')
                 : ($canonicalBase . '/pass');
@@ -2832,6 +2913,10 @@ if ($isValidApiAction) {
             header('X-Grid402-Low-Balance: true');
             header('X-Grid402-Topup-Url: ' . $topupUrl);
         }
+    } elseif (!$isSandbox && !$isVerifyOnly && $paymentSourceVal !== 'rapidapi' && $paymentSourceVal !== 'pass' && !$isPassEmitir) {
+        grid402_emit_retention_headers([
+            'mode' => ($paymentSourceVal === 'facilitator') ? 'x402' : 'onchain_tx',
+        ]);
     }
     header('Cache-Control: private, no-cache');
 

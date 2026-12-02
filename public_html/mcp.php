@@ -67,7 +67,7 @@ header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, Mcp-Session-Id, mcp-session-id, MCP-Protocol-Version, mcp-protocol-version, Idempotency-Key, X-Request-Id');
-header('Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Payment-Status, X-Payment-Amount, X-Payment-Network, Mcp-Session-Id, X-Request-Id');
+header('Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Payment-Status, X-Payment-Amount, X-Payment-Network, Mcp-Session-Id, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url');
 grid402_emit_request_id_header();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -190,12 +190,18 @@ function mcp_error($id, int $code, string $message, ?array $data = null): void {
     exit;
 }
 
-function mcp_content_text(array $payload, array $meta = [], bool $isError = false): array {
+function mcp_content_text(array $payload, array $meta = [], bool $isError = false, array $extraContent = []): array {
+    $content = [[
+        'type' => 'text',
+        'text' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+    ]];
+    foreach ($extraContent as $item) {
+        if (is_array($item) && isset($item['type'], $item['text'])) {
+            $content[] = $item;
+        }
+    }
     $res = [
-        'content' => [[
-            'type' => 'text',
-            'text' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
-        ]],
+        'content' => $content,
     ];
     if ($isError) {
         $res['isError'] = true;
@@ -204,6 +210,38 @@ function mcp_content_text(array $payload, array $meta = [], bool $isError = fals
         $res['_meta'] = $meta;
     }
     return $res;
+}
+
+/**
+ * Monta o aviso legivel de saldo baixo para chamadas MCP autenticadas via Session Pass.
+ * Ativa quando credits_total > 0 e (credits_remaining / credits_total < 0.15 ou credits_remaining <= 5).
+ */
+function mcp_build_pass_low_balance_notice(array $validation): ?array {
+    if (empty($validation['session_pass']) && strtolower((string) ($validation['source'] ?? '')) !== 'pass') {
+        return null;
+    }
+    $creditsRemaining = max(0, (int) ($validation['credits_remaining'] ?? 0));
+    $creditsTotal = max(0, (int) ($validation['credits_total'] ?? 0));
+    if ($creditsTotal <= 0) {
+        return null;
+    }
+    if (($creditsRemaining / $creditsTotal) >= 0.15 && $creditsRemaining > 5) {
+        return null;
+    }
+    $topupUrl = 'https://grid402.online/pass';
+    $remainingPhrase = $creditsRemaining === 1 ? 'resta 1 crédito' : "restam {$creditsRemaining} créditos";
+    $warningText = "Aviso de saldo baixo no Session Pass: {$remainingPhrase} (de {$creditsTotal}). Recarregue em {$topupUrl} para evitar interrupções.";
+    return [
+        'low_balance' => true,
+        'credits_remaining' => $creditsRemaining,
+        'credits_total' => $creditsTotal,
+        'topup_url' => $topupUrl,
+        'warning' => $warningText,
+        'content_block' => [
+            'type' => 'text',
+            'text' => $warningText,
+        ],
+    ];
 }
 
 function mcp_tools_definitions(): array {
@@ -1126,5 +1164,28 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         grid402_sign_data($result, $isSandbox);
     }
 
-    mcp_result($responseId, mcp_content_text(is_array($result) ? $result : ['result' => $result], $responseMeta));
+    $extraContentBlocks = [];
+    if (!empty($validation['session_pass']) || $paymentSourceVal === 'pass') {
+        $mcpPassRemaining = max(0, (int) ($validation['credits_remaining'] ?? 0));
+        if (!headers_sent()) {
+            header('X-Pass-Remaining: ' . $mcpPassRemaining);
+        }
+        $lowBalanceNotice = mcp_build_pass_low_balance_notice($validation);
+        if ($lowBalanceNotice !== null) {
+            if (!headers_sent()) {
+                header('X-Pass-Low-Balance: true');
+                header('X-Pass-Total: ' . $lowBalanceNotice['credits_total']);
+                header('X-Pass-Topup-Url: ' . $lowBalanceNotice['topup_url']);
+            }
+            $extraContentBlocks[] = $lowBalanceNotice['content_block'];
+            $responseMeta['grid402/pass-low-balance'] = [
+                'low_balance' => true,
+                'credits_remaining' => $lowBalanceNotice['credits_remaining'],
+                'credits_total' => $lowBalanceNotice['credits_total'],
+                'topup_url' => $lowBalanceNotice['topup_url'],
+            ];
+        }
+    }
+
+    mcp_result($responseId, mcp_content_text(is_array($result) ? $result : ['result' => $result], $responseMeta, false, $extraContentBlocks));
 }

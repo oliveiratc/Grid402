@@ -144,6 +144,31 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         .faq-item[open] summary::after { content:'−'; }
         .faq-item summary:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; border-radius:6px; }
         .faq-answer { margin:.6rem 0 0; font-size:.87rem; color:var(--muted); line-height:1.55; }
+        .sub-cta-card {
+            background:linear-gradient(135deg,rgba(0,82,255,.14),rgba(0,240,255,.07));
+            border:1px solid rgba(0,240,255,.38);
+            border-radius:14px;
+            padding:1.3rem 1.45rem;
+            margin-bottom:1.25rem;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            flex-wrap:wrap;
+            gap:1.1rem;
+        }
+        .sub-cta-plans { display:flex; flex-wrap:wrap; gap:.65rem; margin-top:.75rem; }
+        .sub-plan-pill {
+            display:inline-flex;
+            align-items:center;
+            gap:.4rem;
+            background:rgba(6,11,25,.72);
+            border:1px solid rgba(0,240,255,.28);
+            border-radius:9px;
+            padding:.45rem .8rem;
+            font-size:.84rem;
+            color:#E2E8F0;
+        }
+        .sub-plan-pill strong { color:var(--cyan); font-family:'Space Grotesk',system-ui,sans-serif; }
         @media print {
             body { background:#fff !important; color:#000 !important; }
             .no-print, header.g402-nav-header { display:none !important; }
@@ -307,6 +332,24 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                     <?php endif; ?>
                 </div>
             </div>
+        </div>
+    </section>
+
+    <!-- CTA Contextual de Assinatura Mensal B2B -->
+    <section id="monthly-subscriptions-cta" class="sub-cta-card no-print" aria-labelledby="lote-sub-cta-title">
+        <div style="flex:1;min-width:260px;">
+            <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--cyan);font-weight:700;">Processa lotes de CNPJ toda semana ou todo mês?</div>
+            <h2 id="lote-sub-cta-title" style="margin:.2rem 0 .35rem;font-size:1.15rem;font-family:'Space Grotesk',system-ui,sans-serif;">Assinatura Mensal para Equipes de Compras, Crédito e Compliance</h2>
+            <p style="margin:0;font-size:.88rem;color:var(--muted);max-width:670px;">
+                Garanta créditos mensais recorrentes com menor custo por CNPJ e renovação automática via Mercado Pago, sem precisar gerar um novo Pix a cada planilha:
+            </p>
+            <div class="sub-cta-plans">
+                <span class="sub-plan-pill"><strong>Pro Mensal</strong> R$ 29/mês · 1.500 cr (até 750 CNPJs ou 150 dossiês)</span>
+                <span class="sub-plan-pill"><strong>Fleet Mensal</strong> R$ 99/mês · 6.000 cr (até 3.000 CNPJs ou 600 dossiês)</span>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;">
+            <a href="/pass#monthly-subscriptions" class="btn btn-primary" aria-label="Ver planos de assinatura mensal Pro e Fleet em /pass">Assinar Plano Mensal →</a>
         </div>
     </section>
 

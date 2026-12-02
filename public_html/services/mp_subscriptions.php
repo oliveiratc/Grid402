@@ -24,6 +24,9 @@ if (is_file(dirname(__DIR__) . '/logger.php')) {
 }
 require_once __DIR__ . '/pass.php';
 require_once __DIR__ . '/mercadopago.php';
+if (is_file(__DIR__ . '/mailer.php')) {
+    require_once __DIR__ . '/mailer.php';
+}
 
 /**
  * Tabela oficial de planos mensais recorrentes em BRL.
@@ -211,6 +214,9 @@ function grid402_mp_sub_create(string $plan, string $email, string $topupToken =
         'payer_email_masked' => grid402_mp_sub_mask_email($cleanEmail),
         'cycles_paid' => 0,
         'last_payment_at' => null,
+        'email_status' => null,
+        'last_email_cycle' => 0,
+        'email_sent_at' => null,
         'init_point' => $initPoint,
         'sandbox' => $sandbox,
         'created_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
@@ -244,7 +250,7 @@ function grid402_mp_sub_create(string $plan, string $email, string $topupToken =
 /**
  * Aplica um ciclo pago de assinatura mensal de forma estritamente idempotente e cumulativa.
  */
-function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $paymentRef, float $paidAmount, bool $isSandbox = false): array {
+function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $paymentRef, float $paidAmount, bool $isSandbox = false, ?string $payerEmail = null, ?string $customerName = null): array {
     $cleanSubId = trim($subscriptionId);
     $cleanPayRef = trim($paymentRef);
     if ($cleanSubId === '' || $cleanPayRef === '') {
@@ -450,6 +456,60 @@ function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $payment
                 'BR'
             );
         }
+
+        // E-mail transacional idempotente por ciclo de assinatura (fail-safe e Zero-PII)
+        $currentCycle = (int) ($saved['cycles_paid'] ?? 1);
+        $lastEmailCycle = (int) ($subSnapshot['last_email_cycle'] ?? 0);
+        if ($lastEmailCycle < $currentCycle && function_exists('grid402_mailer_send_session_pass')) {
+            try {
+                $recipientEmail = trim((string) ($payerEmail ?? ''));
+                $amountBrl = (float) ($subSnapshot['amount_brl'] ?? $paidAmount);
+                $expiresDisplay = $expiresAt !== ''
+                    ? $expiresAt
+                    : gmdate('Y-m-d\TH:i:s\Z', time() + ($extendDays * 86400));
+
+                $mailRes = grid402_mailer_send_session_pass($recipientEmail, [
+                    'customer_name' => trim((string) ($customerName ?? '')) !== '' ? trim((string) $customerName) : 'Cliente',
+                    'amount_display' => 'R$ ' . number_format($amountBrl, 2, ',', '.'),
+                    'pass_token' => $targetToken,
+                    'credits_total' => (string) $creditsTotal,
+                    'tier' => (string) ($subSnapshot['label'] ?? $subSnapshot['plan'] ?? 'Assinatura Mensal'),
+                    'expires_at' => $expiresDisplay,
+                ]);
+
+                $mailStatus = (string) ($mailRes['status'] ?? 'failed');
+                $mailSent = !empty($mailRes['sent']);
+                $mailSentAt = $mailSent ? gmdate('Y-m-d\TH:i:s\Z') : null;
+
+                grid402_mp_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanPayRef, $currentCycle, $mailStatus, $mailSent, $mailSentAt): array {
+                    if (!isset($store['subscriptions'][$cleanSubId]) || !is_array($store['subscriptions'][$cleanSubId])) {
+                        return [false, false];
+                    }
+                    if ((int) ($store['subscriptions'][$cleanSubId]['last_email_cycle'] ?? 0) >= $currentCycle) {
+                        return [false, false];
+                    }
+                    $store['subscriptions'][$cleanSubId]['email_status'] = $mailStatus;
+                    $store['subscriptions'][$cleanSubId]['last_email_status'] = $mailStatus;
+                    if ($mailSent && $mailSentAt !== null) {
+                        $store['subscriptions'][$cleanSubId]['last_email_cycle'] = $currentCycle;
+                        $store['subscriptions'][$cleanSubId]['email_sent_at'] = $mailSentAt;
+                    }
+                    if (isset($store['processed_payments'][$cleanPayRef]) && is_array($store['processed_payments'][$cleanPayRef])) {
+                        $store['processed_payments'][$cleanPayRef]['email_status'] = $mailStatus;
+                    }
+                    $store['subscriptions'][$cleanSubId]['updated_at'] = gmdate('Y-m-d\TH:i:s\Z');
+                    return [true, true];
+                });
+
+                $saved['email_status'] = $mailStatus;
+                if ($mailSentAt !== null) {
+                    $saved['email_sent_at'] = $mailSentAt;
+                }
+            } catch (\Throwable $e) {
+                // Fail-safe: erro de e-mail nunca interrompe ativacao/renovacao da assinatura
+                $saved['email_status'] = 'failed';
+            }
+        }
     }
 
     return $saved;
@@ -495,7 +555,16 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
             $amt = (float) ($pay['transaction_amount'] ?? $pay['payment']['transaction_amount'] ?? 0);
             $authId = (string) ($pay['id'] ?? $dataId);
             $isSbx = isset($pay['live_mode']) ? !$pay['live_mode'] : grid402_mp_is_sandbox();
-            return grid402_mp_sub_apply_paid_cycle($subId, $authId, $amt, $isSbx);
+            $payEmail = trim((string) ($pay['payer']['email'] ?? $pay['payment']['payer']['email'] ?? $pay['payer_email'] ?? ''));
+            $payName = trim((string) ($pay['payer']['first_name'] ?? $pay['payment']['payer']['first_name'] ?? ''));
+            return grid402_mp_sub_apply_paid_cycle(
+                $subId,
+                $authId,
+                $amt,
+                $isSbx,
+                $payEmail !== '' ? $payEmail : null,
+                $payName !== '' ? $payName : null
+            );
         }
 
         return [
@@ -550,7 +619,16 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
     $chargedQty = (int) ($pre['summarized']['charged_quantity'] ?? 0);
     if ($mpStatus === 'authorized' && $chargedQty >= 1 && (int) ($syncInfo['cycles_paid'] ?? 0) === 0) {
         $amt = (float) ($pre['summarized']['last_charged_amount'] ?? $pre['auto_recurring']['transaction_amount'] ?? $syncInfo['amount_brl'] ?? 0);
-        return grid402_mp_sub_apply_paid_cycle((string) $syncInfo['subscription_id'], 'preapproval_init_' . $dataId, $amt, grid402_mp_is_sandbox());
+        $preEmail = trim((string) ($pre['payer_email'] ?? $pre['payer']['email'] ?? ''));
+        $preName = trim((string) ($pre['payer_first_name'] ?? $pre['payer']['first_name'] ?? ''));
+        return grid402_mp_sub_apply_paid_cycle(
+            (string) $syncInfo['subscription_id'],
+            'preapproval_init_' . $dataId,
+            $amt,
+            grid402_mp_is_sandbox(),
+            $preEmail !== '' ? $preEmail : null,
+            $preName !== '' ? $preName : null
+        );
     }
 
     return [

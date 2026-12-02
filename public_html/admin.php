@@ -401,6 +401,230 @@ function grid402_get_oracle_wallet_balances(): array {
     return $result;
 }
 
+/**
+ * Consolida o funil real de checkout BRL (mp_orders.json), assinaturas/MRR
+ * (mp_subscriptions.json) e comparativo de canais x402 vs. Session Pass (metrics.json),
+ * excluindo registros sandbox e sem valores fictícios.
+ *
+ * @param array<string, mixed>|null $metrics
+ * @param string|null $privateDir
+ * @return array<string, mixed>
+ */
+function grid402_admin_collect_billing_overview(?array $metrics = null, ?string $privateDir = null): array {
+    if (!function_exists('grid402_read_billing_funnel_metrics')) {
+        $trendFile = __DIR__ . '/services/trend_analyzer.php';
+        if (is_file($trendFile)) {
+            require_once $trendFile;
+        }
+    }
+
+    $funnel = function_exists('grid402_read_billing_funnel_metrics')
+        ? grid402_read_billing_funnel_metrics($privateDir)
+        : [
+            'source' => 'unavailable',
+            'orders_created' => 0,
+            'orders_approved' => 0,
+            'orders_pending' => 0,
+            'approved_revenue_brl' => 0.0,
+            'conversion_rate_pct' => 0.0,
+            'subscriptions_total' => 0,
+            'subscriptions_active' => 0,
+            'mrr_brl' => 0.0,
+        ];
+
+    if ($metrics === null) {
+        if ($privateDir !== null) {
+            $metricsFile = rtrim($privateDir, '/\\') . '/metrics.json';
+            $rawMetrics = is_file($metricsFile) ? @file_get_contents($metricsFile) : false;
+            $decodedMetrics = is_string($rawMetrics) ? @json_decode($rawMetrics, true) : null;
+            $metrics = is_array($decodedMetrics) ? $decodedMetrics : [];
+        } else {
+            $metrics = function_exists('grid402_get_metrics') ? grid402_get_metrics() : [];
+        }
+    }
+
+    $paymentSources = is_array($metrics['payment_sources'] ?? null) ? $metrics['payment_sources'] : [];
+    $serviceRevUsdc = is_array($metrics['service_revenue_usdc'] ?? null) ? $metrics['service_revenue_usdc'] : [];
+
+    $x402Calls = 0;
+    foreach ($paymentSources as $srcKey => $srcCount) {
+        $key = strtolower(trim((string) $srcKey));
+        $count = max(0, (int) $srcCount);
+        if (
+            in_array($key, ['facilitator', 'solana_spl', 'tx_hash'], true)
+            || str_starts_with($key, 'evm_')
+            || str_starts_with($key, 'multichain_')
+        ) {
+            $x402Calls += $count;
+        }
+    }
+
+    $sessionPassCalls = max(0, (int) ($paymentSources['pass'] ?? 0));
+    $sessionPassPurchases = max(0, (int) ($paymentSources['mercadopago'] ?? 0))
+        + max(0, (int) ($paymentSources['web3_topup'] ?? 0));
+    $sessionPassVolume = $sessionPassCalls + $sessionPassPurchases;
+    $totalChannelVolume = $x402Calls + $sessionPassVolume;
+
+    $x402SharePct = $totalChannelVolume > 0 ? round(($x402Calls / $totalChannelVolume) * 100, 1) : 0.0;
+    $sessionPassSharePct = $totalChannelVolume > 0 ? round(($sessionPassVolume / $totalChannelVolume) * 100, 1) : 0.0;
+
+    $sessionPassRevUsdc = round(
+        max(0.0, (float) ($serviceRevUsdc['pass'] ?? 0.0))
+        + max(0.0, (float) ($serviceRevUsdc['pass-emitir'] ?? 0.0)),
+        4
+    );
+    $totalRevUsdc = max(0.0, (float) ($metrics['total_revenue_usdc'] ?? 0.0));
+    $x402RevUsdc = round(max(0.0, $totalRevUsdc - $sessionPassRevUsdc), 4);
+
+    $ordersCreated = max(0, (int) ($funnel['orders_created'] ?? 0));
+    $ordersApproved = max(0, (int) ($funnel['orders_approved'] ?? 0));
+    $ordersPending = max(0, (int) ($funnel['orders_pending'] ?? 0));
+    $approvedRevenueBrl = round(max(0.0, (float) ($funnel['approved_revenue_brl'] ?? 0.0)), 2);
+    $conversionRatePct = $ordersCreated > 0
+        ? round(($ordersApproved / $ordersCreated) * 100, 1)
+        : 0.0;
+    $subsTotal = max(0, (int) ($funnel['subscriptions_total'] ?? 0));
+    $subsActive = max(0, (int) ($funnel['subscriptions_active'] ?? 0));
+    $mrrBrl = round(max(0.0, (float) ($funnel['mrr_brl'] ?? 0.0)), 2);
+
+    $isEmpty = ($ordersCreated === 0 && $subsTotal === 0 && $totalChannelVolume === 0);
+
+    return [
+        'source' => (string) ($funnel['source'] ?? 'unavailable'),
+        'is_empty' => $isEmpty,
+        'orders_created' => $ordersCreated,
+        'orders_approved' => $ordersApproved,
+        'orders_pending' => $ordersPending,
+        'approved_revenue_brl' => $approvedRevenueBrl,
+        'conversion_rate_pct' => $conversionRatePct,
+        'subscriptions_total' => $subsTotal,
+        'subscriptions_active' => $subsActive,
+        'mrr_brl' => $mrrBrl,
+        'channels' => [
+            'x402' => [
+                'calls' => $x402Calls,
+                'share_pct' => $x402SharePct,
+                'revenue_usdc' => $x402RevUsdc,
+            ],
+            'session_pass' => [
+                'calls' => $sessionPassCalls,
+                'purchases' => $sessionPassPurchases,
+                'volume' => $sessionPassVolume,
+                'share_pct' => $sessionPassSharePct,
+                'revenue_usdc' => $sessionPassRevUsdc,
+                'revenue_brl' => $approvedRevenueBrl,
+            ],
+            'total_volume' => $totalChannelVolume,
+        ],
+        'formatted' => [
+            'conversion_rate' => number_format($conversionRatePct, 1, ',', '.') . '%',
+            'approved_revenue_brl' => 'R$ ' . number_format($approvedRevenueBrl, 2, ',', '.'),
+            'mrr_brl' => 'R$ ' . number_format($mrrBrl, 2, ',', '.'),
+            'x402_revenue_usdc' => 'US$ ' . number_format($x402RevUsdc, 4, ',', '.'),
+            'session_pass_revenue_usdc' => 'US$ ' . number_format($sessionPassRevUsdc, 4, ',', '.'),
+            'x402_share' => number_format($x402SharePct, 1, ',', '.') . '%',
+            'session_pass_share' => number_format($sessionPassSharePct, 1, ',', '.') . '%',
+        ],
+    ];
+}
+
+/**
+ * Renderiza a seção dedicada "Funil de Checkout BRL, MRR & Canais" para o /admin.
+ *
+ * @param array<string, mixed> $overview
+ * @return string
+ */
+function grid402_admin_render_billing_funnel_section(array $overview): string {
+    $ordersCreated = (int) ($overview['orders_created'] ?? 0);
+    $ordersApproved = (int) ($overview['orders_approved'] ?? 0);
+    $ordersPending = (int) ($overview['orders_pending'] ?? 0);
+    $subsTotal = (int) ($overview['subscriptions_total'] ?? 0);
+    $subsActive = (int) ($overview['subscriptions_active'] ?? 0);
+
+    $fmt = is_array($overview['formatted'] ?? null) ? $overview['formatted'] : [];
+    $convText = (string) ($fmt['conversion_rate'] ?? (number_format((float) ($overview['conversion_rate_pct'] ?? 0.0), 1, ',', '.') . '%'));
+    $approvedRevBrlText = (string) ($fmt['approved_revenue_brl'] ?? ('R$ ' . number_format((float) ($overview['approved_revenue_brl'] ?? 0.0), 2, ',', '.')));
+    $mrrBrlText = (string) ($fmt['mrr_brl'] ?? ('R$ ' . number_format((float) ($overview['mrr_brl'] ?? 0.0), 2, ',', '.')));
+
+    $channels = is_array($overview['channels'] ?? null) ? $overview['channels'] : [];
+    $x402 = is_array($channels['x402'] ?? null) ? $channels['x402'] : [];
+    $pass = is_array($channels['session_pass'] ?? null) ? $channels['session_pass'] : [];
+
+    $x402Calls = (int) ($x402['calls'] ?? 0);
+    $x402SharePct = (float) ($x402['share_pct'] ?? 0.0);
+    $x402ShareText = (string) ($fmt['x402_share'] ?? (number_format($x402SharePct, 1, ',', '.') . '%'));
+    $x402RevUsdcText = (string) ($fmt['x402_revenue_usdc'] ?? ('US$ ' . number_format((float) ($x402['revenue_usdc'] ?? 0.0), 4, ',', '.')));
+
+    $passCalls = (int) ($pass['calls'] ?? 0);
+    $passPurchases = (int) ($pass['purchases'] ?? 0);
+    $passVolume = (int) ($pass['volume'] ?? ($passCalls + $passPurchases));
+    $passSharePct = (float) ($pass['share_pct'] ?? 0.0);
+    $passShareText = (string) ($fmt['session_pass_share'] ?? (number_format($passSharePct, 1, ',', '.') . '%'));
+    $passRevUsdcText = (string) ($fmt['session_pass_revenue_usdc'] ?? ('US$ ' . number_format((float) ($pass['revenue_usdc'] ?? 0.0), 4, ',', '.')));
+
+    $emptyNotice = '';
+    if ($ordersCreated === 0 && $subsTotal === 0) {
+        $emptyNotice = '<div class="panel-subtitle" style="margin: -0.35rem 0 0.9rem;">Nenhuma ordem ou assinatura real registrada até o momento (registros sandbox são excluídos automaticamente).</div>';
+    }
+
+    $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+
+    return '<section id="billing-funnel-mrr-panel" class="panel" aria-labelledby="billing-funnel-title">'
+        . '<div class="panel-title">'
+        . '<span id="billing-funnel-title">Funil de Checkout BRL, MRR &amp; Canais</span>'
+        . '<span class="panel-subtitle">Dados reais de mp_orders.json, mp_subscriptions.json e metrics.json (sem sandbox)</span>'
+        . '</div>'
+        . $emptyNotice
+        . '<div class="kpi-grid">'
+        . '<div class="kpi-card">'
+        . '<div class="kpi-title">Pix / Checkout Gerados</div>'
+        . '<div class="kpi-value" id="funnel-orders-created">' . number_format($ordersCreated, 0, ',', '.') . '</div>'
+        . '<div class="kpi-sub">Pendentes: <strong id="funnel-orders-pending">' . number_format($ordersPending, 0, ',', '.') . '</strong></div>'
+        . '</div>'
+        . '<div class="kpi-card">'
+        . '<div class="kpi-title">Pix / Checkout Aprovados</div>'
+        . '<div class="kpi-value" id="funnel-orders-approved" style="color: #34D399;">' . number_format($ordersApproved, 0, ',', '.') . '</div>'
+        . '<div class="kpi-sub">Receita aprovada: <strong id="funnel-approved-brl">' . $e($approvedRevBrlText) . '</strong></div>'
+        . '</div>'
+        . '<div class="kpi-card">'
+        . '<div class="kpi-title">Taxa de Conversão</div>'
+        . '<div class="kpi-value" id="funnel-conversion-rate" style="color: #00F0FF;">' . $e($convText) . '</div>'
+        . '<div class="kpi-sub">' . number_format($ordersApproved, 0, ',', '.') . ' / ' . number_format($ordersCreated, 0, ',', '.') . ' ordens aprovadas</div>'
+        . '</div>'
+        . '<div class="kpi-card">'
+        . '<div class="kpi-title">Assinaturas Ativas</div>'
+        . '<div class="kpi-value" id="funnel-subs-active">' . number_format($subsActive, 0, ',', '.') . '</div>'
+        . '<div class="kpi-sub">Total registradas: ' . number_format($subsTotal, 0, ',', '.') . '</div>'
+        . '</div>'
+        . '<div class="kpi-card">'
+        . '<div class="kpi-title">MRR (BRL)</div>'
+        . '<div class="kpi-value" id="funnel-mrr-brl" style="color: #34D399;">' . $e($mrrBrlText) . '</div>'
+        . '<div class="kpi-sub">Receita recorrente mensal ativa</div>'
+        . '</div>'
+        . '</div>'
+        . '<div style="border-top: 1px solid var(--border); padding-top: 0.95rem;">'
+        . '<div class="panel-title" style="font-size: 0.9rem; margin-bottom: 0.65rem;">'
+        . '<span>Comparativo de Canais: x402 vs. Session Pass</span>'
+        . '<span class="panel-subtitle">Volume de uso/emissões e receita real por canal</span>'
+        . '</div>'
+        . '<div class="bar-row">'
+        . '<span class="bar-label wide">x402 (On-Chain / Avulso)</span>'
+        . '<div class="bar-track"><div class="bar-fill" style="width: ' . min(100, max(0, (int) round($x402SharePct))) . '%; background: linear-gradient(90deg, #0052FF, #00F0FF);"></div></div>'
+        . '<span class="bar-count" style="width: auto; min-width: 190px;">' . number_format($x402Calls, 0, ',', '.') . ' (' . $e($x402ShareText) . ') · ' . $e($x402RevUsdcText) . '</span>'
+        . '</div>'
+        . '<div class="bar-row" style="margin-bottom: 0;">'
+        . '<span class="bar-label wide">Session Pass (Créditos/BRL)</span>'
+        . '<div class="bar-track"><div class="bar-fill" style="width: ' . min(100, max(0, (int) round($passSharePct))) . '%; background: linear-gradient(90deg, #059669, #10B981);"></div></div>'
+        . '<span class="bar-count" style="width: auto; min-width: 190px;">' . number_format($passVolume, 0, ',', '.') . ' (' . $e($passShareText) . ') · ' . $e($approvedRevBrlText) . ' / ' . $e($passRevUsdcText) . '</span>'
+        . '</div>'
+        . '</div>'
+        . '</section>';
+}
+
+if (defined('GRID402_ADMIN_LIBRARY_ONLY') && GRID402_ADMIN_LIBRARY_ONLY) {
+    return;
+}
+
 // 1. Configuração estrita de sessão segura (HttpOnly, SameSite=Lax, Fingerprint IP/UA e Idle Timeout)
 grid402_admin_session_start();
 
@@ -1745,6 +1969,7 @@ if ($apiParam === 'stats') {
         'trends' => (function_exists('grid402_read_trends_history') ? grid402_read_trends_history() : null),
         'backup' => (function_exists('grid402_get_backup_health') ? grid402_get_backup_health(null, null, true) : null),
         'subscriptions' => (function_exists('grid402_mp_sub_admin_stats') ? grid402_mp_sub_admin_stats() : null),
+        'billing_funnel' => grid402_admin_collect_billing_overview($metrics),
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -2058,5 +2283,19 @@ $backupHealth = function_exists('grid402_get_backup_health')
 $subscriptionStats = function_exists('grid402_mp_sub_admin_stats')
     ? grid402_mp_sub_admin_stats()
     : null;
+$billingFunnelOverview = grid402_admin_collect_billing_overview($metrics);
+$billingFunnelHtml = grid402_admin_render_billing_funnel_section($billingFunnelOverview);
 
+ob_start();
 require __DIR__ . '/includes/admin_cockpit_view.php';
+$cockpitHtml = (string) ob_get_clean();
+$injectAnchor = '<!-- Indicador Compacto x402scan (30d) -->';
+if ($billingFunnelHtml !== '' && str_contains($cockpitHtml, $injectAnchor)) {
+    $cockpitHtml = str_replace($injectAnchor, $billingFunnelHtml . "\n\n            " . $injectAnchor, $cockpitHtml);
+} elseif ($billingFunnelHtml !== '' && str_contains($cockpitHtml, '</section>')) {
+    $pos = strpos($cockpitHtml, '</section>');
+    if ($pos !== false) {
+        $cockpitHtml = substr_replace($cockpitHtml, $billingFunnelHtml . "\n</section>", $pos, strlen('</section>'));
+    }
+}
+echo $cockpitHtml;

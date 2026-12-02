@@ -685,6 +685,39 @@ export const CHECKOUT_OPTIONS = {
   },
 };
 
+/**
+ * Extrai aviso legível de saldo baixo do Session Pass a partir dos headers HTTP da API.
+ * Retorna null quando o header X-Pass-Low-Balance não for "true".
+ */
+export function buildLowBalanceNotice(headers) {
+  if (!headers || typeof headers.get !== 'function') {
+    return null;
+  }
+  const lowBalance = String(headers.get('x-pass-low-balance') || '').trim().toLowerCase();
+  if (lowBalance !== 'true') {
+    return null;
+  }
+  const rawRemaining = headers.get('x-pass-remaining') ?? headers.get('x-pass-credits-remaining');
+  const parsedRemaining = rawRemaining !== null && rawRemaining !== '' ? Number.parseInt(String(rawRemaining), 10) : null;
+  const creditsRemaining = Number.isFinite(parsedRemaining) ? parsedRemaining : null;
+  const rawTotal = headers.get('x-pass-total');
+  const parsedTotal = rawTotal !== null && rawTotal !== '' ? Number.parseInt(String(rawTotal), 10) : null;
+  const creditsTotal = Number.isFinite(parsedTotal) ? parsedTotal : null;
+  const topupUrl = String(headers.get('x-pass-topup-url') || 'https://grid402.online/pass').trim() || 'https://grid402.online/pass';
+
+  const remainingLabel = creditsRemaining !== null
+    ? (creditsRemaining === 1 ? 'resta 1 crédito' : `restam ${creditsRemaining} créditos`)
+    : 'saldo baixo';
+
+  return {
+    low_balance: true,
+    credits_remaining: creditsRemaining,
+    ...(creditsTotal !== null ? { credits_total: creditsTotal } : {}),
+    topup_url: topupUrl,
+    warning: `Aviso de saldo baixo no Session Pass: ${remainingLabel}. Recarregue em ${topupUrl} para evitar interrupções.`,
+  };
+}
+
 export async function executeGrid402Request(service, rawParams = {}, options = {}) {
   // Valida e filtra propriedades estritamente contra o schema da ferramenta MCP
   const toolDef = MCP_TOOLS_DEFINITIONS.find(t => t.name === `grid402_${service}` || t.name === service);
@@ -953,18 +986,23 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
 
   if (response.status === 200) {
     const data = await response.json();
-    if (useAutoTrial && data && typeof data === 'object') {
-      const rem = data?.sandbox_info?.quota_remaining_today ?? null;
-      return {
-        ...data,
-        _trial_upgrade_notice: {
+    const lowBalanceNotice = buildLowBalanceNotice(response.headers);
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const enriched = { ...data };
+      if (lowBalanceNotice) {
+        enriched._pass_low_balance_notice = lowBalanceNotice;
+      }
+      if (useAutoTrial) {
+        const rem = data?.sandbox_info?.quota_remaining_today ?? null;
+        enriched._trial_upgrade_notice = {
           mode: 'FREE_DAILY_TRIAL (3 queries/day per IP)',
           remaining_free_queries_today: rem,
           upgrade_instant_pix_brl: CHECKOUT_OPTIONS.pix_instant_brl.starter_400_credits,
           upgrade_credit_card_usd: CHECKOUT_OPTIONS.rapidapi_credit_card_usd.all_25_apis,
           upgrade_session_pass_portal: 'https://grid402.online/pass',
-        },
-      };
+        };
+      }
+      return enriched;
     }
     return data;
   }
