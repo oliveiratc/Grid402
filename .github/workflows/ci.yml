@@ -74,6 +74,9 @@ jobs:
       - name: Run Platform Maturity & M2M Controls Suite
         run: php tests/test_maturity_and_m2m_controls.php
 
+      - name: Install MCP dependencies for retention Node checks
+        run: npm --prefix mcp ci
+
       - name: Run Session Pass Statement, Revenue, Bazaar & Phase 1-2 Suites
         run: |
           php tests/test_session_pass_statement.php
