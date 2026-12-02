@@ -377,6 +377,14 @@ $servicesSummary = [
         'price_usdc' => GRID402_PRICE_DISPLAY,
         'type' => 'on_demand',
     ],
+    'abn' => [
+        'name' => 'Australia Company Register (ASIC ABN/ACN)',
+        'status' => 'UP',
+        'endpoint' => '/api/v1/abn',
+        'category' => 'Compliance Global',
+        'price_usdc' => '0.0100',
+        'type' => 'on_demand',
+    ],
     'pass' => [
         'name' => 'x402 Prepaid Session Pass',
         'status' => 'UP',

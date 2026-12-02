@@ -56,6 +56,14 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
                 'fixture_candidates' => ['uk_ofsi.xml', 'UK-Sanctions-List.xml', 'ConList.xml', 'uk_ofsi.csv', 'ConList.csv'],
                 'parser' => 'grid402_sanctions_parse_uk_ofsi',
             ],
+            'au_dfat' => [
+                'url' => (string) grid402_env('GRID402_SANCTIONS_DFAT_URL', 'https://www.dfat.gov.au/sites/default/files/Australian_Sanctions_Consolidated_List.xlsx'),
+                'authority' => 'Australia DFAT Consolidated List (Entities Only)',
+                'license' => 'Creative Commons Attribution 4.0 International (CC BY 4.0 - Commonwealth of Australia)',
+                'fixture_candidates' => ['au_dfat.xlsx', 'Australian_Sanctions_Consolidated_List.xlsx'],
+                'parser' => 'grid402_sanctions_parse_au_dfat',
+                'optional' => true,
+            ],
         ];
     }
 }
@@ -132,8 +140,12 @@ if (!function_exists('grid402_run_sanctions_sync')) {
 
         try {
             $parsedBySource = [];
+            $dfatSyncStatus = 'not_configured';
             foreach ($feeds as $sourceKey => $meta) {
+                $isOptional = !empty($meta['optional']);
                 $localFile = null;
+                $usedFallbackCopy = false;
+
                 if ($fromDir !== null && trim($fromDir) !== '') {
                     $baseFrom = rtrim(trim($fromDir), '/\\');
                     foreach ($meta['fixture_candidates'] as $cand) {
@@ -144,33 +156,81 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                         }
                     }
                     if ($localFile === null) {
+                        if ($isOptional) {
+                            if ($sourceKey === 'au_dfat') {
+                                $dfatSyncStatus = 'skipped_missing_fixture';
+                            }
+                            continue;
+                        }
                         throw new RuntimeException("Fixture nao encontrada para {$sourceKey} em {$baseFrom}");
                     }
                 } else {
-                    $ext = str_ends_with(strtolower($meta['url']), '.csv') ? '.csv' : '.xml';
+                    $lowerUrl = strtolower($meta['url']);
+                    $ext = str_ends_with($lowerUrl, '.xlsx') ? '.xlsx' : (str_ends_with($lowerUrl, '.csv') ? '.csv' : '.xml');
                     $localFile = $tmpWorkDir . '/' . $sourceKey . $ext;
-                    grid402_sanctions_download_to_file($meta['url'], $localFile);
+                    try {
+                        grid402_sanctions_download_to_file($meta['url'], $localFile);
+                    } catch (Throwable $dlErr) {
+                        if ($isOptional) {
+                            $lastGood = $targetDir . '/../' . $sourceKey . '_last_good' . $ext;
+                            if (is_file($lastGood) && is_readable($lastGood)) {
+                                $localFile = $lastGood;
+                                $usedFallbackCopy = true;
+                                if ($sourceKey === 'au_dfat') {
+                                    $dfatSyncStatus = 'stale_cache';
+                                }
+                            } else {
+                                if ($sourceKey === 'au_dfat') {
+                                    $dfatSyncStatus = 'unavailable';
+                                }
+                                continue;
+                            }
+                        } else {
+                            throw $dlErr;
+                        }
+                    }
                 }
 
-                $parserFn = $meta['parser'];
-                $parsed = $parserFn($localFile);
-                $sha = hash_file('sha256', $localFile) ?: '';
+                try {
+                    $parserFn = $meta['parser'];
+                    $parsed = $parserFn($localFile);
+                    $sha = hash_file('sha256', $localFile) ?: '';
+                    if ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && $fromDir === null) {
+                        $lastGoodDir = dirname($targetDir);
+                        if (!is_dir($lastGoodDir)) {
+                            @mkdir($lastGoodDir, 0700, true);
+                        }
+                        @copy($localFile, $lastGoodDir . '/' . $sourceKey . '_last_good.xlsx');
+                        $dfatSyncStatus = 'synced';
+                    } elseif ($isOptional && $sourceKey === 'au_dfat' && $fromDir !== null) {
+                        $dfatSyncStatus = 'synced';
+                    }
 
-                $parsedBySource[$sourceKey] = [
-                    'records' => $parsed['records'],
-                    'addresses' => $parsed['addresses'],
-                    'authority' => $meta['authority'],
-                    'license' => $meta['license'],
-                    'url' => $meta['url'],
-                    'source_sha256' => $sha,
-                    'fetched_at' => $syncedAt ?? gmdate('Y-m-d\TH:i:s\Z'),
-                ];
+                    $parsedBySource[$sourceKey] = [
+                        'records' => $parsed['records'],
+                        'addresses' => $parsed['addresses'],
+                        'authority' => $meta['authority'],
+                        'license' => $meta['license'],
+                        'url' => $meta['url'],
+                        'source_sha256' => $sha,
+                        'fetched_at' => $syncedAt ?? gmdate('Y-m-d\TH:i:s\Z'),
+                    ];
+                } catch (Throwable $parseErr) {
+                    if ($isOptional) {
+                        if ($sourceKey === 'au_dfat') {
+                            $dfatSyncStatus = 'parse_error';
+                        }
+                        continue;
+                    }
+                    throw $parseErr;
+                }
             }
 
             $manifest = grid402_sanctions_build_index($parsedBySource, $targetDir, $syncedAt);
             return [
                 'ok' => true,
                 'target_dir' => $targetDir,
+                'dfat_sync_status' => $dfatSyncStatus,
                 'manifest' => $manifest,
             ];
         } finally {

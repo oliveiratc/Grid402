@@ -40,6 +40,7 @@ require_once __DIR__ . '/services/kyb_audit.php';
 require_once __DIR__ . '/services/dossier.php';
 require_once __DIR__ . '/services/market_snapshot.php';
 require_once __DIR__ . '/services/lei.php';
+require_once __DIR__ . '/services/abn.php';
 require_once __DIR__ . '/services/ofac.php';
 require_once __DIR__ . '/services/notarize.php';
 require_once __DIR__ . '/services/global_markets.php';
@@ -57,7 +58,7 @@ require_once __DIR__ . '/services/oracle_signer.php';
 const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
-const MCP_SERVER_VERSION = '2.2.0';
+const MCP_SERVER_VERSION = '2.3.0';
 const MCP_AUTO_TRIAL_DAILY_LIMIT = 1;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
 
@@ -137,7 +138,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (30 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. First paid data tool call per IP/day gets 1 free auto-trial (max 2 items on grid402_batch); unlock 50 FREE credits (no wallet needed) with promo code MCPTRY50 at https://grid402.online/pass?promo=MCPTRY50, or pay via x402 v2 (Base/Polygon/Arbitrum/Solana) / Session Pass / RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. First paid data tool call per IP/day gets 1 free auto-trial (max 2 items on grid402_batch); unlock 50 FREE credits (no wallet needed) with promo code MCPTRY50 at https://grid402.online/pass?promo=MCPTRY50, or pay via x402 v2 (Base/Polygon/Arbitrum/Solana) / Session Pass / RapidAPI USD.',
         ]);
         break;
 
@@ -252,7 +253,7 @@ function mcp_tools_definitions(): array {
     $writeAnn = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => true];
 
     return [
-        ['name' => 'grid402_summary', 'description' => 'Consolidated health and availability summary for all 31 Grid402 services (free).', 'inputSchema' => ['type' => 'object', 'properties' => (object) [], 'required' => []], 'annotations' => $localRoAnn],
+        ['name' => 'grid402_summary', 'description' => 'Consolidated health and availability summary for all 32 Grid402 services (free).', 'inputSchema' => ['type' => 'object', 'properties' => (object) [], 'required' => []], 'annotations' => $localRoAnn],
         ['name' => 'grid402_forex', 'description' => 'Official BCB PTAX fiat exchange rates USD, EUR, GBP to BRL (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_crypto', 'description' => 'Real-time spot prices for BTC, ETH, SOL, USDC, BASE in USD and BRL (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_dns', 'description' => 'Authoritative DNS A, AAAA, MX, TXT, NS, CNAME record lookup (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['domain' => ['type' => 'string', 'description' => 'Domain name to resolve (e.g. github.com).'], 'payment_tx_hash' => $payProp], 'required' => ['domain']], 'annotations' => $roAnn],
@@ -271,7 +272,8 @@ function mcp_tools_definitions(): array {
         ['name' => 'grid402_simples', 'description' => 'Brazilian Simples Nacional and SIMEI (MEI) tax regime status by CNPJ (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number.'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
         ['name' => 'grid402_compliance', 'description' => 'Compliance 360 risk score (Receita Federal + CGU + corporate history), 0-100 (0.0300 USDC / 6 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number for 360 compliance scoring.'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
         ['name' => 'grid402_lei', 'description' => 'Global Corporate Identity (ISO 17442) via GLEIF across 200+ jurisdictions (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['lei' => ['type' => 'string', 'description' => '20-character ISO 17442 LEI code (e.g. 5493006MHB84DD0ZWV18).'], 'payment_tx_hash' => $payProp], 'required' => ['lei']], 'annotations' => $roAnn],
-        ['name' => 'grid402_ofac', 'description' => 'Global Sanctions (OFAC SDN / UN) and Base Mainnet EVM wallet AML inspection (0.0200 USDC / 4 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['target' => ['type' => 'string', 'description' => 'EVM address (0x...) or entity name to screen against OFAC/UN lists.'], 'payment_tx_hash' => $payProp], 'required' => ['target']], 'annotations' => $roAnn],
+        ['name' => 'grid402_abn', 'description' => 'Australian corporate ABN and ACN lookup via official ASIC Company Dataset on data.gov.au (CC BY 3.0 AU, corporate entities only; GST status planned for v2) (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['abn' => ['type' => 'string', 'description' => '11-digit Australian Business Number (e.g. 53004085616). Provide abn or acn.'], 'acn' => ['type' => 'string', 'description' => '9-digit Australian Company Number (e.g. 004085616). Provide abn or acn.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
+        ['name' => 'grid402_ofac', 'description' => 'Global Sanctions (OFAC SDN / UN / EU / UK / Australia DFAT Consolidated List, entities only) and Base Mainnet EVM wallet AML inspection (0.0200 USDC / 4 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['target' => ['type' => 'string', 'description' => 'EVM address (0x...) or legal entity name to screen against OFAC/UN/EU/UK/DFAT lists.'], 'payment_tx_hash' => $payProp], 'required' => ['target']], 'annotations' => $roAnn],
         ['name' => 'grid402_notarize', 'description' => 'M2M Cryptographic Timestamp and SHA-256 Proof-of-Existence signed with ECDSA secp256k1 (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['content' => ['type' => 'string', 'description' => 'Text or JSON payload to hash (SHA-256) and timestamp cryptographically.'], 'payment_tx_hash' => $payProp], 'required' => ['content']], 'annotations' => $localRoAnn],
         ['name' => 'grid402_global_markets', 'description' => 'World Exchange Settlement Calendar (US, EU, UK, BR) and 30+ ECB FX Reference Rates (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['market' => ['type' => 'string', 'description' => 'Market code: US, EU, UK or BR.'], 'base' => ['type' => 'string', 'description' => 'Base currency for ECB FX reference rates (e.g. USD, EUR, BRL).'], 'date' => ['type' => 'string', 'description' => 'Optional target date in YYYY-MM-DD format.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_extract', 'description' => 'SSRF-hardened Web URL to LLM-ready clean Markdown extractor with metadata and absolute links (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['url' => ['type' => 'string', 'description' => 'Public HTTP or HTTPS web page URL to fetch and convert to clean Markdown.'], 'max_chars' => ['type' => 'integer', 'description' => 'Optional maximum output character length (500 to 25000, default 12000).'], 'payment_tx_hash' => $payProp], 'required' => ['url']], 'annotations' => $roAnn],
@@ -298,7 +300,7 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
         $service === 'kyb-audit' => '0.0250',
         $service === 'ofac' => '0.0200',
         in_array($service, ['domain-audit', 'market-snapshot', 'token-safety'], true) => '0.0150',
-        in_array($service, ['cnpj', 'lei', 'sanctions', 'simples', 'prediction-markets', 'sec-company'], true) => '0.0100',
+        in_array($service, ['cnpj', 'lei', 'abn', 'sanctions', 'simples', 'prediction-markets', 'sec-company'], true) => '0.0100',
         $service === 'compliance' => '0.0300',
         $service === 'pass' => '2.0000',
         $service === 'batch' && $requiredRawUnits !== null && $requiredRawUnits > 0 => number_format($requiredRawUnits / 1e6, 4, '.', ''),
@@ -516,6 +518,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_simples' => ['simples', 'cnpj', 10000],
         'grid402_compliance' => ['compliance', 'cnpj', 30000],
         'grid402_lei' => ['lei', 'lei', 10000],
+        'grid402_abn' => ['abn', null, 10000],
         'grid402_ofac' => ['ofac', 'target', 20000],
         'grid402_notarize' => ['notarize', 'content', 5000],
         'grid402_global_markets' => ['global-markets', null, 5000],
@@ -596,6 +599,15 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         );
         if (!$pmCheck['ok']) {
             mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $pmCheck['error'], 'message' => $pmCheck['message']]);
+        }
+    }
+    if ($service === 'abn') {
+        $abnCheck = grid402_abn_validate_input(
+            (string) ($arguments['abn'] ?? ''),
+            (string) ($arguments['acn'] ?? '')
+        );
+        if (!$abnCheck['ok']) {
+            mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $abnCheck['error'], 'message' => $abnCheck['message']]);
         }
     }
     if ($service === 'sec-company') {
@@ -920,6 +932,10 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             (string)($arguments['forms'] ?? ''),
             $arguments['include_facts'] ?? false
         ),
+        'abn' => grid402_service_abn(
+            (string)($arguments['abn'] ?? ''),
+            (string)($arguments['acn'] ?? '')
+        ),
         'vuln-audit' => grid402_service_vuln_audit(
             (string)($arguments['ecosystem'] ?? ''),
             (string)($arguments['package'] ?? ''),
@@ -957,6 +973,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'token-safety' => grid402_service_token_safety((string)($subParams['address'] ?? $subParams['token'] ?? ''), (string)($subParams['chain'] ?? '')),
                     'prediction-markets' => grid402_service_prediction_markets((string)($subParams['q'] ?? ''), (string)($subParams['source'] ?? 'all'), (string)($subParams['status'] ?? 'active'), isset($subParams['limit']) ? (int)$subParams['limit'] : 10),
                     'sec-company' => grid402_service_sec_company((string)($subParams['ticker'] ?? ''), (string)($subParams['cik'] ?? ''), isset($subParams['limit']) ? (int)$subParams['limit'] : 10, (string)($subParams['forms'] ?? ''), $subParams['include_facts'] ?? false),
+                    'abn' => grid402_service_abn((string)($subParams['abn'] ?? ''), (string)($subParams['acn'] ?? '')),
                     'vuln-audit' => grid402_service_vuln_audit((string)($subParams['ecosystem'] ?? ''), (string)($subParams['package'] ?? ''), (string)($subParams['version'] ?? ''), (string)($subParams['id'] ?? '')),
                     'chain-telemetry' => grid402_service_chain_telemetry((string)($subParams['chain'] ?? 'base')),
                     default => ['code' => 400, 'error' => 'UnsupportedBatchService', 'message' => "Servico '{$subSvc}' nao suportado em lote."],

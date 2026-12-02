@@ -81,6 +81,7 @@ jobs:
           php scripts/validate_cdp_bazaar.php
           php tests/test_phase1_liquidity_and_legal_hardening.php
           php tests/test_phase2_token_safety_predictions_batch.php
+          php tests/test_au_abn_and_dfat.php
           php tests/test_legal_lgpd_gdpr_compliance.php
           php tests/test_billing_audit_fixes.php
           php tests/test_billing_country_origin.php
@@ -121,7 +122,7 @@ jobs:
           npm --prefix sdk/node run test:cjs
           node tests/test_sdk_node.mjs
 
-      - name: Test Official MCP Server (33 tools)
+      - name: Test Official MCP Server (34 tools)
         run: |
           npm --prefix mcp ci
           npm --prefix mcp test

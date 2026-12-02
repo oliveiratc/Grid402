@@ -265,6 +265,7 @@ function grid402_service_ofac(string $address = '', string $entityName = '', boo
         'lists_counts' => ['demo_subset' => ['records' => 2, 'addresses' => 2]],
     ];
 
+    $dfatIncluded = $usingOfficialIndex && !empty($indexSummary['lists_counts']['au_dfat']);
     $listsChecked = $usingOfficialIndex ? [
         'US Treasury OFAC SDN (sdn_advanced.xml)',
         'UN Security Council Consolidated Sanctions List',
@@ -273,6 +274,9 @@ function grid402_service_ofac(string $address = '', string $entityName = '', boo
     ] : [
         'Demo Sandbox Subset ONLY (official 4-block index not loaded locally)',
     ];
+    if ($dfatIncluded) {
+        $listsChecked[] = 'Australia DFAT Consolidated List (Entities Only)';
+    }
 
     return [
         'service' => 'ofac',
@@ -288,13 +292,22 @@ function grid402_service_ofac(string $address = '', string $entityName = '', boo
         'compliance_decision' => $sanctioned ? 'BLOCK_TRANSACTION' : 'CLEAR',
         'matched_lists' => $matchedLists,
         'lists_checked' => $listsChecked,
+        'dfat_scope' => [
+            'included' => $dfatIncluded,
+            'individuals_excluded' => true,
+            'license' => 'Creative Commons Attribution 4.0 International (CC BY 4.0 - Commonwealth of Australia)',
+        ],
         'dataset_metadata' => $datasetMetadata,
         'onchain_profile' => $onchainProfile,
         'source' => $usingOfficialIndex
-            ? 'US Treasury OFAC SDN + UN Security Council + EU FSFi + UK OFSI (OGL v3.0) + Base Mainnet RPC'
+            ? ($dfatIncluded
+                ? 'US Treasury OFAC SDN + UN Security Council + EU FSFi + UK OFSI (OGL v3.0) + Australia DFAT (CC BY 4.0) + Base Mainnet RPC'
+                : 'US Treasury OFAC SDN + UN Security Council + EU FSFi + UK OFSI (OGL v3.0) + Base Mainnet RPC')
             : 'Demo Sandbox Subset + Base Mainnet RPC',
         'screening_scope' => 'Legal Entities and Multi-Asset Crypto Addresses Only (Natural Persons Excluded per LGPD/GDPR)',
-        'legal_license' => 'US Public Domain (17 U.S.C. 105), UN Open Data, EU Open Data, UK HM Treasury OFSI (Open Government Licence v3.0)',
+        'legal_license' => $dfatIncluded
+            ? 'US Public Domain (17 U.S.C. 105), UN Open Data, EU Open Data, UK HM Treasury OFSI (Open Government Licence v3.0), Australia DFAT (CC BY 4.0)'
+            : 'US Public Domain (17 U.S.C. 105), UN Open Data, EU Open Data, UK HM Treasury OFSI (Open Government Licence v3.0)',
         'legal_disclaimer' => 'Best-effort technical screening of Legal Entities and Crypto Addresses against official public sanctions registries. Informational output only; does not replace regulated KYC/AML obligations.',
         'data_protection_compliance' => 'LGPD/GDPR Minimized (Natural persons excluded from local entity index; stateless screening and public blockchain state)',
     ];
@@ -307,7 +320,7 @@ function grid402_preview_ofac(string $address = '', string $entityName = ''): ar
     $addr = trim($address) !== '' ? trim($address) : GRID402_WALLET_ADDRESS;
     return [
         'target' => $entityName !== '' ? $entityName : $addr,
-        'lists_screened' => 'OFAC SDN + UN Consolidated + EU FSFi + UK OFSI + Base On-Chain',
+        'lists_screened' => 'OFAC SDN + UN Consolidated + EU FSFi + UK OFSI + AU DFAT (Entities) + Base On-Chain',
         'screening_status' => 'COMPLETED_LOCKED',
         'network' => 'Base Mainnet (8453)',
     ];

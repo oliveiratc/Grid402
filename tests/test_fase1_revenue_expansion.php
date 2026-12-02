@@ -405,9 +405,9 @@ try {
     );
 
     $rPassTopup = f1_http('GET', $base . '/pass?topup=' . rawurlencode($tok));
-    t_assert('/pass?topup=... exibe 31 APIs, seletor de recarga, planos mensais e remove email obrigatorio do banner',
+    t_assert('/pass?topup=... exibe 32 APIs, seletor de recarga, planos mensais e remove email obrigatorio do banner',
         $rPassTopup['code'] === 200
-        && str_contains($rPassTopup['body'], 'Browse all 31 APIs')
+        && str_contains($rPassTopup['body'], 'Browse all 32 APIs')
         && !str_contains($rPassTopup['body'], 'Fill in your email above')
         && str_contains($rPassTopup['body'], 'pro_monthly')
         && str_contains($rPassTopup['body'], 'fleet_monthly')

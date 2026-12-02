@@ -277,8 +277,8 @@ try {
     $mcpTools = $mcpList['json']['result']['tools'] ?? [];
     $mcpToolNames = array_column($mcpTools, 'name');
     cb_assert(
-        count($mcpTools) === 33 && !in_array('grid402_promo_claim', $mcpToolNames, true),
-        'POST /mcp tools/list mantem exatamente 33 ferramentas pagas sem adicionar tool gratuita'
+        count($mcpTools) === 34 && !in_array('grid402_promo_claim', $mcpToolNames, true),
+        'POST /mcp tools/list mantem exatamente 34 ferramentas pagas sem adicionar tool gratuita'
     );
 
     cb_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([

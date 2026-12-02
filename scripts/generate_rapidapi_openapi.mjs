@@ -38,6 +38,7 @@ export const PAYMENT_HEADER_NAMES = new Set([
 ]);
 
 export const GLOBAL_PATHS = [
+  "/api/v1/abn",
   "/api/v1/sec-company",
   "/api/v1/vuln-audit",
   "/api/v1/chain-telemetry",

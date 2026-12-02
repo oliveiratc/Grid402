@@ -4,6 +4,17 @@ Todas as mudanças relevantes de arquitetura, catálogo de serviços, segurança
 
 ---
 
+## [3.10.0] - 2026-12-02
+
+### Adicionado (Expansão Austrália/APAC — `/api/v1/abn` ASIC e Sanções DFAT no `/api/v1/ofac`)
+- **Novo Micro-Serviço `GET /api/v1/abn` (`0.0100 USDC` / `2 cr` / `10000 raw` / `0.0150 CAUD`):**
+  - Consulta corporativa australiana via API CKAN oficial do **ASIC Company Dataset** no `data.gov.au` (licença `CC BY 3.0 AU`, exclusivamente empresas — Zero-PII nativo, sem *Sole Traders*).
+  - Aceita `?abn=` (11 dígitos) ou `?acn=` (9 dígitos) com validação matemática local de dígito verificador pré-cobrança (`HTTP 400`), resolução dinâmica de `resource_id` + `dataset_as_of`, cache Zero-DB de `86400s`, retorno explícito `found: false` + `reason: "not_in_asic_company_dataset"` para entidades não-corporativas, `gst_available: false`, `_meta` e `_oracle_proof`.
+- **Expansão do `GET /api/v1/ofac` para 5 Blocos Oficiais (Austrália DFAT):**
+  - Ingestão de `Australian_Sanctions_Consolidated_List.xlsx` (licença `CC BY 4.0`) com leitor `.xlsx` resiliente (`ZipArchive` + fallback ZIP em PHP puro), filtro rigoroso **Entity-Only** descartando `Individual`, campo `dfat_scope` (`included`, `individuals_excluded: true`, `license`) e isolamento de falhas/WAF durante o sync diário.
+- **Paridade Completa no Hub (`32` serviços / `31` pagos / `34` tools MCP `grid402-mcp@2.3.0`):**
+  - Integração em `POST /api/v1/batch`, MCP HTTP (`/mcp`), pacote `mcp/`, `/.well-known/x402.json`, `/.well-known/trust.json`, manifestos de descoberta, OpenAPI e suíte offline determinística (`tests/test_au_abn_and_dfat.php`).
+
 ## [3.9.0] - 2026-12-01
 
 ### Adicionado (Governança, Privacy by Design, Fail-Closed e Descoberta M2M)

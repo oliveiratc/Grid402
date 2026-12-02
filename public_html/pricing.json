@@ -30,7 +30,7 @@
       "credits": 0,
       "unit": "call",
       "endpoint": "https://grid402.online/status",
-      "notes": "Free health, 30-day uptime and catalog metadata across all 31 microservices."
+      "notes": "Free health, 30-day uptime and catalog metadata across all 32 microservices."
     },
     {
       "id": "verify",
@@ -249,6 +249,15 @@
       "notes": "ISO 17442 global entity identity across 200+ jurisdictions (CC0 1.0)."
     },
     {
+      "id": "abn",
+      "name": "Australia Company Register (ASIC ABN/ACN)",
+      "price": 0.01,
+      "credits": 2,
+      "unit": "call",
+      "endpoint": "https://grid402.online/api/v1/abn",
+      "notes": "Australian ABN and ACN corporate verification via ASIC Company Dataset (data.gov.au, CC BY 3.0 AU; GST planned for v2)."
+    },
+    {
       "id": "sanctions",
       "name": "Administrative Sanctions (CEIS/CNEP)",
       "price": 0.01,
@@ -286,12 +295,12 @@
     },
     {
       "id": "ofac",
-      "name": "Global Sanctions (OFAC/UN) and Web3 AML",
+      "name": "Global Sanctions (OFAC/UN/EU/UK/AU DFAT) and Web3 AML",
       "price": 0.02,
       "credits": 4,
       "unit": "call",
       "endpoint": "https://grid402.online/api/v1/ofac",
-      "notes": "US Treasury OFAC SDN, UN sanctions screening and Base Mainnet EVM wallet AML."
+      "notes": "US Treasury OFAC SDN, UN, EU FSFi, UK OFSI and Australia DFAT Consolidated List (entities only, CC BY 4.0) sanctions plus Base Mainnet EVM wallet AML."
     },
     {
       "id": "kyb-audit",

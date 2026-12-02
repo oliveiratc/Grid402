@@ -102,7 +102,7 @@ function grid402_build_legal_page(string $slug): array {
 
     if ($slug === 'terms') {
         $html = $identityBoxHtml . '<div data-i18n-html="inst.terms.body">'
-            . '<p>Estes Termos de Uso regulam o acesso ao hub de APIs e utilitários M2M/web <strong>Grid402</strong> (31 serviços de dados públicos, indicadores oficiais, utilitários de rede e verificação criptográfica).</p>'
+            . '<p>Estes Termos de Uso regulam o acesso ao hub de APIs e utilitários M2M/web <strong>Grid402</strong> (32 serviços de dados públicos, indicadores oficiais, utilitários de rede e verificação criptográfica).</p>'
             . '<h2>1. Objeto e Fornecimento "AS-IS"</h2>'
             . '<p>O Grid402 consolida e assina criptograficamente dados obtidos de fontes governamentais abertas (<code>official_open_data</code>) e feeds técnicos de terceiros (<code>third_party_api</code>). Os resultados são informativos, baseados em <strong>regras determinísticas explícitas</strong> ("Pronto para IA") e <strong>não constituem</strong> decisão automatizada vinculante, assessoria jurídica, consultoria financeira ou emissão de crédito.</p>'
             . '<h2>2. Escopo das Fontes e Licenças Upstream</h2>'

@@ -33,6 +33,7 @@ require_once __DIR__ . '/services/holidays.php';
 require_once __DIR__ . '/services/workdays.php';
 require_once __DIR__ . '/services/compliance.php';
 require_once __DIR__ . '/services/lei.php';
+require_once __DIR__ . '/services/abn.php';
 require_once __DIR__ . '/services/ofac.php';
 require_once __DIR__ . '/services/notarize.php';
 require_once __DIR__ . '/services/global_markets.php';
@@ -976,7 +977,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -1011,6 +1012,7 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/api/v1/simples',
                 '/api/v1/compliance',
                 '/api/v1/lei',
+                '/api/v1/abn',
                 '/api/v1/ofac',
                 '/api/v1/notarize',
                 '/api/v1/global-markets',
@@ -1333,6 +1335,11 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
             );
         case 'chain-telemetry':
             return grid402_service_chain_telemetry((string) ($params['chain'] ?? 'base'));
+        case 'abn':
+            return grid402_service_abn(
+                (string) ($params['abn'] ?? ''),
+                (string) ($params['acn'] ?? '')
+            );
         default:
             return [
                 'success' => false,
@@ -1494,7 +1501,7 @@ if ($isValidApiAction) {
     $isKybAudit = ($apiParam === 'kyb-audit');
     $isOfac = ($apiParam === 'ofac');
     $isCompositeMedium = in_array($apiParam, ['domain-audit', 'market-snapshot', 'token-safety'], true);
-    $isTwoCreditTier = in_array($apiParam, ['cnpj', 'lei', 'sanctions', 'simples', 'prediction-markets', 'sec-company'], true);
+    $isTwoCreditTier = in_array($apiParam, ['cnpj', 'lei', 'abn', 'sanctions', 'simples', 'prediction-markets', 'sec-company'], true);
 
     $batchPreCheck = null;
     $reqMethodUpperApi = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -1711,6 +1718,26 @@ if ($isValidApiAction) {
                     'error' => $pmCheck['error'],
                     'message' => $pmCheck['message'],
                     'code' => (int) ($pmCheck['code'] ?? 400),
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'abn') {
+        $hasAbnExplicitQuery = array_key_exists('abn', $_GET) || array_key_exists('acn', $_GET);
+        $hasIncomingPayHeader = !empty($_SERVER['HTTP_X_PAYMENT']) || !empty($_SERVER['HTTP_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_X_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_PAYMENT']) || !empty($_SERVER['HTTP_X_SESSION_PASS']) || !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_SERVER['HTTP_X_RAPIDAPI_PROXY_SECRET']);
+        if ($hasAbnExplicitQuery || $hasIncomingPayHeader) {
+            $abnCheck = grid402_abn_validate_input(
+                (string) ($_GET['abn'] ?? ''),
+                (string) ($_GET['acn'] ?? '')
+            );
+            if (!$abnCheck['ok']) {
+                http_response_code((int) ($abnCheck['code'] ?? 400));
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => $abnCheck['error'],
+                    'message' => $abnCheck['message'],
+                    'code' => (int) ($abnCheck['code'] ?? 400),
                 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 exit;
             }
@@ -1975,6 +2002,12 @@ if ($isValidApiAction) {
             $teaser = grid402_service_prediction_markets_preview($pmQInput, $pmSourceInput, $pmStatusInput, $pmLimitInput);
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'abn') {
+            $previewData = grid402_preview_abn(
+                (string) ($_GET['abn'] ?? ''),
+                (string) ($_GET['acn'] ?? '')
+            );
+            $lockedFields = ['entity', 'dataset_as_of', '_oracle_proof'];
         } elseif ($apiParam === 'sec-company') {
             $teaser = grid402_service_sec_company_preview(
                 (string) ($_GET['ticker'] ?? ''),
@@ -2604,6 +2637,12 @@ if ($isValidApiAction) {
         case 'chain-telemetry':
             $result = grid402_service_chain_telemetry((string) ($_GET['chain'] ?? 'base'));
             break;
+        case 'abn':
+            $result = grid402_service_abn(
+                (string) ($_GET['abn'] ?? ''),
+                (string) ($_GET['acn'] ?? '')
+            );
+            break;
         case 'batch':
             $validatedBatchPayload = is_array($batchPreCheck)
                 ? $batchPreCheck
@@ -2983,7 +3022,7 @@ if ($isValidApiAction) {
                 // Registros corporativos, fiscais, LEI e cadastros mudam lentamente (24h = 86400s)
                 // Serviços de mercado e dados em tempo real expiram mais rápido (5m = 300s ou 1h = 3600s)
                 $freshnessTtl = 300;
-                $slowMovingApis = ['lei', 'cnpj', 'cep', 'kyb-audit', 'dossier', 'domain-audit', 'notarize', 'compliance', 'simples', 'workdays', 'holidays'];
+                $slowMovingApis = ['lei', 'abn', 'cnpj', 'cep', 'kyb-audit', 'dossier', 'domain-audit', 'notarize', 'compliance', 'simples', 'workdays', 'holidays'];
                 $mediumTtlApis = ['sanctions', 'ofac', 'vuln-audit', 'token-safety', 'indicators', 'sec-company'];
                 if (in_array($apiParam, $slowMovingApis, true)) {
                     $freshnessTtl = 86400; // 24 horas
@@ -4451,12 +4490,12 @@ grid402_log_public_visit('/');
         <section class="hero">
             <div class="hero-tag" data-i18n="hero.tag">Global Microservices and M2M Oracle Hub for Autonomous AI Agents</div>
             <h1 data-i18n="hero.title">Grid402: Global Open-Data and Network Utilities Infrastructure for AI Agents</h1>
-            <p data-i18n="hero.desc">Access 31 global and regional endpoints: SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 4-block official sanctions (OFAC/UN/EU/UK), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon, Arbitrum, and Solana — or Prepaid Session Pass via Pix from R$ 4.90 / RapidAPI USD (&lt;15ms).</p>
+            <p data-i18n="hero.desc">Access 32 global and regional endpoints: Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana — or Prepaid Session Pass via Pix from R$ 4.90 / RapidAPI USD (&lt;15ms).</p>
             <div class="cta-group">
                 <a href="/pass?tier=starter&amp;method=pix" class="btn btn-primary" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #04120D; font-weight: 800; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 créditos)</a>
                 <a href="/dossie-kyb" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); font-weight: 800; box-shadow: 0 4px 15px rgba(0, 82, 255, 0.4);" data-i18n="hero.btn.dossier">📄 Gerar Dossiê KYB</a>
                 <a href="#playground" class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); font-weight: 700;" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
-                <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 31 Endpoints →</a>
+                <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 32 Endpoints →</a>
                 <a href="/agents" class="btn btn-outline" data-i18n="hero.btn.agents">🤖 AI Agents Hub</a>
             </div>
             <p style="margin-top: .7rem; font-size: .82rem; color: var(--text-muted);" data-i18n-html="hero.subnote">
@@ -5058,6 +5097,7 @@ grid402_log_public_visit('/');
                     <button type="button" class="btn-sm" onclick="runConsole('simples')" data-i18n="console.act.simples">Simples Tax (/api/v1/simples)</button>
                     <button type="button" class="btn-sm" onclick="runConsole('compliance')" data-i18n="console.act.compliance">Score 360 (/api/v1/compliance)</button>
                     <button type="button" class="btn-sm" onclick="runConsole('lei')" data-i18n="console.act.lei" style="border-color: rgba(0, 240, 255, 0.4);">🌍 Global LEI (/api/v1/lei)</button>
+                    <button type="button" class="btn-sm" onclick="runConsole('abn')" data-i18n="console.act.abn" style="border-color: rgba(0, 240, 255, 0.4);">🇦🇺 AU ABN/ACN (/api/v1/abn)</button>
                     <button type="button" class="btn-sm" onclick="runConsole('ofac')" data-i18n="console.act.ofac" style="border-color: rgba(0, 240, 255, 0.4);">🛡️ OFAC and AML (/api/v1/ofac)</button>
                     <button type="button" class="btn-sm" onclick="runConsole('notarize')" data-i18n="console.act.notarize" style="border-color: rgba(0, 240, 255, 0.4);">⏱️ Notarize (/api/v1/notarize)</button>
                     <button type="button" class="btn-sm" onclick="runConsole('global-markets')" data-i18n="console.act.global-markets" style="border-color: rgba(0, 240, 255, 0.4);">🌐 Exchanges and ECB (/api/v1/global-markets)</button>
@@ -5656,6 +5696,16 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     { key: 'ticker', label: 'Ticker (ex.: AAPL)', value: 'AAPL' },
                     { key: 'forms', label: 'Formularios CSV (opcional)', value: '10-K,10-Q' },
                     { key: 'limit', label: 'Limite (1 a 25)', value: '5' }
+                ]
+            },
+            'abn': {
+                name: 'Australia ABN/ACN (ASIC)',
+                icon: '🇦🇺',
+                endpoint: '/api/v1/abn',
+                desc: 'Verificacao corporativa australiana (ABN/ACN) via ASIC Company Dataset oficial (data.gov.au, CC BY 3.0 AU).',
+                params: [
+                    { key: 'abn', label: 'ABN (11 digitos)', value: '53004085616' },
+                    { key: 'acn', label: 'ou ACN (9 digitos)', value: '' }
                 ]
             },
             'vuln-audit': {
@@ -6935,6 +6985,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             'token-safety': { amountRaw: 15000, priceUsdc: '0.0150' },
             'prediction-markets': { amountRaw: 10000, priceUsdc: '0.0100' },
             'sec-company': { amountRaw: 10000, priceUsdc: '0.0100' },
+            'abn': { amountRaw: 10000, priceUsdc: '0.0100' },
             'cnpj': { amountRaw: 10000, priceUsdc: '0.0100' },
             'lei': { amountRaw: 10000, priceUsdc: '0.0100' },
             'ofac': { amountRaw: 20000, priceUsdc: '0.0200' },
@@ -7280,6 +7331,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             holidays: '/api/v1/holidays?year=2026',
             workdays: '/api/v1/workdays?start_date=2026-12-23' + String.fromCharCode(38) + 'end_date=2026-12-28',
             lei: '/api/v1/lei?lei=5493006MHB84DD0ZWV18',
+            abn: '/api/v1/abn?abn=53004085616',
             ofac: '/api/v1/ofac?target=0x8589427373d6d84e98730d7795d8f6f8731fda16',
             notarize: '/api/v1/notarize?content=Grid402-M2M-Contract-v1',
             'global-markets': '/api/v1/global-markets?market=US' + String.fromCharCode(38) + 'base=USD',
@@ -7812,7 +7864,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Objeto e Fornecimento AS-IS</h3>
                 <p>O <strong>Grid402</strong> é uma infraestrutura global de micro-serviços de dados públicos e utilitários M2M para agentes autônomos e desenvolvedores, fornecida "NO ESTADO EM QUE SE ENCONTRA" (AS-IS).</p>
                 <h3>2. Direito de Uso de Informações Públicas e Licenças Abertas</h3>
-                <p>Todas as 31 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>OFAC SDN / ONU</strong> (Domínio Público 17 U.S.C. § 105), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>Todas as 32 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. Pagamentos x402 e Session Passes</h3>
                 <p>Os micropagamentos e passes pré-pagos em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) remuneram exclusivamente o processamento computacional e a assinatura criptográfica ECDSA do Oráculo, sendo definitivos e irreversíveis.</p>
                 <h3>4. Direitos Autorais e Propriedade Intelectual Reservados</h3>
@@ -7830,7 +7882,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Purpose and "AS-IS" Provision</h3>
                 <p><strong>Grid402</strong> is a global open-data microservices and M2M network utility gateway for autonomous AI agents and developers, provided strictly "AS-IS".</p>
                 <h3>2. Open Data Legal Basis and Public Domain Rights</h3>
-                <p>All 31 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>All 32 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. x402 Micropayments and Session Passes</h3>
                 <p>USDC micropayments and Session Passes settled across supported chains (Base, Arbitrum, Polygon, Optimism, Ethereum, and Solana SPL) compensate strictly for computational processing and ECDSA cryptographic attestation, with immediate on-chain finality.</p>
                 <h3>4. Copyright and All Rights Reserved</h3>

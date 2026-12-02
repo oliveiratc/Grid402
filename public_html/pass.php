@@ -142,7 +142,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <?php else: ?>
             <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between;">
                 <div style="font-size:.9rem; color:#E2E8F0;">
-                    <strong>🎁 Have a promo code?</strong> <span style="color:var(--muted);">Try <code>MCPTRY50</code> for 50 free starter credits across all 33 tools / 31 APIs — zero signup or wallet required.</span>
+                    <strong>🎁 Have a promo code?</strong> <span style="color:var(--muted);">Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.</span>
                 </div>
                 <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
                     <input type="text" id="promo-code-input" class="input" style="min-width:170px; max-width:210px; text-transform:uppercase;" placeholder="e.g. MCPTRY50" value="<?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Promo code" />
@@ -239,7 +239,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog">Browse all 31 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog">Browse all 32 APIs</a>
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard">Open Usage Statement</a>
             </div>
         </div>
@@ -767,7 +767,7 @@ function showIssuedPass(data) {
         data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
         data.topup_applied
             ? 'Credits added directly to your existing Session Pass with zero key changes.'
-            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 31 APIs and 33 MCP tools.' : 'Your Session Pass is active and ready to use.'),
+            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 32 APIs and 34 MCP tools.' : 'Your Session Pass is active and ready to use.'),
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas

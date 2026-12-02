@@ -890,9 +890,14 @@ function grid402_bazaar_service_metadata(?string $serviceName): array {
 
     $catalog = [
         'ofac' => [
-            'description' => 'Screen multi-asset crypto addresses (EVM, Solana, Bitcoin, Tron) and entities against US OFAC SDN, UN, EU FSFi, and UK OFSI sanctions lists with Base AML and ECDSA proof.',
-            'tags' => ['ofac', 'sanctions', 'aml', 'compliance', 'kyb', 'base', 'x402'],
-            'output_example' => ['target' => '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90', 'sanctioned' => false, 'risk_level' => 'LOW', 'lists_checked' => ['US Treasury OFAC SDN', 'UN Security Council Consolidated', 'EU FSFi', 'UK OFSI'], '_oracle_proof' => $oracleProofSample],
+            'description' => 'Screen multi-asset crypto addresses (EVM, Solana, Bitcoin, Tron) and legal entities against US OFAC SDN, UN, EU FSFi, UK OFSI, and Australia DFAT Consolidated List (entities only, CC BY 4.0) with Base AML and ECDSA proof.',
+            'tags' => ['ofac', 'dfat', 'australia', 'sanctions', 'aml', 'compliance', 'kyb', 'base', 'x402'],
+            'output_example' => ['target' => '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90', 'sanctioned' => false, 'risk_level' => 'LOW', 'lists_checked' => ['US Treasury OFAC SDN', 'UN Security Council Consolidated', 'EU FSFi', 'UK OFSI', 'Australia DFAT Consolidated List (Entities Only)'], '_oracle_proof' => $oracleProofSample],
+        ],
+        'abn' => [
+            'description' => 'Australian corporate ABN and ACN lookup via official ASIC Company Register on data.gov.au (CC BY 3.0 AU, corporate entities only; GST status planned for v2) with check-digit validation and ECDSA proof.',
+            'tags' => ['abn', 'acn', 'asic', 'australia', 'company-register', 'kyb', 'gst', 'x402'],
+            'output_example' => ['found' => true, 'entity' => ['abn' => '53004085616', 'acn' => '004085616', 'company_name' => 'B P AUSTRALIA PTY LTD', 'status' => 'REGD'], 'gst_available' => false, '_oracle_proof' => $oracleProofSample],
         ],
         'dossier' => [
             'description' => 'Full 360-degree Brazil KYB corporate dossier (Receita Federal CNPJ, Simples Nacional/MEI, CGU CEIS/CNEP sanctions) with deterministic AI verdict (APPROVED, FLAGGED, REJECTED) and ECDSA proof.',
@@ -1113,6 +1118,7 @@ function grid402_bazaar_default_query_params(?string $serviceName): array {
         'holidays' => ['year' => '2026'],
         'workdays' => ['start_date' => '2026-12-23', 'end_date' => '2026-12-28'],
         'lei' => ['lei' => '5493006MHB84DD0ZWV18'],
+        'abn' => ['abn' => '53004085616'],
         'ofac' => ['target' => '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90'],
         'notarize' => ['content' => 'Grid402-M2M-Contract-v1'],
         'global-markets' => ['market' => 'US', 'base' => 'USD'],
@@ -1349,7 +1355,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
             'description' => 'Test the full response schema for free by sending header X-Payment: demo (' . GRID402_SANDBOX_RATE_LIMIT . ' req/day per IP). For production traffic, pay via x402 v2, Session Pass at ' . $canonicalBase . '/pass, or RapidAPI.',
         ];
     $actionRequiredText = $isPassEndpoint
-        ? "1) Session Pass via Pix (BRL) or Card (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass?tier=starter&method=pix. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 31 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
+        ? "1) Session Pass via Pix (BRL) or Card (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass?tier=starter&method=pix. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 32 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
         : "1) Sign x402 v2 PAYMENT-SIGNATURE (gasless on " . ((function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled()) ? 'Base/Polygon/Arbitrum/Solana' : 'Base/Polygon/Arbitrum') . ") or send {$priceDisplay} USDC ({$priceRawUnits} raw units) and retry with X-Payment: <tx_hash>. 2) Sub-15ms Session Pass (Pix from R$ 4.90 / Starter R$ 12 or USDC) at {$canonicalBase}/pass -> X-Payment: pass_g402_<token>. 3) Credit Card (USD) on RapidAPI. 4) Free Sandbox (" . GRID402_SANDBOX_RATE_LIMIT . " req/day): X-Payment: demo.";
 
     $payload = [

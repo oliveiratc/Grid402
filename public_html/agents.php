@@ -449,10 +449,10 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
     <div class="container">
 
         <section class="hero">
-            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 31 Services</div>
+            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 32 Services</div>
             <h1 data-i18n="agents.hero.title">Global Data and M2M Utility Infrastructure for AI Agents</h1>
             <p class="lead" data-i18n-html="agents.hero.lead">
-                Grid402 empowers autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 31 global and Brazilian public-domain endpoints via <strong>gasless HTTP x402 (Base, Polygon, Arbitrum, Solana)</strong> or a <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments with <strong>ECDSA cryptographic proof</strong>.
+                Grid402 empowers autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 32 global and Brazilian public-domain endpoints via <strong>gasless HTTP x402 (Base, Polygon, Arbitrum, Solana)</strong> or a <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments with <strong>ECDSA cryptographic proof</strong>.
             </p>
         </section>
 
@@ -577,7 +577,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
         </div>
 
         <!-- Tabela de Endpoints -->
-        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 31 Global Endpoints and Fees</h2>
+        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 32 Global Endpoints and Fees</h2>
         <p class="section-sub" data-i18n="agents.table.sub">Per-call pricing in USDC across 3 gasless PayAI x402 EVM chains (Base, Polygon, Arbitrum) or in Session Pass credits.</p>
 
         <div class="table-wrap">
@@ -628,8 +628,14 @@ curl -X POST "https://grid402.online/api/v1/verify" \
                     <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
                 </tr>
                 <tr>
+                    <td><span class="endpoint-name">/api/v1/abn</span></td>
+                    <td data-i18n="svc.abn.desc">Australian ABN and ACN company register verification via official ASIC Company Dataset (data.gov.au, CC BY 3.0 AU; GST status planned for v2)</td>
+                    <td><span class="tag-price">0.0100 USDC (2 cr)</span></td>
+                    <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
+                </tr>
+                <tr>
                     <td><span class="endpoint-name">/api/v1/ofac</span></td>
-                    <td data-i18n="svc.ofac.desc">International Sanctions (OFAC SDN / UN) + Web3 AML Inspector on Base</td>
+                    <td data-i18n="svc.ofac.desc">International Sanctions (OFAC SDN / UN / EU / UK / Australia DFAT entities) + Web3 AML Inspector on Base</td>
                     <td><span class="tag-price">0.0200 USDC (4 cr)</span></td>
                     <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
                 </tr>

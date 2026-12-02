@@ -1054,6 +1054,276 @@ function grid402_sanctions_parse_uk_ofsi(string $filePath): array {
     return ['records' => array_values($grouped), 'addresses' => []];
 }
 
+/**
+ * Extrai entradas especificas de um arquivo ZIP/.xlsx usando ZipArchive quando disponivel
+ * ou leitor ZIP em PHP puro (suportando Stored=0 e Deflate=8 via gzinflate).
+ *
+ * @param string[] $wantedPaths
+ * @return array<string, string>
+ */
+function grid402_sanctions_extract_xlsx_entries(string $xlsxPath, array $wantedPaths): array {
+    if (!is_file($xlsxPath) || !is_readable($xlsxPath)) {
+        throw new RuntimeException("Arquivo XLSX inacessivel: {$xlsxPath}");
+    }
+    $wantedMap = [];
+    foreach ($wantedPaths as $wp) {
+        $wantedMap[ltrim(str_replace('\\', '/', $wp), '/')] = true;
+    }
+
+    $extracted = [];
+    if (class_exists('ZipArchive')) {
+        $zip = new ZipArchive();
+        if ($zip->open($xlsxPath) === true) {
+            try {
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $name = (string) $zip->getNameIndex($i);
+                    $norm = ltrim(str_replace('\\', '/', $name), '/');
+                    if (isset($wantedMap[$norm])) {
+                        $content = $zip->getFromIndex($i);
+                        if (is_string($content)) {
+                            $extracted[$norm] = $content;
+                        }
+                    }
+                }
+            } finally {
+                $zip->close();
+            }
+            return $extracted;
+        }
+    }
+
+    $bin = @file_get_contents($xlsxPath);
+    if (!is_string($bin) || strlen($bin) < 22) {
+        throw new RuntimeException("Falha ao ler bytes do arquivo XLSX: {$xlsxPath}");
+    }
+
+    // Localiza End of Central Directory (PK\x05\x06) a partir do final
+    $eocdPos = strrpos($bin, "PK\x05\x06");
+    if ($eocdPos === false || $eocdPos + 22 > strlen($bin)) {
+        throw new RuntimeException('Cabecalho ZIP EOCD invalido no arquivo XLSX.');
+    }
+    $eocd = unpack('vtotalEntries/VcdSize/VcdOffset', substr($bin, $eocdPos + 10, 10));
+    if (!is_array($eocd)) {
+        throw new RuntimeException('Falha ao decodificar EOCD ZIP.');
+    }
+    $offset = (int) $eocd['cdOffset'];
+    $cdEnd = $offset + (int) $eocd['cdSize'];
+    $binLen = strlen($bin);
+
+    while ($offset + 46 <= $cdEnd && $offset + 46 <= $binLen) {
+        if (substr($bin, $offset, 4) !== "PK\x01\x02") {
+            break;
+        }
+        $hdr = unpack(
+            'vmethod/x4/Vcrc/VcompSize/VuncompSize/vnameLen/vextraLen/vcommentLen/x8/VlocalOffset',
+            substr($bin, $offset + 10, 36)
+        );
+        if (!is_array($hdr)) {
+            break;
+        }
+        $nameStart = $offset + 46;
+        $entryName = substr($bin, $nameStart, (int) $hdr['nameLen']);
+        $normName = ltrim(str_replace('\\', '/', $entryName), '/');
+        $offset = $nameStart + (int) $hdr['nameLen'] + (int) $hdr['extraLen'] + (int) $hdr['commentLen'];
+
+        if (!isset($wantedMap[$normName])) {
+            continue;
+        }
+
+        $localOff = (int) $hdr['localOffset'];
+        if ($localOff + 30 > $binLen || substr($bin, $localOff, 4) !== "PK\x03\x04") {
+            continue;
+        }
+        $lh = unpack('vnameLen/vextraLen', substr($bin, $localOff + 26, 4));
+        if (!is_array($lh)) {
+            continue;
+        }
+        $dataStart = $localOff + 30 + (int) $lh['nameLen'] + (int) $lh['extraLen'];
+        $compSize = (int) $hdr['compSize'];
+        if ($dataStart + $compSize > $binLen) {
+            continue;
+        }
+        $compData = substr($bin, $dataStart, $compSize);
+        $method = (int) $hdr['method'];
+        if ($method === 0) {
+            $extracted[$normName] = $compData;
+        } elseif ($method === 8) {
+            $inflated = @gzinflate($compData);
+            if (is_string($inflated)) {
+                $extracted[$normName] = $inflated;
+            }
+        }
+    }
+
+    return $extracted;
+}
+
+/**
+ * Converte referencia de coluna Excel (ex.: A, B, AA) para indice 0-based.
+ */
+function grid402_sanctions_xlsx_col_index(string $cellRef): int {
+    if (!preg_match('/^([A-Z]+)/i', $cellRef, $m)) {
+        return -1;
+    }
+    $letters = strtoupper($m[1]);
+    $idx = 0;
+    $len = strlen($letters);
+    for ($i = 0; $i < $len; $i++) {
+        $idx = ($idx * 26) + (ord($letters[$i]) - ord('A') + 1);
+    }
+    return $idx - 1;
+}
+
+/**
+ * Parseia Australia DFAT Consolidated List (.xlsx) sob licenca CC BY 4.0.
+ * Politica Zero-PII: indexa estritamente registros com Type === "Entity" e descarta "Individual".
+ *
+ * @return array{records: array, addresses: array}
+ */
+function grid402_sanctions_parse_au_dfat(string $filePath): array {
+    $entries = grid402_sanctions_extract_xlsx_entries($filePath, [
+        'xl/sharedStrings.xml',
+        'xl/worksheets/sheet1.xml',
+    ]);
+    $sheetXml = $entries['xl/worksheets/sheet1.xml'] ?? '';
+    if ($sheetXml === '') {
+        throw new RuntimeException('Planilha principal xl/worksheets/sheet1.xml ausente no XLSX da DFAT.');
+    }
+
+    $sharedStrings = [];
+    if (!empty($entries['xl/sharedStrings.xml'])) {
+        $ssReader = new XMLReader();
+        if (@$ssReader->XML($entries['xl/sharedStrings.xml'], 'UTF-8', LIBXML_NONET | LIBXML_COMPACT)) {
+            while ($ssReader->read()) {
+                if ($ssReader->nodeType === XMLReader::ELEMENT && $ssReader->localName === 'si') {
+                    $xmlStr = $ssReader->readOuterXml();
+                    $sx = @simplexml_load_string($xmlStr, 'SimpleXMLElement', LIBXML_NONET);
+                    if ($sx !== false) {
+                        $sx->registerXPathNamespace('s', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+                        $parts = $sx->xpath('.//s:t | .//t') ?: [];
+                        $txt = '';
+                        foreach ($parts as $p) {
+                            $txt .= (string) $p;
+                        }
+                        $sharedStrings[] = $txt;
+                    } else {
+                        $sharedStrings[] = '';
+                    }
+                }
+            }
+            $ssReader->close();
+        }
+    }
+
+    $reader = new XMLReader();
+    if (!@$reader->XML($sheetXml, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT)) {
+        throw new RuntimeException('Falha ao parsear XML da planilha DFAT.');
+    }
+
+    $headers = null;
+    $grouped = [];
+
+    try {
+        while ($reader->read()) {
+            if ($reader->nodeType !== XMLReader::ELEMENT || $reader->localName !== 'row') {
+                continue;
+            }
+            $rowXml = $reader->readOuterXml();
+            $rowSx = @simplexml_load_string($rowXml, 'SimpleXMLElement', LIBXML_NONET);
+            if ($rowSx === false) {
+                continue;
+            }
+
+            $cells = [];
+            $seqCol = 0;
+            foreach ($rowSx->c as $c) {
+                $ref = (string) ($c['r'] ?? '');
+                $colIdx = $ref !== '' ? grid402_sanctions_xlsx_col_index($ref) : $seqCol;
+                if ($colIdx < 0) {
+                    $colIdx = $seqCol;
+                }
+                $seqCol = $colIdx + 1;
+
+                $typeAttr = (string) ($c['t'] ?? '');
+                $val = '';
+                if ($typeAttr === 's') {
+                    $idx = (int) ((string) $c->v);
+                    $val = $sharedStrings[$idx] ?? '';
+                } elseif ($typeAttr === 'inlineStr') {
+                    $val = (string) ($c->is->t ?? '');
+                } else {
+                    $val = (string) ($c->v ?? '');
+                }
+                $cells[$colIdx] = trim($val);
+            }
+
+            if (empty($cells)) {
+                continue;
+            }
+
+            if ($headers === null) {
+                $joined = strtolower(implode(' ', $cells));
+                if (str_contains($joined, 'reference') && (str_contains($joined, 'name') || str_contains($joined, 'type'))) {
+                    $headers = [];
+                    foreach ($cells as $cIdx => $hVal) {
+                        $headers[$cIdx] = strtolower(trim($hVal));
+                    }
+                }
+                continue;
+            }
+
+            $assoc = [];
+            foreach ($headers as $cIdx => $colName) {
+                $assoc[$colName] = trim((string) ($cells[$cIdx] ?? ''));
+            }
+
+            $rowType = strtolower(trim((string) ($assoc['type'] ?? '')));
+            // Politica estrita Entity-Only: descarta Individual e tipos vazios
+            if ($rowType !== 'entity') {
+                continue;
+            }
+
+            $name = trim((string) ($assoc['name of individual or entity'] ?? $assoc['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $ref = trim((string) ($assoc['reference'] ?? ''));
+            $uid = $ref !== '' ? $ref : ('dfat_' . substr(hash('sha256', strtoupper($name)), 0, 12));
+            $nameType = strtolower(trim((string) ($assoc['name type'] ?? '')));
+            $committee = trim((string) ($assoc['committees'] ?? $assoc['committee'] ?? ''));
+            $controlDate = trim((string) ($assoc['control date'] ?? $assoc['date'] ?? ''));
+            $citizenship = trim((string) ($assoc['citizenship'] ?? $assoc['country'] ?? ''));
+
+            if (!isset($grouped[$uid])) {
+                $grouped[$uid] = [
+                    'uid' => $uid,
+                    'source' => 'au_dfat',
+                    'source_label' => 'Australia DFAT Consolidated List (Entities Only)',
+                    'name' => $name,
+                    'aliases' => [],
+                    'program' => $committee !== '' ? ('Australia DFAT (' . $committee . ')') : 'Australia DFAT Consolidated List',
+                    'listed_date' => $controlDate !== '' ? $controlDate : null,
+                    'jurisdiction' => $citizenship !== '' ? $citizenship : 'AU',
+                ];
+            } else {
+                if ($nameType === 'primary name') {
+                    if ($grouped[$uid]['name'] !== $name) {
+                        $grouped[$uid]['aliases'][] = $grouped[$uid]['name'];
+                        $grouped[$uid]['name'] = $name;
+                    }
+                } elseif ($name !== $grouped[$uid]['name']) {
+                    $grouped[$uid]['aliases'][] = $name;
+                }
+            }
+        }
+    } finally {
+        $reader->close();
+    }
+
+    return ['records' => array_values($grouped), 'addresses' => []];
+}
+
 function grid402_sanctions_remove_dir_recursive(string $dir): void {
     if (!is_dir($dir)) {
         return;
@@ -1088,6 +1358,10 @@ function grid402_sanctions_build_index(array $parsedBySource, string $targetDir,
             throw new RuntimeException("Fonte obrigatoria ausente ou vazia ao construir indice: {$reqKey}");
         }
     }
+    $activeSources = $required;
+    if (!empty($parsedBySource['au_dfat']) && !empty($parsedBySource['au_dfat']['records'])) {
+        $activeSources[] = 'au_dfat';
+    }
 
     $targetDir = rtrim($targetDir, '/\\');
     $parentDir = dirname($targetDir);
@@ -1109,7 +1383,7 @@ function grid402_sanctions_build_index(array $parsedBySource, string $targetDir,
         $sourcesMeta = [];
         $hashSeedParts = [];
 
-        foreach ($required as $sourceKey) {
+        foreach ($activeSources as $sourceKey) {
             $block = $parsedBySource[$sourceKey];
             $records = is_array($block['records'] ?? null) ? $block['records'] : [];
             $addrs = is_array($block['addresses'] ?? null) ? $block['addresses'] : [];

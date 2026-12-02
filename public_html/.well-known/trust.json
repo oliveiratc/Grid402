@@ -2,8 +2,8 @@
   "$schema": "https://grid402.online/schemas/trust-governance-v1.json",
   "schema_version": "1.0",
   "service": "Grid402",
-  "release": "3.9.0",
-  "updated_at": "2026-12-01",
+  "release": "3.10.0",
+  "updated_at": "2026-12-02",
   "canonical_url": "https://grid402.online",
   "trust_center_url": "https://grid402.online/trust",
   "sla_target_pct": 99.5,
@@ -91,14 +91,19 @@
         "license": "CC0 1.0 Universal (Public Domain Dedication)"
       },
       {
+        "source": "Australian Securities and Investments Commission (ASIC Company Dataset via data.gov.au)",
+        "services": ["abn"],
+        "license": "Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU — Corporate entities only, no Sole Traders)"
+      },
+      {
         "source": "US SEC EDGAR",
         "services": ["sec-company"],
         "license": "17 U.S.C. 105 US Government Public Domain"
       },
       {
-        "source": "OFAC SDN, UN Consolidated, EU FSFi, UK HM Treasury OFSI",
+        "source": "OFAC SDN, UN Consolidated, EU FSFi, UK HM Treasury OFSI, Australia DFAT Consolidated List",
         "services": ["ofac", "kyb-audit"],
-        "license": "17 U.S.C. 105, UN Public Lists, EU Open Data, UK OFSI Open Government Licence v3.0 (PJ and Crypto scope)"
+        "license": "17 U.S.C. 105, UN Public Lists, EU Open Data, UK OFSI Open Government Licence v3.0, Australia DFAT CC BY 4.0 (PJ and Crypto scope)"
       },
       {
         "source": "European Central Bank (ECB Reference Rates XML)",

@@ -405,15 +405,15 @@ try {
     );
 
     // -----------------------------------------------------------------
-    // 6. Hosted MCP POST /mcp (version 2.2.0 e 33 tools)
+    // 6. Hosted MCP POST /mcp (version 2.3.0 e 34 tools)
     // -----------------------------------------------------------------
-    echo "\n[6/7] Hosted MCP POST /mcp (version 2.2.0 e 33 tools):\n";
+    echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.0 e 34 tools):\n";
     $rMcpInit = $httpCall("{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
     ]));
     $jMcpInit = json_decode($rMcpInit['body'], true);
-    t_assert('POST /mcp initialize retorna version=2.2.0',
-        $rMcpInit['code'] === 200 && ($jMcpInit['result']['serverInfo']['version'] ?? '') === '2.2.0',
+    t_assert('POST /mcp initialize retorna version=2.3.0',
+        $rMcpInit['code'] === 200 && ($jMcpInit['result']['serverInfo']['version'] ?? '') === '2.3.0',
         $rMcpInit['body']
     );
 
@@ -423,8 +423,8 @@ try {
     $jMcpList = json_decode($rMcpList['body'], true);
     $mcpTools = $jMcpList['result']['tools'] ?? [];
     $mcpNames = array_column($mcpTools, 'name');
-    t_assert('POST /mcp tools/list expõe exatamente 33 ferramentas incluindo token_safety, prediction_markets, batch e Fase 3A',
-        count($mcpTools) === 33 &&
+    t_assert('POST /mcp tools/list expõe exatamente 34 ferramentas incluindo token_safety, prediction_markets, batch e Fase 3A',
+        count($mcpTools) === 34 &&
         in_array('grid402_extract', $mcpNames, true) &&
         in_array('grid402_email_verify', $mcpNames, true) &&
         in_array('grid402_token_safety', $mcpNames, true) &&

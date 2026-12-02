@@ -340,14 +340,36 @@ export const MCP_TOOLS_DEFINITIONS = [
     },
   },
   {
+    name: 'grid402_abn',
+    description: 'Australian corporate ABN and ACN register lookup via official ASIC Company Dataset on data.gov.au (CC BY 3.0 AU, corporate entities only; GST status planned for v2) (0.0100 USDC / 2 credits).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        abn: {
+          type: 'string',
+          description: '11-digit Australian Business Number (e.g. "53004085616"). Provide abn or acn.',
+        },
+        acn: {
+          type: 'string',
+          description: '9-digit Australian Company Number (e.g. "004085616"). Provide abn or acn.',
+        },
+        payment_tx_hash: {
+          type: 'string',
+          description: 'Optional payment proof (0.0100 USDC on Base, Polygon, Arbitrum or Solana), Session Pass token (pass_g402_...), or "demo".',
+        },
+      },
+      required: [],
+    },
+  },
+  {
     name: 'grid402_ofac',
-    description: 'Screen EVM wallet addresses (0x...), LEI codes or entities against US Treasury OFAC SDN, UN Consolidated Sanctions and Base Mainnet AML risk (0.0200 USDC / 4 credits).',
+    description: 'Screen EVM wallet addresses (0x...), LEI codes or legal entities against US Treasury OFAC SDN, UN, EU FSFi, UK OFSI and Australia DFAT Consolidated List (entities only, CC BY 4.0) + Base Mainnet AML risk (0.0200 USDC / 4 credits).',
     inputSchema: {
       type: 'object',
       properties: {
         target: {
           type: 'string',
-          description: 'EVM wallet address (0x...), LEI code or legal entity name to screen against OFAC/UN lists.',
+          description: 'EVM wallet address (0x...), LEI code or legal entity name to screen against OFAC/UN/EU/UK/DFAT lists.',
         },
         payment_tx_hash: {
           type: 'string',
@@ -831,6 +853,11 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
     case 'lei':
       path = '/api/v1/lei';
       if (params.lei) queryParams.set('lei', params.lei);
+      break;
+    case 'abn':
+      path = '/api/v1/abn';
+      if (params.abn) queryParams.set('abn', params.abn);
+      if (params.acn) queryParams.set('acn', params.acn);
       break;
     case 'ofac':
       path = '/api/v1/ofac';

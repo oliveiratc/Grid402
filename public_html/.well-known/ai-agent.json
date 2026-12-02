@@ -2,12 +2,12 @@
   "name": "Grid402",
   "description": "Global M2M verifiable public-data, SEC EDGAR, vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch orchestration, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents. Settled pay-per-call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum) or sub-15ms Prepaid Session Passes, with ECDSA secp256k1 _oracle_proof signatures.",
   "url": "https://grid402.online",
-  "version": "3.9.0",
+  "version": "3.10.0",
   "capabilities": [
     {
       "id": "summary",
       "name": "grid402_summary",
-      "description": "Checks operational health, 30-day uptime and service catalog status across all 31 microservices (free).",
+      "description": "Checks operational health, 30-day uptime and service catalog status across all 32 microservices (free).",
       "url": "https://grid402.online/api/v1/summary",
       "method": "GET",
       "priceUsd": 0,
@@ -451,9 +451,35 @@
       }
     },
     {
+      "id": "abn",
+      "name": "grid402_abn",
+      "description": "Queries Australian ABN and ACN company register via official ASIC Company Dataset on data.gov.au (CC BY 3.0 AU, corporate entities only; GST status planned for v2) (0.0100 USDC / 2 credits).",
+      "url": "https://grid402.online/api/v1/abn",
+      "method": "GET",
+      "priceUsd": 0.01,
+      "inputSchema": {
+        "type": "object",
+        "required": [],
+        "properties": {
+          "abn": { "type": "string", "description": "11-digit Australian Business Number (e.g., 53004085616)" },
+          "acn": { "type": "string", "description": "9-digit Australian Company Number (e.g., 004085616)" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "found": { "type": "boolean" },
+          "entity": { "type": "object" },
+          "gst_available": { "type": "boolean" },
+          "dataset_as_of": { "type": "string" },
+          "_oracle_proof": { "type": "object" }
+        }
+      }
+    },
+    {
       "id": "ofac",
       "name": "grid402_ofac",
-      "description": "Screens global OFAC SDN / UN sanctions and Base Mainnet Web3 AML telemetry for EVM wallets or entities (0.0200 USDC / 4 credits).",
+      "description": "Screens global OFAC SDN, UN, EU FSFi, UK OFSI and Australia DFAT Consolidated List (entities only, CC BY 4.0) sanctions plus Base Mainnet Web3 AML telemetry (0.0200 USDC / 4 credits).",
       "url": "https://grid402.online/api/v1/ofac",
       "method": "GET",
       "priceUsd": 0.02,

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Grid402 Complete M2M Data & Utilities Hub",
-    "version": "3.8.0",
+    "version": "3.10.0",
     "description": "Complete Grid402 catalog combining 26 paid M2M open data, Multi-Chain Token Safety, Prediction Markets, Batch Orchestration, LLM Web-to-Markdown extraction, B2B Email Verification, Network Utility audits and Brazilian KYB/compliance endpoints plus free hub summary and ECDSA secp256k1 signature verification.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum, Solana USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
     "contact": {
       "name": "Grid402 Support",
@@ -83,6 +83,57 @@
     }
   ],
   "paths": {
+    "/api/v1/abn": {
+      "get": {
+        "summary": "Australian ABN and ACN Company Lookup via ASIC (CC BY 3.0 AU)",
+        "description": "Queries the official Australian Securities and Investments Commission (ASIC) Company Dataset via data.gov.au CKAN API. Accepts 11-digit ABN or 9-digit ACN with local check-digit validation, 24h cache, Zero-PII corporate-only scope (no Sole Traders; GST planned for v2). Price: 0.0100 USDC (2 credits / 0.0150 CAUD).",
+        "tags": [
+          "Australia-ABN-ASIC"
+        ],
+        "parameters": [
+          {
+            "name": "abn",
+            "in": "query",
+            "required": false,
+            "description": "11-digit Australian Business Number (e.g., 53004085616)",
+            "schema": {
+              "type": "string",
+              "example": "53004085616"
+            },
+            "example": "53004085616"
+          },
+          {
+            "name": "acn",
+            "in": "query",
+            "required": false,
+            "description": "9-digit Australian Company Number (e.g., 004085616)",
+            "schema": {
+              "type": "string",
+              "example": "004085616"
+            },
+            "example": "004085616"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ASIC company verification record (or explicit not_in_asic_company_dataset notice) with ECDSA oracle proof",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbnResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid ABN/ACN check digit (zero charge)"
+          },
+          "503": {
+            "description": "Upstream data.gov.au CKAN API unavailable (Fail-Closed, zero charge)"
+          }
+        }
+      }
+    },
     "/api/v1/sec-company": {
       "get": {
         "summary": "US SEC EDGAR Company Profile and Filings",
@@ -488,9 +539,48 @@
       }
     },
     "/api/v1/email-verify": {
+      "post": {
+        "summary": "RAM-Only B2B Email Deliverability Audit (Preferred — Privacy by Design)",
+        "description": "Validates RFC syntax, DNS MX records, SPF/DMARC posture, disposable domain list, free provider detection and role-based address scoring strictly in volatile RAM without storing raw email addresses on disk or exposing them in URLs/logs. Price: 0.0050 USDC (1 Session Pass credit).",
+        "tags": [
+          "DNS"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "example": "contato@grid402.online"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Deliverability verdict (VALID/RISKY/INVALID), score 0-100, MX/SPF/DMARC telemetry and ECDSA oracle proof"
+          },
+          "400": {
+            "description": "InvalidEmailParameter"
+          },
+          "503": {
+            "description": "UpstreamUnavailable (Fail-Closed — zero x402 settlement / automatic Session Pass refund)"
+          }
+        }
+      },
       "get": {
-        "summary": "Zero-PII B2B Email Deliverability Audit (RFC/MX/SPF/DMARC/Disposable)",
-        "description": "Validates RFC syntax, DNS MX records, SPF/DMARC posture, disposable domain list, free provider detection and role-based address scoring without ever storing raw email addresses on disk. Price: 0.0050 USDC (1 Session Pass credit).",
+        "deprecated": true,
+        "summary": "Legacy GET Email Audit (Deprecated — Prefer POST JSON)",
+        "description": "Legacy query-string entrypoint maintained for backward compatibility only. Emits HTTP headers Deprecation: true and X-Privacy-Notice. Prefer POST /api/v1/email-verify with JSON body to prevent email exposure in access URLs. Price: 0.0050 USDC (1 Session Pass credit).",
         "tags": [
           "DNS"
         ],
@@ -499,7 +589,7 @@
             "name": "email",
             "in": "query",
             "required": true,
-            "description": "Email address to audit (never persisted on disk)",
+            "description": "Email address to audit (deprecated via query string; prefer POST JSON)",
             "schema": {
               "type": "string",
               "format": "email",
@@ -514,6 +604,9 @@
           },
           "400": {
             "description": "InvalidEmailParameter"
+          },
+          "503": {
+            "description": "UpstreamUnavailable (Fail-Closed — zero charge)"
           }
         }
       }
@@ -745,8 +838,8 @@
     },
     "/api/v1/ofac": {
       "get": {
-        "summary": "Global Sanctions (OFAC SDN / UN) & Web3 AML Wallet Inspector",
-        "description": "Cross-checks 0x EVM wallets, LEI codes, or entity names against US Treasury OFAC SDN and UN Consolidated Lists, plus live Base Mainnet wallet telemetry. Price: 0.0200 USDC (4 Session Pass credits).",
+        "summary": "Global Sanctions (OFAC/UN/EU/UK/AU DFAT) and Web3 AML Wallet Inspector",
+        "description": "Cross-checks multi-asset crypto wallets, LEI codes, or legal entity names against 5 official blocks: US Treasury OFAC SDN, UN Consolidated, EU FSFi, UK OFSI (OGL v3.0), and Australia DFAT Consolidated List (entities only, CC BY 4.0), plus live Base Mainnet wallet telemetry. Price: 0.0200 USDC (4 Session Pass credits).",
         "tags": [
           "Global-OFAC-AML"
         ],
@@ -2101,6 +2194,40 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "AbnResponse": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "example": "abn"
+          },
+          "status": {
+            "type": "string",
+            "example": "UP"
+          },
+          "found": {
+            "type": "boolean",
+            "example": true
+          },
+          "entity": {
+            "type": "object"
+          },
+          "gst_available": {
+            "type": "boolean",
+            "example": false
+          },
+          "dataset_as_of": {
+            "type": "string"
+          },
+          "legal_license": {
+            "type": "string",
+            "example": "Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU)"
+          },
+          "_oracle_proof": {
+            "type": "object"
           }
         }
       },

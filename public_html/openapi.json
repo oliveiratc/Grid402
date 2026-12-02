@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Grid402 // Global M2M Open Data & Network Utilities Hub",
-    "version": "3.9.0",
+    "version": "3.10.0",
     "termsOfService": "https://grid402.online/terms",
-    "description": "Autonomous M2M public data, US SEC EDGAR filings, package/CVE vulnerability audit (OSV CC-BY 4.0 + CISA KEV), multi-chain RPC + DeFiLlama telemetry, token safety audit, normalized prediction markets, multi-service batch orchestration, transient web-to-markdown extraction (domain opt-out enforced), RAM-only B2B email audit, global compliance (GLEIF LEI CC0, PJ+Crypto sanctions OFAC/UN/EU/UK OFSI OGL v3.0), cryptographic notarization, world markets (ECB), and network utilities oracle. Strict Fail-Closed HTTP 503 with zero synthetic fallbacks and zero charge on upstream failure; Privacy by Design aligned with LGPD, GDPR, ePrivacy, and CDC. Settled via gasless HTTP x402 v2 or Prepaid Session Passes (<15ms).",
+    "description": "Autonomous M2M public data, Australian ABN/ACN ASIC lookup (CC BY 3.0 AU), US SEC EDGAR filings, package/CVE vulnerability audit (OSV CC-BY 4.0 + CISA KEV), multi-chain RPC + DeFiLlama telemetry, token safety audit, normalized prediction markets, multi-service batch orchestration, transient web-to-markdown extraction (domain opt-out enforced), RAM-only B2B email audit, global compliance (GLEIF LEI CC0, PJ+Crypto sanctions OFAC/UN/EU/UK OFSI/Australia DFAT entities), cryptographic notarization, world markets (ECB), and network utilities oracle. Strict Fail-Closed HTTP 503 with zero synthetic fallbacks and zero charge on upstream failure; Privacy by Design aligned with LGPD, GDPR, ePrivacy, and CDC. Settled via gasless HTTP x402 v2 or Prepaid Session Passes (<15ms).",
     "x-governance": {
       "trust_manifest": "https://grid402.online/.well-known/trust.json",
       "trust_center": "https://grid402.online/trust",
@@ -915,10 +915,79 @@
         }
       }
     },
+    "/api/v1/abn": {
+      "get": {
+        "summary": "Australian ABN and ACN Company Lookup via ASIC (CC BY 3.0 AU)",
+        "description": "Queries the official Australian Securities and Investments Commission (ASIC) Company Dataset via data.gov.au CKAN API. Accepts 11-digit ABN or 9-digit ACN with local check-digit validation, 24h cache, Zero-PII corporate-only scope (no Sole Traders; GST planned for v2). Price: 0.0100 USDC (2 credits / 0.0150 CAUD).",
+        "tags": [
+          "Australia-ABN-ASIC"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "abn",
+            "in": "query",
+            "required": false,
+            "description": "11-digit Australian Business Number (e.g., 53004085616)",
+            "schema": {
+              "type": "string",
+              "example": "53004085616"
+            }
+          },
+          {
+            "name": "acn",
+            "in": "query",
+            "required": false,
+            "description": "9-digit Australian Company Number (e.g., 004085616)",
+            "schema": {
+              "type": "string",
+              "example": "004085616"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ASIC company verification record (or explicit not_in_asic_company_dataset notice) with ECDSA oracle proof",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AbnResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid ABN/ACN check digit (zero charge)"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "Upstream data.gov.au CKAN API unavailable (Fail-Closed, zero charge)"
+          }
+        },
+        "x-payment-info": {
+          "price": {
+            "amount": "0.0100",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        }
+      }
+    },
     "/api/v1/ofac": {
       "get": {
-        "summary": "Global Sanctions (OFAC SDN / UN) & Web3 AML Wallet Inspector",
-        "description": "Cross-checks 0x EVM wallets, LEI codes, or entity names against US Treasury OFAC SDN and UN Consolidated Lists, plus live Base Mainnet wallet telemetry. Price: 0.0200 USDC (4 Session Pass credits).",
+        "summary": "Global Sanctions (OFAC/UN/EU/UK/AU DFAT) and Web3 AML Wallet Inspector",
+        "description": "Cross-checks multi-asset crypto wallets, LEI codes, or legal entity names against 5 official blocks: US Treasury OFAC SDN, UN Consolidated, EU FSFi, UK OFSI (OGL v3.0), and Australia DFAT Consolidated List (entities only, CC BY 4.0), plus live Base Mainnet wallet telemetry. Price: 0.0200 USDC (4 Session Pass credits).",
         "tags": [
           "Global-OFAC-AML"
         ],
@@ -2922,6 +2991,40 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "AbnResponse": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "example": "abn"
+          },
+          "status": {
+            "type": "string",
+            "example": "UP"
+          },
+          "found": {
+            "type": "boolean",
+            "example": true
+          },
+          "entity": {
+            "type": "object"
+          },
+          "gst_available": {
+            "type": "boolean",
+            "example": false
+          },
+          "dataset_as_of": {
+            "type": "string"
+          },
+          "legal_license": {
+            "type": "string",
+            "example": "Creative Commons Attribution 3.0 Australia (CC BY 3.0 AU)"
+          },
+          "_oracle_proof": {
+            "type": "object"
           }
         }
       },

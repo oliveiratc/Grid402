@@ -3,17 +3,17 @@
 [![oliveiratc/Grid402 MCP server](https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg)](https://glama.ai/mcp/servers/oliveiratc/Grid402)
 [![Grid402 MCP connector](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 
-Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 31 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (33 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL).
+Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 32 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (34 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) e CAUD (Permit2 na Polygon).
 
 Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **Coinbase AgentKit** e qualquer orquestrador compatível com a especificação MCP da Anthropic.
 
 ---
 
-## 🛠️ Ferramentas Disponíveis (33 Tools)
+## 🛠️ Ferramentas Disponíveis (34 Tools)
 
 | Ferramenta | Descrição | Modalidade | Custo |
 |---|---|---|---|
-| `grid402_summary` | Resumo consolidado de saúde dos 31 serviços | Direto | Gratuito |
+| `grid402_summary` | Resumo consolidado de saúde dos 32 serviços | Direto | Gratuito |
 | `grid402_forex` | Cotações em tempo real de USD, EUR e GBP para BRL | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_crypto` | Preços spot de BTC, ETH, SOL, USDC e BASE | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_dns` | Resolução autoritativa de DNS (A, AAAA, MX, TXT, NS, CNAME) | On-Demand | 0.0050 USDC (1 cr) |
@@ -32,7 +32,8 @@ Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **C
 | `grid402_simples` | Enquadramento tributário oficial no Simples Nacional e MEI (SIMEI) | On-Demand | 0.0100 USDC (2 cr) |
 | `grid402_compliance` | Compliance Score 360 (0 a 100) cruzando Receita Federal e CGU | On-Demand | 0.0300 USDC (6 cr) |
 | `grid402_lei` | Identidade corporativa global ISO 17442 via GLEIF (200+ jurisdições) | On-Demand | 0.0100 USDC (2 cr) |
-| `grid402_ofac` | Triagem OFAC SDN / ONU e risco AML Web3 na Base Mainnet | On-Demand | 0.0200 USDC (4 cr) |
+| `grid402_abn` | Registro corporativo australiano ABN e ACN via ASIC (data.gov.au, CC BY 3.0 AU) | On-Demand | 0.0100 USDC (2 cr) |
+| `grid402_ofac` | Triagem OFAC SDN / ONU / UE / UK / Austrália DFAT (entidades) e risco AML Web3 na Base Mainnet | On-Demand | 0.0200 USDC (4 cr) |
 | `grid402_notarize` | Carimbo do tempo criptográfico SHA-256 e prova de existência ECDSA | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_global_markets` | Calendário de bolsas (US/EU/UK/BR) e 30+ taxas de câmbio do BCE | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_extract` | Extrator anti-SSRF de páginas web HTTP/HTTPS para Markdown limpo (LLMs e RAG) | On-Demand | 0.0050 USDC (1 cr) |
@@ -51,7 +52,7 @@ Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **C
 
 ## 🚀 Como Configurar e Instalar
 
-> 🎁 **50 Créditos Grátis (`MCPTRY50`):** Resgate **50 créditos gratuitos** imediatamente em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (sem cartão e sem carteira cripto) para testar qualquer uma das 33 ferramentas em produção.
+> 🎁 **50 Créditos Grátis (`MCPTRY50`):** Resgate **50 créditos gratuitos** imediatamente em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (sem cartão e sem carteira cripto) para testar qualquer uma das 34 ferramentas em produção.
 
 ### 1. Remote MCP HTTP (Zero Install — Recomendado)
 
