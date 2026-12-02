@@ -393,6 +393,131 @@ $execBatch = grid402_batch_execute_items($batchPlan, static function (string $sv
 }, false);
 au_assert(($execBatch['batch_summary']['credits_charged'] ?? 0) === 1 && ($execBatch['batch_summary']['credits_refunded'] ?? 0) === 2, 'Batch estorna 2 creditos de abn em falha 503 mantendo cobranca de 1 credito do item bem-sucedido');
 
+echo "\n[7/7] Endpoint autenticado POST /admin?action=sync_sanctions e botao no cockpit...\n";
+au_create_dfat_xlsx_fixture($xlsxFixture);
+$adminStorageDir = $tmpBase . '/admin_storage';
+mkdir($adminStorageDir, 0777, true);
+$adminUser = 'admin_sync_test';
+$adminPass = 'SyncAdmin#2026';
+grid402_atomic_write($adminStorageDir . '/admin_auth.json', [
+    'username' => $adminUser,
+    'password_hash' => password_hash($adminPass, PASSWORD_BCRYPT, ['cost' => 10]),
+    'two_factor_telegram' => false,
+    'updated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+]);
+grid402_atomic_write($adminStorageDir . '/summary_free.json', [
+    'protocol' => 'x402',
+    'status' => 'OPERATIONAL',
+    'services' => [],
+]);
+
+$adminSrv = grid402_start_server([
+    'docroot' => __DIR__ . '/../public_html',
+    'router' => __DIR__ . '/../public_html/router.php',
+    'probe' => '/status',
+    'env' => [
+        'GRID402_TESTING' => '1',
+        'GRID402_STORAGE_DIR' => $adminStorageDir,
+        'GRID402_DISABLE_TELEGRAM' => '1',
+        'GRID402_TEST_SANCTIONS_FROM_DIR' => $tmpBase . '/fixtures',
+    ],
+]);
+
+try {
+    $adminHttp = static function (string $method, string $url, array $headers = [], ?string $body = null, ?string $cookieFile = null): array {
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_FOLLOWLOCATION => false,
+        ];
+        if ($body !== null) {
+            $opts[CURLOPT_POSTFIELDS] = $body;
+        }
+        if ($cookieFile !== null) {
+            $opts[CURLOPT_COOKIEJAR] = $cookieFile;
+            $opts[CURLOPT_COOKIEFILE] = $cookieFile;
+        }
+        curl_setopt_array($ch, $opts);
+        $raw = (string) curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ['code' => $code, 'body' => $raw, 'json' => @json_decode($raw, true)];
+    };
+
+    $rSyncUnauth = $adminHttp('POST', $adminSrv['base_url'] . '/admin?action=sync_sanctions');
+    au_assert(
+        $rSyncUnauth['code'] === 401 && ($rSyncUnauth['json']['success'] ?? true) === false,
+        'POST /admin?action=sync_sanctions sem sessao retorna HTTP 401',
+        "code={$rSyncUnauth['code']}"
+    );
+
+    $cookieFile = $adminStorageDir . '/admin_cookies.txt';
+    $rLoginPage = $adminHttp('GET', $adminSrv['base_url'] . '/admin', [], null, $cookieFile);
+    preg_match('/name="csrf_token"\s+value="([^"]+)"/', $rLoginPage['body'], $mLoginCsrf);
+    $loginCsrf = $mLoginCsrf[1] ?? '';
+
+    $rLoginPost = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin',
+        ['Content-Type: application/x-www-form-urlencoded'],
+        http_build_query([
+            'username' => $adminUser,
+            'password' => $adminPass,
+            'csrf_token' => $loginCsrf,
+        ]),
+        $cookieFile
+    );
+    au_assert($rLoginPost['code'] === 302, 'Login em /admin autentica sessao para sync_sanctions', "code={$rLoginPost['code']}");
+
+    $rCockpit = $adminHttp('GET', $adminSrv['base_url'] . '/admin', [], null, $cookieFile);
+    preg_match('/name="csrf-token"\s+content="([^"]+)"/', $rCockpit['body'], $mSessionCsrf);
+    $sessionCsrf = $mSessionCsrf[1] ?? '';
+    au_assert(
+        $rCockpit['code'] === 200
+        && str_contains($rCockpit['body'], 'id="btn-sync-sanctions"')
+        && str_contains($rCockpit['body'], 'triggerSanctionsSync()')
+        && $sessionCsrf !== '',
+        'Cockpit /admin renderiza botao btn-sync-sanctions e handler triggerSanctionsSync()'
+    );
+
+    $rBadCsrf = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=sync_sanctions',
+        ['Accept: application/json', 'X-CSRF-Token: csrf_invalido_123'],
+        'csrf_token=csrf_invalido_123',
+        $cookieFile
+    );
+    au_assert($rBadCsrf['code'] === 403, 'POST /admin?action=sync_sanctions rejeita CSRF invalido com HTTP 403', "code={$rBadCsrf['code']}");
+
+    $rSyncOk = $adminHttp(
+        'POST',
+        $adminSrv['base_url'] . '/admin?action=sync_sanctions',
+        ['Accept: application/json', 'X-CSRF-Token: ' . $sessionCsrf],
+        http_build_query(['csrf_token' => $sessionCsrf]),
+        $cookieFile
+    );
+    au_assert(
+        $rSyncOk['code'] === 200
+        && ($rSyncOk['json']['success'] ?? false) === true
+        && ($rSyncOk['json']['dfat_sync_status'] ?? '') === 'synced'
+        && ((int) ($rSyncOk['json']['lists_counts']['au_dfat']['records'] ?? 0)) >= 1,
+        'POST /admin?action=sync_sanctions autenticado sincroniza os 5 blocos incluindo au_dfat',
+        substr($rSyncOk['body'], 0, 260)
+    );
+
+    $rStatusAfter = $adminHttp('GET', $adminSrv['base_url'] . '/status');
+    au_assert(
+        $rStatusAfter['code'] === 200
+        && ((int) ($rStatusAfter['json']['sanctions_index']['lists_counts']['au_dfat']['records'] ?? 0)) >= 1,
+        'GET /status reflete imediatamente au_dfat no sanctions_index apos sync no /admin'
+    );
+} finally {
+    grid402_stop_server($adminSrv);
+}
+
 // Limpeza de diretorios temporarios
 grid402_sanctions_remove_dir_recursive($tmpBase);
 @unlink($privDir . '/abn_asic_resource_cache.json');

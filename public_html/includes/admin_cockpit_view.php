@@ -1353,9 +1353,13 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="health-sub" id="health-facilitator-sub"><?php echo htmlspecialchars(($facStatus['host'] ?: 'local') . ' · ' . (int) ($facStatus['multichain_accepts'] ?? 4) . ' chains' . ($facSolanaEnabled ? ' · Solana ON' : ''), ENT_QUOTES, 'UTF-8'); ?></div>
                     </div>
                     <div class="health-tile">
-                        <div class="health-label">Índice de Sanções (4 Blocos)</div>
+                        <div class="health-label">Índice de Sanções (5 Blocos)</div>
                         <div class="health-val" id="health-sanctions-val" style="color: <?php echo ($sanctionsAvail && $sanctionsFreshness === 'FRESH') ? '#10B981' : ($sanctionsAvail ? '#F59E0B' : '#EF4444'); ?>;"><?php echo htmlspecialchars($sanctionsAvail ? $sanctionsFreshness : 'AUSENTE', ENT_QUOTES, 'UTF-8'); ?></div>
                         <div class="health-sub" id="health-sanctions-sub"><?php echo $sanctionsAvail ? (number_format($sanctionsEntities, 0, ',', '.') . ' ent. · ' . number_format($sanctionsAddresses, 0, ',', '.') . ' wallets' . ($sanctionsAgeHours !== null ? ' · ' . number_format((float) $sanctionsAgeHours, 1, ',', '.') . 'h' : '')) : 'Fail-closed ativo (/ofac 503)'; ?></div>
+                        <div style="margin-top:0.55rem;">
+                            <button type="button" id="btn-sync-sanctions" class="btn-outline" style="font-size:0.75rem; padding:0.32rem 0.65rem;" onclick="triggerSanctionsSync()">🔄 Sincronizar Agora</button>
+                            <div id="sync-sanctions-feedback" role="status" aria-live="polite" style="font-size:0.72rem; margin-top:0.3rem; color:#94A3B8; display:none;"></div>
+                        </div>
                     </div>
                     <div class="health-tile">
                         <div class="health-label">RapidAPI / Telegram / RPC</div>
@@ -2853,6 +2857,64 @@ $x402scanMaskAddr = static function (?string $addr): string {
             } catch (err) {
                 btn.textContent = '✗ Erro de rede';
                 setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
+            }
+        }
+
+        async function triggerSanctionsSync() {
+            const btn = document.getElementById('btn-sync-sanctions');
+            const fb = document.getElementById('sync-sanctions-feedback');
+            if (!btn) return;
+            const origText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Sincronizando 5 blocos...';
+            if (fb) {
+                fb.style.display = 'block';
+                fb.style.color = '#94A3B8';
+                fb.textContent = 'Baixando OFAC, ONU, UE, UK e DFAT (pode levar 20-60s)...';
+            }
+            try {
+                const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const fd = new FormData();
+                fd.append('csrf_token', csrfVal);
+                const res = await fetch('/admin?action=sync_sanctions', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+                    body: fd
+                });
+                if (res.status === 401) {
+                    window.location.href = '/admin?expired=idle_timeout';
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.success) {
+                    const sanV = document.getElementById('health-sanctions-val');
+                    const sanS = document.getElementById('health-sanctions-sub');
+                    if (sanV) {
+                        sanV.textContent = 'FRESH';
+                        sanV.style.color = '#10B981';
+                    }
+                    if (sanS) {
+                        sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+                    }
+                    if (fb) {
+                        fb.style.color = '#10B981';
+                        fb.textContent = data.message || 'Índice sincronizado com sucesso.';
+                    }
+                    if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+                } else {
+                    if (fb) {
+                        fb.style.color = '#EF4444';
+                        fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao sincronizar.';
+                    }
+                }
+            } catch (err) {
+                if (fb) {
+                    fb.style.color = '#EF4444';
+                    fb.textContent = 'Erro de rede ou timeout durante a sincronização.';
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
             }
         }
 

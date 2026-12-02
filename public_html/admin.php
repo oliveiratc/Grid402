@@ -979,6 +979,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // 3.0a2. Sincronizacao manual autenticada do indice de sancoes (5 blocos: OFAC, ONU, UE, UK, DFAT)
+    if ($action === 'sync_sanctions') {
+        header('Content-Type: application/json; charset=utf-8');
+        if (!$isLoggedIn) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'error' => 'Sessao administrativa expirada ou nao autenticada.']);
+            exit;
+        }
+        if (!grid402_validate_csrf($submittedCsrf)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'Token CSRF de seguranca ausente ou invalido.']);
+            exit;
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        ignore_user_abort(true);
+        @set_time_limit(360);
+        require_once __DIR__ . '/sync_sanctions.php';
+        $testFromDir = (defined('GRID402_TESTING') && GRID402_TESTING === true)
+            ? trim((string) getenv('GRID402_TEST_SANCTIONS_FROM_DIR'))
+            : '';
+        try {
+            $syncRes = grid402_run_sanctions_sync($testFromDir !== '' ? $testFromDir : null);
+            $summary = grid402_sanctions_index_summary();
+            if (is_file(GRID402_FILE_FREE)) {
+                $freePayload = json_decode((string) @file_get_contents(GRID402_FILE_FREE), true);
+                if (is_array($freePayload)) {
+                    $freePayload['sanctions_index'] = $summary;
+                    grid402_atomic_write(GRID402_FILE_FREE, $freePayload);
+                }
+            }
+            $manifest = is_array($syncRes['manifest'] ?? null) ? $syncRes['manifest'] : [];
+            $dfatStatus = (string) ($syncRes['dfat_sync_status'] ?? 'unknown');
+            $totalEntities = (int) ($manifest['total_entities'] ?? ($summary['total_entities'] ?? 0));
+            $totalAddresses = (int) ($manifest['total_addresses'] ?? ($summary['total_addresses'] ?? 0));
+            $listsCounts = is_array($summary['lists_counts'] ?? null) ? $summary['lists_counts'] : [];
+            echo json_encode([
+                'success' => true,
+                'synced_at' => (string) ($manifest['synced_at'] ?? ($summary['last_synced_at'] ?? gmdate('c'))),
+                'dfat_sync_status' => $dfatStatus,
+                'total_entities' => $totalEntities,
+                'total_addresses' => $totalAddresses,
+                'lists_counts' => $listsCounts,
+                'sanctions_index' => $summary,
+                'message' => "Índice sincronizado com sucesso ({$totalEntities} ent. · {$totalAddresses} wallets · DFAT: {$dfatStatus}).",
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        } catch (Throwable $e) {
+            http_response_code(500);
+            echo json_encode([
+                'success' => false,
+                'error' => 'Falha ao sincronizar sanções: ' . $e->getMessage(),
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        exit;
+    }
+
     // 3.0b. Configuracao de credenciais Telegram (salvo em private_data/telegram_config.json)
     if ($action === 'save_telegram_config') {
         header('Content-Type: application/json; charset=utf-8');
