@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>31 live public-data, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> payments in USDC &amp; <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> (USDC, Pix top-ups &amp; monthly subscriptions), no-code <strong>CSV Batch KYB</strong> (up to 500 CNPJs), and a <strong>33-tool MCP Server</strong>.
+  <strong>31 live public-data, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> payments in USDC and <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> (USDC, Pix top-ups and monthly subscriptions), no-code <strong>CSV Batch KYB</strong> (up to 500 CNPJs), and a <strong>33-tool MCP Server</strong>.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
   <a href="https://grid402.online/pass">Session Pass</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
   <a href="https://grid402.online/.well-known/trust.json">M2M Governance (trust.json)</a> ·
-  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 &amp; Demo</a> ·
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 and Demo</a> ·
   <a href="https://grid402.online/llms.txt">llms.txt</a>
 </p>
 
@@ -120,7 +120,7 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock unlimited 
 
 ---
 
-## No-Code Browser Tools & Free Utilities (v2.1.0)
+## No-Code Browser Tools and Free Utilities (v2.1.0)
 
 Operate KYB workflows directly in the browser without writing code, or test our free B2B utilities with zero signup (see the [20s `v2.1.0` launch reel](https://github.com/oliveiratc/Grid402/releases/download/v2.1.0/brag.mp4)):
 
@@ -136,7 +136,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 ## Why Grid402?
 
 * **Pay-Per-Call HTTP x402 v2 (Gasless Multi-Chain via PayAI):** From `0.0050` to `0.0500 USDC` per call with native gasless settlement (`PAYMENT-SIGNATURE`) in **USDC** (Base, Polygon, Arbitrum, Solana) and **CAUD (Permit2 on Polygon)** — no monthly subscriptions or static API keys required.
-* **Sub-15ms Prepaid Session Passes (USDC, Pix Top-Ups & Monthly Plans):** Avoid per-request signing latency. Start from **R$ 4.90 Pix (Micro)** or **R$ 12 Starter** / **6 blockchains**, top up existing passes anytime, or choose recurring **Mercado Pago monthly plans** (`Pro Mensal` / `Fleet Mensal`). Authenticate with `X-Payment: pass_g402_...` or `X-Grid-Pass`, configurable **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`), and `Idempotency-Key` replay safety.
+* **Sub-15ms Prepaid Session Passes (USDC, Pix Top-Ups and Monthly Plans):** Avoid per-request signing latency. Start from **R$ 4.90 Pix (Micro)** or **R$ 12 Starter** / **6 blockchains**, top up existing passes anytime, or choose recurring **Mercado Pago monthly plans** (`Pro Mensal` / `Fleet Mensal`). Authenticate with `X-Payment: pass_g402_...` or `X-Grid-Pass`, configurable **Spend Controls** (`daily_credit_limit`, `allowed_endpoints`), and `Idempotency-Key` replay safety.
 * **Free Teaser Preview on HTTP 402:** Every `402 Payment Required` challenge includes a real truncated `preview` (such as legal name and city for CNPJ, street/district for CEP, or TLS status for SSL) plus `sandbox_test` instructions before any payment is settled.
 * **Verifiable Oracle Proofs (`_oracle_proof` + `_meta`):** Every paid response carries upstream provenance metadata and an ECDSA `secp256k1` signature verifiable statelessly via `POST /api/v1/verify`.
 * **Zero-DB Architecture and Encrypted Backups:** Ultra-lightweight flat-JSON storage with `flock(LOCK_EX)` concurrency safety, atomic rewrites (`grid402_atomic_write`), and automated encrypted off-site backups, delivering 99.5% target SLA with ~40ms average latency.
