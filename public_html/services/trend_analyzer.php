@@ -89,9 +89,11 @@ function grid402_save_trends_history(array $data): bool {
  * e mp_subscriptions.json, sem valores hardcoded/fictícios.
  *
  * @param string|null $privateDir
+ * @param int|null $nowTs Timestamp de referência (opcional; padrão: time())
+ * @param int $pendingTtlSeconds Prazo máximo (s) para ordem pending contar como ativa (padrão: 24h)
  * @return array<string, mixed>
  */
-function grid402_read_billing_funnel_metrics(?string $privateDir = null): array {
+function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $nowTs = null, int $pendingTtlSeconds = 86400): array {
     $dir = $privateDir !== null
         ? rtrim($privateDir, '/\\')
         : (defined('GRID402_PRIVATE_DIR')
@@ -105,11 +107,20 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null): array 
         ? (string) GRID402_FILE_MP_SUBSCRIPTIONS
         : ($dir . '/mp_subscriptions.json');
 
+    $now = $nowTs ?? time();
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $todayBrt = (new DateTimeImmutable('@' . $now))->setTimezone($tzBrt)->format('Y-m-d');
+
     $hasRealData = false;
     $ordersCreated = 0;
     $ordersApproved = 0;
     $ordersPending = 0;
+    $ordersPendingExpired = 0;
+    $ordersExpired = 0;
+    $ordersApprovedToday = 0;
     $approvedRevenueBrl = 0.0;
+    $approvedRevenueTodayBrl = 0.0;
+    $lastApprovedAt = null;
 
     if (is_file($ordersFile)) {
         $rawOrders = @file_get_contents($ordersFile);
@@ -123,15 +134,43 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null): array 
                 }
                 $ordersCreated++;
                 $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
+                $createdAt = isset($order['created_at']) ? (int) $order['created_at'] : 0;
+                $updatedAt = isset($order['updated_at']) ? (int) $order['updated_at'] : 0;
+
                 if ($st === 'approved') {
                     $ordersApproved++;
-                    $approvedRevenueBrl += (float) ($order['amount_brl'] ?? 0.0);
+                    $orderAmountBrl = (float) ($order['amount_brl'] ?? 0.0);
+                    $approvedRevenueBrl += $orderAmountBrl;
+
+                    $approvedTs = $updatedAt > 0 ? $updatedAt : $createdAt;
+                    if ($approvedTs > 0) {
+                        if ($lastApprovedAt === null || $approvedTs > $lastApprovedAt) {
+                            $lastApprovedAt = $approvedTs;
+                        }
+                        $approvedDayBrt = (new DateTimeImmutable('@' . $approvedTs))->setTimezone($tzBrt)->format('Y-m-d');
+                        if ($approvedDayBrt === $todayBrt) {
+                            $ordersApprovedToday++;
+                            $approvedRevenueTodayBrl += $orderAmountBrl;
+                        }
+                    }
                 } elseif ($st === 'pending') {
-                    $ordersPending++;
+                    $refTs = $createdAt > 0 ? $createdAt : $updatedAt;
+                    if ($refTs > 0 && $pendingTtlSeconds > 0 && ($now - $refTs) > $pendingTtlSeconds) {
+                        $ordersPendingExpired++;
+                        $ordersExpired++;
+                    } else {
+                        $ordersPending++;
+                    }
+                } elseif (in_array($st, ['cancelled', 'expired'], true)) {
+                    $ordersExpired++;
                 }
             }
         }
     }
+
+    $lastApprovedAtBrt = $lastApprovedAt !== null
+        ? (new DateTimeImmutable('@' . $lastApprovedAt))->setTimezone($tzBrt)->format('d/m/Y H:i')
+        : null;
 
     $subsTotal = 0;
     $subsActive = 0;
@@ -162,7 +201,13 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null): array 
         'orders_created' => $ordersCreated,
         'orders_approved' => $ordersApproved,
         'orders_pending' => $ordersPending,
+        'orders_pending_expired' => $ordersPendingExpired,
+        'orders_expired' => $ordersExpired,
+        'orders_approved_today' => $ordersApprovedToday,
         'approved_revenue_brl' => round($approvedRevenueBrl, 2),
+        'approved_revenue_today_brl' => round($approvedRevenueTodayBrl, 2),
+        'last_approved_at' => $lastApprovedAt,
+        'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,
         'subscriptions_total' => $subsTotal,
         'subscriptions_active' => $subsActive,

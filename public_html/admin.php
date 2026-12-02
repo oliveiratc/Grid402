@@ -408,9 +408,10 @@ function grid402_get_oracle_wallet_balances(): array {
  *
  * @param array<string, mixed>|null $metrics
  * @param string|null $privateDir
+ * @param int|null $nowTs
  * @return array<string, mixed>
  */
-function grid402_admin_collect_billing_overview(?array $metrics = null, ?string $privateDir = null): array {
+function grid402_admin_collect_billing_overview(?array $metrics = null, ?string $privateDir = null, ?int $nowTs = null): array {
     if (!function_exists('grid402_read_billing_funnel_metrics')) {
         $trendFile = __DIR__ . '/services/trend_analyzer.php';
         if (is_file($trendFile)) {
@@ -419,13 +420,19 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
     }
 
     $funnel = function_exists('grid402_read_billing_funnel_metrics')
-        ? grid402_read_billing_funnel_metrics($privateDir)
+        ? grid402_read_billing_funnel_metrics($privateDir, $nowTs)
         : [
             'source' => 'unavailable',
             'orders_created' => 0,
             'orders_approved' => 0,
             'orders_pending' => 0,
+            'orders_pending_expired' => 0,
+            'orders_expired' => 0,
+            'orders_approved_today' => 0,
             'approved_revenue_brl' => 0.0,
+            'approved_revenue_today_brl' => 0.0,
+            'last_approved_at' => null,
+            'last_approved_at_brt' => null,
             'conversion_rate_pct' => 0.0,
             'subscriptions_total' => 0,
             'subscriptions_active' => 0,
@@ -479,7 +486,17 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
     $ordersCreated = max(0, (int) ($funnel['orders_created'] ?? 0));
     $ordersApproved = max(0, (int) ($funnel['orders_approved'] ?? 0));
     $ordersPending = max(0, (int) ($funnel['orders_pending'] ?? 0));
+    $ordersPendingExpired = max(0, (int) ($funnel['orders_pending_expired'] ?? 0));
+    $ordersExpired = max(0, (int) ($funnel['orders_expired'] ?? 0));
+    $ordersApprovedToday = max(0, (int) ($funnel['orders_approved_today'] ?? 0));
     $approvedRevenueBrl = round(max(0.0, (float) ($funnel['approved_revenue_brl'] ?? 0.0)), 2);
+    $approvedRevenueTodayBrl = round(max(0.0, (float) ($funnel['approved_revenue_today_brl'] ?? 0.0)), 2);
+    $lastApprovedAt = isset($funnel['last_approved_at']) && $funnel['last_approved_at'] !== null
+        ? (int) $funnel['last_approved_at']
+        : null;
+    $lastApprovedAtBrt = isset($funnel['last_approved_at_brt']) && is_string($funnel['last_approved_at_brt']) && $funnel['last_approved_at_brt'] !== ''
+        ? $funnel['last_approved_at_brt']
+        : null;
     $conversionRatePct = $ordersCreated > 0
         ? round(($ordersApproved / $ordersCreated) * 100, 1)
         : 0.0;
@@ -495,7 +512,13 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
         'orders_created' => $ordersCreated,
         'orders_approved' => $ordersApproved,
         'orders_pending' => $ordersPending,
+        'orders_pending_expired' => $ordersPendingExpired,
+        'orders_expired' => $ordersExpired,
+        'orders_approved_today' => $ordersApprovedToday,
         'approved_revenue_brl' => $approvedRevenueBrl,
+        'approved_revenue_today_brl' => $approvedRevenueTodayBrl,
+        'last_approved_at' => $lastApprovedAt,
+        'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $conversionRatePct,
         'subscriptions_total' => $subsTotal,
         'subscriptions_active' => $subsActive,
@@ -519,6 +542,8 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
         'formatted' => [
             'conversion_rate' => number_format($conversionRatePct, 1, ',', '.') . '%',
             'approved_revenue_brl' => 'R$ ' . number_format($approvedRevenueBrl, 2, ',', '.'),
+            'approved_revenue_today_brl' => 'R$ ' . number_format($approvedRevenueTodayBrl, 2, ',', '.'),
+            'last_approved_at_brt' => $lastApprovedAtBrt !== null ? ($lastApprovedAtBrt . ' BRT') : '—',
             'mrr_brl' => 'R$ ' . number_format($mrrBrl, 2, ',', '.'),
             'x402_revenue_usdc' => 'US$ ' . number_format($x402RevUsdc, 4, ',', '.'),
             'session_pass_revenue_usdc' => 'US$ ' . number_format($sessionPassRevUsdc, 4, ',', '.'),
@@ -538,12 +563,18 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
     $ordersCreated = (int) ($overview['orders_created'] ?? 0);
     $ordersApproved = (int) ($overview['orders_approved'] ?? 0);
     $ordersPending = (int) ($overview['orders_pending'] ?? 0);
+    $ordersExpired = (int) ($overview['orders_expired'] ?? 0);
+    $ordersApprovedToday = (int) ($overview['orders_approved_today'] ?? 0);
+    $lastApprovedAtBrt = isset($overview['last_approved_at_brt']) && is_string($overview['last_approved_at_brt']) && $overview['last_approved_at_brt'] !== ''
+        ? $overview['last_approved_at_brt']
+        : null;
     $subsTotal = (int) ($overview['subscriptions_total'] ?? 0);
     $subsActive = (int) ($overview['subscriptions_active'] ?? 0);
 
     $fmt = is_array($overview['formatted'] ?? null) ? $overview['formatted'] : [];
     $convText = (string) ($fmt['conversion_rate'] ?? (number_format((float) ($overview['conversion_rate_pct'] ?? 0.0), 1, ',', '.') . '%'));
     $approvedRevBrlText = (string) ($fmt['approved_revenue_brl'] ?? ('R$ ' . number_format((float) ($overview['approved_revenue_brl'] ?? 0.0), 2, ',', '.')));
+    $approvedRevTodayBrlText = (string) ($fmt['approved_revenue_today_brl'] ?? ('R$ ' . number_format((float) ($overview['approved_revenue_today_brl'] ?? 0.0), 2, ',', '.')));
     $mrrBrlText = (string) ($fmt['mrr_brl'] ?? ('R$ ' . number_format((float) ($overview['mrr_brl'] ?? 0.0), 2, ',', '.')));
 
     $channels = is_array($overview['channels'] ?? null) ? $overview['channels'] : [];
@@ -569,22 +600,33 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
 
     $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
 
+    $pendingSubHtml = 'Pendentes ativos: <strong id="funnel-orders-pending">' . number_format($ordersPending, 0, ',', '.') . '</strong>';
+    if ($ordersExpired > 0) {
+        $pendingSubHtml .= ' · Expirados: <strong id="funnel-orders-expired">' . number_format($ordersExpired, 0, ',', '.') . '</strong>';
+    }
+
+    $todayLastHtml = 'Hoje (BRT): <strong id="funnel-approved-today">' . number_format($ordersApprovedToday, 0, ',', '.') . '</strong> (' . $e($approvedRevTodayBrlText) . ')';
+    if ($ordersApproved > 0 && $lastApprovedAtBrt !== null) {
+        $todayLastHtml .= ' · Último: <strong>' . $e($lastApprovedAtBrt) . ' BRT</strong>';
+    }
+
     return '<section id="billing-funnel-mrr-panel" class="panel" aria-labelledby="billing-funnel-title">'
         . '<div class="panel-title">'
-        . '<span id="billing-funnel-title">Funil de Checkout BRL, MRR &amp; Canais</span>'
-        . '<span class="panel-subtitle">Dados reais de mp_orders.json, mp_subscriptions.json e metrics.json (sem sandbox)</span>'
+        . '<span id="billing-funnel-title">Funil de Checkout BRL, MRR &amp; Canais (Acumulado Histórico)</span>'
+        . '<span class="panel-subtitle">Acumulado histórico real de mp_orders.json, mp_subscriptions.json e metrics.json (sem sandbox · pendentes &gt;24h contam como expirados)</span>'
         . '</div>'
         . $emptyNotice
         . '<div class="kpi-grid">'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Pix / Checkout Gerados</div>'
         . '<div class="kpi-value" id="funnel-orders-created">' . number_format($ordersCreated, 0, ',', '.') . '</div>'
-        . '<div class="kpi-sub">Pendentes: <strong id="funnel-orders-pending">' . number_format($ordersPending, 0, ',', '.') . '</strong></div>'
+        . '<div class="kpi-sub">' . $pendingSubHtml . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Pix / Checkout Aprovados</div>'
         . '<div class="kpi-value" id="funnel-orders-approved" style="color: #34D399;">' . number_format($ordersApproved, 0, ',', '.') . '</div>'
         . '<div class="kpi-sub">Receita aprovada: <strong id="funnel-approved-brl">' . $e($approvedRevBrlText) . '</strong></div>'
+        . '<div class="kpi-sub" id="funnel-last-approved">' . $todayLastHtml . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Taxa de Conversão</div>'

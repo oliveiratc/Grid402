@@ -559,6 +559,96 @@ rrl_assert(
     'HTML do painel /admin exibe estado vazio honesto (0, 0,0%, R$ 0,00) sem números fictícios'
 );
 
+// Cenário 5.3: Pendentes >24h como expirados, acumulado histórico vs. Hoje (BRT) e data da última aprovação
+$adminTtlDir = $tmpDir . '/admin_ttl_fixture';
+@mkdir($adminTtlDir, 0777, true);
+
+// 2026-12-02 20:50:00 BRT (-03:00)
+$fixedNow = (new DateTimeImmutable('2026-12-02 20:50:00', new DateTimeZone('America/Sao_Paulo')))->getTimestamp();
+// Aprovação antiga: 2026-11-27 20:38:00 BRT
+$oldApprovedTs = (new DateTimeImmutable('2026-11-27 20:38:00', new DateTimeZone('America/Sao_Paulo')))->getTimestamp();
+
+file_put_contents($adminTtlDir . '/mp_orders.json', json_encode([
+    'orders' => [
+        'ord_old_approved' => [
+            'status' => 'approved',
+            'amount_brl' => 4.90,
+            'sandbox' => false,
+            'created_at' => $oldApprovedTs - 35,
+            'updated_at' => $oldApprovedTs,
+        ],
+        'ord_old_pending' => [
+            'status' => 'pending',
+            'amount_brl' => 29.00,
+            'sandbox' => false,
+            'created_at' => $fixedNow - 90000,
+            'updated_at' => $fixedNow - 90000,
+        ],
+        'ord_recent_pending' => [
+            'status' => 'pending',
+            'amount_brl' => 12.00,
+            'sandbox' => false,
+            'created_at' => $fixedNow - 1800,
+            'updated_at' => $fixedNow - 1800,
+        ],
+        'ord_cancelled' => [
+            'status' => 'cancelled',
+            'amount_brl' => 115.00,
+            'sandbox' => false,
+            'created_at' => $fixedNow - 10000,
+            'updated_at' => $fixedNow - 9000,
+        ],
+    ],
+]));
+
+$overviewTtl = grid402_admin_collect_billing_overview([], $adminTtlDir, $fixedNow);
+$htmlTtl = grid402_admin_render_billing_funnel_section($overviewTtl);
+
+rrl_assert(
+    ($overviewTtl['orders_created'] ?? -1) === 4
+    && ($overviewTtl['orders_approved'] ?? -1) === 1
+    && ($overviewTtl['orders_approved_today'] ?? -1) === 0
+    && abs((float) ($overviewTtl['approved_revenue_today_brl'] ?? -1)) < 0.01
+    && ($overviewTtl['orders_pending'] ?? -1) === 1
+    && ($overviewTtl['orders_pending_expired'] ?? -1) === 1
+    && ($overviewTtl['orders_expired'] ?? -1) === 2
+    && ($overviewTtl['last_approved_at_brt'] ?? '') === '27/11/2026 20:38',
+    'Funil classifica pending >24h como expirado, separa aprovações de Hoje (BRT) e formata última aprovação em BRT'
+);
+
+rrl_assert(
+    str_contains($htmlTtl, 'Acumulado Histórico')
+    && str_contains($htmlTtl, 'id="funnel-orders-pending">1<')
+    && str_contains($htmlTtl, 'id="funnel-orders-expired">2<')
+    && str_contains($htmlTtl, 'Hoje (BRT): <strong id="funnel-approved-today">0</strong> (R$ 0,00)')
+    && str_contains($htmlTtl, 'Último: <strong>27/11/2026 20:38 BRT</strong>'),
+    'HTML do painel exibe Acumulado Histórico, Pendentes ativos=1, Expirados=2, Hoje (BRT)=0 e Último=27/11/2026 20:38 BRT'
+);
+
+// Cenário 5.4: Aprovação no mesmo dia BRT
+$adminTodayDir = $tmpDir . '/admin_today_fixture';
+@mkdir($adminTodayDir, 0777, true);
+$todayApprovedTs = (new DateTimeImmutable('2026-12-02 14:15:00', new DateTimeZone('America/Sao_Paulo')))->getTimestamp();
+file_put_contents($adminTodayDir . '/mp_orders.json', json_encode([
+    'orders' => [
+        'ord_today_approved' => [
+            'status' => 'approved',
+            'amount_brl' => 4.90,
+            'sandbox' => false,
+            'created_at' => $todayApprovedTs - 20,
+            'updated_at' => $todayApprovedTs,
+        ],
+    ],
+]));
+
+$overviewToday = grid402_admin_collect_billing_overview([], $adminTodayDir, $fixedNow);
+rrl_assert(
+    ($overviewToday['orders_approved_today'] ?? -1) === 1
+    && abs((float) ($overviewToday['approved_revenue_today_brl'] ?? 0.0) - 4.90) < 0.01
+    && ($overviewToday['last_approved_at_brt'] ?? '') === '02/12/2026 14:15',
+    'Funil contabiliza aprovação no mesmo dia BRT em orders_approved_today e approved_revenue_today_brl'
+);
+
 // ===========================================================================
 // Resumo final
 // ===========================================================================
