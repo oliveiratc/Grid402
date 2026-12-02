@@ -65,7 +65,7 @@ function grid402_abn_validate_input(string $abn = '', string $acn = ''): array {
             'ok' => false,
             'code' => 400,
             'error' => 'MissingAbnIdentifier',
-            'message' => 'Informe o parametro "abn" (11 digitos) ou "acn" (9 digitos).',
+            'message' => 'Provide either query parameter "abn" (11 digits) or "acn" (9 digits). No fee was charged.',
         ];
     }
 
@@ -74,7 +74,7 @@ function grid402_abn_validate_input(string $abn = '', string $acn = ''): array {
             'ok' => false,
             'code' => 400,
             'error' => 'InvalidAbnFormat',
-            'message' => 'ABN invalido. Informe 11 digitos numericos com digito verificador valido (ex.: 53004085616).',
+            'message' => 'Invalid ABN format or check digit. Provide an 11-digit Australian Business Number with a valid mod-89 check digit (e.g. 53004085616). No fee was charged.',
         ];
     }
 
@@ -83,7 +83,7 @@ function grid402_abn_validate_input(string $abn = '', string $acn = ''): array {
             'ok' => false,
             'code' => 400,
             'error' => 'InvalidAcnFormat',
-            'message' => 'ACN invalido. Informe 9 digitos numericos com digito verificador valido (ex.: 004085616).',
+            'message' => 'Invalid ACN format or check digit. Provide a 9-digit Australian Company Number with a valid mod-10 check digit (e.g. 004085616). No fee was charged.',
         ];
     }
 

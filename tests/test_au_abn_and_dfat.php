@@ -317,7 +317,12 @@ try {
     };
 
     $r400 = $httpGet($srv['base_url'] . '/api/v1/abn?abn=12345678901');
-    au_assert($r400['code'] === 400, 'HTTP /api/v1/abn rejeita checksum invalido com 400 antes do 402', "code={$r400['code']}");
+    $r400Msg = (string) ($r400['json']['message'] ?? '');
+    au_assert(
+        $r400['code'] === 400 && str_contains($r400Msg, 'Invalid ABN') && str_contains($r400Msg, 'No fee was charged'),
+        'HTTP /api/v1/abn rejeita checksum invalido com 400 em ingles antes do 402',
+        "code={$r400['code']} msg={$r400Msg}"
+    );
 
     $r402 = $httpGet($srv['base_url'] . '/api/v1/abn?abn=53004085616');
     $prRaw = base64_decode((string) ($r402['headers']['payment-required'] ?? ''), true);
