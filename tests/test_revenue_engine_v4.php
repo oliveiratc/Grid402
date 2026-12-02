@@ -29,9 +29,9 @@ echo "=================================================================\n\n";
 // -----------------------------------------------------------------
 // 1. Multi-Chain accepts[] (Mainnet 3 EVM default V-05, 4 com flag Solana vs. Sepolia 1 rede)
 // -----------------------------------------------------------------
-echo "[1/7] Multi-Chain x402 accepts[] (Base, Polygon, Arbitrum default V-05; Solana via flag vs. Sepolia):\n";
+echo "[1/7] Multi-Chain x402 accepts[] (Base, Polygon, Arbitrum, Polygon CAUD Permit2 default V-05; Solana via flag vs. Sepolia):\n";
 $acceptsMainnet = grid402_build_accepts(5000);
-t_assert('Mainnet emite exatamente 3 ofertas EVM exact por padrão (V-05 Solana opt-in)', count($acceptsMainnet) === 3, 'Got: ' . count($acceptsMainnet));
+t_assert('Mainnet emite exatamente 4 ofertas EVM exact por padrão (3 USDC + CAUD; V-05 Solana opt-in)', count($acceptsMainnet) === 4, 'Got: ' . count($acceptsMainnet));
 $nets = array_column($acceptsMainnet, 'network');
 t_assert('Base (eip155:8453) é o primeiro item', ($nets[0] ?? '') === 'eip155:8453');
 t_assert('Polygon (eip155:137) presente com contrato oficial',
@@ -54,9 +54,9 @@ $solEnabledCmd = sprintf(
 );
 $solEnabledOut = (string) shell_exec($solEnabledCmd);
 $solEnabledAccepts = json_decode($solEnabledOut, true);
-t_assert('Com GRID402_SOLANA_X402_ENABLED=true, Mainnet emite 4 ofertas incluindo Solana SPL USDC, payTo Solana e feePayer',
+t_assert('Com GRID402_SOLANA_X402_ENABLED=true, Mainnet emite 5 ofertas incluindo Solana SPL USDC, payTo Solana, feePayer e CAUD',
     is_array($solEnabledAccepts) &&
-    count($solEnabledAccepts) === 4 &&
+    count($solEnabledAccepts) === 5 &&
     ($solEnabledAccepts[3]['network'] ?? '') === 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp' &&
     ($solEnabledAccepts[3]['asset'] ?? '') === 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' &&
     ($solEnabledAccepts[3]['payTo'] ?? '') === GRID402_SOLANA_WALLET_ADDRESS &&
@@ -349,10 +349,10 @@ try {
     $r402Ext = $httpCall("{$baseUrl}/api/v1/extract?url=" . urlencode('https://example.com'));
     $j402Ext = json_decode($r402Ext['body'], true);
     $starterPixUrl = (string) ($j402Ext['fiat_and_card_checkout']['pix_instant_brl']['starter_url'] ?? '');
-    t_assert('HTTP 402 em /api/v1/extract inclui price_usdc=0.0050, 3 redes EVM em accepts[] (default V-05), preview e checkout Pix (sem autopix=1 forcado) + RapidAPI',
+    t_assert('HTTP 402 em /api/v1/extract inclui price_usdc=0.0050, 4 ofertas EVM em accepts[] (3 USDC + CAUD, default V-05), preview e checkout Pix (sem autopix=1 forcado) + RapidAPI',
         $r402Ext['code'] === 402 &&
         ($j402Ext['price_usdc'] ?? '') === '0.0050' &&
-        count($j402Ext['accepts'] ?? []) === 3 &&
+        count($j402Ext['accepts'] ?? []) === 4 &&
         isset($j402Ext['preview'], $j402Ext['locked_fields']) &&
         str_contains($starterPixUrl, 'method=pix') &&
         !str_contains($starterPixUrl, 'autopix=1') &&

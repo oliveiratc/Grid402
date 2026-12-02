@@ -89,11 +89,13 @@ function grid402_start_server(array $options = []): array
         2 => ['file', $logFile, 'a'],
     ];
 
-    // Ambiente do servidor: herda o processo pai e aplica overrides do teste.
-    $env = null;
+    // Ambiente do servidor: herda o processo pai, habilita GRID402_TESTING por padrao em testes e aplica overrides.
+    $inherited = getenv();
+    $env = is_array($inherited) ? $inherited : [];
+    if (!isset($env['GRID402_TESTING'])) {
+        $env['GRID402_TESTING'] = '1';
+    }
     if (isset($options['env']) && is_array($options['env'])) {
-        $inherited = getenv();
-        $env = is_array($inherited) ? $inherited : [];
         foreach ($options['env'] as $key => $value) {
             $env[(string) $key] = (string) $value;
         }

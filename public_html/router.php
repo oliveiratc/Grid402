@@ -6,6 +6,10 @@
 
 declare(strict_types=1);
 
+if (PHP_SAPI === 'cli-server' && getenv('GRID402_TESTING') === '1' && !defined('GRID402_TESTING')) {
+    define('GRID402_TESTING', true);
+}
+
 $uri = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 $normalizedUri = rtrim($uri, '/');
 if ($normalizedUri === '') {
