@@ -25,6 +25,10 @@ function t_bootstrap(string $mode = 'settle', ?string $storageDir = null, array 
     foreach ($extraEnv as $k => $v) {
         putenv($k . '=' . $v);
     }
+    putenv('GRID402_TESTING=1');
+    if (!defined('GRID402_TESTING')) {
+        define('GRID402_TESTING', true);
+    }
     if (!defined('GRID402_EXEC')) {
         define('GRID402_EXEC', true);
     }
