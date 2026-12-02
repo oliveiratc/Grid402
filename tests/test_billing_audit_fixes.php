@@ -680,11 +680,12 @@ try {
         'Accept: application/json',
     ], json_encode(['txHash' => $txIdemEmitir, 'chain' => 'base']));
     $revAfterReemit = (float) (grid402_get_metrics()['total_revenue_usdc'] ?? 0.0);
-    t_assert('V-12: Reenvio de tx já emitida em POST /api/v1/pass-emitir retorna HTTP 200 idempotent=true, mesmo pass_token e zero receita duplicada',
-        $rReemit['code'] === 200 &&
-        ($rReemit['json']['idempotent'] ?? false) === true &&
-        ($rReemit['json']['pass_token'] ?? '') === ($issuedOrig['pass_token'] ?? '') &&
-        (int) ($rReemit['json']['raw_usdc_units'] ?? -1) === 0 &&
+    t_assert('V-12: Reenvio de tx já emitida em POST /api/v1/pass-emitir retorna HTTP 409 PassAlreadyIssued sem vazar pass_token e sem duplicar receita',
+        $rReemit['code'] === 409 &&
+        ($rReemit['json']['ok'] ?? true) === false &&
+        ($rReemit['json']['status'] ?? '') === 'already_issued' &&
+        ($rReemit['json']['error'] ?? '') === 'PassAlreadyIssued' &&
+        empty($rReemit['json']['pass_token']) &&
         abs($revAfterReemit - $revBeforeReemit) < 0.000001,
         "code={$rReemit['code']} body=" . substr($rReemit['body'], 0, 220)
     );
@@ -836,7 +837,7 @@ try {
     );
 
     // Manifest HMAC sem request-id + data.id alfanumérico em uppercase -> lowercase
-    $tsNoReq = '1700001234';
+    $tsNoReq = (string) time();
     $alphaDataId = 'ABC123XYZ';
     $sigNoReq = hash_hmac('sha256', "id:abc123xyz;ts:{$tsNoReq};", 'whsec_audit_suite_123');
     t_assert('V-16: HMAC webhook sem x-request-id e com data.id alfanumérico maiúsculo é aceito conforme spec MP',
