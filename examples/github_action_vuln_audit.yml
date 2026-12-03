@@ -1,0 +1,141 @@
+name: Grid402 DevSecOps Vulnerability Audit (PR)
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'requirements.txt'
+      - 'composer.json'
+      - 'go.mod'
+      - '.github/workflows/vuln_audit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  grid402-vuln-audit:
+    name: OSV + CISA KEV Audit via Grid402
+    runs-on: ubuntu-latest
+    env:
+      GRID402_URL: https://grid402.online
+      FAIL_ON_VERDICTS: CRITICAL_KEV,CRITICAL
+      MAX_PACKAGES: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Session Pass availability
+        id: auth
+        run: |
+          if [ -z "${{ secrets.GRID402_SESSION_PASS }}" ]; then
+            echo "has_pass=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GRID402_SESSION_PASS secret nao configurado; executando checagem de contrato HTTP 402 sem consumo de creditos."
+          else
+            echo "has_pass=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Audit dependencies via /api/v1/vuln-audit
+        env:
+          GRID402_SESSION_PASS: ${{ secrets.GRID402_SESSION_PASS }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+
+            const baseUrl = process.env.GRID402_URL || "https://grid402.online";
+            const sessionPass = (process.env.GRID402_SESSION_PASS || "").trim();
+            const failVerdicts = new Set((process.env.FAIL_ON_VERDICTS || "CRITICAL_KEV,CRITICAL").split(",").map(s => s.trim()).filter(Boolean));
+            const maxPackages = Number(process.env.MAX_PACKAGES || 20);
+
+            function collectTargets() {
+              const targets = [];
+              if (fs.existsSync("package.json")) {
+                const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+                const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+                for (const [name, rawVer] of Object.entries(deps)) {
+                  const cleanVer = String(rawVer || "").replace(/^[~^>=<\s]+/, "").trim();
+                  targets.push({ ecosystem: "npm", package: name, version: /^\d+\.\d+/.test(cleanVer) ? cleanVer : "" });
+                }
+              }
+              if (fs.existsSync("requirements.txt")) {
+                const lines = fs.readFileSync("requirements.txt", "utf8").split(/\r?\n/);
+                for (const line of lines) {
+                  const trimmed = line.split("#")[0].trim();
+                  const m = trimmed.match(/^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.-]+)/);
+                  if (m) targets.push({ ecosystem: "PyPI", package: m[1], version: m[2] });
+                }
+              }
+              if (fs.existsSync("composer.json")) {
+                const comp = JSON.parse(fs.readFileSync("composer.json", "utf8"));
+                for (const [name, rawVer] of Object.entries(comp.require || {})) {
+                  if (!name.includes("/")) continue;
+                  const cleanVer = String(rawVer || "").replace(/^[~^>=<\s]+/, "").trim();
+                  targets.push({ ecosystem: "Packagist", package: name, version: /^\d+\.\d+/.test(cleanVer) ? cleanVer : "" });
+                }
+              }
+              return targets.slice(0, maxPackages);
+            }
+
+            async function main() {
+              const targets = collectTargets();
+              if (targets.length === 0) {
+                console.log("Nenhum manifesto suportado com dependencias encontrado neste PR.");
+                return;
+              }
+
+              if (!sessionPass) {
+                const probeUrl = new URL("/api/v1/vuln-audit", baseUrl);
+                probeUrl.searchParams.set("ecosystem", targets[0].ecosystem);
+                probeUrl.searchParams.set("package", targets[0].package);
+                const probeRes = await fetch(probeUrl, { headers: { Accept: "application/json" } });
+                console.log(`Probe sem segredo -> HTTP ${probeRes.status} (${targets[0].ecosystem}:${targets[0].package})`);
+                return;
+              }
+
+              const blocking = [];
+              const summaryLines = ["| Ecossistema | Pacote | Versao | Veredito | Vulns | CISA KEV |", "|---|---|---|---|---|---|"];
+
+              for (const t of targets) {
+                const url = new URL("/api/v1/vuln-audit", baseUrl);
+                url.searchParams.set("ecosystem", t.ecosystem);
+                url.searchParams.set("package", t.package);
+                if (t.version) url.searchParams.set("version", t.version);
+
+                const res = await fetch(url, {
+                  headers: {
+                    Accept: "application/json",
+                    "X-Payment": sessionPass,
+                  },
+                });
+                const body = await res.json();
+                if (res.status !== 200) {
+                  throw new Error(`Falha em ${t.ecosystem}:${t.package} -> HTTP ${res.status}: ${body.message || body.error || "erro"}`);
+                }
+
+                const verdict = String(body.verdict || "UNKNOWN");
+                const count = Number(body.vulnerability_count || 0);
+                const kev = Number(body.kev_match_count || 0);
+                summaryLines.push(`| ${t.ecosystem} | ${t.package} | ${t.version || "*"} | ${verdict} | ${count} | ${kev} |`);
+
+                if (failVerdicts.has(verdict) || body.actively_exploited_kev) {
+                  blocking.push(`${t.ecosystem}:${t.package}@${t.version || "*"} -> ${verdict} (KEV=${kev}, total=${count})`);
+                }
+              }
+
+              if (process.env.GITHUB_STEP_SUMMARY) {
+                fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Grid402 Vulnerability Audit (OSV + CISA KEV)\n\n" + summaryLines.join("\n") + "\n");
+              }
+              console.log(summaryLines.join("\n"));
+
+              if (blocking.length > 0) {
+                console.error("\nVulnerabilidades bloqueantes detectadas:\n - " + blocking.join("\n - "));
+                process.exit(1);
+              }
+            }
+
+            main().catch((err) => {
+              console.error(err.message);
+              process.exit(1);
+            });
+          '

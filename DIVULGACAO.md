@@ -7,7 +7,7 @@ Este guia reúne todos os materiais, comandos e templates prontos para você cad
 ## 1. Publicação nos Gerenciadores de Pacotes Oficiais
 
 ### 1.1. Publicar no PyPI (`pip install grid402`)
-Os arquivos `pyproject.toml`, `README.md` e `LICENSE` já estão configurados em `sdk/python/`.
+Os arquivos `pyproject.toml`, `README.md` e `LICENSE` já estão configurados em `python/`.
 
 1. Instale as ferramentas de build:
    ```bash
@@ -15,7 +15,7 @@ Os arquivos `pyproject.toml`, `README.md` e `LICENSE` já estão configurados em
    ```
 2. Gere os pacotes (.whl e .tar.gz):
    ```bash
-   cd sdk/python
+   cd python
    python -m build
    ```
 3. Envie para o PyPI oficial:

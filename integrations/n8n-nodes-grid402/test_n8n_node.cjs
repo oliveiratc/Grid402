@@ -14,19 +14,35 @@ async function runTests() {
   assert.strictEqual(node.description.name, 'grid402');
   assert.strictEqual(node.description.usableAsTool, true);
   const opProp = node.description.properties.find(p => p.name === 'operation');
-  assert.strictEqual(opProp.options.length, 25, 'Deve expor todas as 25 operacoes no seletor do n8n');
+  assert.strictEqual(opProp.options.length, 31, 'Deve expor todas as 31 operacoes no seletor do n8n');
+  for (const requiredOp of ['token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'email-verify']) {
+    assert.ok(opProp.options.some(o => o.value === requiredOp), `Operacao ${requiredOp} deve estar registrada`);
+  }
 
   // Mock de execucao no contexto do n8n
   const originalFetch = globalThis.fetch;
   let capturedUrl = '';
   let capturedHeaders = {};
+  let capturedMethod = '';
+  let capturedBody = undefined;
   globalThis.fetch = async (url, opts) => {
     capturedUrl = url;
     capturedHeaders = opts.headers;
+    capturedMethod = opts.method || 'GET';
+    capturedBody = opts.body;
     return {
       status: 200,
       json: async () => ({ status: 'success', service: 'dossier', verdict: { decision: 'APPROVED' } }),
     };
+  };
+
+  const runWithParams = async (params) => {
+    const ctx = {
+      getInputData: () => [{ json: {} }],
+      getCredentials: async () => ({ authMode: 'sessionPass', sessionPass: 'pass_g402_n8n_test', baseUrl: 'https://grid402.online' }),
+      getNodeParameter: (name, _idx, fallback = '') => (Object.prototype.hasOwnProperty.call(params, name) ? params[name] : fallback),
+    };
+    return node.execute.call(ctx);
   };
 
   try {
@@ -38,7 +54,93 @@ async function runTests() {
     const res = await node.execute.call(fakeContext);
     assert.strictEqual(res[0][0].json.verdict.decision, 'APPROVED');
     assert.strictEqual(capturedHeaders['X-Payment'], 'pass_g402_n8n_test');
+    assert.strictEqual(capturedMethod, 'GET');
     assert.ok(capturedUrl.includes('/api/v1/dossier?cnpj=00000000000191'));
+
+    // email-verify deve usar POST JSON Zero-PII sem ?email= na URL
+    await runWithParams({ operation: 'email-verify', email: 'contato@empresa.com.br' });
+    assert.strictEqual(capturedMethod, 'POST');
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/email-verify');
+    assert.ok(!capturedUrl.includes('email='), 'email-verify nao deve vazar e-mail em query string');
+    assert.strictEqual(capturedHeaders['Content-Type'], 'application/json');
+    assert.deepStrictEqual(JSON.parse(capturedBody), { email: 'contato@empresa.com.br' });
+
+    // token-safety
+    await runWithParams({
+      operation: 'token-safety',
+      tokenAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+      chain: 'base',
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.ok(capturedUrl.includes('/api/v1/token-safety?'));
+    assert.ok(capturedUrl.includes('address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'));
+    assert.ok(capturedUrl.includes('chain=base'));
+
+    // prediction-markets
+    await runWithParams({
+      operation: 'prediction-markets',
+      query: 'bitcoin',
+      pmSource: 'polymarket',
+      pmStatus: 'active',
+      limit: 5,
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.ok(capturedUrl.includes('/api/v1/prediction-markets?'));
+    assert.ok(capturedUrl.includes('q=bitcoin'));
+    assert.ok(capturedUrl.includes('source=polymarket'));
+    assert.ok(capturedUrl.includes('status=active'));
+    assert.ok(capturedUrl.includes('limit=5'));
+
+    // sec-company
+    await runWithParams({
+      operation: 'sec-company',
+      ticker: 'AAPL',
+      forms: '10-K,10-Q',
+      limit: 5,
+      includeFacts: true,
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.ok(capturedUrl.includes('/api/v1/sec-company?'));
+    assert.ok(capturedUrl.includes('ticker=AAPL'));
+    assert.ok(capturedUrl.includes('forms=10-K%2C10-Q'));
+    assert.ok(capturedUrl.includes('include_facts=true'));
+
+    // vuln-audit
+    await runWithParams({
+      operation: 'vuln-audit',
+      ecosystem: 'npm',
+      packageName: 'lodash',
+      packageVersion: '4.17.20',
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.ok(capturedUrl.includes('/api/v1/vuln-audit?'));
+    assert.ok(capturedUrl.includes('ecosystem=npm'));
+    assert.ok(capturedUrl.includes('package=lodash'));
+    assert.ok(capturedUrl.includes('version=4.17.20'));
+
+    // chain-telemetry
+    await runWithParams({
+      operation: 'chain-telemetry',
+      chain: 'solana',
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/chain-telemetry?chain=solana');
+
+    // batch POST JSON
+    const batchItems = [
+      { service: 'dns', params: { domain: 'base.org' } },
+      { service: 'chain-telemetry', params: { chain: 'base' } },
+    ];
+    await runWithParams({
+      operation: 'batch',
+      batchItems: JSON.stringify(batchItems),
+      idempotencyKey: 'n8n-batch-key-1',
+    });
+    assert.strictEqual(capturedMethod, 'POST');
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/batch');
+    assert.strictEqual(capturedHeaders['Content-Type'], 'application/json');
+    assert.strictEqual(capturedHeaders['Idempotency-Key'], 'n8n-batch-key-1');
+    assert.deepStrictEqual(JSON.parse(capturedBody), { items: batchItems });
 
     // RapidAPI proxy host routing
     const rapidContext = {
@@ -70,7 +172,7 @@ async function runTests() {
     assert.strictEqual(cofRes[0][0].json.http_status, 402);
     assert.ok(cofRes[0][0].json._n8n_upgrade_instructions);
 
-    console.log('  ✓ Credenciais, RapidAPI proxy host, bloqueio de fallback demo, erro 402/continueOnFail e 25 operacoes homologadas com 100% de sucesso!');
+    console.log('  ✓ Credenciais, RapidAPI proxy host, bloqueio de fallback demo, erro 402/continueOnFail, POST email-verify e 31 operacoes homologadas com 100% de sucesso!');
   } finally {
     globalThis.fetch = originalFetch;
   }

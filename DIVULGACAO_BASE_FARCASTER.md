@@ -11,7 +11,7 @@ Certifique-se de ter uma conta em [pypi.org](https://pypi.org) e um token de API
 
 ```bash
 # 1. Acesse o diretório do SDK Python
-cd sdk/python
+cd python
 
 # 2. Instale as ferramentas de empacotamento
 pip install --upgrade build twine
@@ -123,15 +123,15 @@ Abra uma Pull Request em [punkpeye/awesome-mcp-servers](https://github.com/punkp
 
 ## 💻 4. Snippets Rápidos de Exemplo para Desenvolvedores
 
-### Python (CrewAI / LangChain)
+### Python (AgentKit / CrewAI / LangChain)
 ```python
-from grid402_tool import create_grid402_tool
+from grid402 import Grid402ActionProvider
 
-# Instancia a ferramenta pronta para agentes
-tool = create_grid402_tool()
+# Instancia o provedor de acoes pronto para agentes
+provider = Grid402ActionProvider(sandbox=True)
 
 # Executa consulta
-dns_result = tool(service="dns", target="github.com")
+dns_result = provider.get_dns("github.com")
 print(dns_result)
 ```
 

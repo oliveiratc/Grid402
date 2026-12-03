@@ -2,7 +2,7 @@
 Cliente HTTP oficial para a API de Micropagamentos Grid402.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import hashlib
 import json
 import ssl
@@ -176,6 +176,8 @@ class Grid402Client:
         path: str,
         params: Optional[Dict[str, Any]] = None,
         payment_tx_hash: Optional[str] = None,
+        method: str = "GET",
+        json_body: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Executa a requisicao HTTP para a API Grid402."""
         filtered_params = {k: v for k, v in (params or {}).items() if v is not None}
@@ -208,7 +210,15 @@ class Grid402Client:
         if query_string:
             url += f"?{query_string}"
 
-        req = urllib.request.Request(url, headers=headers)
+        req_method = method.upper()
+        req_data: Optional[bytes] = None
+        if json_body is not None:
+            if req_method == "GET":
+                req_method = "POST"
+            headers["Content-Type"] = "application/json"
+            req_data = json.dumps(json_body).encode("utf-8")
+
+        req = urllib.request.Request(url, data=req_data, headers=headers, method=req_method)
         ctx = self._get_ssl_context()
 
         try:
@@ -380,8 +390,135 @@ class Grid402Client:
         return self._request("/api/v1/extract", params=params, payment_tx_hash=payment_tx_hash)
 
     def email_verify(self, email: str, payment_tx_hash: Optional[str] = None) -> Dict[str, Any]:
-        """Audita entregabilidade de e-mail B2B estritamente Zero-PII (RFC, MX, SPF, DMARC, disposable)."""
-        return self._request("/api/v1/email-verify", params={"email": email.strip()}, payment_tx_hash=payment_tx_hash)
+        """Audita entregabilidade de e-mail B2B estritamente Zero-PII via POST JSON (RFC, MX, SPF, DMARC, disposable)."""
+        return self._request(
+            "/api/v1/email-verify",
+            method="POST",
+            json_body={"email": str(email or "").strip()},
+            payment_tx_hash=payment_tx_hash,
+        )
+
+    def token_safety(
+        self,
+        chain: Optional[str] = None,
+        address: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Auditoria multi-chain de seguranca de token e liquidez DEX (GoPlus + DexScreener)."""
+        if address is None and chain is not None:
+            address = chain
+            chain = None
+        params: Dict[str, Any] = {}
+        if chain is not None and str(chain).strip():
+            params["chain"] = str(chain).strip()
+        if address is not None and str(address).strip():
+            params["address"] = str(address).strip()
+        return self._request("/api/v1/token-safety", params=params, payment_tx_hash=payment_tx_hash)
+
+    def prediction_markets(
+        self,
+        query: Optional[str] = None,
+        limit: Optional[int] = None,
+        source: Optional[str] = None,
+        status: Optional[str] = None,
+        q: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Consulta agregador normalizado de mercados preditivos (Polymarket Gamma + Kalshi v2)."""
+        search_q = q if q is not None else query
+        params: Dict[str, Any] = {}
+        if search_q is not None and str(search_q).strip():
+            params["q"] = str(search_q).strip()
+        if limit is not None:
+            params["limit"] = limit
+        if source is not None and str(source).strip():
+            params["source"] = str(source).strip()
+        if status is not None and str(status).strip():
+            params["status"] = str(status).strip()
+        return self._request("/api/v1/prediction-markets", params=params, payment_tx_hash=payment_tx_hash)
+
+    def sec_company(
+        self,
+        ticker: Optional[str] = None,
+        cik: Optional[str] = None,
+        limit: Optional[int] = None,
+        forms: Optional[str] = None,
+        include_facts: Optional[bool] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Consulta perfil corporativo, filings (10-K/10-Q/8-K) e fatos XBRL na SEC EDGAR."""
+        params: Dict[str, Any] = {}
+        if ticker is not None and str(ticker).strip():
+            params["ticker"] = str(ticker).strip()
+        if cik is not None and str(cik).strip():
+            params["cik"] = str(cik).strip()
+        if limit is not None:
+            params["limit"] = limit
+        if forms is not None and str(forms).strip():
+            params["forms"] = str(forms).strip()
+        if include_facts is not None:
+            params["include_facts"] = "true" if include_facts else "false"
+        return self._request("/api/v1/sec-company", params=params, payment_tx_hash=payment_tx_hash)
+
+    def vuln_audit(
+        self,
+        package: Optional[str] = None,
+        ecosystem: str = "npm",
+        version: Optional[str] = None,
+        vuln_id: Optional[str] = None,
+        id: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Auditoria deterministica de vulnerabilidades por pacote ou CVE/GHSA (OSV.dev + CISA KEV)."""
+        target_id = id if id is not None else vuln_id
+        params: Dict[str, Any] = {}
+        if target_id is not None and str(target_id).strip() and not (package and str(package).strip()):
+            params["id"] = str(target_id).strip()
+        else:
+            if package is not None and str(package).strip():
+                params["package"] = str(package).strip()
+            if ecosystem is not None and str(ecosystem).strip():
+                params["ecosystem"] = str(ecosystem).strip()
+            if version is not None and str(version).strip():
+                params["version"] = str(version).strip()
+            if target_id is not None and str(target_id).strip():
+                params["id"] = str(target_id).strip()
+        return self._request("/api/v1/vuln-audit", params=params, payment_tx_hash=payment_tx_hash)
+
+    def chain_telemetry(
+        self,
+        protocol: Optional[str] = None,
+        chain: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Telemetria multi-chain em tempo real (bloco/slot RPC, gas e TVL DeFiLlama)."""
+        params: Dict[str, Any] = {}
+        if protocol is not None and str(protocol).strip():
+            params["protocol"] = str(protocol).strip()
+        if chain is not None and str(chain).strip():
+            params["chain"] = str(chain).strip()
+        return self._request("/api/v1/chain-telemetry", params=params, payment_tx_hash=payment_tx_hash)
+
+    def batch(
+        self,
+        items: List[Dict[str, Any]],
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Executa de 1 a 5 consultas pagas em lote unico via POST /api/v1/batch."""
+        return self._request(
+            "/api/v1/batch",
+            method="POST",
+            json_body={"items": list(items)},
+            payment_tx_hash=payment_tx_hash,
+        )
+
+    get_token_safety = token_safety
+    get_prediction_markets = prediction_markets
+    get_sec_company = sec_company
+    get_vuln_audit = vuln_audit
+    get_chain_telemetry = chain_telemetry
+    get_batch = batch
+    get_email_verify = email_verify
 
     def get_pass_balance(self, token: Optional[str] = None) -> Dict[str, Any]:
         """Consulta gratuita em tempo real do saldo de creditos e Spend Controls de um Session Pass."""

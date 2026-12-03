@@ -1,10 +1,10 @@
 {
   "name": "@oliveiratco1/n8n-nodes-grid402",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publishConfig": {
     "access": "public"
   },
-  "description": "Official n8n Community Node for Grid402 - 25 Verifiable Public Data, Brazil KYB 360 (CNPJ, Simples/MEI, CGU Sanctions), ANBIMA Workdays, Web-to-Markdown, Zero-PII Email Verify, GLEIF LEI, OFAC and Network Utility APIs with Session Pass (Pix/Card/USDC) and ECDSA Oracle Proof.",
+  "description": "Official n8n Community Node for Grid402 - 31 Verifiable Public Data, Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit (OSV+CISA KEV), Chain Telemetry, Multi-Service Batch, Brazil KYB 360 (CNPJ, Simples/MEI, CGU Sanctions), ANBIMA Workdays, Web-to-Markdown, Zero-PII POST Email Verify, GLEIF LEI, OFAC and Network Utility APIs with Session Pass (Pix/Card/USDC) and ECDSA Oracle Proof.",
   "keywords": [
     "n8n-community-node-package",
     "n8n",
@@ -40,6 +40,7 @@
     "LICENSE"
   ],
   "scripts": {
+    "build": "node --check index.js && node --check dist/nodes/Grid402/Grid402.node.js && node --check dist/credentials/Grid402Api.credentials.js",
     "test": "node test_n8n_node.cjs"
   },
   "n8n": {

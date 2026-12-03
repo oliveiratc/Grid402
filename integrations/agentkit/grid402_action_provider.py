@@ -2,11 +2,11 @@
 Grid402 Action Provider para Coinbase AgentKit (Python)
 
 Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
-na rede Base ou Session Pass pre-pago consultem todos os 25 micro-servicos
+na rede Base ou Session Pass pre-pago consultem todos os 31 micro-servicos
 do Grid402 com auto-liquidacao x402 e confirmacao on-chain.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import json
 import os
 import ssl
@@ -49,7 +49,36 @@ try:
         max_chars: Optional[int] = Field(default=None, description="Limite maximo de caracteres (500-25000)")
 
     class EmailVerifyInput(BaseModel):
-        email: str = Field(description="Endereco de e-mail corporativo para auditoria Zero-PII")
+        email: str = Field(description="Endereco de e-mail corporativo para auditoria Zero-PII via POST JSON")
+
+    class TokenSafetyInput(BaseModel):
+        address: str = Field(description="Endereco do token (EVM 0x... ou Solana Base58)")
+        chain: Optional[str] = Field(default=None, description="Rede opcional: base, ethereum, polygon, arbitrum, solana")
+
+    class PredictionMarketsInput(BaseModel):
+        q: Optional[str] = Field(default=None, description="Filtro opcional de palavra-chave")
+        source: Optional[str] = Field(default=None, description="Fonte: all, polymarket, kalshi")
+        status: Optional[str] = Field(default=None, description="Status: active ou closed")
+        limit: Optional[int] = Field(default=None, description="Limite maximo de mercados (1-20)")
+
+    class SecCompanyInput(BaseModel):
+        ticker: Optional[str] = Field(default=None, description="Ticker da empresa nos EUA (ex: AAPL)")
+        cik: Optional[str] = Field(default=None, description="Codigo CIK SEC (1 a 10 digitos)")
+        forms: Optional[str] = Field(default=None, description="Formularios SEC separados por virgula (ex: 10-K,10-Q)")
+        limit: Optional[int] = Field(default=None, description="Limite maximo de filings (1-25)")
+        include_facts: Optional[bool] = Field(default=None, description="Incluir fatos financeiros XBRL US-GAAP")
+
+    class VulnAuditInput(BaseModel):
+        ecosystem: Optional[str] = Field(default=None, description="Ecossistema (npm, PyPI, Go, Maven, Packagist, crates.io)")
+        package: Optional[str] = Field(default=None, description="Nome do pacote a auditar")
+        version: Optional[str] = Field(default=None, description="Versao especifica do pacote (opcional)")
+        id: Optional[str] = Field(default=None, description="ID direto CVE ou GHSA (opcional)")
+
+    class ChainTelemetryInput(BaseModel):
+        chain: Optional[str] = Field(default="base", description="Rede alvo: base, ethereum, polygon, arbitrum ou solana")
+
+    class BatchInput(BaseModel):
+        items: List[Dict[str, Any]] = Field(description="Lista de 1 a 5 sub-requisicoes {service, params}")
 
     class VerifyInput(BaseModel):
         payload: Any = Field(description="Payload JSON contendo a chave _oracle_proof a ser verificada")
@@ -86,6 +115,24 @@ except ImportError:
         pass
 
     class EmailVerifyInput(BaseModel):  # type: ignore
+        pass
+
+    class TokenSafetyInput(BaseModel):  # type: ignore
+        pass
+
+    class PredictionMarketsInput(BaseModel):  # type: ignore
+        pass
+
+    class SecCompanyInput(BaseModel):  # type: ignore
+        pass
+
+    class VulnAuditInput(BaseModel):  # type: ignore
+        pass
+
+    class ChainTelemetryInput(BaseModel):  # type: ignore
+        pass
+
+    class BatchInput(BaseModel):  # type: ignore
         pass
 
     class VerifyInput(BaseModel):  # type: ignore
@@ -168,7 +215,13 @@ class Grid402ActionProvider:
         return tx_hash
 
     def _execute_with_settlement(
-        self, path: str, params: Optional[Dict[str, Any]] = None, wallet_provider: Any = None
+        self,
+        path: str,
+        params: Optional[Dict[str, Any]] = None,
+        wallet_provider: Any = None,
+        method: str = "GET",
+        json_body: Optional[Dict[str, Any]] = None,
+        extra_headers: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         params = params or {}
         query_string = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None and v != ""})
@@ -178,15 +231,25 @@ class Grid402ActionProvider:
 
         headers = {
             "Accept": "application/json",
-            "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.0",
+            "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.1",
         }
+        if extra_headers:
+            headers.update(extra_headers)
 
         if self.session_pass:
             headers["X-Payment"] = str(self.session_pass).strip()
         elif self.sandbox:
             headers["X-Payment"] = "demo"
 
-        req = urllib.request.Request(url, headers=headers)
+        req_method = method.upper()
+        req_data: Optional[bytes] = None
+        if json_body is not None:
+            if req_method == "GET":
+                req_method = "POST"
+            headers["Content-Type"] = "application/json"
+            req_data = json.dumps(json_body).encode("utf-8")
+
+        req = urllib.request.Request(url, data=req_data, headers=headers, method=req_method)
         ctx = self._get_ssl_context()
 
         # 1. Primeira requisicao
@@ -210,7 +273,7 @@ class Grid402ActionProvider:
                         )
 
                         headers["X-Payment"] = tx_hash
-                        retry_req = urllib.request.Request(url, headers=headers)
+                        retry_req = urllib.request.Request(url, data=req_data, headers=headers, method=req_method)
                         try:
                             with urllib.request.urlopen(retry_req, context=ctx, timeout=12) as retry_res:
                                 status_code = getattr(retry_res, "status", 200)
@@ -355,7 +418,123 @@ class Grid402ActionProvider:
         return self._execute_with_settlement("/api/v1/extract", params, wallet_provider)
 
     def query_email_verify(self, email: str, wallet_provider: Any = None) -> Dict[str, Any]:
-        return self._execute_with_settlement("/api/v1/email-verify", {"email": email}, wallet_provider)
+        return self._execute_with_settlement(
+            "/api/v1/email-verify",
+            params={},
+            wallet_provider=wallet_provider,
+            method="POST",
+            json_body={"email": str(email or "").strip()},
+        )
+
+    def query_token_safety(
+        self,
+        address: str,
+        chain: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        known_chains = {"base", "ethereum", "eth", "polygon", "matic", "arbitrum", "arb", "solana", "sol"}
+        addr_val = str(address or "").strip()
+        chain_val = str(chain).strip() if chain is not None else ""
+        if addr_val.lower() in known_chains and chain_val and (chain_val.startswith("0x") or len(chain_val) >= 32):
+            addr_val, chain_val = chain_val, addr_val
+        params: Dict[str, Any] = {"address": addr_val}
+        if chain_val:
+            params["chain"] = chain_val
+        return self._execute_with_settlement("/api/v1/token-safety", params, wallet_provider)
+
+    def query_prediction_markets(
+        self,
+        q: Optional[str] = None,
+        source: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: Optional[int] = None,
+        query: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        search_q = q if q is not None else query
+        params: Dict[str, Any] = {}
+        if search_q is not None and str(search_q).strip():
+            params["q"] = str(search_q).strip()
+        if source is not None and str(source).strip():
+            params["source"] = str(source).strip()
+        if status is not None and str(status).strip():
+            params["status"] = str(status).strip()
+        if limit is not None:
+            params["limit"] = str(limit)
+        return self._execute_with_settlement("/api/v1/prediction-markets", params, wallet_provider)
+
+    def query_sec_company(
+        self,
+        ticker: Optional[str] = None,
+        cik: Optional[str] = None,
+        forms: Optional[str] = None,
+        limit: Optional[int] = None,
+        include_facts: Optional[bool] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if ticker is not None and str(ticker).strip():
+            params["ticker"] = str(ticker).strip()
+        if cik is not None and str(cik).strip():
+            params["cik"] = str(cik).strip()
+        if forms is not None and str(forms).strip():
+            params["forms"] = str(forms).strip()
+        if limit is not None:
+            params["limit"] = str(limit)
+        if include_facts is not None:
+            params["include_facts"] = "true" if include_facts else "false"
+        return self._execute_with_settlement("/api/v1/sec-company", params, wallet_provider)
+
+    def query_vuln_audit(
+        self,
+        package: Optional[str] = None,
+        ecosystem: Optional[str] = None,
+        version: Optional[str] = None,
+        id: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if id is not None and str(id).strip() and not (package and str(package).strip()):
+            params["id"] = str(id).strip()
+        else:
+            if ecosystem is not None and str(ecosystem).strip():
+                params["ecosystem"] = str(ecosystem).strip()
+            elif package is not None and str(package).strip():
+                params["ecosystem"] = "npm"
+            if package is not None and str(package).strip():
+                params["package"] = str(package).strip()
+            if version is not None and str(version).strip():
+                params["version"] = str(version).strip()
+            if id is not None and str(id).strip():
+                params["id"] = str(id).strip()
+        return self._execute_with_settlement("/api/v1/vuln-audit", params, wallet_provider)
+
+    def query_chain_telemetry(
+        self,
+        chain: str = "base",
+        protocol: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"chain": str(chain or "base").strip() or "base"}
+        if protocol is not None and str(protocol).strip():
+            params["protocol"] = str(protocol).strip()
+        return self._execute_with_settlement("/api/v1/chain-telemetry", params, wallet_provider)
+
+    def query_batch(
+        self,
+        items: List[Dict[str, Any]],
+        idempotency_key: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        extra_headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
+        return self._execute_with_settlement(
+            "/api/v1/batch",
+            params={},
+            wallet_provider=wallet_provider,
+            method="POST",
+            json_body={"items": list(items)},
+            extra_headers=extra_headers,
+        )
 
     def verify_proof(self, payload: Any) -> Dict[str, Any]:
         url = f"{self.base_url}/api/v1/verify"
@@ -366,7 +545,7 @@ class Grid402ActionProvider:
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.0",
+                "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.1",
             },
             method="POST",
         )
@@ -398,4 +577,16 @@ class Grid402ActionProvider:
     get_global_markets = query_global_markets
     extract = query_extract
     email_verify = query_email_verify
+    token_safety = query_token_safety
+    get_token_safety = query_token_safety
+    prediction_markets = query_prediction_markets
+    get_prediction_markets = query_prediction_markets
+    sec_company = query_sec_company
+    get_sec_company = query_sec_company
+    vuln_audit = query_vuln_audit
+    get_vuln_audit = query_vuln_audit
+    chain_telemetry = query_chain_telemetry
+    get_chain_telemetry = query_chain_telemetry
+    batch = query_batch
+    get_batch = query_batch
     verify_proof_alias = verify_proof

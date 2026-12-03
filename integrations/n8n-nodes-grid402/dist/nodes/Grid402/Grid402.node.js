@@ -3,13 +3,13 @@
 class Grid402 {
   constructor() {
     this.description = {
-      displayName: 'Grid402 (CNPJ, KYB 360, ANBIMA, Web & Network)',
+      displayName: 'Grid402 (CNPJ, KYB 360, Web3, SEC, Vuln & Batch)',
       name: 'grid402',
       icon: 'file:grid402.svg',
       group: ['transform'],
       version: 1,
       subtitle: '={{$parameter["operation"]}}',
-      description: '25 APIs públicas verificáveis (Zero-PII): Dossiê KYB 360 IA, Receita Federal CNPJ, Simples/MEI, Sanções CGU, Dias Úteis ANBIMA, CEP, Câmbio PTAX, Web-to-Markdown, Email Verify B2B, GLEIF LEI, OFAC e DNS/SSL.',
+      description: '31 APIs públicas verificáveis (Zero-PII): Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit (OSV+KEV), Chain Telemetry, Multi-Service Batch, Dossiê KYB 360 IA, Receita Federal CNPJ, Simples/MEI, Sanções CGU, ANBIMA, Web-to-Markdown, Email Verify POST, GLEIF LEI, OFAC e DNS/SSL.',
       defaults: {
         name: 'Grid402',
       },
@@ -53,8 +53,14 @@ class Grid402 {
             { name: 'Identidade Corporativa Global GLEIF LEI (2 cr)', value: 'lei', description: 'Consulta código ISO 17442 LEI em 200+ jurisdições (CC0 1.0)' },
             { name: 'Triagem Global OFAC SDN / ONU e AML Web3 (4 cr)', value: 'ofac', description: 'Triagem de sanções internacionais para carteiras 0x ou entidades' },
             { name: 'Notarização Criptográfica SHA-256 + ECDSA (1 cr)', value: 'notarize', description: 'Carimbo do tempo M2M e prova de existência Zero-Retention' },
+            { name: 'Auditoria de Segurança de Token Multi-Chain (3 cr)', value: 'token-safety', description: 'Score de risco 0-100, veredito (SAFE/CAUTION/HIGH_RISK/CRITICAL), honeypot e liquidez DEX via GoPlus + DexScreener (Base, Ethereum, Polygon, Arbitrum, Solana)' },
+            { name: 'Mercados de Previsão: Polymarket + Kalshi (2 cr)', value: 'prediction-markets', description: 'Probabilidades implícitas 0-100%, volume 24h e liquidez agregados do Polymarket e Kalshi' },
+            { name: 'Empresa & Filings SEC EDGAR EUA (2 cr)', value: 'sec-company', description: 'Perfil corporativo SEC EDGAR (CIK/Ticker), formulários 10-K/10-Q/8-K e fatos financeiros XBRL opcionais' },
+            { name: 'Auditoria de Vulnerabilidades OSV + CISA KEV (1 cr)', value: 'vuln-audit', description: 'Auditoria determinística de pacotes (npm, PyPI, Go, Maven, Packagist, crates.io) ou CVE/GHSA com CISA KEV' },
+            { name: 'Telemetria Multi-Chain: RPC + TVL DeFiLlama (1 cr)', value: 'chain-telemetry', description: 'Altura de bloco/slot, gas/priority fees, latência RPC e TVL DeFiLlama (Base, Ethereum, Polygon, Arbitrum, Solana)' },
+            { name: 'Execução em Lote Multi-Serviço: 1-5 Itens (Soma)', value: 'batch', description: 'Executa até 5 consultas Grid402 em 1 chamada POST (máx. 2 no sandbox) com cobrança exata e estorno automático por falha' },
             { name: 'Consultar Saldo do Session Pass (Gratuito)', value: 'pass-balance', description: 'Verifica créditos restantes, validade e Spend Controls do seu pass_g402_...' },
-            { name: 'Status Geral dos 25 Serviços (Gratuito)', value: 'summary', description: 'Resumo de saúde e latência de todos os 25 serviços do Grid402' },
+            { name: 'Status Geral dos 31 Serviços (Gratuito)', value: 'summary', description: 'Resumo de saúde e latência de todos os 31 serviços do Grid402' },
           ],
         },
         {
@@ -245,6 +251,216 @@ class Grid402 {
             },
           },
         },
+        {
+          displayName: 'Endereço do Token (EVM 0x ou Solana Base58)',
+          name: 'tokenAddress',
+          type: 'string',
+          default: '',
+          placeholder: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+          description: 'Contrato do token EVM (0x + 40 hex) ou mint Solana Base58',
+          displayOptions: {
+            show: {
+              operation: ['token-safety'],
+            },
+          },
+        },
+        {
+          displayName: 'Rede Blockchain (Chain)',
+          name: 'chain',
+          type: 'string',
+          default: '',
+          placeholder: 'base (ou ethereum, polygon, arbitrum, solana)',
+          description: 'Rede alvo (base, ethereum, polygon, arbitrum ou solana; deixe vazio para autodetecção em Token Safety ou padrão base em Chain Telemetry)',
+          displayOptions: {
+            show: {
+              operation: ['token-safety', 'chain-telemetry'],
+            },
+          },
+        },
+        {
+          displayName: 'Busca (Keyword)',
+          name: 'query',
+          type: 'string',
+          default: '',
+          placeholder: 'bitcoin',
+          description: 'Filtro opcional de busca por palavra-chave (parâmetro q)',
+          displayOptions: {
+            show: {
+              operation: ['prediction-markets'],
+            },
+          },
+        },
+        {
+          displayName: 'Fonte de Mercados',
+          name: 'pmSource',
+          type: 'options',
+          default: 'all',
+          options: [
+            { name: 'Todas (Polymarket + Kalshi)', value: 'all' },
+            { name: 'Polymarket', value: 'polymarket' },
+            { name: 'Kalshi', value: 'kalshi' },
+          ],
+          displayOptions: {
+            show: {
+              operation: ['prediction-markets'],
+            },
+          },
+        },
+        {
+          displayName: 'Status do Mercado',
+          name: 'pmStatus',
+          type: 'options',
+          default: 'active',
+          options: [
+            { name: 'Ativos', value: 'active' },
+            { name: 'Encerrados', value: 'closed' },
+          ],
+          displayOptions: {
+            show: {
+              operation: ['prediction-markets'],
+            },
+          },
+        },
+        {
+          displayName: 'Ticker da Ação (EUA)',
+          name: 'ticker',
+          type: 'string',
+          default: '',
+          placeholder: 'AAPL',
+          description: 'Símbolo do ticker negociado nos EUA (ex.: AAPL, MSFT). Informe Ticker ou CIK.',
+          displayOptions: {
+            show: {
+              operation: ['sec-company'],
+            },
+          },
+        },
+        {
+          displayName: 'CIK SEC EDGAR (Opcional se Ticker informado)',
+          name: 'cik',
+          type: 'string',
+          default: '',
+          placeholder: '0000320193',
+          description: 'Central Index Key de 1 a 10 dígitos na SEC',
+          displayOptions: {
+            show: {
+              operation: ['sec-company'],
+            },
+          },
+        },
+        {
+          displayName: 'Formulários SEC (Opcional)',
+          name: 'forms',
+          type: 'string',
+          default: '',
+          placeholder: '10-K,10-Q,8-K',
+          description: 'Lista separada por vírgula de tipos de formulário SEC',
+          displayOptions: {
+            show: {
+              operation: ['sec-company'],
+            },
+          },
+        },
+        {
+          displayName: 'Limite de Resultados',
+          name: 'limit',
+          type: 'number',
+          default: 10,
+          description: 'Quantidade máxima de itens retornados (1-20 em Prediction Markets, 1-25 em SEC EDGAR)',
+          displayOptions: {
+            show: {
+              operation: ['prediction-markets', 'sec-company'],
+            },
+          },
+        },
+        {
+          displayName: 'Incluir Fatos XBRL (US-GAAP)',
+          name: 'includeFacts',
+          type: 'boolean',
+          default: false,
+          description: 'Quando ativo, inclui métricas financeiras XBRL US-GAAP limitadas a 8 MB',
+          displayOptions: {
+            show: {
+              operation: ['sec-company'],
+            },
+          },
+        },
+        {
+          displayName: 'ID da Vulnerabilidade (CVE / GHSA — Opcional)',
+          name: 'vulnId',
+          type: 'string',
+          default: '',
+          placeholder: 'CVE-2021-44228',
+          description: 'Consulte por ID direto (CVE/GHSA) OU informe Ecossistema + Pacote',
+          displayOptions: {
+            show: {
+              operation: ['vuln-audit'],
+            },
+          },
+        },
+        {
+          displayName: 'Ecossistema do Pacote',
+          name: 'ecosystem',
+          type: 'string',
+          default: 'npm',
+          placeholder: 'npm, PyPI, Go, Maven, Packagist, crates.io, NuGet, RubyGems',
+          description: 'Ecossistema do pacote para consulta no OSV.dev',
+          displayOptions: {
+            show: {
+              operation: ['vuln-audit'],
+            },
+          },
+        },
+        {
+          displayName: 'Nome do Pacote',
+          name: 'packageName',
+          type: 'string',
+          default: '',
+          placeholder: 'lodash',
+          description: 'Nome do pacote a auditar (ex.: lodash, requests)',
+          displayOptions: {
+            show: {
+              operation: ['vuln-audit'],
+            },
+          },
+        },
+        {
+          displayName: 'Versão do Pacote (Opcional)',
+          name: 'packageVersion',
+          type: 'string',
+          default: '',
+          placeholder: '4.17.20',
+          description: 'Versão específica para filtrar vulnerabilidades aplicáveis',
+          displayOptions: {
+            show: {
+              operation: ['vuln-audit'],
+            },
+          },
+        },
+        {
+          displayName: 'Itens do Lote (JSON Array, 1-5 itens)',
+          name: 'batchItems',
+          type: 'json',
+          default: '[\n  {"service": "dns", "params": {"domain": "base.org"}},\n  {"service": "chain-telemetry", "params": {"chain": "base"}}\n]',
+          description: 'Array JSON com 1 a 5 objetos {"service":"...","params":{...}} (máx. 2 itens em modo sandbox)',
+          displayOptions: {
+            show: {
+              operation: ['batch'],
+            },
+          },
+        },
+        {
+          displayName: 'Idempotency-Key (Opcional)',
+          name: 'idempotencyKey',
+          type: 'string',
+          default: '',
+          placeholder: 'batch-kyb-2026-001',
+          description: 'Chave opcional de idempotência para evitar cobrança duplicada em retries (TTL 300s)',
+          displayOptions: {
+            show: {
+              operation: ['batch'],
+            },
+          },
+        },
       ],
     };
   }
@@ -287,6 +503,13 @@ class Grid402 {
       const isFreeOperation = operation === 'summary' || operation === 'pass-balance';
       const qs = new URLSearchParams();
       let path = `/api/v1/${operation}`;
+      let httpMethod = 'GET';
+      let requestBody;
+
+      const headers = {
+        'Accept': 'application/json',
+        'User-Agent': 'n8n-nodes-grid402/1.1.0',
+      };
 
       if (operation === 'summary') {
         path = '/status';
@@ -297,7 +520,9 @@ class Grid402 {
         const cleanCnpj = String(getParam('cnpj', '')).replace(/\D/g, '');
         qs.set('cnpj', cleanCnpj);
       } else if (operation === 'email-verify') {
-        qs.set('email', String(getParam('email', '')).trim());
+        httpMethod = 'POST';
+        headers['Content-Type'] = 'application/json';
+        requestBody = JSON.stringify({ email: String(getParam('email', '')).trim() });
       } else if (operation === 'extract') {
         qs.set('url', String(getParam('url', '')).trim());
         const maxChars = getParam('maxChars', 12000);
@@ -332,12 +557,79 @@ class Grid402 {
         qs.set('content', String(getParam('content', '')));
       } else if (operation === 'global-markets') {
         qs.set('market', String(getParam('market', 'US')).trim());
+      } else if (operation === 'token-safety') {
+        const tokenAddress = String(getParam('tokenAddress', '') || getParam('address', '')).trim();
+        const chain = String(getParam('chain', '')).trim();
+        if (tokenAddress) qs.set('address', tokenAddress);
+        if (chain) qs.set('chain', chain);
+      } else if (operation === 'prediction-markets') {
+        const qVal = String(getParam('query', '') || getParam('q', '')).trim();
+        const sourceVal = String(getParam('pmSource', '') || getParam('source', 'all')).trim();
+        const statusVal = String(getParam('pmStatus', '') || getParam('status', 'active')).trim();
+        const limitVal = getParam('limit', 10);
+        if (qVal) qs.set('q', qVal);
+        if (sourceVal) qs.set('source', sourceVal);
+        if (statusVal) qs.set('status', statusVal);
+        if (limitVal !== '' && limitVal !== null && limitVal !== undefined) qs.set('limit', String(limitVal));
+      } else if (operation === 'sec-company') {
+        const tickerVal = String(getParam('ticker', '')).trim();
+        const cikVal = String(getParam('cik', '')).trim();
+        const formsVal = String(getParam('forms', '')).trim();
+        const limitVal = getParam('limit', 10);
+        const includeFactsVal = getParam('includeFacts', getParam('include_facts', false));
+        if (tickerVal) qs.set('ticker', tickerVal);
+        if (cikVal) qs.set('cik', cikVal);
+        if (formsVal) qs.set('forms', formsVal);
+        if (limitVal !== '' && limitVal !== null && limitVal !== undefined) qs.set('limit', String(limitVal));
+        if (includeFactsVal === true || includeFactsVal === 'true' || includeFactsVal === 1 || includeFactsVal === '1') {
+          qs.set('include_facts', 'true');
+        }
+      } else if (operation === 'vuln-audit') {
+        const vulnIdVal = String(getParam('vulnId', '') || getParam('id', '')).trim();
+        const ecoVal = String(getParam('ecosystem', '')).trim();
+        const pkgVal = String(getParam('packageName', '') || getParam('package', '')).trim();
+        const verVal = String(getParam('packageVersion', '') || getParam('version', '')).trim();
+        if (vulnIdVal && !pkgVal) {
+          qs.set('id', vulnIdVal);
+        } else {
+          if (ecoVal) qs.set('ecosystem', ecoVal);
+          if (pkgVal) qs.set('package', pkgVal);
+          if (verVal) qs.set('version', verVal);
+          if (vulnIdVal) qs.set('id', vulnIdVal);
+        }
+      } else if (operation === 'chain-telemetry') {
+        const chainVal = String(getParam('chain', 'base')).trim() || 'base';
+        qs.set('chain', chainVal);
+      } else if (operation === 'batch') {
+        httpMethod = 'POST';
+        headers['Content-Type'] = 'application/json';
+        const rawBatch = getParam('batchItems', getParam('items', '[]'));
+        let parsedItems;
+        try {
+          const decoded = typeof rawBatch === 'string' ? JSON.parse(rawBatch) : rawBatch;
+          parsedItems = Array.isArray(decoded) ? decoded : (decoded && Array.isArray(decoded.items) ? decoded.items : null);
+        } catch (parseErr) {
+          const errMsg = `JSON inválido em batchItems: ${parseErr.message}`;
+          if (canContinueOnFail()) {
+            returnData.push({ json: { error: 'InvalidBatchJSON', message: errMsg }, pairedItem: { item: i } });
+            continue;
+          }
+          throw new Error(errMsg);
+        }
+        if (!Array.isArray(parsedItems) || parsedItems.length === 0 || parsedItems.length > 5) {
+          const errMsg = 'Operação batch requer entre 1 e 5 itens em batchItems.';
+          if (canContinueOnFail()) {
+            returnData.push({ json: { error: 'InvalidBatchItems', message: errMsg }, pairedItem: { item: i } });
+            continue;
+          }
+          throw new Error(errMsg);
+        }
+        const idempKey = String(getParam('idempotencyKey', '') || getParam('idempotency_key', '')).trim();
+        if (idempKey) {
+          headers['Idempotency-Key'] = idempKey;
+        }
+        requestBody = JSON.stringify({ items: parsedItems });
       }
-
-      const headers = {
-        'Accept': 'application/json',
-        'User-Agent': 'n8n-nodes-grid402/1.1.0',
-      };
 
       let effectiveBaseUrl = baseUrl;
 
@@ -390,7 +682,11 @@ class Grid402 {
       const queryString = qs.toString();
       const fullUrl = `${effectiveBaseUrl}${path}${queryString ? '?' + queryString : ''}`;
 
-      const response = await fetch(fullUrl, { method: 'GET', headers });
+      const fetchOpts = { method: httpMethod, headers };
+      if (requestBody !== undefined) {
+        fetchOpts.body = requestBody;
+      }
+      const response = await fetch(fullUrl, fetchOpts);
       const data = await response.json().catch(() => ({ status: response.status }));
 
       if (response.status === 402 || response.status === 429) {

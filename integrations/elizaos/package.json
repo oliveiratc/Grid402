@@ -1,8 +1,8 @@
 {
   "name": "grid402-plugin-elizaos",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "type": "module",
-  "description": "Grid402 Official ElizaOS Plugin for Real-Time Open Data, Forex, Crypto & Compliance Intelligence on Base",
+  "description": "Grid402 Official ElizaOS Plugin for 31 Real-Time Open Data, Web3 Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit, Chain Telemetry, Batch & Compliance APIs on Base & Solana",
   "main": "dist/index.js",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",

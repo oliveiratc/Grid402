@@ -2,7 +2,7 @@
  * Grid402 Action Provider para Coinbase AgentKit (TypeScript)
  *
  * Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
- * na rede Base ou Session Pass pre-pago consultem todos os 25 micro-servicos
+ * na rede Base ou Session Pass pre-pago consultem todos os 31 micro-servicos
  * do Grid402 com auto-liquidacao x402 e confirmacao on-chain.
  */
 
@@ -10,6 +10,12 @@ export interface Grid402Config {
   baseUrl?: string;
   sandbox?: boolean;
   sessionPass?: string;
+}
+
+export interface Grid402SettlementOptions {
+  method?: 'GET' | 'POST';
+  jsonBody?: Record<string, any>;
+  extraHeaders?: Record<string, string>;
 }
 
 export const GRID402_ORACLE_WALLET = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
@@ -31,7 +37,7 @@ export class Grid402ActionProvider {
     this.sandbox = config?.sandbox || false;
     this.sessionPass =
       config?.sessionPass ||
-      (typeof process !== 'undefined' && process.env ? process.env.GRID402_SESSION_PASS : undefined) ||
+      (globalThis as any).process?.env?.GRID402_SESSION_PASS ||
       undefined;
   }
 
@@ -85,17 +91,24 @@ export class Grid402ActionProvider {
   private async executeWithAutoSettlement(
     path: string,
     params: Record<string, string>,
-    walletProvider?: any
+    walletProvider?: any,
+    options: Grid402SettlementOptions = {}
   ): Promise<any> {
     const url = new URL(path, this.baseUrl);
     for (const [key, value] of Object.entries(params)) {
       if (value) url.searchParams.set(key, value);
     }
 
+    const method = options.method || (options.jsonBody !== undefined ? 'POST' : 'GET');
     const headers: Record<string, string> = {
       'Accept': 'application/json',
-      'User-Agent': 'Grid402-CoinbaseAgentKit-Provider/2.0',
+      'User-Agent': 'Grid402-CoinbaseAgentKit-Provider/2.1',
+      ...(options.extraHeaders || {}),
     };
+
+    if (options.jsonBody !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (this.sessionPass) {
       headers['X-Payment'] = this.sessionPass.trim();
@@ -103,8 +116,13 @@ export class Grid402ActionProvider {
       headers['X-Payment'] = 'demo';
     }
 
+    const fetchOpts: RequestInit = { method, headers };
+    if (options.jsonBody !== undefined) {
+      fetchOpts.body = JSON.stringify(options.jsonBody);
+    }
+
     // 1. Primeira tentativa de consulta
-    let res = await fetch(url.toString(), { headers });
+    let res = await fetch(url.toString(), fetchOpts);
     let json = await res.json().catch(() => ({}));
 
     if (res.status === 200) {
@@ -130,7 +148,11 @@ export class Grid402ActionProvider {
 
           // Reenvia a requisicao com o comprovante de pagamento confirmado
           headers['X-Payment'] = txHash;
-          res = await fetch(url.toString(), { headers });
+          const retryOpts: RequestInit = { method, headers };
+          if (options.jsonBody !== undefined) {
+            retryOpts.body = JSON.stringify(options.jsonBody);
+          }
+          res = await fetch(url.toString(), retryOpts);
           const retryText = await res.text();
           let retryJson: any;
           try {
@@ -178,7 +200,7 @@ export class Grid402ActionProvider {
     return json;
   }
 
-  // --- Ferramentas Expostas ao Agente (25 Servicos + Summary + Verify) ---
+  // --- Ferramentas Expostas ao Agente (31 Servicos + Summary + Verify) ---
 
   async queryCnpj(cnpj: string, walletProvider?: any): Promise<any> {
     return this.executeWithAutoSettlement('/api/v1/cnpj', { cnpj }, walletProvider);
@@ -282,7 +304,118 @@ export class Grid402ActionProvider {
   }
 
   async queryEmailVerify(email: string, walletProvider?: any): Promise<any> {
-    return this.executeWithAutoSettlement('/api/v1/email-verify', { email }, walletProvider);
+    return this.executeWithAutoSettlement(
+      '/api/v1/email-verify',
+      {},
+      walletProvider,
+      { method: 'POST', jsonBody: { email: String(email || '').trim() } }
+    );
+  }
+
+  async queryTokenSafety(
+    addressOrOpts: string | { address: string; chain?: string },
+    chainOrWallet?: any,
+    walletProvider?: any
+  ): Promise<any> {
+    let address = '';
+    let chain = '';
+    let wp = walletProvider;
+
+    if (typeof addressOrOpts === 'object' && addressOrOpts !== null) {
+      address = String(addressOrOpts.address || '').trim();
+      chain = String(addressOrOpts.chain || '').trim();
+      wp = chainOrWallet;
+    } else {
+      address = String(addressOrOpts || '').trim();
+      if (typeof chainOrWallet === 'string') {
+        chain = chainOrWallet.trim();
+      } else {
+        wp = chainOrWallet;
+      }
+    }
+
+    const params: Record<string, string> = { address };
+    if (chain) params.chain = chain;
+    return this.executeWithAutoSettlement('/api/v1/token-safety', params, wp);
+  }
+
+  async queryPredictionMarkets(
+    optsOrQuery: string | { q?: string; query?: string; source?: string; status?: string; limit?: number } = {},
+    walletProvider?: any
+  ): Promise<any> {
+    const opts = typeof optsOrQuery === 'string' ? { q: optsOrQuery } : (optsOrQuery || {});
+    const params: Record<string, string> = {};
+    const qVal = opts.q ?? opts.query;
+    if (qVal) params.q = String(qVal).trim();
+    if (opts.source) params.source = String(opts.source).trim();
+    if (opts.status) params.status = String(opts.status).trim();
+    if (opts.limit !== undefined && opts.limit !== null) params.limit = String(opts.limit);
+    return this.executeWithAutoSettlement('/api/v1/prediction-markets', params, walletProvider);
+  }
+
+  async querySecCompany(
+    optsOrTicker: string | { ticker?: string; cik?: string; forms?: string; limit?: number; include_facts?: boolean },
+    walletProvider?: any
+  ): Promise<any> {
+    const opts = typeof optsOrTicker === 'string' ? { ticker: optsOrTicker } : (optsOrTicker || {});
+    const params: Record<string, string> = {};
+    if (opts.ticker) params.ticker = String(opts.ticker).trim();
+    if (opts.cik) params.cik = String(opts.cik).trim();
+    if (opts.forms) params.forms = String(opts.forms).trim();
+    if (opts.limit !== undefined && opts.limit !== null) params.limit = String(opts.limit);
+    if (opts.include_facts !== undefined && opts.include_facts !== null) {
+      params.include_facts = opts.include_facts ? 'true' : 'false';
+    }
+    return this.executeWithAutoSettlement('/api/v1/sec-company', params, walletProvider);
+  }
+
+  async queryVulnAudit(
+    optsOrPackage: string | { package?: string; ecosystem?: string; version?: string; id?: string },
+    walletProvider?: any
+  ): Promise<any> {
+    const opts = typeof optsOrPackage === 'string'
+      ? (/^(CVE|GHSA)-/i.test(optsOrPackage) ? { id: optsOrPackage } : { package: optsOrPackage, ecosystem: 'npm' })
+      : (optsOrPackage || {});
+    const params: Record<string, string> = {};
+    if (opts.id && !opts.package) {
+      params.id = String(opts.id).trim();
+    } else {
+      if (opts.ecosystem) params.ecosystem = String(opts.ecosystem).trim();
+      else if (opts.package) params.ecosystem = 'npm';
+      if (opts.package) params.package = String(opts.package).trim();
+      if (opts.version) params.version = String(opts.version).trim();
+      if (opts.id) params.id = String(opts.id).trim();
+    }
+    return this.executeWithAutoSettlement('/api/v1/vuln-audit', params, walletProvider);
+  }
+
+  async queryChainTelemetry(
+    chainOrOpts: string | { chain?: string; protocol?: string } = 'base',
+    walletProvider?: any
+  ): Promise<any> {
+    const chain = typeof chainOrOpts === 'object' && chainOrOpts !== null
+      ? String(chainOrOpts.chain || 'base').trim()
+      : String(chainOrOpts || 'base').trim();
+    const params: Record<string, string> = { chain: chain || 'base' };
+    if (typeof chainOrOpts === 'object' && chainOrOpts?.protocol) {
+      params.protocol = String(chainOrOpts.protocol).trim();
+    }
+    return this.executeWithAutoSettlement('/api/v1/chain-telemetry', params, walletProvider);
+  }
+
+  async queryBatch(
+    itemsOrOpts: Array<{ service: string; params?: Record<string, any> }> | { items: Array<{ service: string; params?: Record<string, any> }>; idempotencyKey?: string },
+    walletProvider?: any
+  ): Promise<any> {
+    const items = Array.isArray(itemsOrOpts) ? itemsOrOpts : (itemsOrOpts?.items || []);
+    const idempotencyKey = !Array.isArray(itemsOrOpts) ? itemsOrOpts?.idempotencyKey : undefined;
+    const extraHeaders = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
+    return this.executeWithAutoSettlement(
+      '/api/v1/batch',
+      {},
+      walletProvider,
+      { method: 'POST', jsonBody: { items }, extraHeaders }
+    );
   }
 
   async verifyProof(payload: any): Promise<any> {
@@ -292,7 +425,7 @@ export class Grid402ActionProvider {
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        'User-Agent': 'Grid402-CoinbaseAgentKit-Provider/2.0',
+        'User-Agent': 'Grid402-CoinbaseAgentKit-Provider/2.1',
       },
       body: postPayload,
     });
@@ -328,6 +461,18 @@ export class Grid402ActionProvider {
   get_global_markets = this.queryGlobalMarkets.bind(this);
   extract = this.queryExtract.bind(this);
   email_verify = this.queryEmailVerify.bind(this);
+  token_safety = this.queryTokenSafety.bind(this);
+  get_token_safety = this.queryTokenSafety.bind(this);
+  prediction_markets = this.queryPredictionMarkets.bind(this);
+  get_prediction_markets = this.queryPredictionMarkets.bind(this);
+  sec_company = this.querySecCompany.bind(this);
+  get_sec_company = this.querySecCompany.bind(this);
+  vuln_audit = this.queryVulnAudit.bind(this);
+  get_vuln_audit = this.queryVulnAudit.bind(this);
+  chain_telemetry = this.queryChainTelemetry.bind(this);
+  get_chain_telemetry = this.queryChainTelemetry.bind(this);
+  batch = this.queryBatch.bind(this);
+  get_batch = this.queryBatch.bind(this);
   verify_proof = this.verifyProof.bind(this);
 }
 

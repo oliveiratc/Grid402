@@ -1,0 +1,209 @@
+{
+  "name": "Grid402 - KYB Dossier & FinOps Oracle (Batch + Dossier + SEC + Prediction Markets)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "kyb-finops-trigger-0001",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        180,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-cnpj",
+              "name": "cnpj",
+              "value": "00000000000191",
+              "type": "string"
+            },
+            {
+              "id": "cfg-ticker",
+              "name": "ticker",
+              "value": "AAPL",
+              "type": "string"
+            },
+            {
+              "id": "cfg-market-query",
+              "name": "market_query",
+              "value": "bitcoin",
+              "type": "string"
+            },
+            {
+              "id": "cfg-x-payment",
+              "name": "x_payment",
+              "value": "demo",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "kyb-finops-config-0002",
+      "name": "Configurar Alvos KYB & FinOps",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        400,
+        320
+      ],
+      "notes": "Para producao sem limite sandbox, substitua 'demo' pelo seu Session Pass (pass_g402_...) obtido em https://grid402.online/pass."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://grid402.online/api/v1/batch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $json.x_payment }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'finops_' + $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: [ { id: 'finops_sec', service: 'sec-company', params: { ticker: $json.ticker, forms: '10-K,10-Q', limit: 3 } }, { id: 'finops_pm', service: 'prediction-markets', params: { q: $json.market_query, limit: 3 } } ] }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "kyb-finops-batch-0003",
+      "name": "Grid402 Batch - FinOps (SEC + Prediction Markets)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        220
+      ],
+      "notes": "Executa sec-company + prediction-markets em 1 chamada POST /api/v1/batch (2 itens compativeis com sandbox; em producao aceita ate 5 itens, podendo incluir dossier/ofac no mesmo lote)."
+    },
+    {
+      "parameters": {
+        "url": "=https://grid402.online/api/v1/dossier?cnpj={{ $('Configurar Alvos KYB & FinOps').item.json.cnpj }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Configurar Alvos KYB & FinOps').item.json.x_payment }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'kyb_' + $execution.id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "kyb-finops-dossier-0004",
+      "name": "Grid402 KYB - Dossier 360",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        440
+      ],
+      "notes": "Consulta /api/v1/dossier (0.0500 USDC / 10 creditos) retornando Receita Federal, Simples/MEI, CGU CEIS/CNEP e veredito deterministico APPROVED/FLAGGED/REJECTED."
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "kyb-finops-merge-0005",
+      "name": "Consolidar KYB + FinOps",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        940,
+        320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [
+        [
+          {
+            "node": "Configurar Alvos KYB & FinOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Alvos KYB & FinOps": {
+      "main": [
+        [
+          {
+            "node": "Grid402 Batch - FinOps (SEC + Prediction Markets)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Grid402 KYB - Dossier 360",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grid402 Batch - FinOps (SEC + Prediction Markets)": {
+      "main": [
+        [
+          {
+            "node": "Consolidar KYB + FinOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grid402 KYB - Dossier 360": {
+      "main": [
+        [
+          {
+            "node": "Consolidar KYB + FinOps",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1.0.0",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

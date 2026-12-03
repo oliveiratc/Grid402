@@ -2,11 +2,11 @@
 Grid402 Action Provider para Coinbase AgentKit, LangChain e CrewAI.
 
 Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
-na rede Base ou Session Pass pre-pago consultem todos os 25 servicos publicos
+na rede Base ou Session Pass pre-pago consultem todos os 31 servicos publicos
 e utilitarios de rede do Grid402 com auto-liquidacao x402.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import json
 import os
 import ssl
@@ -47,7 +47,7 @@ class Grid402ActionProvider:
     - Session Pass pre-pago (`session_pass` ou env `GRID402_SESSION_PASS`) para latencia <15ms;
     - Auto-liquidacao on-chain via CDP AgentKit moderno (`send_transaction` ERC-20) ou `transfer` legado,
       aguardando confirmacao do bloco antes do retry e validando HTTP 200;
-    - Todos os 25 micro-servicos do catalogo Grid402.
+    - Todos os 31 micro-servicos do catalogo Grid402.
     """
 
     def __init__(
@@ -120,6 +120,8 @@ class Grid402ActionProvider:
         path: str,
         params: Optional[Dict[str, Any]] = None,
         wallet_provider: Any = None,
+        method: str = "GET",
+        json_body: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Executa requisicao HTTP com Session Pass ou auto-liquidacao x402."""
         filtered_params = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
@@ -131,7 +133,7 @@ class Grid402ActionProvider:
 
         headers = {
             "Accept": "application/json",
-            "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.0",
+            "User-Agent": "Grid402-Python-SDK/2.7.0",
         }
 
         if self.session_pass:
@@ -139,7 +141,15 @@ class Grid402ActionProvider:
         elif self.sandbox:
             headers["X-Payment"] = "demo"
 
-        req = urllib.request.Request(url, headers=headers)
+        req_method = method.upper()
+        req_data: Optional[bytes] = None
+        if json_body is not None:
+            if req_method == "GET":
+                req_method = "POST"
+            headers["Content-Type"] = "application/json"
+            req_data = json.dumps(json_body).encode("utf-8")
+
+        req = urllib.request.Request(url, data=req_data, headers=headers, method=req_method)
         ctx = self._get_ssl_context()
 
         # 1. Primeira tentativa de requisicao
@@ -167,7 +177,7 @@ class Grid402ActionProvider:
                         )
 
                         headers["X-Payment"] = tx_hash
-                        retry_req = urllib.request.Request(url, headers=headers)
+                        retry_req = urllib.request.Request(url, data=req_data, headers=headers, method=req_method)
                         try:
                             with urllib.request.urlopen(retry_req, context=ctx, timeout=12) as retry_res:
                                 status_code = getattr(retry_res, "status", 200)
@@ -349,7 +359,120 @@ class Grid402ActionProvider:
         return self._execute_with_settlement("/api/v1/extract", params, wallet_provider)
 
     def query_email_verify(self, email: str, wallet_provider: Any = None) -> Dict[str, Any]:
-        return self._execute_with_settlement("/api/v1/email-verify", {"email": email.strip()}, wallet_provider)
+        return self._execute_with_settlement(
+            "/api/v1/email-verify",
+            wallet_provider=wallet_provider,
+            method="POST",
+            json_body={"email": str(email or "").strip()},
+        )
+
+    def query_token_safety(
+        self,
+        chain: Optional[str] = None,
+        address: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        if address is None and chain is not None:
+            address = chain
+            chain = None
+        params: Dict[str, Any] = {}
+        if chain is not None and str(chain).strip():
+            params["chain"] = str(chain).strip()
+        if address is not None and str(address).strip():
+            params["address"] = str(address).strip()
+        return self._execute_with_settlement("/api/v1/token-safety", params, wallet_provider)
+
+    def query_prediction_markets(
+        self,
+        query: Optional[str] = None,
+        limit: Optional[int] = None,
+        source: Optional[str] = None,
+        status: Optional[str] = None,
+        q: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        search_q = q if q is not None else query
+        params: Dict[str, Any] = {}
+        if search_q is not None and str(search_q).strip():
+            params["q"] = str(search_q).strip()
+        if limit is not None:
+            params["limit"] = limit
+        if source is not None and str(source).strip():
+            params["source"] = str(source).strip()
+        if status is not None and str(status).strip():
+            params["status"] = str(status).strip()
+        return self._execute_with_settlement("/api/v1/prediction-markets", params, wallet_provider)
+
+    def query_sec_company(
+        self,
+        ticker: Optional[str] = None,
+        cik: Optional[str] = None,
+        limit: Optional[int] = None,
+        forms: Optional[str] = None,
+        include_facts: Optional[bool] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if ticker is not None and str(ticker).strip():
+            params["ticker"] = str(ticker).strip()
+        if cik is not None and str(cik).strip():
+            params["cik"] = str(cik).strip()
+        if limit is not None:
+            params["limit"] = limit
+        if forms is not None and str(forms).strip():
+            params["forms"] = str(forms).strip()
+        if include_facts is not None:
+            params["include_facts"] = "true" if include_facts else "false"
+        return self._execute_with_settlement("/api/v1/sec-company", params, wallet_provider)
+
+    def query_vuln_audit(
+        self,
+        package: Optional[str] = None,
+        ecosystem: str = "npm",
+        version: Optional[str] = None,
+        vuln_id: Optional[str] = None,
+        id: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        target_id = id if id is not None else vuln_id
+        params: Dict[str, Any] = {}
+        if target_id is not None and str(target_id).strip() and not (package and str(package).strip()):
+            params["id"] = str(target_id).strip()
+        else:
+            if package is not None and str(package).strip():
+                params["package"] = str(package).strip()
+            if ecosystem is not None and str(ecosystem).strip():
+                params["ecosystem"] = str(ecosystem).strip()
+            if version is not None and str(version).strip():
+                params["version"] = str(version).strip()
+            if target_id is not None and str(target_id).strip():
+                params["id"] = str(target_id).strip()
+        return self._execute_with_settlement("/api/v1/vuln-audit", params, wallet_provider)
+
+    def query_chain_telemetry(
+        self,
+        protocol: Optional[str] = None,
+        chain: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if protocol is not None and str(protocol).strip():
+            params["protocol"] = str(protocol).strip()
+        if chain is not None and str(chain).strip():
+            params["chain"] = str(chain).strip()
+        return self._execute_with_settlement("/api/v1/chain-telemetry", params, wallet_provider)
+
+    def query_batch(
+        self,
+        items: List[Dict[str, Any]],
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        return self._execute_with_settlement(
+            "/api/v1/batch",
+            wallet_provider=wallet_provider,
+            method="POST",
+            json_body={"items": list(items)},
+        )
 
     def query_pass(
         self,
@@ -373,7 +496,7 @@ class Grid402ActionProvider:
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "User-Agent": "Grid402-CoinbaseAgentKit-Python/2.0",
+                "User-Agent": "Grid402-Python-SDK/2.7.0",
             },
             method="POST",
         )
@@ -381,7 +504,7 @@ class Grid402ActionProvider:
         with urllib.request.urlopen(req, context=ctx, timeout=10) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    # Aliases no padrao snake_case das ferramentas MCP (todos os 25 servicos)
+    # Aliases no padrao snake_case das ferramentas MCP (todos os 31 servicos)
     get_cnpj = query_cnpj
     get_cep = query_cep
     get_forex = query_forex
@@ -406,4 +529,16 @@ class Grid402ActionProvider:
     get_global_markets = query_global_markets
     extract = query_extract
     email_verify = query_email_verify
+    token_safety = query_token_safety
+    get_token_safety = query_token_safety
+    prediction_markets = query_prediction_markets
+    get_prediction_markets = query_prediction_markets
+    sec_company = query_sec_company
+    get_sec_company = query_sec_company
+    vuln_audit = query_vuln_audit
+    get_vuln_audit = query_vuln_audit
+    chain_telemetry = query_chain_telemetry
+    get_chain_telemetry = query_chain_telemetry
+    batch = query_batch
+    get_batch = query_batch
     get_pass = query_pass

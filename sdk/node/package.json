@@ -1,7 +1,7 @@
 {
   "name": "grid402",
-  "version": "2.9.0",
-  "description": "Official client SDK for Grid402 - 25 Public Open Data, Web-to-Markdown, Zero-PII Email Verify, KYB 360 AI Dossier and Network Utility Microservices with Multi-Chain x402 micropayments, Session Pass, RapidAPI and Cryptographic Oracle Proof for AI Agents, Node.js and TypeScript.",
+  "version": "2.10.0",
+  "description": "Official client SDK for Grid402 - 31 Public Open Data, Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit, Multi-Chain Telemetry, Batch, Web-to-Markdown, Zero-PII Email Verify, KYB 360 AI Dossier and Network Utility Microservices with Multi-Chain x402 micropayments, Session Pass, RapidAPI and Cryptographic Oracle Proof for AI Agents, Node.js and TypeScript.",
   "main": "./grid402.cjs",
   "module": "./grid402.mjs",
   "types": "./grid402.d.ts",

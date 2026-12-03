@@ -1,6 +1,6 @@
-# Grid402 - SDK Python Oficial
+# Grid402 - SDK Python Oficial (v2.7.0)
 
-Biblioteca Python oficial para consumo dos servicos do ecossistema **Grid402** e liquidacao autonoma de micropagamentos sob o protocolo HTTP 402 na rede Base.
+Biblioteca Python oficial para consumo dos **31 servicos** do ecossistema **Grid402** e liquidacao autonoma de micropagamentos sob o protocolo HTTP x402 (Base, Polygon, Arbitrum e Solana) ou Session Pass pre-pago.
 
 Projetada especificamente para agentes autonomos de inteligencia artificial, frameworks como Coinbase AgentKit, LangChain, CrewAI e desenvolvedores que buscam APIs abertas sem contas, cadastros ou cartoes de credito.
 
@@ -8,12 +8,13 @@ Projetada especificamente para agentes autonomos de inteligencia artificial, fra
 
 ## Recursos Principais
 
-- **Ecossistema Grid402 (25 Endpoints):** Suporte direto aos métodos tipados (`status`, `forex`, `crypto`, `dns`, `ssl`, `asn`, `cep`, `cnpj`, `indicators`, `holidays`, `workdays`, `extract`, `email-verify`, `dossier` e demais rotas) e acesso padronizado HTTP x402 (`0.0050` a `0.0500 USDC` em Base, Polygon, Arbitrum e Solana ou via Session Pass `1 crédito = 0.0050 USDC`).
-- **Gestão Segura de Carteiras:** Nunca armazene chaves privadas no código; utilize carteiras dedicadas de agente com limite de saldo (Spend Controls) ou `X-Payment: pass_g402_...`.
+- **Ecossistema Grid402 (31 Servicos):** Suporte direto aos metodos tipados (`token_safety`, `prediction_markets`, `sec_company`, `vuln_audit`, `chain_telemetry`, `batch`, `email_verify` via `POST` Zero-PII, `extract`, `dossier`, `ofac`, `lei`, `notarize`, `global_markets`, `cnpj`, `cep`, `forex`, `crypto`, `dns`, `ssl`, `asn`, `indicators`, `holidays`, `workdays`, `sanctions`, `simples`, `compliance`, `domain_audit`, `kyb_audit`, `market_snapshot`, `pass` e `summary`) com liquidacao HTTP x402 (`0.0050` a `0.0500 USDC` ou via Session Pass `1 credito = 0.0050 USDC`).
+- **Privacy by Design (Zero-PII):** `email_verify(email)` envia `POST /api/v1/email-verify` com corpo JSON `{"email": email}` exclusivamente em RAM, sem expor o e-mail em URLs ou query strings.
+- **Gestao Segura de Carteiras:** Nunca armazene chaves privadas no codigo; utilize carteiras dedicadas de agente com limite de saldo (Spend Controls) ou `X-Payment: pass_g402_...` (via `session_pass` ou env `GRID402_SESSION_PASS`).
 - **Zero Cadastro e Zero Friccao:** Sem necessidade de chaves de API estaticas ou contratos mensais.
 - **Modo Sandbox Gratuito:** Teste e homologue localmente sem custos informando `sandbox=True`.
-- **Integracao Nativa com IA:** Compativel com Coinbase Developer Platform (CDP) AgentKit, LangChain e CrewAI.
-- **Validacao Estrita Pydantic:** Schemas tipados e compativeis com PEP 561 (`py.typed`).
+- **Integracao Nativa com IA:** Compativel com Coinbase Developer Platform (CDP) AgentKit, LangChain e CrewAI via `Grid402ActionProvider`.
+- **Validacao Estrita Pydantic e Prova Criptografica:** Schemas tipados compativeis com PEP 561 (`py.typed`) e verificacao local ECDSA `secp256k1` (`verify_proof`).
 - **Arquitetura Resiliente:** Construido com a biblioteca padrao do Python para maxima leveza e portabilidade.
 
 ---
@@ -24,6 +25,12 @@ Instale o pacote diretamente do PyPI:
 
 ```bash
 pip install grid402
+```
+
+Para desenvolvimento local a partir do repositorio:
+
+```bash
+pip install -e ./python
 ```
 
 ---
@@ -44,13 +51,36 @@ client = Grid402Client(sandbox=True)
 cnpj_data = client.get_cnpj("00.000.000/0001-91")
 print("Razao Social:", cnpj_data.get("razao_social"))
 
-# Resolucao de endereco postal e codigo IBGE
-cep_data = client.get_cep("01310-100")
-print("Logradouro:", cep_data.get("logradouro"), "-", cep_data.get("localidade"))
+# Auditoria de seguranca de token multi-chain (Base, ETH, Polygon, Arbitrum, Solana)
+safety = client.token_safety("base", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913")
+print("Veredito Token Safety:", safety.get("verdict"))
 
-# Cotacoes fiduciarias oficiais
-forex_data = client.get_forex()
-print("USD para BRL:", forex_data.get("USD", {}).get("bid"))
+# Mercados preditivos normalizados (Polymarket + Kalshi)
+markets = client.prediction_markets(query="bitcoin", limit=5)
+print("Mercados:", len(markets.get("markets", [])))
+
+# SEC EDGAR (perfil + filings 10-K/10-Q/8-K)
+sec = client.sec_company(ticker="AAPL")
+print("CIK:", sec.get("cik"))
+
+# Auditoria de vulnerabilidades (OSV.dev + CISA KEV)
+vulns = client.vuln_audit("lodash", ecosystem="npm", version="4.17.20")
+print("Veredito Vuln Audit:", vulns.get("verdict"))
+
+# Telemetria on-chain (RPC + DeFiLlama TVL)
+telemetry = client.chain_telemetry(chain="base")
+print("Bloco atual:", telemetry.get("block_number"))
+
+# Auditoria de e-mail B2B Zero-PII via POST JSON
+email_res = client.email_verify("contato@grid402.online")
+print("Entregavel:", email_res.get("score"))
+
+# Execucao em lote (POST /api/v1/batch com 1 a 5 servicos)
+batch_res = client.batch([
+    {"service": "dns", "params": {"domain": "base.org"}},
+    {"service": "chain-telemetry", "params": {"chain": "base"}},
+])
+print("Itens processados:", batch_res.get("results"))
 ```
 
 ---
@@ -138,25 +168,52 @@ else:
 
 ---
 
-## Catalogo de Ferramentas
+## Catalogo Completo de Ferramentas (31 Servicos)
 
-| Metodo | Descricao | Preco Base (USDC) |
-|---|---|---|
-| `get_summary()` | Resumo operacional consolidado de saude | Gratuito |
-| `get_forex()` | Cotacoes cambiais oficiais de USD, EUR e GBP para BRL | 0.0050 |
-| `get_crypto(symbol)` | Precos spot de BTC, ETH, SOL e USDC | 0.0050 |
-| `get_dns(domain)` | Resolucao DNS com registros A, AAAA, MX, TXT, NS e CNAME | 0.0050 |
-| `get_ssl(host)` | Inspecao e auditoria de certificado TLS e SSL na porta 443 | 0.0050 |
-| `get_asn(ip)` | Inteligencia de roteamento BGP, bloco alocado e ASN | 0.0050 |
-| `get_cep(code)` | Consulta de logradouro postal brasileiro e codigo IBGE | 0.0050 |
-| `get_cnpj(cnpj)` | Dados cadastrais completos de PJ na Receita Federal | 0.0100 |
-| `get_indicators()` | Indicadores macroeconomicos oficiais (Selic meta e diaria, CDI anual e IPCA) | 0.0050 |
-| `get_holidays(year)` | Calendario oficial de feriados nacionais e bancarios ANBIMA | 0.0050 |
-| `get_workdays(start_date?, end_date?, days?, date?)` | Calculadora de dias uteis financeiros e projecao de vencimentos ANBIMA | 0.0050 |
+`1 credito = 0.0050 USDC` (`5.000 raw units` na Base Mainnet).
+
+| Metodo (`Grid402Client` / `Grid402ActionProvider`) | Rota da API | Descricao | Preco Base (USDC) |
+|---|---|---|---|
+| `get_summary()` | `GET /status` | Resumo operacional consolidado, latencias e 31 servicos ativos | Gratuito |
+| `batch(items)` / `query_batch(items)` | `POST /api/v1/batch` | Execucao em lote de 1 a 5 servicos em uma chamada com estorno parcial | Soma dinamica |
+| `token_safety(chain, address)` | `GET /api/v1/token-safety` | Score de seguranca e liquidez DEX multi-chain (GoPlus + DexScreener) | 0.0150 (3 cr) |
+| `prediction_markets(query?, limit?)` | `GET /api/v1/prediction-markets` | Probabilidades normalizadas (0-100%) na Polymarket Gamma e Kalshi v2 | 0.0100 (2 cr) |
+| `sec_company(ticker?, cik?)` | `GET /api/v1/sec-company` | Perfil SEC EDGAR (CIK, SIC, bolsas), filings 10-K/10-Q/8-K e fatos XBRL | 0.0100 (2 cr) |
+| `vuln_audit(package?, ecosystem?, version?, id?)` | `GET /api/v1/vuln-audit` | Auditoria de vulnerabilidades OSV.dev + CISA KEV por pacote ou CVE/GHSA | 0.0050 (1 cr) |
+| `chain_telemetry(protocol?, chain?)` | `GET /api/v1/chain-telemetry` | Bloco/slot RPC ao vivo, gas/priority fees e TVL DeFiLlama multi-chain | 0.0050 (1 cr) |
+| `get_dossier_360(cnpj)` / `get_dossier(cnpj)` | `GET /api/v1/dossier` | Dossie KYB 360 completo com veredito deterministico para IA | 0.0500 (10 cr) |
+| `get_compliance(cnpj)` | `GET /api/v1/compliance` | Score de Compliance 360 (0 a 100) cruzando Receita Federal e CGU | 0.0300 (6 cr) |
+| `get_kyb_audit(cnpj)` | `GET /api/v1/kyb-audit` | Bundle KYB global: CNPJ + sancoes OFAC/ONU + GLEIF LEI | 0.0250 (5 cr) |
+| `get_ofac(target)` | `GET /api/v1/ofac` | Triagem de sancoes globais (OFAC SDN, ONU, UE, UK, AU) e AML Web3 | 0.0200 (4 cr) |
+| `get_domain_audit(domain)` | `GET /api/v1/domain-audit` | Auditoria consolidada de dominio (DNS + TLS/SSL + BGP/ASN) | 0.0150 (3 cr) |
+| `get_market_snapshot()` | `GET /api/v1/market-snapshot` | Panorama macro unico: PTAX FX + Cripto + Selic/CDI/IPCA + ANBIMA | 0.0150 (3 cr) |
+| `get_cnpj(cnpj)` | `GET /api/v1/cnpj` | Dados cadastrais publicos de PJ na Receita Federal (sem PII de socios) | 0.0100 (2 cr) |
+| `get_simples(cnpj)` | `GET /api/v1/simples` | Enquadramento tributario no Simples Nacional e MEI (SIMEI) | 0.0100 (2 cr) |
+| `get_sanctions(cnpj)` | `GET /api/v1/sanctions` | Sancoes administrativas nos cadastros CEIS e CNEP da CGU | 0.0100 (2 cr) |
+| `get_lei(lei)` | `GET /api/v1/lei` | Identidade corporativa internacional ISO 17442 via GLEIF (200+ paises) | 0.0100 (2 cr) |
+| `get_forex()` | `GET /api/v1/forex` | Cotacoes cambiais oficiais de USD, EUR e GBP para BRL (PTAX) | 0.0050 (1 cr) |
+| `get_global_markets(market?, base?, date?)` | `GET /api/v1/global-markets` | Calendario de bolsas (US, EU, UK, BR) e 30+ taxas de cambio BCE | 0.0050 (1 cr) |
+| `get_crypto(symbol?)` | `GET /api/v1/crypto` | Precos spot em tempo real de BTC, ETH, SOL, USDC e BASE | 0.0050 (1 cr) |
+| `get_indicators()` | `GET /api/v1/indicators` | Indicadores macroeconomicos oficiais (Selic, CDI e IPCA) | 0.0050 (1 cr) |
+| `get_holidays(year?)` | `GET /api/v1/holidays` | Calendario oficial de feriados nacionais e bancarios ANBIMA/Febraban | 0.0050 (1 cr) |
+| `get_workdays(start_date?, end_date?, days?, date?)` | `GET /api/v1/workdays` | Calculadora de dias uteis financeiros e projecao de vencimentos ANBIMA | 0.0050 (1 cr) |
+| `get_cep(code)` | `GET /api/v1/cep` | Consulta de logradouro postal brasileiro e codigo IBGE por CEP | 0.0050 (1 cr) |
+| `get_dns(domain)` | `GET /api/v1/dns` | Resolucao DNS autoritativa (A, AAAA, MX, TXT, NS e CNAME) | 0.0050 (1 cr) |
+| `get_ssl(host)` | `GET /api/v1/ssl` | Inspecao e auditoria de certificado TLS e SSL na porta 443 | 0.0050 (1 cr) |
+| `get_asn(ip?)` | `GET /api/v1/asn` | Inteligencia de roteamento BGP, bloco alocado e numero ASN | 0.0050 (1 cr) |
+| `extract(url, max_chars?)` | `GET /api/v1/extract` | Extrator anti-SSRF de paginas web HTML para Markdown limpo (LLMs/RAG) | 0.0050 (1 cr) |
+| `email_verify(email)` | `POST /api/v1/email-verify` | Auditoria de e-mail B2B Zero-PII em RAM (RFC, MX, SPF, DMARC, score) | 0.0050 (1 cr) |
+| `notarize(content)` | `GET /api/v1/notarize` | Carimbo do tempo criptografico SHA-256 assinado via ECDSA secp256k1 | 0.0050 (1 cr) |
+| `query_pass(status?)` (`Grid402ActionProvider`) | `GET /api/v1/pass` | Emissao e consulta de Session Pass pre-pago (400 / 1.200 / 6.000 cr) | 2 / 5 / 20 USDC |
+
+### Utilitarios Gratuitos de Suporte
+
+- `get_pass_balance(token?)` -> `GET /api/v1/pass/balance`: consulta saldo de creditos e Spend Controls do Session Pass.
+- `get_pass_statement(token?, endpoint?, outcome?)` -> `GET /api/v1/pass/statement`: extrato Zero-PII dos ultimos 200 eventos do Session Pass.
+- `verify_proof(response)` -> validacao matematica local da assinatura `_oracle_proof` (ou remota via `Grid402ActionProvider.verify_proof()` em `POST /api/v1/verify`).
 
 ---
 
 ## Licenca
 
 Distribuido sob os termos da licenca MIT. Consulte o arquivo `LICENSE` para detalhes.
-

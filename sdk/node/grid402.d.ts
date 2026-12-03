@@ -323,6 +323,158 @@ export interface Dossier360Response {
     error?: string;
 }
 
+export interface EmailVerifyOptions {
+    email: string;
+    paymentTxHash?: string;
+}
+
+export interface TokenSafetyParams {
+    chain?: 'base' | 'ethereum' | 'polygon' | 'arbitrum' | 'solana' | string;
+    address?: string;
+    token?: string;
+    paymentTxHash?: string;
+}
+
+export interface TokenSafetyResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    chain?: string;
+    address?: string;
+    safety_score?: number;
+    verdict?: 'SAFE' | 'CAUTION' | 'HIGH_RISK' | 'CRITICAL' | string;
+    risks?: Record<string, any>;
+    liquidity?: Record<string, any>;
+    tariff_usdc?: string;
+    cached?: boolean;
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
+export interface PredictionMarketsParams {
+    q?: string;
+    query?: string;
+    source?: 'all' | 'polymarket' | 'kalshi' | string;
+    status?: 'active' | 'closed' | string;
+    limit?: number;
+    paymentTxHash?: string;
+}
+
+export interface PredictionMarketsResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    markets?: Array<Record<string, any>>;
+    total?: number;
+    tariff_usdc?: string;
+    cached?: boolean;
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
+export interface SecCompanyParams {
+    ticker?: string;
+    cik?: string;
+    forms?: string | string[];
+    limit?: number;
+    includeFacts?: boolean;
+    include_facts?: boolean;
+    paymentTxHash?: string;
+}
+
+export interface SecCompanyResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    cik?: string;
+    ticker?: string;
+    name?: string;
+    filings?: Array<Record<string, any>>;
+    facts?: Record<string, any>;
+    facts_status?: string;
+    tariff_usdc?: string;
+    cached?: boolean;
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
+export interface VulnAuditParams {
+    id?: string;
+    cve?: string;
+    ecosystem?: 'npm' | 'PyPI' | 'Go' | 'Maven' | 'Packagist' | 'crates.io' | 'NuGet' | 'RubyGems' | string;
+    package?: string;
+    pkg?: string;
+    version?: string;
+    paymentTxHash?: string;
+}
+
+export interface VulnAuditResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    verdict?: 'CLEAN' | 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'CRITICAL_KEV' | string;
+    actively_exploited_kev?: boolean;
+    vulnerabilities?: Array<Record<string, any>>;
+    tariff_usdc?: string;
+    cached?: boolean;
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
+export interface ChainTelemetryParams {
+    protocol?: string;
+    chain?: 'base' | 'ethereum' | 'polygon' | 'arbitrum' | 'solana' | string;
+    paymentTxHash?: string;
+}
+
+export interface ChainTelemetryResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    chain?: string;
+    block_height?: number;
+    slot?: number;
+    rpc_latency_ms?: number;
+    tvl_usd?: number;
+    tariff_usdc?: string;
+    cached?: boolean;
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
+export interface BatchItem {
+    service: string;
+    params?: Record<string, any>;
+}
+
+export interface BatchOptions {
+    items: BatchItem[];
+    paymentTxHash?: string;
+}
+
+export interface BatchResponse {
+    success?: boolean;
+    status?: string;
+    service: string;
+    results?: Array<Record<string, any>>;
+    batch_summary?: {
+        total_items?: number;
+        succeeded?: number;
+        failed?: number;
+        credits_charged?: number;
+        credits_refunded?: number;
+        [key: string]: any;
+    };
+    sandbox?: boolean;
+    error?: string;
+    [key: string]: any;
+}
+
 export interface OracleProof {
     oracle_address: string;
     timestamp: number;
@@ -414,11 +566,17 @@ export declare class Grid402Client {
     getGlobalMarkets(params?: { market?: string; base?: string; date?: string }, paymentTxHash?: string): Promise<Record<string, any>>;
     extract(url: string, maxChars?: number | null, paymentTxHash?: string): Promise<Record<string, any>>;
     getExtract(url: string, maxChars?: number | null, paymentTxHash?: string): Promise<Record<string, any>>;
-    emailVerify(email: string, paymentTxHash?: string): Promise<Record<string, any>>;
-    getEmailVerify(email: string, paymentTxHash?: string): Promise<Record<string, any>>;
+    emailVerify(emailOrOpts: string | EmailVerifyOptions, paymentTxHash?: string): Promise<Record<string, any>>;
+    getEmailVerify(emailOrOpts: string | EmailVerifyOptions, paymentTxHash?: string): Promise<Record<string, any>>;
+    tokenSafety(optsOrChain: string | TokenSafetyParams, address?: string, paymentTxHash?: string): Promise<TokenSafetyResponse>;
+    predictionMarkets(optsOrQuery?: string | PredictionMarketsParams, limit?: number | string, paymentTxHash?: string): Promise<PredictionMarketsResponse>;
+    secCompany(optsOrTicker: string | SecCompanyParams, cik?: string, paymentTxHash?: string): Promise<SecCompanyResponse>;
+    vulnAudit(optsOrPackage: string | VulnAuditParams, ecosystem?: string, version?: string, paymentTxHash?: string): Promise<VulnAuditResponse>;
+    chainTelemetry(optsOrProtocol?: string | ChainTelemetryParams, chain?: string, paymentTxHash?: string): Promise<ChainTelemetryResponse>;
+    batch(itemsOrOpts: BatchItem[] | BatchOptions, paymentTxHash?: string): Promise<BatchResponse>;
     getPassBalance(token?: string): Promise<Record<string, any>>;
     getPassStatement(token?: string, filters?: { endpoint?: string; outcome?: string }): Promise<Record<string, any>>;
-    verifyProof(response: Record<string, any>, expectedOracleAddress?: string): OracleVerificationResult;
+    verifyProof(response: Record<string, any>, expectedOracleAddress?: string, oraclePublicKey?: string): OracleVerificationResult;
     isHealthy(serviceName?: string): Promise<boolean>;
     guard<T>(serviceName: string, action: () => Promise<T> | T, fallback?: () => Promise<T> | T): Promise<T>;
 }
@@ -426,15 +584,19 @@ export declare class Grid402Client {
 export interface ActionProviderOptions {
     baseUrl?: string;
     sandbox?: boolean;
+    sessionPass?: string;
 }
 
 export interface WalletProvider {
-    transfer(params: { to: string; amount: string; assetId: string }): Promise<any>;
+    transfer?(params: { to: string; amount: string; assetId: string }): Promise<any>;
+    sendTransaction?(params: { to: string; data: string; value: bigint }): Promise<any>;
+    waitForTransactionReceipt?(txHash: string): Promise<any>;
 }
 
 export declare class Grid402ActionProvider {
     baseUrl: string;
     sandbox: boolean;
+    sessionPass: string | null;
 
     constructor(options?: ActionProviderOptions);
 
@@ -453,6 +615,21 @@ export declare class Grid402ActionProvider {
     querySimples(cnpj: string, walletProvider?: WalletProvider): Promise<SimplesResponse>;
     queryCompliance(cnpj: string, walletProvider?: WalletProvider): Promise<ComplianceResponse>;
     queryDossier360(cnpj: string, walletProvider?: WalletProvider): Promise<Dossier360Response>;
+    queryDomainAudit(domain: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryKybAudit(cnpj: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryMarketSnapshot(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryLei(lei: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryOfac(target: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryNotarize(content: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryGlobalMarkets(params?: { market?: string; base?: string; date?: string }, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryExtract(url: string, maxChars?: number | null, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryEmailVerify(emailOrOpts: string | EmailVerifyOptions, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryTokenSafety(optsOrChain: string | TokenSafetyParams, address?: string | WalletProvider, walletProvider?: WalletProvider): Promise<TokenSafetyResponse>;
+    queryPredictionMarkets(optsOrQuery?: string | PredictionMarketsParams, limit?: number | WalletProvider, walletProvider?: WalletProvider): Promise<PredictionMarketsResponse>;
+    querySecCompany(optsOrTicker: string | SecCompanyParams, cik?: string | WalletProvider, walletProvider?: WalletProvider): Promise<SecCompanyResponse>;
+    queryVulnAudit(optsOrPackage: string | VulnAuditParams, ecosystem?: string | WalletProvider, version?: string, walletProvider?: WalletProvider): Promise<VulnAuditResponse>;
+    queryChainTelemetry(optsOrProtocol?: string | ChainTelemetryParams, chain?: string | WalletProvider, walletProvider?: WalletProvider): Promise<ChainTelemetryResponse>;
+    queryBatch(itemsOrOpts: BatchItem[] | BatchOptions, walletProvider?: WalletProvider): Promise<BatchResponse>;
 
     getCnpj(cnpj: string, walletProvider?: WalletProvider): Promise<CnpjResponse>;
     getCep(code: string, walletProvider?: WalletProvider): Promise<CepResponse>;
@@ -469,6 +646,21 @@ export declare class Grid402ActionProvider {
     getCompliance(cnpj: string, walletProvider?: WalletProvider): Promise<ComplianceResponse>;
     getDossier360(cnpj: string, walletProvider?: WalletProvider): Promise<Dossier360Response>;
     getDossier(cnpj: string, walletProvider?: WalletProvider): Promise<Dossier360Response>;
+    getDomainAudit(domain: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getKybAudit(cnpj: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getMarketSnapshot(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getLei(lei: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getOfac(target: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    notarize(content: string, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getGlobalMarkets(params?: { market?: string; base?: string; date?: string }, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    extract(url: string, maxChars?: number | null, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    emailVerify(emailOrOpts: string | EmailVerifyOptions, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    tokenSafety(optsOrChain: string | TokenSafetyParams, address?: string | WalletProvider, walletProvider?: WalletProvider): Promise<TokenSafetyResponse>;
+    predictionMarkets(optsOrQuery?: string | PredictionMarketsParams, limit?: number | WalletProvider, walletProvider?: WalletProvider): Promise<PredictionMarketsResponse>;
+    secCompany(optsOrTicker: string | SecCompanyParams, cik?: string | WalletProvider, walletProvider?: WalletProvider): Promise<SecCompanyResponse>;
+    vulnAudit(optsOrPackage: string | VulnAuditParams, ecosystem?: string | WalletProvider, version?: string, walletProvider?: WalletProvider): Promise<VulnAuditResponse>;
+    chainTelemetry(optsOrProtocol?: string | ChainTelemetryParams, chain?: string | WalletProvider, walletProvider?: WalletProvider): Promise<ChainTelemetryResponse>;
+    batch(itemsOrOpts: BatchItem[] | BatchOptions, walletProvider?: WalletProvider): Promise<BatchResponse>;
 }
 
 export declare function verifyOracleProof(

@@ -359,7 +359,12 @@ test('Grid402Client - Metodos Extract, EmailVerify, Bundles, Global e Session Pa
   const recordedCalls = [];
 
   globalThis.fetch = async (url, options) => {
-    recordedCalls.push({ url, headers: options.headers });
+    recordedCalls.push({
+      url,
+      method: options.method,
+      headers: options.headers,
+      body: options.body,
+    });
     return {
       status: 200,
       ok: true,
@@ -381,9 +386,14 @@ test('Grid402Client - Metodos Extract, EmailVerify, Bundles, Global e Session Pa
 
     assert.equal(recordedCalls.length, 10);
     assert.equal(recordedCalls[0].headers['X-Payment'], 'pass_g402_test_token_123');
+    assert.equal(recordedCalls[0].headers['User-Agent'], 'Grid402-Node-SDK/2.10.0');
     assert.equal(recordedCalls[0].headers['X-RapidAPI-Key'], undefined);
     assert(recordedCalls[0].url.includes('/api/v1/extract?'));
-    assert(recordedCalls[1].url.includes('/api/v1/email-verify?email=dev%40grid402.online'));
+    assert.equal(recordedCalls[1].method, 'POST');
+    assert.equal(recordedCalls[1].url, 'https://grid402.online/api/v1/email-verify');
+    assert(!recordedCalls[1].url.includes('email='));
+    assert.equal(recordedCalls[1].headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(recordedCalls[1].body), { email: 'dev@grid402.online' });
     assert(recordedCalls[2].url.includes('/api/v1/domain-audit?domain=base.org'));
     assert(recordedCalls[3].url.includes('/api/v1/kyb-audit?cnpj=00000000000191'));
     assert(recordedCalls[4].url.includes('/api/v1/market-snapshot'));
@@ -409,6 +419,135 @@ test('Grid402Client - Metodos Extract, EmailVerify, Bundles, Global e Session Pa
     assert.equal(rapidCalls[0].headers['X-RapidAPI-Key'], 'rapid_key_abc');
     assert.equal(rapidCalls[0].headers['X-RapidAPI-Host'], 'grid402-open-data-kyb-ai-utilities.p.rapidapi.com');
     assert(rapidCalls[0].url.startsWith('https://grid402-open-data-kyb-ai-utilities.p.rapidapi.com/api/v1/extract?'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Grid402Client - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PII POST', async () => {
+  const client = new Grid402Client({ sessionPass: 'pass_g402_v210' });
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+
+  globalThis.fetch = async (url, options) => {
+    calls.push({
+      url,
+      method: options.method,
+      headers: options.headers,
+      body: options.body,
+    });
+    return {
+      status: 200,
+      ok: true,
+      text: async () => JSON.stringify({ status: 'success' }),
+    };
+  };
+
+  try {
+    await client.tokenSafety('base', '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+    await client.tokenSafety({ chain: 'solana', address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' });
+    await client.predictionMarkets('bitcoin', 5);
+    await client.predictionMarkets({ query: 'fed', source: 'kalshi', status: 'active', limit: 3 });
+    await client.secCompany('AAPL', '0000320193');
+    await client.secCompany({ ticker: 'MSFT', forms: ['10-K', '10-Q'], limit: 5, includeFacts: true });
+    await client.vulnAudit('lodash', 'npm', '4.17.20');
+    await client.vulnAudit('CVE-2021-44228');
+    await client.chainTelemetry('base');
+    await client.chainTelemetry('uniswap', 'ethereum');
+    await client.batch([
+      { service: 'dns', params: { domain: 'base.org' } },
+      { service: 'chain-telemetry', params: { chain: 'base' } },
+    ]);
+    await client.emailVerify({ email: 'sec@grid402.online' });
+
+    assert.equal(calls.length, 12);
+    for (const c of calls) {
+      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.10.0');
+      assert.equal(c.headers['X-Payment'], 'pass_g402_v210');
+    }
+
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(calls[0].url, 'https://grid402.online/api/v1/token-safety?chain=base&address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
+    assert.equal(calls[1].url, 'https://grid402.online/api/v1/token-safety?chain=solana&address=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+
+    assert.equal(calls[2].method, 'GET');
+    assert.equal(calls[2].url, 'https://grid402.online/api/v1/prediction-markets?q=bitcoin&limit=5');
+    assert.equal(calls[3].url, 'https://grid402.online/api/v1/prediction-markets?q=fed&source=kalshi&status=active&limit=3');
+
+    assert.equal(calls[4].method, 'GET');
+    assert.equal(calls[4].url, 'https://grid402.online/api/v1/sec-company?ticker=AAPL&cik=0000320193');
+    assert.equal(calls[5].url, 'https://grid402.online/api/v1/sec-company?ticker=MSFT&forms=10-K%2C10-Q&limit=5&include_facts=true');
+
+    assert.equal(calls[6].method, 'GET');
+    assert.equal(calls[6].url, 'https://grid402.online/api/v1/vuln-audit?ecosystem=npm&package=lodash&version=4.17.20');
+    assert.equal(calls[7].url, 'https://grid402.online/api/v1/vuln-audit?id=CVE-2021-44228');
+
+    assert.equal(calls[8].method, 'GET');
+    assert.equal(calls[8].url, 'https://grid402.online/api/v1/chain-telemetry?chain=base');
+    assert.equal(calls[9].url, 'https://grid402.online/api/v1/chain-telemetry?protocol=uniswap&chain=ethereum');
+
+    assert.equal(calls[10].method, 'POST');
+    assert.equal(calls[10].url, 'https://grid402.online/api/v1/batch');
+    assert.equal(calls[10].headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(calls[10].body), {
+      items: [
+        { service: 'dns', params: { domain: 'base.org' } },
+        { service: 'chain-telemetry', params: { chain: 'base' } },
+      ],
+    });
+
+    assert.equal(calls[11].method, 'POST');
+    assert.equal(calls[11].url, 'https://grid402.online/api/v1/email-verify');
+    assert(!calls[11].url.includes('email='));
+    assert.deepEqual(JSON.parse(calls[11].body), { email: 'sec@grid402.online' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Grid402ActionProvider - Auto-liquidacao POST (batch e emailVerify Zero-PII)', async () => {
+  const provider = new Grid402ActionProvider({ sandbox: false });
+  const mockWalletProvider = {
+    async transfer() {
+      return { transactionHash: '0xmock_post_tx' };
+    },
+  };
+
+  let callCount = 0;
+  const recorded = [];
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url, options) => {
+    callCount++;
+    recorded.push({ url, method: options.method, headers: options.headers, body: options.body });
+    if (callCount === 1) {
+      return {
+        status: 402,
+        ok: false,
+        json: async () => ({
+          error: 'PaymentRequired',
+          price_usdc: '0.0050',
+          recipient_wallet: '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
+        }),
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      text: async () => JSON.stringify({ success: true, valid_syntax: true }),
+      json: async () => ({ success: true, valid_syntax: true }),
+    };
+  };
+
+  try {
+    const res = await provider.queryEmailVerify('agent@grid402.online', mockWalletProvider);
+    assert.equal(res.valid_syntax, true);
+    assert.equal(res._x402_settlement.tx_hash, '0xmock_post_tx');
+    assert.equal(recorded.length, 2);
+    assert.equal(recorded[0].method, 'POST');
+    assert.equal(recorded[1].method, 'POST');
+    assert(!recorded[0].url.includes('email='));
+    assert.deepEqual(JSON.parse(recorded[1].body), { email: 'agent@grid402.online' });
   } finally {
     globalThis.fetch = originalFetch;
   }

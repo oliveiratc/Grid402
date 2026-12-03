@@ -157,6 +157,22 @@ export class ReplayAttackError extends Grid402Error {
   }
 }
 
+function buildQueryString(params = {}) {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      sp.set(k, String(v));
+    }
+  }
+  const qs = sp.toString();
+  return qs ? `?${qs}` : '';
+}
+
+const KNOWN_CHAIN_SLUGS = new Set([
+  'base', 'ethereum', 'eth', 'mainnet', 'polygon', 'matic',
+  'arbitrum', 'arb', 'solana', 'sol',
+]);
+
 /**
  * Cliente oficial para consumo dos servicos do Grid402
  */
@@ -188,10 +204,14 @@ export class Grid402Client {
    * Executa a requisicao HTTP para o endpoint especificado
    * @private
    */
-  async _request(endpoint, headers = {}) {
+  async _request(endpoint, headers = {}, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    const hasBody = options.body !== undefined && options.body !== null && method !== 'GET' && method !== 'HEAD';
+
     const mergedHeaders = {
       'Accept': 'application/json',
       'User-Agent': 'Grid402-Node-SDK/2.10.0',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...headers,
     };
 
@@ -230,12 +250,17 @@ export class Grid402Client {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeout);
 
+    const fetchOptions = {
+      method,
+      headers: mergedHeaders,
+      signal: controller.signal,
+    };
+    if (hasBody) {
+      fetchOptions.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+    }
+
     try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: mergedHeaders,
-        signal: controller.signal,
-      });
+      const response = await fetch(url, fetchOptions);
 
       const text = await response.text();
       let data;
@@ -543,13 +568,178 @@ export class Grid402Client {
     return this.extract(url, maxChars, paymentTxHash);
   }
 
-  async emailVerify(email, paymentTxHash = null) {
-    const headers = paymentTxHash ? { 'X-Payment': paymentTxHash } : {};
-    return this._request(`/api/v1/email-verify?email=${encodeURIComponent(String(email || '').trim())}`, headers);
+  /**
+   * Audita entregabilidade de e-mail B2B Zero-PII via POST /api/v1/email-verify (sem e-mail na URL)
+   * @param {string|{ email: string, paymentTxHash?: string }} emailOrOpts
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async emailVerify(emailOrOpts, paymentTxHash = null) {
+    const isOpts = Boolean(emailOrOpts && typeof emailOrOpts === 'object');
+    const email = String(isOpts ? (emailOrOpts.email || '') : (emailOrOpts || '')).trim();
+    const txHash = paymentTxHash || (isOpts ? emailOrOpts.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    return this._request('/api/v1/email-verify', headers, {
+      method: 'POST',
+      body: { email },
+    });
   }
 
-  async getEmailVerify(email, paymentTxHash = null) {
-    return this.emailVerify(email, paymentTxHash);
+  async getEmailVerify(emailOrOpts, paymentTxHash = null) {
+    return this.emailVerify(emailOrOpts, paymentTxHash);
+  }
+
+  /**
+   * Auditoria deterministica de seguranca e liquidez DEX de token multi-chain (GoPlus + DexScreener)
+   * @param {string|{ chain?: string, address?: string, token?: string, paymentTxHash?: string }} optsOrChain
+   * @param {string} [address]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async tokenSafety(optsOrChain, address = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrChain && typeof optsOrChain === 'object');
+    let chain = isOpts ? optsOrChain.chain : optsOrChain;
+    let addr = isOpts ? (optsOrChain.address ?? optsOrChain.token) : address;
+    if (!isOpts && (address === null || address === undefined) && typeof optsOrChain === 'string') {
+      const trimmed = optsOrChain.trim();
+      if (/^0x[a-fA-F0-9]{40}$/.test(trimmed) || /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed)) {
+        addr = trimmed;
+        chain = null;
+      }
+    }
+    const txHash = paymentTxHash || (isOpts && typeof address === 'string' ? address : null) || (isOpts ? optsOrChain.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      chain: chain ? String(chain).trim() : null,
+      address: addr ? String(addr).trim() : null,
+    });
+    return this._request(`/api/v1/token-safety${qs}`, headers);
+  }
+
+  /**
+   * Consulta mercados de previsao normalizados (Polymarket + Kalshi)
+   * @param {string|{ q?: string, query?: string, source?: string, status?: string, limit?: number, paymentTxHash?: string }} [optsOrQuery]
+   * @param {number|string} [limit]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async predictionMarkets(optsOrQuery = null, limit = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrQuery && typeof optsOrQuery === 'object');
+    const q = isOpts ? (optsOrQuery.q ?? optsOrQuery.query) : optsOrQuery;
+    const source = isOpts ? optsOrQuery.source : null;
+    const status = isOpts ? optsOrQuery.status : null;
+    const limitVal = isOpts ? optsOrQuery.limit : limit;
+    const txHash = paymentTxHash || (isOpts && typeof limit === 'string' ? limit : null) || (isOpts ? optsOrQuery.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      q: q ? String(q).trim() : null,
+      source: source ? String(source).trim() : null,
+      status: status ? String(status).trim() : null,
+      limit: (limitVal !== null && limitVal !== undefined && limitVal !== '') ? limitVal : null,
+    });
+    return this._request(`/api/v1/prediction-markets${qs}`, headers);
+  }
+
+  /**
+   * Consulta perfil corporativo, filings (10-K/10-Q/8-K) e fatos XBRL na SEC EDGAR
+   * @param {string|{ ticker?: string, cik?: string, forms?: string|string[], limit?: number, includeFacts?: boolean, include_facts?: boolean, paymentTxHash?: string }} optsOrTicker
+   * @param {string} [cik]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async secCompany(optsOrTicker, cik = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrTicker && typeof optsOrTicker === 'object');
+    const ticker = isOpts ? optsOrTicker.ticker : optsOrTicker;
+    const cikVal = isOpts ? optsOrTicker.cik : cik;
+    const formsRaw = isOpts ? optsOrTicker.forms : null;
+    const forms = Array.isArray(formsRaw) ? formsRaw.join(',') : formsRaw;
+    const limitVal = isOpts ? optsOrTicker.limit : null;
+    const includeFacts = isOpts ? (optsOrTicker.includeFacts ?? optsOrTicker.include_facts) : null;
+    const txHash = paymentTxHash || (isOpts && typeof cik === 'string' ? cik : null) || (isOpts ? optsOrTicker.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      ticker: ticker ? String(ticker).trim() : null,
+      cik: cikVal ? String(cikVal).trim() : null,
+      forms: forms ? String(forms).trim() : null,
+      limit: (limitVal !== null && limitVal !== undefined && limitVal !== '') ? limitVal : null,
+      include_facts: (includeFacts !== null && includeFacts !== undefined) ? (includeFacts ? 'true' : 'false') : null,
+    });
+    return this._request(`/api/v1/sec-company${qs}`, headers);
+  }
+
+  /**
+   * Auditoria deterministica de vulnerabilidades e exploracao ativa (OSV.dev + CISA KEV)
+   * @param {string|{ id?: string, cve?: string, ecosystem?: string, package?: string, pkg?: string, version?: string, paymentTxHash?: string }} optsOrPackage
+   * @param {string} [ecosystem]
+   * @param {string} [version]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async vulnAudit(optsOrPackage, ecosystem = null, version = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrPackage && typeof optsOrPackage === 'object');
+    let idVal = isOpts ? (optsOrPackage.id ?? optsOrPackage.cve) : null;
+    let ecoVal = isOpts ? optsOrPackage.ecosystem : ecosystem;
+    let pkgVal = isOpts ? (optsOrPackage.package ?? optsOrPackage.pkg) : optsOrPackage;
+    const verVal = isOpts ? optsOrPackage.version : version;
+    if (!isOpts && !ecoVal && typeof optsOrPackage === 'string' && /^(CVE-|GHSA-)/i.test(optsOrPackage.trim())) {
+      idVal = optsOrPackage.trim();
+      pkgVal = null;
+    }
+    const txHash = paymentTxHash || (isOpts && typeof ecosystem === 'string' ? ecosystem : null) || (isOpts ? optsOrPackage.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      id: idVal ? String(idVal).trim() : null,
+      ecosystem: ecoVal ? String(ecoVal).trim() : null,
+      package: pkgVal ? String(pkgVal).trim() : null,
+      version: verVal ? String(verVal).trim() : null,
+    });
+    return this._request(`/api/v1/vuln-audit${qs}`, headers);
+  }
+
+  /**
+   * Telemetria multi-chain em tempo real (bloco/slot, gas, latencia RPC e TVL DeFiLlama)
+   * @param {string|{ protocol?: string, chain?: string, paymentTxHash?: string }} [optsOrProtocol]
+   * @param {string} [chain]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async chainTelemetry(optsOrProtocol = null, chain = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrProtocol && typeof optsOrProtocol === 'object');
+    let protocolVal = isOpts ? optsOrProtocol.protocol : null;
+    let chainVal = isOpts ? optsOrProtocol.chain : chain;
+    if (!isOpts && typeof optsOrProtocol === 'string' && optsOrProtocol.trim() !== '') {
+      const trimmed = optsOrProtocol.trim();
+      if ((chain === null || chain === undefined || chain === '') && KNOWN_CHAIN_SLUGS.has(trimmed.toLowerCase())) {
+        chainVal = trimmed;
+      } else {
+        protocolVal = trimmed;
+      }
+    }
+    const txHash = paymentTxHash || (isOpts && typeof chain === 'string' ? chain : null) || (isOpts ? optsOrProtocol.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      protocol: protocolVal ? String(protocolVal).trim() : null,
+      chain: chainVal ? String(chainVal).trim() : null,
+    });
+    return this._request(`/api/v1/chain-telemetry${qs}`, headers);
+  }
+
+  /**
+   * Executa lote de 1 a 5 servicos pagos em chamada unica POST /api/v1/batch
+   * @param {Array<{ service: string, params?: Object }>|{ items: Array<{ service: string, params?: Object }>, paymentTxHash?: string }} itemsOrOpts
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async batch(itemsOrOpts, paymentTxHash = null) {
+    const isArray = Array.isArray(itemsOrOpts);
+    const isOpts = Boolean(!isArray && itemsOrOpts && typeof itemsOrOpts === 'object');
+    const items = isArray ? itemsOrOpts : (isOpts && Array.isArray(itemsOrOpts.items) ? itemsOrOpts.items : []);
+    const txHash = paymentTxHash || (isOpts ? itemsOrOpts.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    return this._request('/api/v1/batch', headers, {
+      method: 'POST',
+      body: { items },
+    });
   }
 
   async getPassBalance(token = null) {
@@ -684,20 +874,16 @@ export class Grid402ActionProvider {
    * Executa a chamada com auto-liquidacao de micropagamentos on-chain via wallet_provider ou Session Pass
    * @private
    */
-  async _executeWithSettlement(path, params = {}, walletProvider = null) {
-    const queryParams = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) {
-      if (v !== undefined && v !== null && v !== '') {
-        queryParams.set(k, String(v));
-      }
-    }
-
-    const queryString = queryParams.toString();
-    const url = `${this.baseUrl}${path}${queryString ? '?' + queryString : ''}`;
+  async _executeWithSettlement(path, params = {}, walletProvider = null, requestOptions = {}) {
+    const method = String(requestOptions.method || 'GET').toUpperCase();
+    const hasBody = requestOptions.body !== undefined && requestOptions.body !== null && method !== 'GET' && method !== 'HEAD';
+    const queryString = buildQueryString(params);
+    const url = `${this.baseUrl}${path}${queryString}`;
 
     const headers = {
       'Accept': 'application/json',
-      'User-Agent': 'Grid402-CoinbaseAgentKit-Node/2.4',
+      'User-Agent': 'Grid402-CoinbaseAgentKit-Node/2.10.0',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     };
 
     if (this.sessionPass) {
@@ -706,8 +892,13 @@ export class Grid402ActionProvider {
       headers['X-Payment'] = 'demo';
     }
 
+    const fetchOptions = { method, headers };
+    if (hasBody) {
+      fetchOptions.body = typeof requestOptions.body === 'string' ? requestOptions.body : JSON.stringify(requestOptions.body);
+    }
+
     // 1. Primeira requisicao
-    const response = await fetch(url, { method: 'GET', headers });
+    const response = await fetch(url, fetchOptions);
 
     if (response.status === 200) {
       return await response.json();
@@ -728,7 +919,11 @@ export class Grid402ActionProvider {
           const txHash = await this._sendAndConfirmUsdc(walletProvider, recipient, priceUsdc, rawUnits, tokenContract);
 
           headers['X-Payment'] = txHash;
-          const retryResponse = await fetch(url, { method: 'GET', headers });
+          const retryOptions = { method, headers };
+          if (hasBody) {
+            retryOptions.body = fetchOptions.body;
+          }
+          const retryResponse = await fetch(url, retryOptions);
           const retryRaw = await retryResponse.text();
           let retryData;
           try {
@@ -896,8 +1091,90 @@ export class Grid402ActionProvider {
     return this._executeWithSettlement('/api/v1/extract', params, walletProvider);
   }
 
-  async queryEmailVerify(email, walletProvider = null) {
-    return this._executeWithSettlement('/api/v1/email-verify', { email }, walletProvider);
+  async queryEmailVerify(emailOrOpts, walletProvider = null) {
+    const email = String(
+      emailOrOpts && typeof emailOrOpts === 'object' ? (emailOrOpts.email || '') : (emailOrOpts || '')
+    ).trim();
+    return this._executeWithSettlement('/api/v1/email-verify', {}, walletProvider, {
+      method: 'POST',
+      body: { email },
+    });
+  }
+
+  async queryTokenSafety(optsOrChain, address = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrChain && typeof optsOrChain === 'object');
+    const chain = isOpts ? optsOrChain.chain : optsOrChain;
+    const addr = isOpts ? (optsOrChain.address ?? optsOrChain.token) : address;
+    const wp = walletProvider || (isOpts ? address : null);
+    return this._executeWithSettlement('/api/v1/token-safety', { chain, address: addr }, wp);
+  }
+
+  async queryPredictionMarkets(optsOrQuery = null, limit = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrQuery && typeof optsOrQuery === 'object');
+    const q = isOpts ? (optsOrQuery.q ?? optsOrQuery.query) : optsOrQuery;
+    const source = isOpts ? optsOrQuery.source : null;
+    const status = isOpts ? optsOrQuery.status : null;
+    const limitVal = isOpts ? optsOrQuery.limit : limit;
+    const wp = walletProvider || (isOpts ? limit : null);
+    return this._executeWithSettlement('/api/v1/prediction-markets', { q, source, status, limit: limitVal }, wp);
+  }
+
+  async querySecCompany(optsOrTicker, cik = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrTicker && typeof optsOrTicker === 'object');
+    const ticker = isOpts ? optsOrTicker.ticker : optsOrTicker;
+    const cikVal = isOpts ? optsOrTicker.cik : cik;
+    const formsRaw = isOpts ? optsOrTicker.forms : null;
+    const forms = Array.isArray(formsRaw) ? formsRaw.join(',') : formsRaw;
+    const limit = isOpts ? optsOrTicker.limit : null;
+    const includeFacts = isOpts ? (optsOrTicker.includeFacts ?? optsOrTicker.include_facts) : null;
+    const wp = walletProvider || (isOpts ? cik : null);
+    return this._executeWithSettlement('/api/v1/sec-company', {
+      ticker,
+      cik: cikVal,
+      forms,
+      limit,
+      include_facts: (includeFacts !== null && includeFacts !== undefined) ? (includeFacts ? 'true' : 'false') : null,
+    }, wp);
+  }
+
+  async queryVulnAudit(optsOrPackage, ecosystem = null, version = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrPackage && typeof optsOrPackage === 'object');
+    let id = isOpts ? (optsOrPackage.id ?? optsOrPackage.cve) : null;
+    const eco = isOpts ? optsOrPackage.ecosystem : ecosystem;
+    let pkg = isOpts ? (optsOrPackage.package ?? optsOrPackage.pkg) : optsOrPackage;
+    const ver = isOpts ? optsOrPackage.version : version;
+    if (!isOpts && !eco && typeof optsOrPackage === 'string' && /^(CVE-|GHSA-)/i.test(optsOrPackage.trim())) {
+      id = optsOrPackage.trim();
+      pkg = null;
+    }
+    const wp = walletProvider || (isOpts ? ecosystem : null);
+    return this._executeWithSettlement('/api/v1/vuln-audit', { id, ecosystem: eco, package: pkg, version: ver }, wp);
+  }
+
+  async queryChainTelemetry(optsOrProtocol = null, chain = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrProtocol && typeof optsOrProtocol === 'object');
+    let protocol = isOpts ? optsOrProtocol.protocol : null;
+    let chainVal = isOpts ? optsOrProtocol.chain : chain;
+    if (!isOpts && typeof optsOrProtocol === 'string' && optsOrProtocol.trim() !== '') {
+      const trimmed = optsOrProtocol.trim();
+      if ((chain === null || chain === undefined || chain === '') && KNOWN_CHAIN_SLUGS.has(trimmed.toLowerCase())) {
+        chainVal = trimmed;
+      } else {
+        protocol = trimmed;
+      }
+    }
+    const wp = walletProvider || (isOpts ? chain : null);
+    return this._executeWithSettlement('/api/v1/chain-telemetry', { protocol, chain: chainVal }, wp);
+  }
+
+  async queryBatch(itemsOrOpts, walletProvider = null) {
+    const items = Array.isArray(itemsOrOpts)
+      ? itemsOrOpts
+      : (itemsOrOpts && Array.isArray(itemsOrOpts.items) ? itemsOrOpts.items : []);
+    return this._executeWithSettlement('/api/v1/batch', {}, walletProvider, {
+      method: 'POST',
+      body: { items },
+    });
   }
 
   // Aliases de conveniencia
@@ -925,4 +1202,10 @@ export class Grid402ActionProvider {
   get getGlobalMarkets() { return this.queryGlobalMarkets; }
   get extract() { return this.queryExtract; }
   get emailVerify() { return this.queryEmailVerify; }
+  get tokenSafety() { return this.queryTokenSafety; }
+  get predictionMarkets() { return this.queryPredictionMarkets; }
+  get secCompany() { return this.querySecCompany; }
+  get vulnAudit() { return this.queryVulnAudit; }
+  get chainTelemetry() { return this.queryChainTelemetry; }
+  get batch() { return this.queryBatch; }
 }

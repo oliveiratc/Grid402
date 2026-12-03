@@ -1,6 +1,6 @@
 # @oliveiratco1/n8n-nodes-grid402 ⚡
 
-Conector oficial de **Community Node para n8n** do **Grid402** (`https://grid402.online`) — Hub de 25 Micro-Serviços de Dados Públicos Abertos, KYB Brasil (Receita Federal CNPJ, Simples/MEI, Sanções CGU CEIS/CNEP, Dossiê 360º com Veredito IA), Dias Úteis Bancários ANBIMA, Extração Web-to-Markdown e Verificação Zero-PII de E-mails Corporativos.
+Conector oficial de **Community Node para n8n** do **Grid402** (`https://grid402.online`) — Hub de 31 Micro-Serviços de Dados Públicos Abertos, KYB Brasil (Receita Federal CNPJ, Simples/MEI, Sanções CGU CEIS/CNEP, Dossiê 360º com Veredito IA), Segurança Web3 (Token Safety, Chain Telemetry), SEC EDGAR, Auditoria CVE/OSV, Mercados Preditivos, Execução em Lote (Batch), Dias Úteis Bancários ANBIMA, Extração Web-to-Markdown e Verificação Zero-PII de E-mails Corporativos (via `POST`).
 
 100% em conformidade com a **LGPD (Art. 1º)**, **GDPR (Recital 14)** e **Lei de Acesso à Informação (Lei nº 12.527/2011 - LAI)**: processa exclusivamente registros públicos de Pessoas Jurídicas e fatos técnicos de rede, com descarte estrito de dados pessoais (Zero-PII e Zero-Retention) e assinatura criptográfica de autenticidade (`_oracle_proof` ECDSA `secp256k1`).
 
@@ -25,7 +25,7 @@ No painel do seu n8n:
 
 ---
 
-## 🛠️ Operações Incluídas (25 Micro-Serviços + Gestão de Saldo)
+## 🛠️ Operações Incluídas (31 Operações: Micro-Serviços + Gestão de Saldo)
 
 - **KYB Brasil e Compliance Corporativo (Zero-PII):**
   - `Dossiê 360º KYB Brasil + Veredito IA` (`APPROVED`, `FLAGGED`, `REJECTED` + Score 0-100 + Receita Federal + Simples/MEI + CGU CEIS/CNEP)
@@ -34,8 +34,16 @@ No painel do seu n8n:
   - `Sanções CGU CEIS e CNEP por CNPJ`
   - `Compliance Score 360 por CNPJ`
   - `Auditoria KYB Global (CNPJ + OFAC + GLEIF LEI)`
-- **Automação B2B, IA e RAG:**
-  - `Verificar E-mail Corporativo B2B Zero-PII` (Sintaxe RFC, MX, SPF, DMARC, disposable e score 0-100)
+- **Web3 Security, DeFi Guardrails e Telemetria Multi-Chain:**
+  - `Auditoria de Segurança de Token Multi-Chain` (`token-safety`: score 0-100, veredito, honeypot e liquidez DEX via GoPlus + DexScreener em Base, Ethereum, Polygon, Arbitrum e Solana)
+  - `Telemetria Multi-Chain` (`chain-telemetry`: bloco/slot, gas/priority fees, latência RPC e TVL DeFiLlama)
+- **Mercados Financeiros, SEC EDGAR, Previsões e DevSecOps:**
+  - `Empresa & Filings SEC EDGAR EUA` (`sec-company`: CIK/Ticker, formulários 10-K/10-Q/8-K e fatos XBRL opcionais)
+  - `Mercados de Previsão Normalizados` (`prediction-markets`: Polymarket + Kalshi)
+  - `Auditoria de Vulnerabilidades OSV + CISA KEV` (`vuln-audit`: pacotes npm/PyPI/Go/Maven/Packagist/crates.io ou IDs CVE/GHSA)
+- **Automação B2B, Batch, IA e RAG:**
+  - `Execução em Lote Multi-Serviço (POST /api/v1/batch)` (1 a 5 consultas em 1 chamada, cobrança exata por item e estorno automático no Session Pass em falhas)
+  - `Verificar E-mail Corporativo B2B Zero-PII (POST /api/v1/email-verify)` (Sintaxe RFC, MX, SPF, DMARC, disposable e score 0-100 via JSON body sem query string)
   - `Extrair Site para Markdown Limpo / RAG` (Conversão anti-SSRF de páginas web para Markdown)
 - **Financeiro, Calendário Bancário ANBIMA e Endereçamento:**
   - `Dias Úteis Bancários ANBIMA (D+N)`

@@ -6,20 +6,40 @@ Com este provedor, qualquer agente de IA (LangChain, CrewAI, AutoGen ou ElizaOS)
 
 ---
 
-## 1. Ferramentas Disponibilizadas
+## 1. Ferramentas Disponibilizadas (31 Servicos)
 
 | Acao / Ferramenta | Descricao | Tarifa x402 (Base) |
 |---|---|---|
-| `query_cnpj` | Dados cadastrais completos da PJ na Receita Federal (Razao, CNAEs, Capital, Endereco) | 0.0100 USDC |
+| `query_token_safety` | Auditoria multi-chain de risco de token e liquidez DEX via GoPlus + DexScreener (Base, ETH, Polygon, Arbitrum, Solana) | 0.0150 USDC |
+| `query_prediction_markets` | Probabilidades normalizadas (0-100%), volume 24h e liquidez via Polymarket + Kalshi | 0.0100 USDC |
+| `query_sec_company` | Perfil corporativo SEC EDGAR EUA (CIK/Ticker), filings 10-K/10-Q/8-K e fatos XBRL opcionais | 0.0100 USDC |
+| `query_vuln_audit` | Auditoria deterministica de vulnerabilidades por pacote ou CVE/GHSA via OSV.dev + CISA KEV | 0.0050 USDC |
+| `query_chain_telemetry` | Bloco/slot, gas/priority fees, latencia RPC e TVL DeFiLlama (Base, ETH, Polygon, Arbitrum, Solana) | 0.0050 USDC |
+| `query_batch` | Execucao multi-servico em lote via `POST /api/v1/batch` (1 a 5 itens; max 2 no sandbox) | Soma dos itens |
+| `query_email_verify` | Auditoria B2B Zero-PII de e-mail via `POST /api/v1/email-verify` (MX, SPF, DMARC, disposable) | 0.0050 USDC |
+| `query_extract` | Extracao de URL publica para Markdown limpo com protecao anti-SSRF | 0.0050 USDC |
+| `query_dossier_360` | Dossie 360 KYB Brasil (CNPJ + Simples/MEI + CGU CEIS/CNEP + Veredito IA) | 0.0500 USDC |
+| `query_kyb_audit` | Auditoria KYB Global consolidada (CNPJ + OFAC + GLEIF LEI) | 0.0250 USDC |
+| `query_compliance` | Compliance Score 360 corporativo (Receita Federal + CGU CEIS/CNEP) | 0.0300 USDC |
+| `query_ofac` | Triagem global de sancoes (OFAC SDN, ONU, UE, Reino Unido, DFAT) + AML Web3 | 0.0200 USDC |
+| `query_lei` | Identidade corporativa global GLEIF LEI (ISO 17442, 200+ jurisdicoes) | 0.0100 USDC |
+| `query_cnpj` | Dados cadastrais completos da PJ na Receita Federal (Zero-PII) | 0.0100 USDC |
+| `query_sanctions` | Consulta oficial CGU CEIS e CNEP de sancoes administrativas | 0.0100 USDC |
+| `query_simples` | Enquadramento Simples Nacional e SIMEI (MEI) na Receita Federal | 0.0100 USDC |
+| `query_domain_audit` | Auditoria consolidada de dominio (DNS + TLS/SSL + BGP/ASN) | 0.0150 USDC |
+| `query_market_snapshot` | Panorama financeiro consolidado (PTAX + Cripto + Selic/CDI/IPCA) | 0.0150 USDC |
+| `query_global_markets` | Calendario de bolsas globais (US, EU, UK, BR) e 30+ moedas do BCE | 0.0050 USDC |
+| `query_notarize` | Carimbo do tempo M2M e prova criptografica SHA-256 + ECDSA secp256k1 | 0.0050 USDC |
 | `query_cep` | Resolucao de CEP postal brasileiro e codigo IBGE | 0.0050 USDC |
-| `query_forex` | Cotacoes cambiais oficiais de USD, EUR e GBP para BRL | 0.0050 USDC |
+| `query_forex` | Cotacoes cambiais oficiais de USD, EUR e GBP para BRL (BCB PTAX) | 0.0050 USDC |
 | `query_crypto` | Precos spot de mercado de BTC, ETH, SOL e USDC | 0.0050 USDC |
-| `query_dns` | Resolucao autoritativa de registros A, AAAA, MX, TXT, NS | 0.0050 USDC |
-| `query_ssl` | Inspecao e dias de validade de certificados TLS/SSL | 0.0050 USDC |
+| `query_dns` | Resolucao autoritativa de registros A, AAAA, MX, TXT, NS e CNAME | 0.0050 USDC |
+| `query_ssl` | Inspecao e dias de validade de certificados TLS/SSL na porta 443 | 0.0050 USDC |
 | `query_asn` | Roteamento BGP, numero de ASN e organizacao titular de IP | 0.0050 USDC |
 | `query_indicators` | Indicadores macroeconomicos oficiais (Selic meta e diaria, CDI anual e IPCA) | 0.0050 USDC |
 | `query_holidays` | Calendario oficial de feriados nacionais e bancarios ANBIMA por ano | 0.0050 USDC |
 | `query_workdays` | Calculadora de dias uteis financeiros e projecao de vencimentos ANBIMA | 0.0050 USDC |
+| `get_summary` | Status geral e latencia dos servicos Grid402 | Gratuito |
 | `verify_proof` | Validacao matematica de prova criptografica de oraculo (_oracle_proof) secp256k1 | Gratuito |
 
 ---

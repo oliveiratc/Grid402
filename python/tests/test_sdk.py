@@ -3,8 +3,14 @@ Suite de testes automatizados para o SDK Grid402.
 """
 
 from typing import Any, Dict
+import json
+import os
+import sys
 import unittest
 from unittest.mock import MagicMock, patch
+
+# Garante que a arvore local python/ tenha precedencia sobre instalacoes previas no ambiente
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from grid402 import (
     AsnInput,
@@ -76,7 +82,7 @@ class TestGrid402SDK(unittest.TestCase):
 
     def test_version_and_exports(self) -> None:
         """Verifica versao semantica e exportacoes principais."""
-        self.assertEqual(__version__, "2.6.0")
+        self.assertEqual(__version__, "2.7.0")
         self.assertTrue(issubclass(Grid402PaymentRequiredError, Grid402Error))
 
     def test_pydantic_models(self) -> None:
@@ -421,6 +427,198 @@ class TestGrid402SDK(unittest.TestCase):
         res = client.verify_proof(signed, oracle_public_key=TEST_ORACLE_PUBKEY_PEM)
         self.assertTrue(res.valid)
         self.assertTrue(res.sandbox)
+
+    def test_client_six_new_services_and_user_agent(self) -> None:
+        """Verifica User-Agent 2.7.0 e chamadas aos 6 novos servicos no Grid402Client."""
+        client = Grid402Client(sandbox=True)
+
+        def _make_resp(payload: Dict[str, Any]) -> MagicMock:
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            return resp
+
+        responses = [
+            _make_resp({"status": "success", "service": "token-safety", "verdict": "SAFE"}),
+            _make_resp({"status": "success", "service": "token-safety", "chain": "solana"}),
+            _make_resp({"status": "success", "service": "prediction-markets", "markets": []}),
+            _make_resp({"status": "success", "service": "sec-company", "cik": "0000320193"}),
+            _make_resp({"status": "success", "service": "vuln-audit", "verdict": "CLEAN"}),
+            _make_resp({"status": "success", "service": "vuln-audit", "id": "CVE-2021-44228"}),
+            _make_resp({"status": "success", "service": "chain-telemetry", "chain": "base"}),
+            _make_resp({"status": "success", "service": "batch", "results": []}),
+        ]
+
+        with patch("urllib.request.urlopen", side_effect=responses) as mock_urlopen:
+            r_ts = client.token_safety("base", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913")
+            self.assertEqual(r_ts.get("verdict"), "SAFE")
+
+            r_ts_sol = client.token_safety(address="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
+            self.assertEqual(r_ts_sol.get("chain"), "solana")
+
+            r_pm = client.prediction_markets(query="bitcoin", limit=5)
+            self.assertEqual(r_pm.get("service"), "prediction-markets")
+
+            r_sec = client.sec_company(ticker="AAPL", cik="0000320193")
+            self.assertEqual(r_sec.get("cik"), "0000320193")
+
+            r_va_pkg = client.vuln_audit("lodash", ecosystem="npm", version="4.17.20")
+            self.assertEqual(r_va_pkg.get("verdict"), "CLEAN")
+
+            r_va_id = client.vuln_audit(id="CVE-2021-44228")
+            self.assertEqual(r_va_id.get("id"), "CVE-2021-44228")
+
+            r_ct = client.chain_telemetry(protocol="aave", chain="base")
+            self.assertEqual(r_ct.get("chain"), "base")
+
+            batch_items = [
+                {"service": "dns", "params": {"domain": "base.org"}},
+                {"service": "chain-telemetry", "params": {"chain": "base"}},
+            ]
+            r_batch = client.batch(batch_items)
+            self.assertEqual(r_batch.get("service"), "batch")
+
+            calls = mock_urlopen.call_args_list
+            self.assertEqual(len(calls), 8)
+
+            for call in calls:
+                req = call[0][0]
+                self.assertEqual(req.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+
+            # 1. token_safety (chain + address)
+            req_ts = calls[0][0][0]
+            self.assertEqual(req_ts.get_method(), "GET")
+            self.assertIn("/api/v1/token-safety?", req_ts.full_url)
+            self.assertIn("chain=base", req_ts.full_url)
+            self.assertIn("address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", req_ts.full_url)
+
+            # 2. token_safety (auto-deteccao sem chain)
+            req_ts_sol = calls[1][0][0]
+            self.assertIn("address=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", req_ts_sol.full_url)
+            self.assertNotIn("chain=", req_ts_sol.full_url)
+
+            # 3. prediction_markets
+            req_pm = calls[2][0][0]
+            self.assertEqual(req_pm.get_method(), "GET")
+            self.assertIn("/api/v1/prediction-markets?", req_pm.full_url)
+            self.assertIn("q=bitcoin", req_pm.full_url)
+            self.assertIn("limit=5", req_pm.full_url)
+
+            # 4. sec_company
+            req_sec = calls[3][0][0]
+            self.assertEqual(req_sec.get_method(), "GET")
+            self.assertIn("/api/v1/sec-company?", req_sec.full_url)
+            self.assertIn("ticker=AAPL", req_sec.full_url)
+            self.assertIn("cik=0000320193", req_sec.full_url)
+
+            # 5. vuln_audit (pacote)
+            req_va_pkg = calls[4][0][0]
+            self.assertEqual(req_va_pkg.get_method(), "GET")
+            self.assertIn("/api/v1/vuln-audit?", req_va_pkg.full_url)
+            self.assertIn("package=lodash", req_va_pkg.full_url)
+            self.assertIn("ecosystem=npm", req_va_pkg.full_url)
+            self.assertIn("version=4.17.20", req_va_pkg.full_url)
+
+            # 6. vuln_audit (CVE ID)
+            req_va_id = calls[5][0][0]
+            self.assertIn("/api/v1/vuln-audit?id=CVE-2021-44228", req_va_id.full_url)
+
+            # 7. chain_telemetry
+            req_ct = calls[6][0][0]
+            self.assertEqual(req_ct.get_method(), "GET")
+            self.assertIn("/api/v1/chain-telemetry?", req_ct.full_url)
+            self.assertIn("protocol=aave", req_ct.full_url)
+            self.assertIn("chain=base", req_ct.full_url)
+
+            # 8. batch (POST JSON)
+            req_batch = calls[7][0][0]
+            self.assertEqual(req_batch.get_method(), "POST")
+            self.assertEqual(req_batch.full_url, "https://grid402.online/api/v1/batch")
+            self.assertEqual(req_batch.headers.get("Content-type"), "application/json")
+            self.assertEqual(json.loads(req_batch.data.decode("utf-8")), {"items": batch_items})
+
+    def test_client_email_verify_post_zero_pii(self) -> None:
+        """Verifica que email_verify envia POST JSON Zero-PII sem email na query string."""
+        client = Grid402Client(sandbox=True)
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = b'{"status": "success", "service": "email-verify", "score": 95}'
+        mock_resp.__enter__.return_value = mock_resp
+
+        with patch("urllib.request.urlopen", return_value=mock_resp) as mock_urlopen:
+            res = client.email_verify("  alice@example.com  ")
+            self.assertEqual(res.get("score"), 95)
+
+            req_arg = mock_urlopen.call_args[0][0]
+            self.assertEqual(req_arg.get_method(), "POST")
+            self.assertEqual(req_arg.full_url, "https://grid402.online/api/v1/email-verify")
+            self.assertNotIn("?", req_arg.full_url)
+            self.assertNotIn("alice", req_arg.full_url)
+            self.assertEqual(req_arg.headers.get("Content-type"), "application/json")
+            self.assertEqual(req_arg.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+            self.assertEqual(json.loads(req_arg.data.decode("utf-8")), {"email": "alice@example.com"})
+
+    def test_agentkit_new_services_and_post_zero_pii(self) -> None:
+        """Verifica novos metodos e POST Zero-PII no Grid402ActionProvider (incluindo retry POST 402)."""
+        provider = Grid402ActionProvider(sandbox=True)
+
+        def _make_resp(payload: Dict[str, Any]) -> MagicMock:
+            resp = MagicMock()
+            resp.status = 200
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            return resp
+
+        responses = [
+            _make_resp({"service": "email-verify", "score": 98}),
+            _make_resp({"service": "token-safety", "verdict": "SAFE"}),
+            _make_resp({"service": "prediction-markets", "markets": []}),
+            _make_resp({"service": "sec-company", "ticker": "AAPL"}),
+            _make_resp({"service": "vuln-audit", "verdict": "CLEAN"}),
+            _make_resp({"service": "chain-telemetry", "chain": "base"}),
+        ]
+
+        with patch("urllib.request.urlopen", side_effect=responses) as mock_urlopen:
+            self.assertEqual(provider.email_verify("bob@corp.com").get("score"), 98)
+            self.assertEqual(provider.token_safety("base", "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913").get("verdict"), "SAFE")
+            self.assertEqual(provider.prediction_markets("bitcoin", limit=3).get("service"), "prediction-markets")
+            self.assertEqual(provider.sec_company(ticker="AAPL").get("ticker"), "AAPL")
+            self.assertEqual(provider.vuln_audit("lodash", ecosystem="npm").get("verdict"), "CLEAN")
+            self.assertEqual(provider.chain_telemetry(chain="base").get("chain"), "base")
+
+            email_req = mock_urlopen.call_args_list[0][0][0]
+            self.assertEqual(email_req.get_method(), "POST")
+            self.assertEqual(email_req.full_url, "https://grid402.online/api/v1/email-verify")
+            self.assertNotIn("bob", email_req.full_url)
+            self.assertEqual(json.loads(email_req.data.decode("utf-8")), {"email": "bob@corp.com"})
+            self.assertEqual(email_req.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+
+        # Testa retry POST apos 402 para batch no ActionProvider
+        import urllib.error
+
+        prod_provider = Grid402ActionProvider(sandbox=False)
+        mock_wallet = MagicMock(spec=["send_transaction", "wait_for_transaction_receipt"])
+        mock_wallet.send_transaction.return_value = "0xbatch_tx_hash"
+
+        challenge_err = urllib.error.HTTPError(
+            url="https://grid402.online/api/v1/batch",
+            code=402,
+            msg="Payment Required",
+            hdrs={},  # type: ignore
+            fp=MagicMock(read=MagicMock(return_value=b'{"price_usdc": "0.0100", "price_raw_units": 10000}')),
+        )
+        batch_ok = _make_resp({"service": "batch", "results": [{"ok": True}]})
+        items = [{"service": "dns", "params": {"domain": "base.org"}}]
+
+        with patch("urllib.request.urlopen", side_effect=[challenge_err, batch_ok]) as mock_urlopen:
+            res_batch = prod_provider.query_batch(items, wallet_provider=mock_wallet)
+            self.assertTrue(res_batch.get("_x402_settlement", {}).get("settled"))
+            self.assertEqual(len(mock_urlopen.call_args_list), 2)
+            retry_req = mock_urlopen.call_args_list[1][0][0]
+            self.assertEqual(retry_req.get_method(), "POST")
+            self.assertEqual(retry_req.headers.get("X-payment"), "0xbatch_tx_hash")
+            self.assertEqual(retry_req.headers.get("Content-type"), "application/json")
+            self.assertEqual(json.loads(retry_req.data.decode("utf-8")), {"items": items})
 
 
 if __name__ == "__main__":

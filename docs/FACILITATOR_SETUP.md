@@ -122,6 +122,31 @@ Cron criado no Hostinger (conta `u637629962`, uid `2URlitBU3F`):
 
 ---
 
+## 5.3 Prontidão Solana x402 (Pré-Voo e Ativação Segura)
+
+O Grid402 suporta liquidação **Solana SPL USDC** (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) atrás da flag `GRID402_SOLANA_X402_ENABLED` (padrão `false` até a carteira oficial estar inicializada on-chain).
+
+1. **Pré-requisitos on-chain da carteira oficial** (`GRID402_SOLANA_WALLET_ADDRESS`, padrão `CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C`):
+   - Saldo nativo **SOL > 0** (ex.: `0.005 SOL`) para rent/taxas de conta.
+   - **ATA SPL USDC** criada para o mint oficial `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`.
+2. **Execute o pré-voo somente leitura:**
+   ```bash
+   php scripts/check_solana_readiness.php
+   # Opcional (saída estruturada em JSON ou RPC customizado):
+   GRID402_SOLANA_RPC_URL="https://api.mainnet-beta.solana.com" php scripts/check_solana_readiness.php --json
+   ```
+   - `exit 0` (`READY`) indica que saldo SOL e ATA SPL USDC existem on-chain.
+   - `exit 1` (`NOT READY`) aponta exatamente o pré-requisito faltante (`sol_balance`, `usdc_ata`, `rpc_connectivity` ou `challenge_402_solana`).
+3. **Ativação segura no `.env` de produção:**
+   - Somente após obter `exit 0` no pré-voo, defina `GRID402_SOLANA_X402_ENABLED=true` no `.env`.
+   - Revalide que o desafio `HTTP 402` inclui `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`:
+     ```bash
+     GRID402_SOLANA_X402_ENABLED=true php scripts/check_solana_readiness.php --json
+     ```
+4. **Garantia de segurança:** `scripts/check_solana_readiness.php` é estritamente somente leitura — nunca assina transações e nunca imprime chaves privadas ou segredos do `.env`.
+
+---
+
 ## 6. Checklist de produção (em ordem)
 
 - [x] Homologação Sepolia concluída com HTTP 200 + recibo `PAYMENT-RESPONSE` (2 settles via PayAI, 2026-11-13)

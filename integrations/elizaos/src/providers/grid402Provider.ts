@@ -15,7 +15,7 @@ Endpoint Base: ${DEFAULT_GRID402_BASE_URL}
 Network: Base Mainnet (Chain ID 8453)
 Settlement Protocol: HTTP x402 in USDC (0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913)
 Session Pass Status: ${hasPass ? 'ACTIVE (Fast-track <15ms latency)' : 'NOT_CONFIGURED (Requires x402 on-chain or Sandbox mode)'}
-Active Endpoints Available: Forex (USD/EUR/BRL), Crypto Tickers, Global Markets (ECB), OFAC SDN Sanctions, GLEIF LEI Worldwide, CNPJ Receita Federal, CEP, DNS, SSL, BGP/ASN, Workdays, Indicators (Selic/CDI/IPCA).`;
+Active Endpoints Available: Token Safety (/token-safety), Prediction Markets (/prediction-markets), SEC EDGAR (/sec-company), Vuln Audit OSV+KEV (/vuln-audit), Chain Telemetry (/chain-telemetry), Multi-Service Batch (POST /batch), Zero-PII Email Verify (POST /email-verify), Forex (USD/EUR/BRL), Crypto Tickers, Global Markets (ECB), OFAC/UN/EU/UK/DFAT Sanctions, GLEIF LEI Worldwide, CNPJ & KYB 360 Dossier, CEP, DNS, SSL, BGP/ASN, Workdays, Indicators (Selic/CDI/IPCA).`;
   }
 };
 
