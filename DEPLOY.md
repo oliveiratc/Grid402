@@ -68,8 +68,12 @@ GRID402_TELEGRAM_CHAT_ID=seu_chat_id_telegram
 ```bash
 /usr/bin/php /home/u637629962/domains/grid402.online/public_html/cron/backup_storage.php >/dev/null 2>&1
 ```
+6. Configure o **Fechamento Diário de Tendências** (diário `55 2 * * *` UTC = 23:55 BRT):
+```bash
+/usr/bin/php /home/u637629962/domains/grid402.online/public_html/cron/daily_trend_report.php >/dev/null 2>&1
+```
 *(Substitua `u637629962` pelo nome de usuário da sua conta Hostinger, visível no topo do Gerenciador de Arquivos)*.
-6. Clique em **Salvar**.
+7. Clique em **Salvar**.
 
 ### Passo 2.4: Backup Criptografado (AES-256-GCM) e Off-site Gratuito (Telegram + GitHub Privado)
 1. Gere uma chave exclusiva de 32 bytes (64 caracteres hex):

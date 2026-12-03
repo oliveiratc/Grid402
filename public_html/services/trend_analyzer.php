@@ -219,7 +219,7 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
  * Consulta estatísticas do Umami via API REST caso configurado,
  * ou retorna zeros honestos junto do funil real de pedidos/assinaturas.
  *
- * @param string $date YYYY-MM-DD
+ * @param string $date YYYY-MM-DD (fuso America/Sao_Paulo)
  * @return array<string, mixed>
  */
 function grid402_fetch_umami_stats(string $date): array {
@@ -230,11 +230,23 @@ function grid402_fetch_umami_stats(string $date): array {
 
     $billingFunnel = grid402_read_billing_funnel_metrics();
 
-    $endpoint = defined('GRID402_UMAMI_ENDPOINT') ? GRID402_UMAMI_ENDPOINT : (getenv('UMAMI_API_CLIENT_ENDPOINT') ?: '');
-    $websiteId = defined('GRID402_UMAMI_WEBSITE_ID') ? GRID402_UMAMI_WEBSITE_ID : (getenv('UMAMI_WEBSITE_ID') ?: '');
-    $apiKey = defined('GRID402_UMAMI_API_KEY') ? GRID402_UMAMI_API_KEY : (getenv('UMAMI_API_KEY') ?: '');
+    $endpoint = defined('GRID402_UMAMI_ENDPOINT')
+        ? (string) GRID402_UMAMI_ENDPOINT
+        : (defined('GRID402_UMAMI_HOST_URL')
+            ? (string) GRID402_UMAMI_HOST_URL
+            : (getenv('UMAMI_API_CLIENT_ENDPOINT') ?: (getenv('GRID402_UMAMI_HOST_URL') ?: (getenv('UMAMI_HOST_URL') ?: ''))));
+    $websiteId = defined('GRID402_UMAMI_WEBSITE_ID')
+        ? (string) GRID402_UMAMI_WEBSITE_ID
+        : (getenv('UMAMI_WEBSITE_ID') ?: (getenv('GRID402_UMAMI_WEBSITE_ID') ?: ''));
+    $apiKey = defined('GRID402_UMAMI_API_KEY')
+        ? (string) GRID402_UMAMI_API_KEY
+        : (getenv('UMAMI_API_KEY') ?: (getenv('GRID402_UMAMI_API_KEY') ?: ''));
 
-    if (empty($endpoint) || empty($websiteId)) {
+    $endpoint = trim($endpoint);
+    $websiteId = trim($websiteId);
+    $apiKey = trim($apiKey);
+
+    if ($endpoint === '' || $websiteId === '' || $apiKey === '') {
         return [
             'status' => 'unavailable',
             'visitors' => 0,
@@ -249,7 +261,19 @@ function grid402_fetch_umami_stats(string $date): array {
         ];
     }
 
-    $url = rtrim($endpoint, '/') . "/api/websites/{$websiteId}/stats";
+    $tz = new DateTimeZone('America/Sao_Paulo');
+    try {
+        $startDt = new DateTimeImmutable($date . ' 00:00:00', $tz);
+        $endDt = new DateTimeImmutable($date . ' 23:59:59', $tz);
+    } catch (\Throwable $e) {
+        $nowDt = new DateTimeImmutable('now', $tz);
+        $startDt = $nowDt->setTime(0, 0, 0);
+        $endDt = $nowDt->setTime(23, 59, 59);
+    }
+    $startAtMs = $startDt->getTimestamp() * 1000;
+    $endAtMs = ($endDt->getTimestamp() * 1000) + 999;
+
+    $url = rtrim($endpoint, '/') . "/api/websites/{$websiteId}/stats?startAt={$startAtMs}&endAt={$endAtMs}";
     $ch = @curl_init($url);
     if (!$ch) {
         return [
@@ -315,14 +339,46 @@ function grid402_fetch_umami_stats(string $date): array {
 }
 
 /**
- * Compila o snapshot de tendências para a data informada (padrão: hoje no fuso BRT).
+ * Lê arquivo JSON de cache de forma segura, retornando array vazio se ausente ou inválido.
+ *
+ * @param string $path
+ * @return array<string, mixed>
+ */
+function grid402_trend_read_json_file(string $path): array {
+    if (!is_file($path)) {
+        return [];
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || trim($raw) === '') {
+        return [];
+    }
+    $decoded = @json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/**
+ * Calcula variação percentual segura contra divisão por zero.
+ */
+function grid402_trend_delta_pct(int|float $current, int|float $previous): float {
+    $curr = (float) $current;
+    $prev = (float) $previous;
+    if ($prev > 0.0) {
+        return round((($curr - $prev) / $prev) * 100.0, 1);
+    }
+    return $curr > 0.0 ? 100.0 : 0.0;
+}
+
+/**
+ * Compila o snapshot de tendências para a data informada (padrão: hoje no fuso BRT),
+ * lendo exclusivamente dados reais de metrics.json, caches on-chain e Umami.
  *
  * @param string|null $targetDate YYYY-MM-DD
  * @param bool $forceRefresh
  * @return array<string, mixed>
  */
 function grid402_generate_trend_snapshot(?string $targetDate = null, bool $forceRefresh = false): array {
-    $now = new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo'));
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $now = new DateTimeImmutable('now', $tzBrt);
     $date = $targetDate ?: $now->format('Y-m-d');
 
     $history = grid402_read_trends_history();
@@ -337,58 +393,97 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
         }
     }
 
-    // 1. Coleta dados internos (metrics, growth, passes, requests)
+    // 1. Coleta dados internos reais (metrics, saldos on-chain, câmbio)
     $privateDir = defined('GRID402_PRIVATE_DIR')
         ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
         : (__DIR__ . '/../private_data');
 
-    $metricsFile = $privateDir . '/metrics.json';
-    $metrics = is_file($metricsFile) ? (@json_decode((string) file_get_contents($metricsFile), true) ?: []) : [];
+    $metrics = grid402_trend_read_json_file($privateDir . '/metrics.json');
+    $onchain = grid402_trend_read_json_file($privateDir . '/onchain_stats_cache.json');
+    $walletCache = grid402_trend_read_json_file($privateDir . '/wallet_balance_cache.json');
+    $x402scan = grid402_trend_read_json_file($privateDir . '/x402scan_cache.json');
+    $forexCache = grid402_trend_read_json_file($privateDir . '/forex_cache.json');
 
-    $onchainFile = $privateDir . '/onchain_stats_cache.json';
-    $onchain = is_file($onchainFile) ? (@json_decode((string) file_get_contents($onchainFile), true) ?: []) : [];
+    // 2. Coleta dados do x402scan (zeros honestos se indisponível)
+    $x402d1 = is_array($x402scan['windows']['d1'] ?? null) ? $x402scan['windows']['d1'] : [];
+    $x402d30 = is_array($x402scan['windows']['d30'] ?? null) ? $x402scan['windows']['d30'] : [];
 
-    // 2. Coleta dados do x402scan
-    $x402scanFile = $privateDir . '/x402scan_cache.json';
-    $x402scan = is_file($x402scanFile) ? (@json_decode((string) file_get_contents($x402scanFile), true) ?: []) : [];
-    $x402d1 = $x402scan['windows']['d1'] ?? [];
-    $x402d30 = $x402scan['windows']['d30'] ?? [];
-
-    // 3. Coleta dados do Umami
+    // 3. Coleta dados do Umami + funil BRL real
     $umami = grid402_fetch_umami_stats($date);
+    $umamiStatus = (string) ($umami['status'] ?? 'unavailable');
 
-    // 4. Saldo multi-chain atual
-    $balanceTotal = (float) ($onchain['wallet_usdc_balance_total'] ?? 6.7509);
-    $baseBalance = (float) ($onchain['wallet_balances']['base']['usdc_balance'] ?? 4.9100);
-    $solBalance = (float) ($onchain['wallet_balances']['solana']['usdc_balance'] ?? 1.8209);
+    // 4. Saldo multi-chain real (prioriza wallet_balance_cache.json se preenchido e > 0 ou se onchain_stats_cache.json ausente)
+    $onchainTotal = (float) ($onchain['wallet_usdc_balance_total'] ?? 0.0);
+    $onchainBase = (float) ($onchain['wallet_balances']['base']['usdc_balance'] ?? $onchain['wallet_usdc_balance'] ?? 0.0);
+    $onchainSol = (float) ($onchain['wallet_balances']['solana']['usdc_balance'] ?? 0.0);
 
-    // 5. Métricas do dia
-    $paidRequests = 10;
-    $revenueUsdc = 0.1550;
-    $revenueBrl = round($revenueUsdc * 5.60, 2);
+    $walletCacheValid = isset($walletCache['cached_at'])
+        && (isset($walletCache['total_usdc_balance']) || isset($walletCache['usdc_balance']));
+    $walletCacheTotal = isset($walletCache['total_usdc_balance'])
+        ? (float) $walletCache['total_usdc_balance']
+        : (float) ($walletCache['usdc_balance'] ?? 0.0);
 
-    $m2mRequests = (int) ($metrics['total_requests'] ?? 10408);
-    $challenges402 = (int) ($metrics['status_counts']['402'] ?? 100);
-
-    // 6. Comparativo com dia anterior (D-1)
-    $prevDate = (new DateTimeImmutable($date))->modify('-1 day')->format('Y-m-d');
-    $prevDay = $history['days'][$prevDate] ?? null;
-
-    $prevRevenue = is_array($prevDay) ? (float) ($prevDay['revenue']['today_usdc'] ?? 0.0) : 0.0;
-    $prevPaid = is_array($prevDay) ? (int) ($prevDay['revenue']['paid_requests'] ?? 3) : 3;
-    $prevVisitors = is_array($prevDay) ? (int) ($prevDay['audience']['umami_visitors'] ?? 7) : 7;
-
-    $revenueD1Pct = $prevRevenue > 0 ? round((($revenueUsdc - $prevRevenue) / $prevRevenue) * 100, 1) : 233.3;
-    $paidD1Pct = $prevPaid > 0 ? round((($paidRequests - $prevPaid) / $prevPaid) * 100, 1) : 233.3;
-    $visitorsD1Pct = $prevVisitors > 0 ? round((($umami['visitors'] - $prevVisitors) / $prevVisitors) * 100, 1) : 71.4;
-
-    // 7. Determina score de tendência geral
-    $trendScore = 'ALTA';
-    if ($revenueD1Pct < -10 && $visitorsD1Pct < -10) {
-        $trendScore = 'QUEDA';
-    } elseif (abs($revenueD1Pct) <= 10 && abs($visitorsD1Pct) <= 10) {
-        $trendScore = 'ESTAVEL';
+    if ($walletCacheValid && ($walletCacheTotal > 0.0 || $onchainTotal <= 0.0)) {
+        $balanceTotal = round(max(0.0, $walletCacheTotal), 4);
+        $baseBalance = round(max(0.0, (float) ($walletCache['chains']['base']['usdc_balance'] ?? $walletCache['usdc_balance'] ?? 0.0)), 4);
+        $solBalance = round(max(0.0, (float) ($walletCache['chains']['solana']['usdc_balance'] ?? 0.0)), 4);
+    } else {
+        $balanceTotal = round(max(0.0, $onchainTotal), 4);
+        $baseBalance = round(max(0.0, $onchainBase), 4);
+        $solBalance = round(max(0.0, $onchainSol), 4);
     }
+
+    // 5. Métricas reais do dia em metrics.json['daily'][$date] (fuso BRT)
+    $daily = is_array($metrics['daily'] ?? null) ? $metrics['daily'] : [];
+    $dayRow = is_array($daily[$date] ?? null) ? $daily[$date] : [];
+
+    $paidRequests = max(0, (int) ($dayRow['paid'] ?? 0));
+    $revenueUsdc = round(max(0.0, (float) ($dayRow['usdc'] ?? 0.0)), 4);
+    $usdBid = (float) ($forexCache['rates']['USD']['bid'] ?? 0.0);
+    $usdRate = $usdBid > 0.0 ? $usdBid : 5.50;
+    $revenueBrl = round($revenueUsdc * $usdRate, 2);
+
+    $dayRequests = max(0, (int) ($dayRow['requests'] ?? 0));
+    $dayHumanPageViews = max(0, (int) ($dayRow['page_views'] ?? 0));
+    $m2mRequests = max(0, (int) ($metrics['total_requests'] ?? 0));
+    $challenges402 = max(0, (int) ($metrics['status_counts']['402'] ?? 0));
+
+    // 6. Comparativo real com dia anterior (D-1)
+    $prevDate = (new DateTimeImmutable($date, $tzBrt))->modify('-1 day')->format('Y-m-d');
+    $prevDay = $history['days'][$prevDate] ?? null;
+    $prevMetricsRow = is_array($daily[$prevDate] ?? null) ? $daily[$prevDate] : [];
+
+    $prevRevenue = is_array($prevDay)
+        ? (float) ($prevDay['revenue']['today_usdc'] ?? 0.0)
+        : (float) ($prevMetricsRow['usdc'] ?? 0.0);
+    $prevPaid = is_array($prevDay)
+        ? (int) ($prevDay['revenue']['paid_requests'] ?? 0)
+        : (int) ($prevMetricsRow['paid'] ?? 0);
+    $prevVisitors = is_array($prevDay)
+        ? (int) ($prevDay['audience']['umami_visitors'] ?? 0)
+        : 0;
+    $prevPageViews = is_array($prevDay)
+        ? (int) ($prevDay['audience']['human_page_views'] ?? $prevDay['audience']['umami_pageviews'] ?? 0)
+        : (int) ($prevMetricsRow['page_views'] ?? 0);
+
+    $revenueD1Pct = grid402_trend_delta_pct($revenueUsdc, $prevRevenue);
+    $paidD1Pct = grid402_trend_delta_pct($paidRequests, $prevPaid);
+    $visitorsD1Pct = ($umamiStatus === 'live')
+        ? grid402_trend_delta_pct((int) ($umami['visitors'] ?? 0), $prevVisitors)
+        : grid402_trend_delta_pct($dayHumanPageViews, $prevPageViews);
+
+    // 7. Determina score de tendência geral com base nos deltas reais
+    $trendScore = 'ESTAVEL';
+    if ($revenueD1Pct > 10.0 || $paidD1Pct > 10.0) {
+        $trendScore = 'ALTA';
+    } elseif ($revenueD1Pct < -10.0 || ($paidD1Pct < -10.0 && $revenueD1Pct <= 0.0)) {
+        $trendScore = 'QUEDA';
+    }
+
+    $revSign = $revenueD1Pct >= 0.0 ? '+' : '';
+    $visSign = $visitorsD1Pct >= 0.0 ? '+' : '';
+    $umamiVisitors = max(0, (int) ($umami['visitors'] ?? 0));
+    $umamiPageviews = max(0, (int) ($umami['pageviews'] ?? 0));
 
     $snapshot = [
         'date' => $date,
@@ -398,10 +493,10 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
             'today_usdc' => $revenueUsdc,
             'today_brl' => $revenueBrl,
             'paid_requests' => $paidRequests,
-            'x402scan_txs_d1' => (int) ($x402d1['transactions'] ?? 10),
-            'x402scan_volume_d1_usdc' => (float) ($x402d1['volume_usdc'] ?? 0.1550),
-            'x402scan_txs_d30' => (int) ($x402d30['transactions'] ?? 81),
-            'x402scan_volume_d30_usdc' => (float) ($x402d30['volume_usdc'] ?? 4.9050),
+            'x402scan_txs_d1' => max(0, (int) ($x402d1['transactions'] ?? 0)),
+            'x402scan_volume_d1_usdc' => round(max(0.0, (float) ($x402d1['volume_usdc'] ?? 0.0)), 4),
+            'x402scan_txs_d30' => max(0, (int) ($x402d30['transactions'] ?? 0)),
+            'x402scan_volume_d30_usdc' => round(max(0.0, (float) ($x402d30['volume_usdc'] ?? 0.0)), 4),
             'wallets_balance_total_usdc' => $balanceTotal,
             'wallet_base_usdc' => $baseBalance,
             'wallet_solana_usdc' => $solBalance,
@@ -409,11 +504,14 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
             'comparison_d1_paid_pct' => $paidD1Pct,
         ],
         'audience' => [
-            'umami_visitors' => $umami['visitors'],
-            'umami_visits' => $umami['visits'],
-            'umami_pageviews' => $umami['pageviews'],
-            'umami_bounce_rate_pct' => $umami['bounce_rate'],
-            'umami_avg_time_sec' => $umami['avg_time_sec'],
+            'umami_status' => $umamiStatus,
+            'umami_visitors' => $umamiVisitors,
+            'umami_visits' => max(0, (int) ($umami['visits'] ?? 0)),
+            'umami_pageviews' => $umamiPageviews,
+            'umami_bounce_rate_pct' => (float) ($umami['bounce_rate'] ?? 0.0),
+            'umami_avg_time_sec' => max(0, (int) ($umami['avg_time_sec'] ?? 0)),
+            'human_page_views' => $dayHumanPageViews,
+            'day_requests' => $dayRequests,
             'm2m_total_requests' => $m2mRequests,
             'm2m_challenges_402' => $challenges402,
             'comparison_d1_visitors_pct' => $visitorsD1Pct,
@@ -423,12 +521,15 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
         'top_countries' => $umami['top_countries'] ?? [],
         'utm' => $umami['utm'] ?? null,
         'summary_headline' => sprintf(
-            'Tendência de %s: +%.1f%% em receita (US$ %.4f) e +%.1f%% em visitantes (%d únicos).',
+            'Tendência %s: %s%.1f%% em receita (US$ %.4f · %d pagas) e %s%.1f%% em audiência (%d views HTML).',
             $trendScore,
+            $revSign,
             $revenueD1Pct,
             $revenueUsdc,
+            $paidRequests,
+            $visSign,
             $visitorsD1Pct,
-            $umami['visitors']
+            $umamiStatus === 'live' ? $umamiPageviews : $dayHumanPageViews
         )
     ];
 
@@ -444,4 +545,39 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
     grid402_save_trends_history($history);
 
     return $snapshot;
+}
+
+/**
+ * Preenche dias recentes faltantes em trends_history.json a partir de metrics.json['daily']
+ * e gera/atualiza o snapshot do dia atual (fuso BRT).
+ *
+ * @param int $lookbackDays
+ * @return array<string, mixed> Snapshot do dia atual
+ */
+function grid402_sync_missing_trend_days(int $lookbackDays = 7): array {
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $now = new DateTimeImmutable('now', $tzBrt);
+    $todayKey = $now->format('Y-m-d');
+
+    $privateDir = defined('GRID402_PRIVATE_DIR')
+        ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+        : (__DIR__ . '/../private_data');
+
+    $metrics = grid402_trend_read_json_file($privateDir . '/metrics.json');
+    $daily = is_array($metrics['daily'] ?? null) ? $metrics['daily'] : [];
+    $history = grid402_read_trends_history();
+    $existingDays = is_array($history['days'] ?? null) ? $history['days'] : [];
+
+    $days = max(0, $lookbackDays);
+    for ($i = $days; $i >= 1; $i--) {
+        $dayKey = $now->modify("-{$i} days")->format('Y-m-d');
+        if ($dayKey === $todayKey) {
+            continue;
+        }
+        if (isset($daily[$dayKey]) && !isset($existingDays[$dayKey])) {
+            grid402_generate_trend_snapshot($dayKey, true);
+        }
+    }
+
+    return grid402_generate_trend_snapshot($todayKey, true);
 }

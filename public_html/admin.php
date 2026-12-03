@@ -2158,10 +2158,19 @@ if ($apiParam === 'generate_trend_report') {
         exit;
     }
     require_once __DIR__ . '/services/trend_analyzer.php';
-    $snapshot = grid402_generate_trend_snapshot(null, true);
+    $snapshot = function_exists('grid402_sync_missing_trend_days')
+        ? grid402_sync_missing_trend_days(7)
+        : grid402_generate_trend_snapshot(null, true);
+    $trendsHistory = function_exists('grid402_read_trends_history')
+        ? grid402_read_trends_history()
+        : null;
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache, no-store, must-revalidate');
-    echo json_encode(['status' => 'success', 'snapshot' => $snapshot], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        'status' => 'success',
+        'snapshot' => $snapshot,
+        'trends' => $trendsHistory,
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
 

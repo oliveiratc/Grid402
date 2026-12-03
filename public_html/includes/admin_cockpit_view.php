@@ -819,53 +819,78 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="kpi-grid" style="margin-top: 1rem;">
                     <div class="kpi-card">
                         <div class="kpi-label">Tendência Geral</div>
-                        <div class="kpi-value" id="trend-kpi-score" style="color: <?php echo (($latestTrend['trend_score'] ?? '') === 'ALTA') ? '#10B981' : ((($latestTrend['trend_score'] ?? '') === 'QUEDA') ? '#EF4444' : '#F59E0B'); ?>;">
-                            <?php echo htmlspecialchars((string) ($latestTrend['trend_score'] ?? 'ALTA'), ENT_QUOTES, 'UTF-8'); ?>
+                        <div class="kpi-value" id="trend-kpi-score" style="color: <?php echo (($latestTrend['trend_score'] ?? 'ESTAVEL') === 'ALTA') ? '#10B981' : ((($latestTrend['trend_score'] ?? 'ESTAVEL') === 'QUEDA') ? '#EF4444' : '#F59E0B'); ?>;">
+                            <?php echo htmlspecialchars((string) ($latestTrend['trend_score'] ?? 'ESTAVEL'), ENT_QUOTES, 'UTF-8'); ?>
                         </div>
-                        <div class="kpi-sub" id="trend-kpi-headline"><?php echo htmlspecialchars((string) ($latestTrend['summary_headline'] ?? 'Consolidando métricas...'), ENT_QUOTES, 'UTF-8'); ?></div>
+                        <div class="kpi-sub" id="trend-kpi-headline"><?php echo htmlspecialchars((string) ($latestTrend['summary_headline'] ?? 'Nenhum fechamento diário gerado ainda.'), ENT_QUOTES, 'UTF-8'); ?></div>
                     </div>
 
                     <div class="kpi-card">
                         <div class="kpi-label">Faturamento Hoje (USDC)</div>
-                        <div class="kpi-value" id="trend-kpi-rev">US$ <?php echo number_format((float) ($rev['today_usdc'] ?? 0.1550), 4); ?></div>
+                        <?php $revPct = (float) ($rev['comparison_d1_revenue_pct'] ?? 0.0); ?>
+                        <div class="kpi-value" id="trend-kpi-rev">US$ <?php echo number_format((float) ($rev['today_usdc'] ?? 0.0), 4); ?></div>
                         <div class="kpi-sub" id="trend-kpi-rev-sub">
-                            Variação D-1: <span style="color: <?php echo ((float)($rev['comparison_d1_revenue_pct'] ?? 0) >= 0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ((float)($rev['comparison_d1_revenue_pct'] ?? 0) >= 0 ? '+' : '') . number_format((float) ($rev['comparison_d1_revenue_pct'] ?? 233.3), 1); ?>%</span> · <?php echo (int) ($rev['paid_requests'] ?? 10); ?> pagas
+                            Variação D-1: <span style="color: <?php echo ($revPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($revPct >= 0.0 ? '+' : '') . number_format($revPct, 1); ?>%</span> · <?php echo (int) ($rev['paid_requests'] ?? 0); ?> pagas
                         </div>
                     </div>
 
                     <div class="kpi-card">
+                        <?php
+                        $visPct = (float) ($aud['comparison_d1_visitors_pct'] ?? 0.0);
+                        $viewsDisplay = ((int) ($aud['umami_pageviews'] ?? 0) > 0)
+                            ? (int) $aud['umami_pageviews']
+                            : (int) ($aud['human_page_views'] ?? 0);
+                        ?>
                         <div class="kpi-label">Visitantes Web (Umami 24h)</div>
-                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo (int) ($aud['umami_visitors'] ?? 12); ?></div>
+                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo (int) ($aud['umami_visitors'] ?? 0); ?></div>
                         <div class="kpi-sub" id="trend-kpi-visitors-sub">
-                            Variação D-1: <span style="color: <?php echo ((float)($aud['comparison_d1_visitors_pct'] ?? 0) >= 0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ((float)($aud['comparison_d1_visitors_pct'] ?? 0) >= 0 ? '+' : '') . number_format((float) ($aud['comparison_d1_visitors_pct'] ?? 71.4), 1); ?>%</span> · <?php echo (int) ($aud['umami_pageviews'] ?? 43); ?> views
+                            Variação D-1: <span style="color: <?php echo ($visPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($visPct >= 0.0 ? '+' : '') . number_format($visPct, 1); ?>%</span> · <?php echo $viewsDisplay; ?> views
                         </div>
                     </div>
 
                     <div class="kpi-card">
                         <div class="kpi-label">Saldo Multi-Chain Total</div>
-                        <div class="kpi-value" id="trend-kpi-balance" style="color: #00F0FF;">US$ <?php echo number_format((float) ($rev['wallets_balance_total_usdc'] ?? 6.7509), 4); ?></div>
+                        <div class="kpi-value" id="trend-kpi-balance" style="color: #00F0FF;">US$ <?php echo number_format((float) ($rev['wallets_balance_total_usdc'] ?? 0.0), 4); ?></div>
                         <div class="kpi-sub" id="trend-kpi-balance-sub">
-                            Base: US$ <?php echo number_format((float) ($rev['wallet_base_usdc'] ?? 4.9100), 4); ?> · Solana: US$ <?php echo number_format((float) ($rev['wallet_solana_usdc'] ?? 1.8209), 4); ?>
+                            Base: US$ <?php echo number_format((float) ($rev['wallet_base_usdc'] ?? 0.0), 4); ?> · Solana: US$ <?php echo number_format((float) ($rev['wallet_solana_usdc'] ?? 0.0), 4); ?>
                         </div>
                     </div>
                 </div>
 
-                <!-- Funil e Retenção -->
+                <!-- Funil e Telemetria Real -->
+                <?php
+                $hasBillingFunnel = isset($fun['orders_created']) || isset($fun['orders_approved']);
+                $utmData = is_array($latestTrend['utm'] ?? null) ? $latestTrend['utm'] : null;
+                ?>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
                     <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-                        <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🔻 Funil de Navegação Web (Últimas 24h)</h4>
+                        <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🔻 Funil de Checkout BRL (Real)</h4>
                         <div style="font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.8;">
-                            <div>1. Entrada Home (<code>/</code>): <strong style="color: #fff;"><?php echo (int) ($fun['home'] ?? 20); ?></strong> visitantes</div>
-                            <div>2. Interesse Comercial (<code>/catalog</code>, <code>/pass</code>): <strong style="color: #00F0FF;"><?php echo (int) ($fun['catalog_or_pass'] ?? 3); ?></strong> visitantes</div>
-                            <div>3. Conversão Paga (Pass / M2M): <strong style="color: #10B981;"><?php echo (int) ($fun['converted'] ?? 1); ?></strong> comprador</div>
+                            <?php if ($hasBillingFunnel): ?>
+                                <div>1. Pix / Checkouts Gerados: <strong style="color: #fff;"><?php echo (int) ($fun['orders_created'] ?? 0); ?></strong> (ativos: <?php echo (int) ($fun['orders_pending'] ?? 0); ?>)</div>
+                                <div>2. Aprovados (Acumulado): <strong style="color: #10B981;"><?php echo (int) ($fun['orders_approved'] ?? 0); ?></strong> (R$ <?php echo number_format((float) ($fun['approved_revenue_brl'] ?? 0.0), 2, ',', '.'); ?>)</div>
+                                <div>3. Conversão / MRR: <strong style="color: #00F0FF;"><?php echo number_format((float) ($fun['conversion_rate_pct'] ?? 0.0), 1, ',', '.'); ?>%</strong> · MRR R$ <?php echo number_format((float) ($fun['mrr_brl'] ?? 0.0), 2, ',', '.'); ?></div>
+                            <?php else: ?>
+                                <div>1. Pix / Checkouts Gerados: <strong style="color: #fff;">0</strong></div>
+                                <div>2. Aprovados (Acumulado): <strong style="color: #10B981;">0</strong> (R$ 0,00)</div>
+                                <div>3. Conversão / MRR: <strong style="color: #00F0FF;">0,0%</strong> · MRR R$ 0,00</div>
+                            <?php endif; ?>
                         </div>
                     </div>
                     <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-                        <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🎯 Campanhas UTM & Retenção</h4>
+                        <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🎯 Telemetria M2M &amp; Origem Web</h4>
                         <div style="font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.8;">
-                            <div>Top Origem: <strong style="color: #fff;">linkedin</strong> / post2_n8n (2 views)</div>
-                            <div>Campanha Ativa: <strong style="color: #00F0FF;">finance_pack</strong></div>
-                            <div>Retenção Cohorte (Dia 1): <strong style="color: #10B981;">16.67%</strong> (28/11)</div>
+                            <div>Total M2M Acumulado: <strong style="color: #fff;"><?php echo number_format((int) ($aud['m2m_total_requests'] ?? 0), 0, ',', '.'); ?></strong> reqs (<?php echo number_format((int) ($aud['m2m_challenges_402'] ?? 0), 0, ',', '.'); ?> desafios 402)</div>
+                            <div>Page Views HTML (Dia): <strong style="color: #00F0FF;"><?php echo (int) ($aud['human_page_views'] ?? 0); ?></strong> · Reqs Dia: <strong><?php echo (int) ($aud['day_requests'] ?? 0); ?></strong></div>
+                            <div>Umami / UTM: <strong style="color: <?php echo $utmData ? '#10B981' : 'var(--text-muted)'; ?>;"><?php
+                                if ($utmData && !empty($utmData['source'])) {
+                                    echo htmlspecialchars((string) $utmData['source'] . ' / ' . (string) ($utmData['campaign'] ?? '—'), ENT_QUOTES, 'UTF-8');
+                                } elseif (($aud['umami_status'] ?? 'unavailable') === 'live') {
+                                    echo 'Umami conectado (sem UTM no período)';
+                                } else {
+                                    echo 'Umami API não configurada';
+                                }
+                            ?></strong></div>
                         </div>
                     </div>
                 </div>
@@ -898,16 +923,19 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                     <?php
                                     $dRev = $day['revenue'] ?? [];
                                     $dAud = $day['audience'] ?? [];
-                                    $dScore = (string) ($day['trend_score'] ?? 'ALTA');
+                                    $dScore = (string) ($day['trend_score'] ?? 'ESTAVEL');
                                     $scoreColor = ($dScore === 'ALTA') ? '#10B981' : (($dScore === 'QUEDA') ? '#EF4444' : '#F59E0B');
+                                    $rowViews = ((int) ($dAud['umami_pageviews'] ?? 0) > 0)
+                                        ? (int) $dAud['umami_pageviews']
+                                        : (int) ($dAud['human_page_views'] ?? 0);
                                     ?>
                                     <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-                                        <td style="padding: 0.6rem; font-family: var(--font-mono); font-weight: 600; color: #fff;"><?php echo htmlspecialchars($dKey, ENT_QUOTES, 'UTF-8'); ?></td>
+                                        <td style="padding: 0.6rem; font-family: var(--font-mono); font-weight: 600; color: #fff;"><?php echo htmlspecialchars((string) $dKey, ENT_QUOTES, 'UTF-8'); ?></td>
                                         <td style="padding: 0.6rem; font-weight: 700; color: <?php echo $scoreColor; ?>;"><?php echo htmlspecialchars($dScore, ENT_QUOTES, 'UTF-8'); ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">US$ <?php echo number_format((float) ($dRev['today_usdc'] ?? 0), 4); ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo (int) ($dRev['paid_requests'] ?? 0); ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo (int) ($dAud['umami_visitors'] ?? 0); ?></td>
-                                        <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo (int) ($dAud['umami_pageviews'] ?? 0); ?></td>
+                                        <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo $rowViews; ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono); color: var(--text-muted);">US$ <?php echo number_format((float) ($dRev['wallets_balance_total_usdc'] ?? 0), 4); ?></td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1912,6 +1940,75 @@ $x402scanMaskAddr = static function (?string $addr): string {
         };
         const TAB_ORDER = ['tab-resumo', 'tab-tendencias', 'tab-audiencia', 'tab-receita', 'tab-saude', 'tab-eventos'];
 
+        function renderTrendsPanel(snapshot, trends) {
+            if (snapshot && typeof snapshot === 'object') {
+                const score = String(snapshot.trend_score || 'ESTAVEL');
+                const scoreColor = score === 'ALTA' ? '#10B981' : (score === 'QUEDA' ? '#EF4444' : '#F59E0B');
+                const scoreEl = document.getElementById('trend-kpi-score');
+                if (scoreEl) {
+                    scoreEl.textContent = score;
+                    scoreEl.style.color = scoreColor;
+                }
+                const headEl = document.getElementById('trend-kpi-headline');
+                if (headEl) headEl.textContent = String(snapshot.summary_headline || '');
+
+                const rev = snapshot.revenue || {};
+                const aud = snapshot.audience || {};
+                const revEl = document.getElementById('trend-kpi-rev');
+                if (revEl) revEl.textContent = 'US$ ' + Number(rev.today_usdc || 0).toFixed(4);
+                const revPct = Number(rev.comparison_d1_revenue_pct || 0);
+                const revSub = document.getElementById('trend-kpi-rev-sub');
+                if (revSub) {
+                    const clr = revPct >= 0 ? '#10B981' : '#EF4444';
+                    revSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (revPct >= 0 ? '+' : '') + revPct.toFixed(1) + '%</span> · ' + Number(rev.paid_requests || 0) + ' pagas';
+                }
+
+                const visEl = document.getElementById('trend-kpi-visitors');
+                if (visEl) visEl.textContent = String(Number(aud.umami_visitors || 0));
+                const visPct = Number(aud.comparison_d1_visitors_pct || 0);
+                const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
+                const visSub = document.getElementById('trend-kpi-visitors-sub');
+                if (visSub) {
+                    const clr = visPct >= 0 ? '#10B981' : '#EF4444';
+                    visSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (visPct >= 0 ? '+' : '') + visPct.toFixed(1) + '%</span> · ' + viewsDisplay + ' views';
+                }
+
+                const balEl = document.getElementById('trend-kpi-balance');
+                if (balEl) balEl.textContent = 'US$ ' + Number(rev.wallets_balance_total_usdc || 0).toFixed(4);
+                const balSub = document.getElementById('trend-kpi-balance-sub');
+                if (balSub) {
+                    balSub.textContent = 'Base: US$ ' + Number(rev.wallet_base_usdc || 0).toFixed(4) + ' · Solana: US$ ' + Number(rev.wallet_solana_usdc || 0).toFixed(4);
+                }
+            }
+
+            const tbody = document.getElementById('trends-history-tbody');
+            const daysObj = trends && typeof trends === 'object' ? trends.days : null;
+            if (tbody && daysObj && typeof daysObj === 'object') {
+                const keys = Object.keys(daysObj).sort().reverse();
+                if (keys.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 1rem; color: var(--text-muted);">Nenhum histórico diário disponível ainda.</td></tr>';
+                } else {
+                    tbody.innerHTML = keys.map(dKey => {
+                        const d = daysObj[dKey] || {};
+                        const dRev = d.revenue || {};
+                        const dAud = d.audience || {};
+                        const dScore = String(d.trend_score || 'ESTAVEL');
+                        const clr = dScore === 'ALTA' ? '#10B981' : (dScore === 'QUEDA' ? '#EF4444' : '#F59E0B');
+                        const rowViews = Number(dAud.umami_pageviews || 0) > 0 ? Number(dAud.umami_pageviews || 0) : Number(dAud.human_page_views || 0);
+                        return '<tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono); font-weight: 600; color: #fff;">' + safeHtmlText(dKey) + '</td>'
+                            + '<td style="padding: 0.6rem; font-weight: 700; color: ' + clr + ';">' + safeHtmlText(dScore) + '</td>'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">US$ ' + Number(dRev.today_usdc || 0).toFixed(4) + '</td>'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dRev.paid_requests || 0) + '</td>'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dAud.umami_visitors || 0) + '</td>'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + rowViews + '</td>'
+                            + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: var(--text-muted);">US$ ' + Number(dRev.wallets_balance_total_usdc || 0).toFixed(4) + '</td>'
+                            + '</tr>';
+                    }).join('');
+                }
+            }
+        }
+
         async function triggerManualTrendReport() {
             const btn = document.getElementById('btn-force-trend-report');
             if (btn) {
@@ -1925,10 +2022,10 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 });
                 const data = await res.json();
                 if (data.status === 'success' && data.snapshot) {
+                    renderTrendsPanel(data.snapshot, data.trends);
                     if (btn) btn.textContent = '✅ Atualizado!';
                     setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = '⚡ Gerar Relatório Agora'; } }, 2000);
-                    // Recarrega stats para atualizar UI
-                    if (typeof fetchStats === 'function') fetchStats();
+                    if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
                 } else {
                     alert('Falha ao gerar relatório: ' + (data.message || 'Erro desconhecido'));
                     if (btn) { btn.disabled = false; btn.textContent = '⚡ Gerar Relatório Agora'; }
