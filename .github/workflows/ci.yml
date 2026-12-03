@@ -130,6 +130,8 @@ jobs:
         run: |
           npm --prefix integrations/n8n-nodes-grid402 run build
           npm --prefix integrations/n8n-nodes-grid402 test
+          npm --prefix integrations/elizaos install --no-audit --no-fund --ignore-scripts
+          npm --prefix integrations/elizaos run build
           node -e "import('./integrations/elizaos/dist/index.js').then(m => { if (!m.grid402Plugin || m.grid402Plugin.actions.length < 13) process.exit(1); console.log('ElizaOS actions:', m.grid402Plugin.actions.length); })"
           python -m py_compile integrations/agentkit/grid402_action_provider.py
 
@@ -161,8 +163,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          npm --prefix integrations/elizaos install --no-audit --no-fund --ignore-scripts
+          npm --prefix integrations/elizaos run build
           npm publish ./mcp --provenance --access public
           npm publish ./sdk/node --provenance --access public
+          npm publish ./integrations/n8n-nodes-grid402 --provenance --access public
           npm publish ./integrations/elizaos --provenance --access public
 
   publish-pypi:
