@@ -336,6 +336,7 @@ $GLOBALS['grid402_cnpj_http_transport'] = static function (string $url, int $tim
 $cnpjCacheFile = GRID402_PRIVATE_DIR . '/cnpj_11222333000181.json';
 // 15 dias (> 7d fresh TTL e <= 30d stale TTL)
 touch($cnpjCacheFile, time() - (15 * 86400));
+clearstatcache(true, $cnpjCacheFile);
 $staleCnpj15d = grid402_service_cnpj('11222333000181');
 ccr_assert(
     !empty($staleCnpj15d['success'])
@@ -348,6 +349,7 @@ ccr_assert(
 
 // 40 dias (> 30d stale TTL)
 touch($cnpjCacheFile, time() - (40 * 86400));
+clearstatcache(true, $cnpjCacheFile);
 $failClosedCnpj = grid402_service_cnpj('11222333000181');
 unset($GLOBALS['grid402_cnpj_http_transport']);
 

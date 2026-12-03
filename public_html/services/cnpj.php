@@ -204,6 +204,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     $staleCandidate = null;
 
     // 1. Tentar leitura de cache local persistente (apenas schema_version >= 2)
+    clearstatcache(true, $cacheFile);
     if (file_exists($cacheFile)) {
         $mtime = @filemtime($cacheFile);
         $age = $mtime ? max(0, time() - $mtime) : PHP_INT_MAX;
