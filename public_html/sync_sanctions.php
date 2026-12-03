@@ -24,6 +24,7 @@ if (!defined('GRID402_EXEC')) {
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/services/sanctions_index.php';
+require_once __DIR__ . '/services/cgu_index.php';
 
 if (!function_exists('grid402_sanctions_feed_definitions')) {
     function grid402_sanctions_feed_definitions(): array {
@@ -240,10 +241,34 @@ if (!function_exists('grid402_run_sanctions_sync')) {
             }
 
             $manifest = grid402_sanctions_build_index($parsedBySource, $targetDir, $syncedAt);
+
+            $cguSyncResult = ['ok' => false, 'status' => 'skipped'];
+            if ($fromDir !== null && trim($fromDir) !== '') {
+                $baseFrom = rtrim(trim($fromDir), '/\\');
+                $hasCguFixture = grid402_cgu_find_fixture($baseFrom, 'ceis') !== null
+                    || grid402_cgu_find_fixture($baseFrom, 'cnep') !== null;
+                if ($hasCguFixture) {
+                    try {
+                        $cguSyncResult = grid402_cgu_sync_index($baseFrom, $targetDir);
+                    } catch (Throwable $cguErr) {
+                        $cguSyncResult = ['ok' => false, 'status' => 'error', 'error' => $cguErr->getMessage()];
+                    }
+                } else {
+                    $cguSyncResult = ['ok' => true, 'status' => 'skipped_no_fixture'];
+                }
+            } else {
+                try {
+                    $cguSyncResult = grid402_cgu_sync_index(null, $targetDir);
+                } catch (Throwable $cguErr) {
+                    $cguSyncResult = ['ok' => false, 'status' => 'error', 'error' => $cguErr->getMessage()];
+                }
+            }
+
             return [
                 'ok' => true,
                 'target_dir' => $targetDir,
                 'dfat_sync_status' => $dfatSyncStatus,
+                'cgu_sync' => $cguSyncResult,
                 'manifest' => $manifest,
             ];
         } finally {
@@ -260,15 +285,33 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         $asJson = in_array('--json', $args, true);
         $fromDir = null;
         $outputDir = null;
+        $only = null;
         foreach ($args as $arg) {
             if (str_starts_with($arg, '--from-dir=')) {
                 $fromDir = substr($arg, strlen('--from-dir='));
             } elseif (str_starts_with($arg, '--output-dir=')) {
                 $outputDir = substr($arg, strlen('--output-dir='));
+            } elseif (str_starts_with($arg, '--only=')) {
+                $only = strtolower(trim(substr($arg, strlen('--only='))));
             }
         }
 
         try {
+            if ($only === 'cgu') {
+                $cguRes = grid402_cgu_sync_index($fromDir, $outputDir);
+                if ($asJson) {
+                    echo json_encode($cguRes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+                } elseif (!empty($cguRes['ok'])) {
+                    $c = $cguRes['counts'] ?? [];
+                    echo "[OK] Indice CGU (CEIS/CNEP) sincronizado em {$cguRes['index_file']}\n";
+                    echo "     snapshot={$cguRes['snapshot_date']} | total_cnpjs=" . ($c['total_cnpjs'] ?? 0) . " | skipped_cpf=" . ($c['skipped_cpf'] ?? 0) . "\n";
+                } else {
+                    fwrite(STDERR, "[FAIL] Sync CGU falhou (indice anterior preservado): " . json_encode($cguRes['errors'] ?? []) . "\n");
+                    exit(1);
+                }
+                exit(!empty($cguRes['ok']) ? 0 : 1);
+            }
+
             $res = grid402_run_sanctions_sync($fromDir, $outputDir);
             if ($asJson) {
                 echo json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
@@ -318,6 +361,16 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     @set_time_limit(360);
 
     try {
+        $onlyHttp = strtolower(trim((string) ($_GET['only'] ?? '')));
+        if ($onlyHttp === 'cgu') {
+            $cguRes = grid402_cgu_sync_index();
+            if (empty($cguRes['ok'])) {
+                http_response_code(502);
+            }
+            echo json_encode($cguRes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $res = grid402_run_sanctions_sync();
         $m = $res['manifest'];
         $publicSources = [];
@@ -336,6 +389,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
             'total_entities' => (int) $m['total_entities'],
             'total_addresses' => (int) $m['total_addresses'],
             'sources' => $publicSources,
+            'cgu_sync' => $res['cgu_sync'] ?? null,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {
         http_response_code(500);

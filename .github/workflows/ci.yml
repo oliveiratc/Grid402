@@ -84,6 +84,7 @@ jobs:
           php scripts/validate_cdp_bazaar.php
           php tests/test_phase1_liquidity_and_legal_hardening.php
           php tests/test_phase2_token_safety_predictions_batch.php
+          php tests/test_cgu_cnpj_resilience.php
           php tests/test_au_abn_and_dfat.php
           php tests/test_legal_lgpd_gdpr_compliance.php
           php tests/test_billing_audit_fixes.php

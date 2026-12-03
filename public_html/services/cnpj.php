@@ -99,7 +99,90 @@ function grid402_cnpj_strip_legacy_cpf(string $razaoSocial): string {
 }
 
 /**
- * Executa a consulta cadastral com cache local atômico de 7 dias e fallback de upstream
+ * Idade maxima para politica stale-if-error em CNPJ (padrao: 30 dias).
+ */
+function grid402_cnpj_stale_max_age_seconds(): int {
+    $raw = function_exists('grid402_env')
+        ? grid402_env('GRID402_CNPJ_STALE_MAX_AGE_SECONDS', '2592000')
+        : (getenv('GRID402_CNPJ_STALE_MAX_AGE_SECONDS') ?: '2592000');
+    $val = (int) $raw;
+    return $val > 0 ? $val : 2592000;
+}
+
+/**
+ * Normaliza resposta da API publica.cnpj.ws para o formato esperado pelo normalizador Zero-QSA/LGPD.
+ *
+ * @param array<string, mixed> $ws
+ * @return array<string, mixed>
+ */
+function grid402_cnpj_normalize_cnpjws(array $ws): array {
+    $est = is_array($ws['estabelecimento'] ?? null) ? $ws['estabelecimento'] : [];
+    $nat = is_array($ws['natureza_juridica'] ?? null) ? $ws['natureza_juridica'] : [];
+    $simples = is_array($ws['simples'] ?? null) ? $ws['simples'] : [];
+    $cnaePrincipal = is_array($est['atividade_principal'] ?? null) ? $est['atividade_principal'] : [];
+
+    $cnaesSec = [];
+    if (!empty($est['atividades_secundarias']) && is_array($est['atividades_secundarias'])) {
+        foreach ($est['atividades_secundarias'] as $sec) {
+            if (!is_array($sec)) {
+                continue;
+            }
+            $codDigits = preg_replace('/\D/', '', (string) ($sec['id'] ?? $sec['subclasse'] ?? $sec['codigo'] ?? '0')) ?? '0';
+            $cnaesSec[] = [
+                'codigo' => (int) $codDigits,
+                'descricao' => (string) ($sec['descricao'] ?? ''),
+            ];
+        }
+    }
+
+    $natId = trim((string) ($nat['id'] ?? ''));
+    $natDesc = trim((string) ($nat['descricao'] ?? ''));
+    $natCombined = ($natId !== '' && $natDesc !== '')
+        ? ($natId . ' - ' . $natDesc)
+        : ($natDesc !== '' ? $natDesc : $natId);
+
+    $cnaeMainDigits = preg_replace('/\D/', '', (string) ($cnaePrincipal['id'] ?? $cnaePrincipal['subclasse'] ?? '0')) ?? '0';
+    $cidade = is_array($est['cidade'] ?? null) ? (string) ($est['cidade']['nome'] ?? '') : (string) ($est['municipio'] ?? '');
+    $uf = is_array($est['estado'] ?? null) ? (string) ($est['estado']['sigla'] ?? '') : (string) ($est['uf'] ?? '');
+
+    $isSimples = in_array(strtoupper(trim((string) ($simples['simples'] ?? ''))), ['SIM', 'S', '1', 'TRUE'], true)
+        || ($simples['simples'] ?? false) === true;
+    $isMei = in_array(strtoupper(trim((string) ($simples['mei'] ?? ''))), ['SIM', 'S', '1', 'TRUE'], true)
+        || ($simples['mei'] ?? false) === true;
+
+    $motivo = is_array($est['motivo_situacao_cadastral'] ?? null)
+        ? (string) ($est['motivo_situacao_cadastral']['descricao'] ?? '')
+        : (string) ($est['motivo_situacao_cadastral'] ?? '');
+
+    return [
+        'razao_social' => (string) ($ws['razao_social'] ?? ''),
+        'nome_fantasia' => (string) ($est['nome_fantasia'] ?? ''),
+        'descricao_situacao_cadastral' => (string) ($est['situacao_cadastral'] ?? ''),
+        'data_situacao_cadastral' => (string) ($est['data_situacao_cadastral'] ?? ''),
+        'motivo_situacao_cadastral' => $motivo,
+        'data_inicio_atividade' => (string) ($est['data_inicio_atividade'] ?? ''),
+        'natureza_juridica' => $natCombined,
+        'cnae_fiscal' => (int) $cnaeMainDigits,
+        'cnae_fiscal_descricao' => (string) ($cnaePrincipal['descricao'] ?? ''),
+        'cnaes_secundarios' => $cnaesSec,
+        'descricao_tipo_de_logradouro' => (string) ($est['tipo_logradouro'] ?? ''),
+        'logradouro' => (string) ($est['logradouro'] ?? ''),
+        'numero' => (string) ($est['numero'] ?? ''),
+        'complemento' => (string) ($est['complemento'] ?? ''),
+        'bairro' => (string) ($est['bairro'] ?? ''),
+        'municipio' => $cidade,
+        'uf' => $uf,
+        'cep' => preg_replace('/\D/', '', (string) ($est['cep'] ?? '')) ?? '',
+        'opcao_pelo_simples' => $isSimples,
+        'data_opcao_pelo_simples' => $simples['data_opcao_simples'] ?? null,
+        'opcao_pelo_mei' => $isMei,
+        'data_opcao_pelo_mei' => $simples['data_opcao_mei'] ?? null,
+        'capital_social' => (float) ($ws['capital_social'] ?? 0.0),
+    ];
+}
+
+/**
+ * Executa a consulta cadastral com cache local atômico de 7 dias, 3 upstreams e stale-if-error de 30 dias
  */
 function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     $clean = preg_replace('/\D/', '', trim($cnpj));
@@ -117,19 +200,27 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
 
     $cacheFile = GRID402_PRIVATE_DIR . '/cnpj_' . $clean . '.json';
     $cacheTtlSeconds = 7 * 86400; // 7 dias
+    $staleMaxAgeSeconds = grid402_cnpj_stale_max_age_seconds(); // 30 dias
+    $staleCandidate = null;
 
     // 1. Tentar leitura de cache local persistente (apenas schema_version >= 2)
-    if (!$bypassCache && file_exists($cacheFile)) {
+    if (file_exists($cacheFile)) {
         $mtime = @filemtime($cacheFile);
-        $age = time() - ($mtime ?: 0);
-        if ($mtime && $age < $cacheTtlSeconds) {
-            $rawContent = @file_get_contents($cacheFile);
-            if ($rawContent) {
-                $cached = @json_decode($rawContent, true);
-                if (is_array($cached) && isset($cached['cnpj']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
+        $age = $mtime ? max(0, time() - $mtime) : PHP_INT_MAX;
+        $rawContent = @file_get_contents($cacheFile);
+        if ($rawContent) {
+            $cached = @json_decode($rawContent, true);
+            if (is_array($cached) && isset($cached['cnpj']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
+                if (!$bypassCache && $age < $cacheTtlSeconds) {
                     $cached['cached'] = true;
                     $cached['cache_age_seconds'] = $age;
+                    $cached['stale'] = false;
+                    $cached['source_mode'] = (string) ($cached['source_mode'] ?? 'live_api');
+                    $cached['data_as_of'] = (string) ($cached['data_as_of'] ?? $cached['timestamp'] ?? gmdate('Y-m-d\TH:i:s\Z', $mtime));
                     return $cached;
+                }
+                if ($age <= $staleMaxAgeSeconds) {
+                    $staleCandidate = ['data' => $cached, 'age' => $age, 'mtime' => $mtime];
                 }
             }
         }
@@ -138,18 +229,33 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     // 2. Consulta ao upstream primário (BrasilAPI)
     $primaryUrl = "https://brasilapi.com.br/api/cnpj/v1/{$clean}";
     $response = grid402_fetch_cnpj_url($primaryUrl, 4);
+    $upstreamLabel = 'BrasilAPI';
 
     // 3. Fallback para upstream secundário (MinhaReceita) caso o primário falhe
-    if ($response['http_code'] !== 200) {
+    if ($response['http_code'] !== 200 || !is_array($response['data'])) {
         $secondaryUrl = "https://minhareceita.org/{$clean}";
         $fallbackResponse = grid402_fetch_cnpj_url($secondaryUrl, 4);
-        if ($fallbackResponse['http_code'] === 200) {
+        if ($fallbackResponse['http_code'] === 200 && is_array($fallbackResponse['data'])) {
             $response = $fallbackResponse;
+            $upstreamLabel = 'MinhaReceita';
+        } elseif ((int) $fallbackResponse['http_code'] === 404 && (int) $response['http_code'] === 404) {
+            $response = $fallbackResponse;
+        } else {
+            // 4. 3o Fallback gratuito (publica.cnpj.ws) com normalizacao Zero-QSA/LGPD
+            $tertiaryUrl = "https://publica.cnpj.ws/cnpj/{$clean}";
+            $wsResponse = grid402_fetch_cnpj_url($tertiaryUrl, 4);
+            if ($wsResponse['http_code'] === 200 && is_array($wsResponse['data']) && !empty($wsResponse['data']['razao_social'])) {
+                $wsResponse['data'] = grid402_cnpj_normalize_cnpjws($wsResponse['data']);
+                $response = $wsResponse;
+                $upstreamLabel = 'CNPJ.ws';
+            } elseif ((int) $wsResponse['http_code'] === 404 && (int) $response['http_code'] === 404) {
+                $response = $wsResponse;
+            }
         }
     }
 
-    // 4. Tratamento de respostas de erro
-    if ($response['http_code'] === 404) {
+    // 5. Tratamento de respostas de erro (404 definitivo vs stale-if-error 30d vs 502 fail-closed)
+    if ((int) $response['http_code'] === 404) {
         return [
             'success' => false,
             'error' => 'CNPJNotFound',
@@ -161,6 +267,19 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     }
 
     if ($response['http_code'] !== 200 || !is_array($response['data'])) {
+        if (!$bypassCache && is_array($staleCandidate)) {
+            $stalePayload = $staleCandidate['data'];
+            $staleAge = (int) $staleCandidate['age'];
+            $stalePayload['success'] = true;
+            $stalePayload['cached'] = true;
+            $stalePayload['cache_age_seconds'] = $staleAge;
+            $stalePayload['stale'] = true;
+            $stalePayload['stale_reason'] = 'upstream_unavailable';
+            $stalePayload['source_mode'] = 'stale_cache';
+            $stalePayload['data_as_of'] = (string) ($stalePayload['data_as_of'] ?? $stalePayload['timestamp'] ?? gmdate('Y-m-d\TH:i:s\Z', (int) ($staleCandidate['mtime'] ?? time())));
+            return $stalePayload;
+        }
+
         return [
             'success' => false,
             'error' => 'UpstreamError',
@@ -209,6 +328,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
     $optSimples = !empty($raw['opcao_pelo_simples']);
     $optMei = !empty($raw['opcao_pelo_mei']);
 
+    $nowIso = gmdate('Y-m-d\TH:i:s\Z');
     $payload = [
         'success' => true,
         'schema_version' => 2,
@@ -234,8 +354,11 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
         'capital_social' => (float) ($raw['capital_social'] ?? 0.0),
         'cached' => false,
         'cache_age_seconds' => 0,
-        'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
-        'source' => 'Dados Públicos Oficiais da Receita Federal (via BrasilAPI/MinhaReceita)',
+        'stale' => false,
+        'source_mode' => 'live_api',
+        'data_as_of' => $nowIso,
+        'timestamp' => $nowIso,
+        'source' => 'Dados Públicos Oficiais da Receita Federal (via ' . ($upstreamLabel ?? 'BrasilAPI/MinhaReceita') . ')',
         'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016)',
         'data_protection_compliance' => $isMeiOrEi
             ? 'LGPD Art. 7º §§ 3º-4º — Minimização aplicada para MEI/Empresário Individual (CPF legado removido e endereço restrito a município/UF)'

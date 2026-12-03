@@ -14,6 +14,7 @@ if (!defined('GRID402_EXEC')) {
 }
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/cnpj.php';
+require_once __DIR__ . '/cgu_index.php';
 
 /**
  * Executa consulta HTTP em endpoint da API do Portal da Transparência da CGU (/ceis ou /cnep).
@@ -78,7 +79,175 @@ function grid402_compliance_cgu_fetch(string $endpointPath, string $cleanCnpj, s
 }
 
 /**
- * Consulta sanções ativas nos cadastros CEIS e CNEP da CGU para um CNPJ (fail-closed em erro).
+ * Executa consultas CEIS e CNEP em paralelo via curl_multi (ou via mock transport em testes).
+ *
+ * @return array{ceis: array{ok: bool, status: int, data: mixed, error: ?string}, cnep: array{ok: bool, status: int, data: mixed, error: ?string}}
+ */
+function grid402_compliance_cgu_fetch_parallel(string $cleanCnpj, string $apiKey): array {
+    $transport = $GLOBALS['grid402_compliance_http_transport'] ?? null;
+    if (is_callable($transport)) {
+        return [
+            'ceis' => $transport('ceis', $cleanCnpj, $apiKey),
+            'cnep' => $transport('cnep', $cleanCnpj, $apiKey),
+        ];
+    }
+
+    $ampChar = chr(38);
+    $endpoints = ['ceis', 'cnep'];
+    $mh = curl_multi_init();
+    $handles = [];
+
+    foreach ($endpoints as $ep) {
+        $url = "https://api.portaldatransparencia.gov.br/api-de-dados/{$ep}?codigoSancionado={$cleanCnpj}" . $ampChar . "pagina=1";
+        $ch = curl_init($url);
+        $opts = [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 4,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_HTTPHEADER => [
+                'Accept: application/json',
+                'chave-api-dados: ' . $apiKey,
+                'User-Agent: Grid402-Compliance/2.0 (+https://grid402.online)',
+            ],
+            CURLOPT_SSL_VERIFYPEER => defined('GRID402_SSL_VERIFY') ? (bool) GRID402_SSL_VERIFY : true,
+            CURLOPT_SSL_VERIFYHOST => (defined('GRID402_SSL_VERIFY') && !GRID402_SSL_VERIFY) ? 0 : 2,
+        ];
+        if (DIRECTORY_SEPARATOR === '\\' && defined('CURLOPT_SSL_OPTIONS') && defined('CURLSSLOPT_NATIVE_CA')) {
+            $opts[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
+        }
+        curl_setopt_array($ch, $opts);
+        curl_multi_add_handle($mh, $ch);
+        $handles[$ep] = $ch;
+    }
+
+    $active = null;
+    do {
+        $mrc = curl_multi_exec($mh, $active);
+        if ($active && $mrc === CURLM_OK) {
+            if (curl_multi_select($mh, 0.2) === -1) {
+                usleep(10000);
+            }
+        }
+    } while ($active && $mrc === CURLM_OK);
+
+    $results = [];
+    foreach ($handles as $ep => $ch) {
+        $raw = curl_multi_getcontent($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_multi_remove_handle($mh, $ch);
+        curl_close($ch);
+
+        if ($raw === false || $status < 200 || $status >= 400) {
+            $results[$ep] = [
+                'ok' => false,
+                'status' => $status > 0 ? $status : 503,
+                'data' => null,
+                'error' => $curlErr !== '' ? $curlErr : ('HTTP ' . $status),
+            ];
+            continue;
+        }
+
+        $decoded = @json_decode((string) $raw, true);
+        if (!is_array($decoded)) {
+            $results[$ep] = [
+                'ok' => false,
+                'status' => 502,
+                'data' => null,
+                'error' => 'InvalidJSON',
+            ];
+            continue;
+        }
+
+        $results[$ep] = [
+            'ok' => true,
+            'status' => $status,
+            'data' => $decoded,
+            'error' => null,
+        ];
+    }
+
+    curl_multi_close($mh);
+    return $results;
+}
+
+/**
+ * Monta payload padrao de sancoes CGU a partir de uma lista normalizada.
+ *
+ * @param array<int, array<string, mixed>> $sanctions
+ * @return array<string, mixed>
+ */
+function grid402_compliance_build_sanctions_payload(string $cleanCnpj, array $sanctions, array $meta = []): array {
+    $checkedAt = (string) ($meta['checked_at'] ?? gmdate('Y-m-d\TH:i:s\Z'));
+    $dataAsOf = (string) ($meta['data_as_of'] ?? $checkedAt);
+    $payload = [
+        'success' => true,
+        'schema_version' => 2,
+        'cnpj' => grid402_format_cnpj($cleanCnpj),
+        'cnpj_raw' => $cleanCnpj,
+        'has_sanctions' => count($sanctions) > 0,
+        'total_sanctions' => count($sanctions),
+        'cadastros_consultados' => ['CEIS', 'CNEP'],
+        'sanctions' => array_values($sanctions),
+        'checked_at' => $checkedAt,
+        'data_as_of' => $dataAsOf,
+        'source_mode' => (string) ($meta['source_mode'] ?? 'live_api'),
+        'stale' => !empty($meta['stale']),
+        'fonte_oficial' => 'Controladoria-Geral da União (CGU — CEIS e CNEP)',
+        'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Lei nº 12.846/2013)',
+        'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Dados Corporativos — Zero QSA/CPF)',
+        'cached' => !empty($meta['cached']),
+    ];
+    if (isset($meta['cache_age_seconds'])) {
+        $payload['cache_age_seconds'] = (int) $meta['cache_age_seconds'];
+    }
+    if (!empty($meta['stale']) && !empty($meta['stale_reason'])) {
+        $payload['stale_reason'] = (string) $meta['stale_reason'];
+    }
+    return $payload;
+}
+
+/**
+ * Resolve fallback stale-if-error da CGU (<= 72h) via cache em disco ou indice local envelhecido.
+ *
+ * @return array<string, mixed>|null
+ */
+function grid402_compliance_try_stale_sanctions(string $cleanCnpj, ?array $staleItemCandidate): ?array {
+    $maxStaleAge = grid402_cgu_stale_max_age_seconds();
+
+    if (is_array($staleItemCandidate) && isset($staleItemCandidate['data']) && is_array($staleItemCandidate['data'])) {
+        $age = (int) ($staleItemCandidate['age'] ?? 0);
+        if ($age <= $maxStaleAge) {
+            $item = $staleItemCandidate['data'];
+            $item['success'] = true;
+            $item['cached'] = true;
+            $item['cache_age_seconds'] = $age;
+            $item['stale'] = true;
+            $item['stale_reason'] = 'upstream_unavailable';
+            $item['source_mode'] = 'stale_cache';
+            $item['data_as_of'] = (string) ($item['data_as_of'] ?? $item['checked_at'] ?? gmdate('Y-m-d\TH:i:s\Z', time() - $age));
+            return $item;
+        }
+    }
+
+    $localStale = grid402_cgu_lookup_local_index($cleanCnpj, $maxStaleAge);
+    if (is_array($localStale)) {
+        return grid402_compliance_build_sanctions_payload($cleanCnpj, $localStale['sanctions'], [
+            'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'data_as_of' => $localStale['data_as_of'],
+            'source_mode' => 'stale_cache',
+            'stale' => true,
+            'stale_reason' => 'upstream_unavailable',
+            'cached' => true,
+            'cache_age_seconds' => $localStale['age_seconds'],
+        ]);
+    }
+
+    return null;
+}
+
+/**
+ * Consulta sanções ativas nos cadastros CEIS e CNEP da CGU para um CNPJ (local_index -> curl_multi -> stale-if-error 72h -> fail-closed 503).
  */
 function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool $isSandbox = false): array {
     $clean = preg_replace('/\D/', '', trim($cnpj));
@@ -129,6 +298,9 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
             'cadastros_consultados' => ['CEIS (Sandbox Fixture)', 'CNEP (Sandbox Fixture)'],
             'sanctions' => $sanctionedTestCnpjs[$clean],
             'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'data_as_of' => gmdate('Y-m-d\TH:i:s\Z'),
+            'source_mode' => 'sandbox_mock',
+            'stale' => false,
             'fonte_oficial' => 'Controladoria-Geral da União (CGU — Sandbox Mock)',
             'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Lei nº 12.846/2013)',
             'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Dados Corporativos — Sandbox)',
@@ -136,20 +308,43 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         ];
     }
 
+    // 1. Prioridade maxima: indice local diario CGU (<= 48h, <5ms, zero rate limit)
+    if (!$bypassCache) {
+        $localHit = grid402_cgu_lookup_local_index($clean, grid402_cgu_index_max_age_seconds());
+        if (is_array($localHit)) {
+            return grid402_compliance_build_sanctions_payload($clean, $localHit['sanctions'], [
+                'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+                'data_as_of' => $localHit['data_as_of'],
+                'source_mode' => 'local_index',
+                'stale' => false,
+                'cached' => true,
+                'cache_age_seconds' => $localHit['age_seconds'],
+            ]);
+        }
+    }
+
     $cacheFile = GRID402_PRIVATE_DIR . '/sanctions_' . $clean . '.json';
     $cacheTtlSeconds = 21600; // 6 horas
+    $staleMaxAgeSeconds = grid402_cgu_stale_max_age_seconds(); // 72 horas
+    $staleItemCandidate = null;
 
-    if (!$bypassCache && file_exists($cacheFile)) {
+    if (file_exists($cacheFile)) {
         $mtime = @filemtime($cacheFile);
-        $age = time() - ($mtime ?: 0);
-        if ($mtime && $age < $cacheTtlSeconds) {
-            $rawContent = @file_get_contents($cacheFile);
-            if ($rawContent) {
-                $cached = @json_decode($rawContent, true);
-                if (is_array($cached) && isset($cached['cnpj']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
+        $age = $mtime ? max(0, time() - $mtime) : PHP_INT_MAX;
+        $rawContent = @file_get_contents($cacheFile);
+        if ($rawContent) {
+            $cached = @json_decode($rawContent, true);
+            if (is_array($cached) && isset($cached['cnpj']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
+                if (!$bypassCache && $age < $cacheTtlSeconds) {
                     $cached['cached'] = true;
                     $cached['cache_age_seconds'] = $age;
+                    $cached['stale'] = false;
+                    $cached['source_mode'] = (string) ($cached['source_mode'] ?? 'live_api');
+                    $cached['data_as_of'] = (string) ($cached['data_as_of'] ?? $cached['checked_at'] ?? gmdate('Y-m-d\TH:i:s\Z', $mtime));
                     return $cached;
+                }
+                if ($age <= $staleMaxAgeSeconds) {
+                    $staleItemCandidate = ['data' => $cached, 'age' => $age];
                 }
             }
         }
@@ -163,30 +358,36 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
     $hasMockTransport = is_callable($GLOBALS['grid402_compliance_http_transport'] ?? null);
 
     if ($apiKey === '' && !$hasMockTransport) {
-        if ($isSandbox) {
-            // Em sandbox sem chave CGU configurada, sinaliza claramente modo de demonstração ou erro explícito quando solicitado
-            return [
-                'success' => false,
-                'error' => 'UpstreamUnavailable',
-                'reason' => 'cgu_api_key_missing',
-                'code' => 503,
-                'message' => 'A chave GRID402_CGU_API_KEY não está configurada neste nó. Configure a chave gratuita da CGU no .env; nenhuma cobrança foi efetuada.',
-                'cnpj' => grid402_format_cnpj($clean),
-            ];
+        if (!$bypassCache) {
+            $staleFallback = grid402_compliance_try_stale_sanctions($clean, $staleItemCandidate);
+            if (is_array($staleFallback)) {
+                return $staleFallback;
+            }
         }
         return [
             'success' => false,
             'error' => 'UpstreamUnavailable',
             'reason' => 'cgu_api_key_missing',
             'code' => 503,
-            'message' => 'A chave de API do Portal da Transparência da CGU (GRID402_CGU_API_KEY) não está configurada neste nó. Nenhuma cobrança foi efetuada.',
+            'message' => $isSandbox
+                ? 'A chave GRID402_CGU_API_KEY não está configurada neste nó. Configure a chave gratuita da CGU no .env; nenhuma cobrança foi efetuada.'
+                : 'A chave de API do Portal da Transparência da CGU (GRID402_CGU_API_KEY) não está configurada neste nó. Nenhuma cobrança foi efetuada.',
             'cnpj' => grid402_format_cnpj($clean),
         ];
     }
 
-    // Consulta real aos DOIS cadastros oficiais da CGU (CEIS e CNEP)
-    $ceisResp = grid402_compliance_cgu_fetch('ceis', $clean, $apiKey);
+    // 2. Consulta paralela (curl_multi) aos DOIS cadastros oficiais da CGU (CEIS e CNEP)
+    $parallel = grid402_compliance_cgu_fetch_parallel($clean, $apiKey);
+    $ceisResp = $parallel['ceis'] ?? ['ok' => false, 'data' => null];
+    $cnepResp = $parallel['cnep'] ?? ['ok' => false, 'data' => null];
+
     if (empty($ceisResp['ok']) || !is_array($ceisResp['data'])) {
+        if (!$bypassCache) {
+            $staleFallback = grid402_compliance_try_stale_sanctions($clean, $staleItemCandidate);
+            if (is_array($staleFallback)) {
+                return $staleFallback;
+            }
+        }
         return [
             'success' => false,
             'error' => 'UpstreamUnavailable',
@@ -197,8 +398,13 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         ];
     }
 
-    $cnepResp = grid402_compliance_cgu_fetch('cnep', $clean, $apiKey);
     if (empty($cnepResp['ok']) || !is_array($cnepResp['data'])) {
+        if (!$bypassCache) {
+            $staleFallback = grid402_compliance_try_stale_sanctions($clean, $staleItemCandidate);
+            if (is_array($staleFallback)) {
+                return $staleFallback;
+            }
+        }
         return [
             'success' => false,
             'error' => 'UpstreamUnavailable',
@@ -226,22 +432,14 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         }
     }
 
-    $hasSanctions = count($sanctions) > 0;
-    $result = [
-        'success' => true,
-        'schema_version' => 2,
-        'cnpj' => grid402_format_cnpj($clean),
-        'cnpj_raw' => $clean,
-        'has_sanctions' => $hasSanctions,
-        'total_sanctions' => count($sanctions),
-        'cadastros_consultados' => ['CEIS', 'CNEP'],
-        'sanctions' => $sanctions,
-        'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
-        'fonte_oficial' => 'Controladoria-Geral da União (CGU — CEIS e CNEP)',
-        'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Lei nº 12.846/2013)',
-        'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Dados Corporativos — Zero QSA/CPF)',
+    $nowIso = gmdate('Y-m-d\TH:i:s\Z');
+    $result = grid402_compliance_build_sanctions_payload($clean, $sanctions, [
+        'checked_at' => $nowIso,
+        'data_as_of' => $nowIso,
+        'source_mode' => 'live_api',
+        'stale' => false,
         'cached' => false,
-    ];
+    ]);
 
     if (function_exists('grid402_atomic_write')) {
         grid402_atomic_write($cacheFile, $result);
