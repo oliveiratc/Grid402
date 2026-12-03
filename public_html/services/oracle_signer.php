@@ -61,6 +61,131 @@ function grid402_compute_data_hash(array $data): string {
 }
 
 /**
+ * Extrai e normaliza o binding criptográfico de liquidação on-chain / x402
+ * a partir do array de validação, rejeitando sandbox, Session Pass, RapidAPI
+ * e payloads brutos não liquidados.
+ *
+ * @param array<string, mixed> $validation
+ * @return array{settlement_tx: string, settlement_network: string, settlement_caip2: string}|null
+ */
+function grid402_extract_settlement_binding(array $validation, ?string $fallbackTx = null): ?array {
+    if (!empty($validation['sandbox']) || !empty($validation['session_pass'])) {
+        return null;
+    }
+
+    $source = strtolower(trim((string) ($validation['source'] ?? '')));
+    if (in_array($source, ['sandbox', 'mcp_sandbox', 'facilitator_verify_only', 'pass', 'rapidapi'], true)) {
+        return null;
+    }
+
+    $rawTx = trim((string) ($validation['settlement_tx'] ?? $fallbackTx ?? ''));
+    if ($rawTx === '') {
+        return null;
+    }
+
+    $normalizedTx = '';
+    $prefixNet = '';
+    $isSolana = false;
+
+    if (preg_match('/^(?:([a-z0-9_:-]+):)?(0x[a-f0-9]{64})$/i', $rawTx, $m) === 1) {
+        $prefixNet = strtolower(trim((string) ($m[1] ?? '')));
+        $normalizedTx = strtolower($m[2]);
+    } else {
+        $solCandidate = $rawTx;
+        if (preg_match('/^(solana(?::[A-Za-z0-9]+)?|sol):(.+)$/i', $rawTx, $sm) === 1) {
+            $prefixNet = strtolower(trim($sm[1]));
+            $solCandidate = trim($sm[2]);
+        }
+        // Assinatura Solana em Base58 e estritamente case-sensitive
+        if (preg_match('/^[1-9A-HJ-NP-Za-km-z]{64,96}$/', $solCandidate) === 1) {
+            $normalizedTx = $solCandidate;
+            $isSolana = true;
+        } else {
+            return null;
+        }
+    }
+
+    $rawNet = trim((string) ($validation['network'] ?? ''));
+    if ($rawNet === '' && $prefixNet !== '') {
+        $rawNet = $prefixNet;
+    }
+
+    $slug = '';
+    if ($rawNet !== '' && function_exists('grid402_normalize_network_slug')) {
+        $resolved = grid402_normalize_network_slug($rawNet);
+        if (is_string($resolved) && $resolved !== '') {
+            $slug = $resolved;
+        }
+    }
+
+    if ($slug === '' && $rawNet !== '') {
+        $netLower = strtolower($rawNet);
+        if (str_starts_with($netLower, 'solana')) {
+            $slug = 'solana';
+        } else {
+            $slugMap = [
+                'base' => 'base',
+                'base-mainnet' => 'base',
+                'eip155:8453' => 'base',
+                '8453' => 'base',
+                'arbitrum' => 'arbitrum',
+                'arb' => 'arbitrum',
+                'arbitrum-one' => 'arbitrum',
+                'arb1' => 'arbitrum',
+                'eip155:42161' => 'arbitrum',
+                '42161' => 'arbitrum',
+                'polygon' => 'polygon',
+                'matic' => 'polygon',
+                'polygon-pos' => 'polygon',
+                'eip155:137' => 'polygon',
+                '137' => 'polygon',
+                'optimism' => 'optimism',
+                'op' => 'optimism',
+                'op-mainnet' => 'optimism',
+                'eip155:10' => 'optimism',
+                '10' => 'optimism',
+                'ethereum' => 'ethereum',
+                'eth' => 'ethereum',
+                'mainnet' => 'ethereum',
+                'eip155:1' => 'ethereum',
+                '1' => 'ethereum',
+                'sol' => 'solana',
+            ];
+            $slug = $slugMap[$netLower] ?? '';
+        }
+    }
+
+    if ($slug === '') {
+        $slug = $isSolana ? 'solana' : 'base';
+    }
+
+    $caip2 = '';
+    if (function_exists('grid402_supported_networks')) {
+        $nets = grid402_supported_networks();
+        if (!empty($nets[$slug]['caip2'])) {
+            $caip2 = (string) $nets[$slug]['caip2'];
+        }
+    }
+    if ($caip2 === '') {
+        $caip2Map = [
+            'base' => 'eip155:8453',
+            'arbitrum' => 'eip155:42161',
+            'polygon' => 'eip155:137',
+            'optimism' => 'eip155:10',
+            'ethereum' => 'eip155:1',
+            'solana' => 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+        ];
+        $caip2 = $caip2Map[$slug] ?? '';
+    }
+
+    return [
+        'settlement_tx' => $normalizedTx,
+        'settlement_network' => $slug,
+        'settlement_caip2' => $caip2,
+    ];
+}
+
+/**
  * Assina o payload e anexa o bloco _oracle_proof
  */
 function grid402_sign_data(array &$data, bool $isSandbox = false): void {
@@ -181,11 +306,39 @@ function grid402_verify_oracle_proof(array $data, ?string $pubKeyPem = null): ar
         return ['valid' => false, 'error' => 'InvalidSignature'];
     }
 
-    return [
+    $response = [
         'valid' => true,
         'oracle_address' => $proof['oracle_address'] ?? null,
         'timestamp' => $timestamp,
-        'sandbox' => $isSandbox
+        'sandbox' => $isSandbox,
+        'settlement_bound' => false,
     ];
+
+    if (
+        isset($data['_billing'])
+        && is_array($data['_billing'])
+        && isset($data['_billing']['settlement_tx'])
+        && is_string($data['_billing']['settlement_tx'])
+        && trim($data['_billing']['settlement_tx']) !== ''
+    ) {
+        $response['settlement_bound'] = true;
+        $response['settlement_tx'] = trim($data['_billing']['settlement_tx']);
+        if (
+            isset($data['_billing']['settlement_network'])
+            && is_string($data['_billing']['settlement_network'])
+            && trim($data['_billing']['settlement_network']) !== ''
+        ) {
+            $response['settlement_network'] = trim($data['_billing']['settlement_network']);
+        }
+        if (
+            isset($data['_billing']['settlement_caip2'])
+            && is_string($data['_billing']['settlement_caip2'])
+            && trim($data['_billing']['settlement_caip2']) !== ''
+        ) {
+            $response['settlement_caip2'] = trim($data['_billing']['settlement_caip2']);
+        }
+    }
+
+    return $response;
 }
 

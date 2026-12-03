@@ -1178,6 +1178,21 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             ];
         }
         $result = grid402_attach_provenance_meta($result, $service);
+        $mcpSettlementBinding = function_exists('grid402_extract_settlement_binding')
+            ? grid402_extract_settlement_binding($validation, ($isRealPayment && !$proofIsPayload) ? (string) $effectiveProof : null)
+            : null;
+        if ($mcpSettlementBinding !== null) {
+            $existingBilling = (isset($result['_billing']) && is_array($result['_billing'])) ? $result['_billing'] : [];
+            $result['_billing'] = array_merge($existingBilling, [
+                'service' => $existingBilling['service'] ?? $service,
+                'payment_source' => $existingBilling['payment_source'] ?? ($paymentSourceVal !== '' ? $paymentSourceVal : 'x402'),
+                'settlement_tx' => $mcpSettlementBinding['settlement_tx'],
+                'settlement_network' => $mcpSettlementBinding['settlement_network'],
+            ]);
+            if (!empty($mcpSettlementBinding['settlement_caip2'])) {
+                $result['_billing']['settlement_caip2'] = $mcpSettlementBinding['settlement_caip2'];
+            }
+        }
         grid402_sign_data($result, $isSandbox);
     }
 

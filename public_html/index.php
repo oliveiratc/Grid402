@@ -3035,13 +3035,28 @@ if ($isValidApiAction) {
     if (is_array($result)) {
         // Digest de faturamento por chamada: torna Pay-per-Request vs Session Pass auditável pelo agente
         $payerForDigest = (string) ($validation['payer'] ?? '');
-        $digestId = substr(hash_hmac('sha256', json_encode([
+        $validationForBinding = $validation;
+        if ($isPassEmitir) {
+            $validationForBinding['network'] = $validation['network'] ?? ($result['network_slug'] ?? $result['network'] ?? null);
+        }
+        $fallbackBindingTx = $isPassEmitir
+            ? (string) ($result['tx_hash'] ?? '')
+            : (is_string($proofForLog ?? null) ? $proofForLog : null);
+        $settlementBinding = function_exists('grid402_extract_settlement_binding')
+            ? grid402_extract_settlement_binding($validationForBinding, $fallbackBindingTx)
+            : null;
+
+        $digestInput = [
             'service' => $apiParam,
             'price' => $servicePriceDisplay,
             'source' => $validation['source'] ?? 'unknown',
             'credits_debited' => $validation['credits_debited'] ?? null,
             'ts' => (string) ($result['timestamp'] ?? gmdate('Y-m-d\TH:i:s\Z')),
-        ], JSON_UNESCAPED_SLASHES), function_exists('grid402_growth_secret') ? grid402_growth_secret() : GRID402_CRON_SECRET), 0, 16);
+        ];
+        if ($settlementBinding !== null) {
+            $digestInput['settlement_tx'] = $settlementBinding['settlement_tx'];
+        }
+        $digestId = substr(hash_hmac('sha256', json_encode($digestInput, JSON_UNESCAPED_SLASHES), function_exists('grid402_growth_secret') ? grid402_growth_secret() : GRID402_CRON_SECRET), 0, 16);
 
         $result['_billing'] = [
             'service' => $apiParam,
@@ -3052,6 +3067,13 @@ if ($isValidApiAction) {
             'payer_last4' => $payerForDigest !== '' ? substr(strtolower($payerForDigest), -4) : null,
             'digest_id' => $digestId,
         ];
+        if ($settlementBinding !== null) {
+            $result['_billing']['settlement_tx'] = $settlementBinding['settlement_tx'];
+            $result['_billing']['settlement_network'] = $settlementBinding['settlement_network'];
+            if (!empty($settlementBinding['settlement_caip2'])) {
+                $result['_billing']['settlement_caip2'] = $settlementBinding['settlement_caip2'];
+            }
+        }
         header('X-Billing-Digest: ' . $digestId);
     }
 
