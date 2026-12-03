@@ -688,6 +688,13 @@ export const CHECKOUT_OPTIONS = {
   free_promo_trial: {
     mcptry50_50_credits: 'https://grid402.online/pass?promo=MCPTRY50 (Cupom MCPTRY50 = 50 créditos grátis · sem cartão nem carteira cripto)',
   },
+  credit_card_usd: {
+    portal_url: 'https://grid402.online/pass',
+    starter_1000_credits: 'https://grid402.online/pass?tier=starter_usd ($5.00 USD via Cartão Internacional / Apple Pay = 1.000 créditos · 180 dias)',
+    pro_monthly_3500_credits: 'https://grid402.online/pass?tier=pro_monthly_usd ($15/mo USD assinatura mensal = 3.500 créditos/mês)',
+    fleet_monthly_15000_credits: 'https://grid402.online/pass?tier=fleet_monthly_usd ($49/mo USD assinatura mensal = 15.000 créditos/mês)',
+    how_to_use: 'Checkout cartão USD nativo direto em https://grid402.online/pass ($5 Starter / $15/mo Pro / $49/mo Fleet). Defina GRID402_SESSION_PASS=pass_g402_... no ambiente do MCP para chamadas em <15ms sem chave privada.',
+  },
   pix_instant_brl: {
     micro_50_credits: 'https://grid402.online/pass?tier=micro&autopix=1 (R$ 4,90 via Pix = 50 créditos · 90 dias)',
     starter_400_credits: 'https://grid402.online/pass?tier=starter&autopix=1 (R$ 12,00 via Pix = 400 créditos · 180 dias)',
@@ -695,15 +702,16 @@ export const CHECKOUT_OPTIONS = {
     fleet_6000_credits: 'https://grid402.online/pass?tier=fleet&autopix=1 (R$ 115,00 via Pix = 6.000 créditos · 365 dias)',
     how_to_use: 'Use o cupom MCPTRY50 (50 créditos grátis) ou adquira um Session Pass e defina GRID402_SESSION_PASS=pass_g402_... no ambiente do MCP para chamadas em <15ms sem chave privada.',
   },
+  web3_multichain_usdc: {
+    networks: 'Base, Polygon, Arbitrum e Solana SPL USDC',
+    how_to_use: 'Defina GRID402_PRIVATE_KEY (EVM) ou GRID402_SOLANA_PRIVATE_KEY (Solana) e GRID402_PAYMENT_NETWORK=base|polygon|arbitrum|solana.',
+  },
   rapidapi_credit_card_usd: {
+    note: 'Alternativa via marketplace RapidAPI (prefira credit_card_usd direto em https://grid402.online/pass).',
     plans: 'PRO $9.90/mês (1.500 chamadas) | ULTRA $29.00/mês (6.000 chamadas) | MEGA $79.00/mês (25.000 chamadas)',
     all_25_apis: 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
     web_markdown_email_network: 'https://rapidapi.com/oliveiratc/api/grid402-web-to-markdown-email-verify-network-utilities',
     brazil_kyb_cnpj_anbima: 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
-  },
-  web3_multichain_usdc: {
-    networks: 'Base, Polygon, Arbitrum e Solana SPL USDC',
-    how_to_use: 'Defina GRID402_PRIVATE_KEY (EVM) ou GRID402_SOLANA_PRIVATE_KEY (Solana) e GRID402_PAYMENT_NETWORK=base|polygon|arbitrum|solana.',
   },
 };
 
@@ -1024,8 +1032,9 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
         enriched._trial_upgrade_notice = {
           mode: 'FREE_DAILY_TRIAL (3 queries/day per IP)',
           remaining_free_queries_today: rem,
+          upgrade_credit_card_usd: CHECKOUT_OPTIONS.credit_card_usd.starter_1000_credits,
           upgrade_instant_pix_brl: CHECKOUT_OPTIONS.pix_instant_brl.starter_400_credits,
-          upgrade_credit_card_usd: CHECKOUT_OPTIONS.rapidapi_credit_card_usd.all_25_apis,
+          upgrade_rapidapi_usd: CHECKOUT_OPTIONS.rapidapi_credit_card_usd.all_25_apis,
           upgrade_session_pass_portal: 'https://grid402.online/pass',
         };
       }
@@ -1119,13 +1128,13 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
       }
     }
 
-    // Se não há chave privada ou session pass configurados, retorna o desafio de pagamento estruturado com checkout Pix, Cartão RapidAPI e Web3
+    // Se não há chave privada ou session pass configurados, retorna o desafio de pagamento estruturado com checkout Cartão USD nativo, Pix BRL, RapidAPI e Web3
     return {
       payment_required: true,
-      message: 'Esta consulta requer micropagamento em USDC Multi-Chain (Base, Polygon, Arbitrum ou Solana), Session Pass pré-pago (Pix/Cartão) ou assinatura RapidAPI.',
+      message: 'Esta consulta requer micropagamento em USDC Multi-Chain (Base, Polygon, Arbitrum ou Solana), Session Pass pré-pago (Cartão USD / Apple Pay ou Pix BRL) ou assinatura RapidAPI.',
       challenge,
       checkout_options: CHECKOUT_OPTIONS,
-      instructions: 'Opções de acesso imediato: (1) 50 créditos grátis com o cupom MCPTRY50: https://grid402.online/pass?promo=MCPTRY50; (2) Pix/Cartão em 10s (Micro R$ 4,90 = 50 créditos ou Starter R$ 12 = 400 créditos): https://grid402.online/pass?tier=micro&autopix=1 e defina GRID402_SESSION_PASS=pass_g402_...; (3) Cartão Internacional em USD ($9.90/mês) no RapidAPI Hub: https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities; (4) Auto-liquidação x402 Multi-Chain: defina GRID402_PRIVATE_KEY (Base/Polygon/Arbitrum) ou GRID402_SOLANA_PRIVATE_KEY (Solana SPL USDC); (5) Teste grátis (3/dia): defina GRID402_SANDBOX=true.',
+      instructions: 'Opções de acesso imediato: (1) 50 créditos grátis com o cupom MCPTRY50: https://grid402.online/pass?promo=MCPTRY50; (2) Cartão Internacional / Apple Pay em USD direto em https://grid402.online/pass ($5 Starter = 1.000 cr | $15/mo Pro = 3.500 cr/mês | $49/mo Fleet = 15.000 cr/mês) e defina GRID402_SESSION_PASS=pass_g402_...; (3) Pix BRL em 10s (Micro R$ 4,90 = 50 cr ou Starter R$ 12 = 400 cr): https://grid402.online/pass?tier=micro&autopix=1; (4) Auto-liquidação x402 Multi-Chain: defina GRID402_PRIVATE_KEY (Base/Polygon/Arbitrum) ou GRID402_SOLANA_PRIVATE_KEY (Solana SPL USDC); (5) Alternativa RapidAPI ($9.90/mês): https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities; (6) Teste grátis (3/dia): defina GRID402_SANDBOX=true.',
     };
   }
 

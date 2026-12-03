@@ -56,3 +56,11 @@ A página pública `/payment-dashboard` SHALL receber o token `pass_g402_...` pr
 - **WHEN** a requisição é processada em Inglês padrão e alternada para Português via seletor `PT | EN`
 - **THEN** o acesso GET com `?token=` SHALL gravar o cookie seguro e redirecionar (`HTTP 302`) para `/payment-dashboard` sem `?token=` na URL
 - **AND** o HTML SHALL apresentar os rótulos em Inglês por padrão, botões válidos de exportação CSV e JSON sem expor `?token=` na navegação da página, estado vazio amigável quando sem resultados e tradução integral via chaves no `public_html/assets/js/i18n.js`.
+
+### Requirement: Página /pass 100% Bilíngue com Roteamento de Pagamento por Idioma e Retorno Stripe
+A página `public_html/pass.php` MUST possuir cobertura `data-i18n` em `#monthly-subscriptions` e nos blocos de checkout Stripe USD, priorizando Mercado Pago (Pix/BRL) + USDC em `PT-BR` e Stripe Cartão USD (`$5` / `$15/mo` / `$49/mo`) + USDC em `EN` (com RapidAPI apenas como link secundário), além de consultar `GET /api/v1/pass/stripe-session-status` quando `?stripe_session_id=` estiver presente na URL para exibir o token gerado.
+
+#### Scenario: Renderização bilíngue e seletores de pagamento em /pass
+- GIVEN a renderização HTML de `public_html/pass.php`
+- WHEN a página é carregada em `PT-BR` ou alternada para `EN`
+- THEN `#monthly-subscriptions` e `#stripe-usd-section` MUST conter chaves `data-i18n` correspondentes no dicionário JS (`pt` e `en`) e o fluxo de retorno `?stripe_session_id=` MUST estar ligado a `/api/v1/pass/stripe-session-status`

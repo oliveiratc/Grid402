@@ -103,7 +103,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
     <?php endif; ?>
 
     <h1 data-i18n-html="pass.title">Buy Session Pass <code>pass_g402_...</code></h1>
-    <p data-i18n-html="pass.subtitle">Pay once in <strong>BRL (Pix or Card via Mercado Pago)</strong> or in <strong>USDC on the Base network</strong> and instantly receive a token loaded with thousands of requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.</p>
+    <p data-i18n-html="pass.subtitle">Pay once with <strong>International Card / Apple Pay (USD via Stripe)</strong> or <strong>Multi-Chain USDC (Base, Arbitrum, Polygon, Optimism, or Ethereum)</strong> and instantly receive a token loaded with requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.</p>
 
     <!-- Promo Code Claim Box (sempre acessível em /pass) -->
     <section id="promo-claim-section" aria-label="Promo Code Redemption" style="margin:1.25rem 0; background:linear-gradient(135deg, rgba(0,82,255,.16), rgba(0,240,255,.10)); border:1px solid <?php echo $promoCampaign ? 'var(--cyan)' : 'rgba(0,240,255,.35)'; ?>; border-radius:12px; padding:1.25rem; <?php echo $promoCampaign ? 'box-shadow:0 8px 28px rgba(0,240,255,.16);' : ''; ?>">
@@ -142,11 +142,11 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <?php else: ?>
             <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between;">
                 <div style="font-size:.9rem; color:#E2E8F0;">
-                    <strong>🎁 Have a promo code?</strong> <span style="color:var(--muted);">Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.</span>
+                    <strong data-i18n="pass.promo.title">🎁 Have a promo code?</strong> <span style="color:var(--muted);" data-i18n-html="pass.promo.desc">Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.</span>
                 </div>
                 <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
-                    <input type="text" id="promo-code-input" class="input" style="min-width:170px; max-width:210px; text-transform:uppercase;" placeholder="e.g. MCPTRY50" value="<?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Promo code" />
-                    <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.68rem 1.1rem;" onclick="claimPromoPass(this)">Redeem Code</button>
+                    <input type="text" id="promo-code-input" class="input" style="min-width:170px; max-width:210px; text-transform:uppercase;" placeholder="e.g. MCPTRY50" data-i18n-placeholder="pass.promo.placeholder" value="<?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Promo code" />
+                    <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.68rem 1.1rem;" onclick="claimPromoPass(this)" data-i18n="pass.promo.btn">Redeem Code</button>
                 </div>
             </div>
             <div id="promo-feedback" style="margin-top:.5rem; font-size:.86rem; color:<?php echo ($requestedPromo !== '' && !$promoCampaign) ? '#F59E0B' : 'var(--muted)'; ?>;">
@@ -162,24 +162,10 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <strong>Mercado Pago Sandbox Mode active:</strong> payments generated here are simulated for testing and do not perform real charges.
     </div>
     <?php elseif (!$mpConfigured): ?>
-    <div id="mp-unavailable-banner" class="note" style="border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.10);color:#FCA5A5;">
-        <strong>Checkout BRL (Mercado Pago / Pix) temporariamente indisponível neste servidor.</strong> Utilize pagamento imediato via <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 redes EVM)</a> ou <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">Cartão de Crédito em USD via RapidAPI</a>.
+    <div id="mp-unavailable-banner" class="note" style="border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.10);color:#FCA5A5;" data-i18n-html="pass.mp_unavailable">
+        <strong>Checkout BRL (Mercado Pago / Pix) temporariamente indisponível neste servidor.</strong> Utilize pagamento imediato via <a href="#stripe-usd-section" style="color:#00F0FF;">Cartão Internacional (USD)</a>, <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 redes EVM)</a> ou <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">RapidAPI Hub</a>.
     </div>
     <?php endif; ?>
-
-    <!-- Saida Fiat em USD via RapidAPI para visitantes internacionais -->
-    <section id="rapidapi-usd-section" aria-label="International Credit Card USD via RapidAPI" style="margin:1.25rem 0; background:rgba(0,82,255,.10); border:1px solid rgba(0,240,255,.35); border-radius:12px; padding:1.1rem 1.25rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.85rem;">
-        <div style="flex:1; min-width:240px;">
-            <strong style="color:#fff; font-size:1rem;" data-i18n="pass.usd.title">💳 International Credit Card (USD) — No Crypto Wallet or Pix Required</strong>
-            <div style="font-size:.87rem; color:var(--muted); margin-top:.2rem;" data-i18n="pass.usd.desc">Outside Brazil? Subscribe in USD with any credit card on RapidAPI Hub (Free Basic 25/mo • Pro $9.90/mo for 1,500 calls • Ultra $29/mo for 6,000 calls).</div>
-        </div>
-        <a id="btn-pass-rapidapi-usd" class="btn btn-card" style="width:auto; padding:.7rem 1.2rem; white-space:nowrap;" href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" data-i18n="pass.usd.cta">💳 Pay with Credit Card (USD) on RapidAPI →</a>
-    </section>
-
-    <div class="email-row">
-        <label for="mp-email" style="font-size:.9rem;color:var(--muted);" data-i18n="pass.email.label">Email for Pix receipt (optional):</label>
-        <input type="email" id="mp-email" class="input" placeholder="dev@yourcompany.com" data-i18n-placeholder="pass.email.placeholder" autocomplete="email" />
-    </div>
 
     <!-- Seletor: Novo Session Pass vs Recarregar mesmo token (Top-Up) -->
     <section id="pass-mode-selector" aria-label="Session Pass purchase or top-up mode" style="margin:1.1rem 0;background:var(--surface);border:1px solid <?php echo $requestedTopup !== '' ? 'var(--cyan)' : 'var(--border)'; ?>;border-radius:12px;padding:1rem 1.25rem;">
@@ -187,29 +173,32 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:#fff;">
                     <input type="radio" name="pass_order_mode" id="mode-new-pass" value="new" <?php echo $requestedTopup === '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
-                    Create new Session Pass
+                    <span data-i18n="pass.mode.new">Create new Session Pass</span>
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--cyan);">
                     <input type="radio" name="pass_order_mode" id="mode-topup-pass" value="topup" <?php echo $requestedTopup !== '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
-                    ⚡ Top up existing token (keep same key)
+                    <span data-i18n="pass.mode.topup">⚡ Top up existing token (keep same key)</span>
                 </label>
             </div>
             <span id="topup-balance-badge" style="font-size:.82rem;color:var(--muted);"></span>
         </div>
         <div id="topup-token-row" style="display:<?php echo $requestedTopup !== '' ? 'flex' : 'none'; ?>;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
-            <label for="pass-topup-input" style="font-size:.84rem;color:var(--muted);">Target token:</label>
-            <input type="text" id="pass-topup-input" class="input" style="min-width:260px;" placeholder="pass_g402_..." value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
-            <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()">Check Balance</button>
+            <label for="pass-topup-input" style="font-size:.84rem;color:var(--muted);" data-i18n="pass.mode.target_label">Target token:</label>
+            <input type="text" id="pass-topup-input" class="input" style="min-width:260px;" placeholder="pass_g402_..." data-i18n-placeholder="pass.mode.target_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
+            <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()" data-i18n="pass.mode.check_btn">Check Balance</button>
         </div>
     </section>
 
-    <!-- Painel Pix / Checkout Status -->
+    <!-- Painel Pix / Stripe / Checkout Status -->
     <div id="mp-status-panel" class="panel" role="region" aria-live="polite">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;">
-            <strong id="mp-panel-title" style="font-size:1.1rem;" data-i18n="pass.panel.title">Mercado Pago Payment</strong>
+            <strong id="mp-panel-title" style="font-size:1.1rem;" data-i18n="pass.panel.title">Payment Status</strong>
             <span id="mp-status-pill" class="status-pill" data-i18n="pass.panel.waiting">Awaiting payment...</span>
         </div>
         <p id="mp-panel-msg" style="margin:.5rem 0 0;font-size:.9rem;"></p>
+        <div id="stripe-pending-actions" style="display:none;margin-top:.75rem;">
+            <button type="button" id="btn-stripe-retry-status" class="btn btn-card" style="width:auto;padding:.58rem 1rem;" onclick="retryStripeSessionCheck(this)" data-i18n="pass.stripe.retry_btn">Refresh Payment Status</button>
+        </div>
 
         <div id="mp-pix-area" class="pix-layout" style="display:none;">
             <div class="qr-box"><img id="mp-qr-img" src="" alt="Pix QR Code for Grid402 Session Pass payment" /></div>
@@ -231,103 +220,168 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
             <div id="mp-token-value" class="token-box"></div>
             <div style="display:flex;gap:.65rem;margin-top:.75rem;flex-wrap:wrap;align-items:center;">
                 <button type="button" class="btn btn-pix" style="width:auto;" onclick="copyToken(this)" data-i18n="pass.success.copy_btn">Copy Token</button>
-                <button type="button" class="btn btn-outline" style="width:auto;padding:.68rem 1rem;" onclick="copyElementText('mp-token-snippet', this)">Copy cURL + MCP</button>
-                <button type="button" id="btn-test-issued-pass" class="btn btn-card" style="width:auto;padding:.68rem 1.05rem;" onclick="testIssuedPassNow(this)">⚡ Test Pass Now (1 credit)</button>
+                <button type="button" class="btn btn-outline" style="width:auto;padding:.68rem 1rem;" onclick="copyElementText('mp-token-snippet', this)" data-i18n="pass.success.copy_snippet">Copy cURL + MCP</button>
+                <button type="button" id="btn-test-issued-pass" class="btn btn-card" style="width:auto;padding:.68rem 1.05rem;" onclick="testIssuedPassNow(this)" data-i18n="pass.success.test_btn">⚡ Test Pass Now (1 credit)</button>
                 <span id="mp-token-meta" style="font-size:.88rem;color:var(--muted);"></span>
             </div>
             <div id="mp-test-result" role="status" aria-live="polite" style="display:none;margin-top:.85rem;background:#050914;border:1px solid var(--border);border-radius:10px;padding:.85rem 1rem;"></div>
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog">Browse all 32 APIs</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard">Open Usage Statement</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer" data-i18n="pass.success.github">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 32 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard" data-i18n="pass.success.statement">Open Usage Statement</a>
             </div>
         </div>
     </div>
 
-    <h2 data-i18n="pass.packages.title">Packages</h2>
-    <div class="note" style="border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
-        <div>
-            <strong style="color:#10B981;" data-i18n="pass.pix_banner.title">⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):</strong>
-            <span style="color:var(--text);" data-i18n-html="pass.pix_banner.desc"> Start from <strong>R$ 4,90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0,30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.</span>
-        </div>
-        <button type="button" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
-    </div>
     <?php echo grid402_render_clickwrap_consent('pass-clickwrap-consent'); ?>
-    <div class="grid">
-        <?php foreach ($packages as $tier => $pkg):
-            $isMicro = ($tier === 'micro');
-            $usdcInt = (int) ($pkg['raw_usdc_units'] / 1000000);
-            $dossiersCount = intdiv((int) $pkg['credits'], 10);
-        ?>
-        <div class="card <?php echo $tier === 'starter' ? 'featured' : ''; ?>" data-tier-card="<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>">
-            <div>
-                <div class="tag"><?php echo htmlspecialchars($pkg['label'], ENT_QUOTES, 'UTF-8'); ?><?php if ($tier === 'starter'): ?> · MELHOR CUSTO-BENEFÍCIO<?php endif; ?></div>
-                <div class="price">R$ <?php echo number_format((float) $pkg['amount_brl'], 2, ',', '.'); ?></div>
-                <div class="price-sub" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.sub">
-                    <?php if ($isMicro): ?>
-                        Pix / Card BRL • 5 KYB Dossiers (90d trial tier)
-                    <?php elseif ($tier === 'finance_pack'): ?>
-                        Exclusivo Forex, Workdays, Feriados &amp; Indicadores • 365 dias
-                    <?php else: ?>
-                        or <?php echo $usdcInt; ?> USDC (<?php echo count($supportedNets); ?> EVM chains) • R$ <?php echo number_format(((float) $pkg['amount_brl']) / max(1, $dossiersCount), 2, ',', '.'); ?>/dossier
-                    <?php endif; ?>
+
+    <div id="payment-sections-flow" style="display:flex;flex-direction:column;gap:1.5rem;">
+    <!-- Checkout Cartão Internacional / Apple Pay (USD via Stripe) -->
+    <section id="stripe-usd-section" aria-label="International Card / Apple Pay (USD)" style="margin:0;background:var(--surface);border:1px solid var(--blue);border-radius:14px;padding:1.45rem;box-shadow:0 8px 28px rgba(0,82,255,.16);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.5rem;">
+            <h2 style="margin:0;color:var(--cyan);" data-i18n="pass.stripe.title">💳 International Card / Apple Pay (USD)</h2>
+            <span class="status-pill ok" data-i18n="pass.stripe.badge">Card · Apple Pay · Google Pay</span>
+        </div>
+        <p style="margin:0 0 .9rem;font-size:.92rem;color:var(--muted);" data-i18n-html="pass.stripe.desc">
+            Pay directly in USD via Stripe Checkout (Visa, Mastercard, Amex, Apple Pay, Google Pay) and receive your <code>pass_g402_...</code> immediately — no crypto wallet or external marketplace required.
+        </p>
+        <div class="email-row" style="margin:0 0 1rem;">
+            <label for="stripe-usd-email" style="font-size:.88rem;color:#CBD5E1;" data-i18n="pass.stripe.email_label">Email for receipt and token delivery (optional):</label>
+            <input type="email" id="stripe-usd-email" class="input" placeholder="dev@yourcompany.com" data-i18n-placeholder="pass.email.placeholder" autocomplete="email" />
+        </div>
+        <div class="grid" style="margin:.75rem 0 .35rem;">
+            <div class="card" style="background:#070E20;" data-stripe-tier="starter_usd">
+                <div>
+                    <div class="tag" data-i18n="pass.stripe.starter.tag">Starter · One-Time</div>
+                    <div class="price">$5<span style="font-size:.9rem;font-weight:500;color:var(--muted);" data-i18n="pass.stripe.starter.unit"> USD</span></div>
+                    <div class="price-sub" data-i18n="pass.stripe.starter.sub">One-time Card / Apple Pay • 180 days</div>
+                    <div class="credits" data-i18n="pass.stripe.starter.credits">1,000 credits (100 KYB dossiers or 1,000 std calls)</div>
+                    <p class="desc" data-i18n="pass.stripe.starter.desc">Issues a new Session Pass instantly or tops up an existing token below. No recurring charge.</p>
                 </div>
-                <div class="credits" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.credits">
-                    <?php if ($tier === 'finance_pack'): ?>
-                        10,000 chamadas financeiras (R$ 0,003/req)
-                    <?php else: ?>
-                        <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> credits (<?php echo $dossiersCount; ?> KYB dossiers or <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> std calls)
-                    <?php endif; ?>
+                <div>
+                    <label for="stripe-starter-topup" style="font-size:.78rem;color:var(--muted);display:block;margin-bottom:.25rem;" data-i18n="pass.stripe.starter.topup_label">Top up existing token (optional):</label>
+                    <input type="text" id="stripe-starter-topup" class="input" style="min-width:0;width:100%;margin-bottom:.65rem;font-size:.84rem;padding:.52rem .75rem;" placeholder="pass_g402_... (leave blank for new pass)" data-i18n-placeholder="pass.stripe.starter.topup_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
+                    <button type="button" class="btn btn-card" onclick="startStripeUsdCheckout('starter_usd', this)" data-i18n="pass.stripe.starter.btn">Pay $5 with Card / Apple Pay</button>
                 </div>
-                <p class="desc" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.desc">
-                    <?php if ($isMicro): ?>
-                        Low-friction Pix entry pack to validate up to 5 KYB 360º Dossiers or 50 standard API calls. Valid for 90 days.
-                    <?php elseif ($tier === 'starter'): ?>
-                        Best entry value: 8x more credits than Micro for only R$ 12 (R$ 0,30 per KYB Dossier; 1 credit = 0.0050 USDC). Valid for 180 days.
-                    <?php elseif ($tier === 'pro'): ?>
-                        For autonomous AI agents and continuous automation pipelines (1,000 base + 200 bonus = 1,200 credits; 16.7% off). Valid for 180 days.
-                    <?php elseif ($tier === 'finance_pack'): ?>
-                        Dedicated volume pack for financial automations: 10,000 calls for Forex, Workdays, Holidays & Economic Indicators. Valid for 365 days.
-                    <?php else: ?>
-                        Agent fleets, corporate ERP systems, and high demand (4,000 base + 2,000 bonus = 6,000 credits; 33.3% off). Valid for 365 days.
-                    <?php endif; ?>
-                </p>
             </div>
-            <div class="actions">
-                <button type="button" class="btn btn-pix" onclick="startMpPix('<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.btn_pix">Pay with Pix (R$ <?php echo number_format((float) $pkg['amount_brl'], 2, ',', '.'); ?>)</button>
-                <button type="button" class="btn btn-card" onclick="startMpCheckoutPro('<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.btn.card">Pay with Card (Mercado Pago)</button>
-                <?php if (!$isMicro): ?>
-                <a class="btn btn-outline" href="#multichain-web3" data-i18n="pass.btn.usdc">Pay with USDC (Web3)</a>
-                <?php endif; ?>
+            <div class="card featured" style="background:#070E20;" data-stripe-tier="pro_monthly_usd">
+                <div>
+                    <div class="tag" data-i18n="pass.stripe.pro.tag">Pro Monthly · Most Popular</div>
+                    <div class="price">$15<span style="font-size:.9rem;font-weight:500;color:var(--muted);" data-i18n="pass.stripe.per_month">/mo</span></div>
+                    <div class="price-sub" data-i18n="pass.stripe.pro.sub">Monthly subscription • +45 days per cycle</div>
+                    <div class="credits" data-i18n="pass.stripe.pro.credits">3,500 credits/mo (cumulative)</div>
+                    <p class="desc" data-i18n-html="pass.stripe.pro.desc">Cumulative credits every month on the same <code>pass_g402_...</code> token without key rotation. Cancel anytime.</p>
+                </div>
+                <button type="button" class="btn btn-card" onclick="startStripeUsdCheckout('pro_monthly_usd', this)" data-i18n="pass.stripe.pro.btn">Subscribe Pro ($15/mo)</button>
+            </div>
+            <div class="card" style="background:#070E20;" data-stripe-tier="fleet_monthly_usd">
+                <div>
+                    <div class="tag" data-i18n="pass.stripe.fleet.tag">Fleet Monthly · High Volume</div>
+                    <div class="price">$49<span style="font-size:.9rem;font-weight:500;color:var(--muted);" data-i18n="pass.stripe.per_month">/mo</span></div>
+                    <div class="price-sub" data-i18n="pass.stripe.fleet.sub">Agent fleets &amp; production • +45 days per cycle</div>
+                    <div class="credits" data-i18n="pass.stripe.fleet.credits">15,000 credits/mo (cumulative)</div>
+                    <p class="desc" data-i18n="pass.stripe.fleet.desc">Best unit rate ($0.0033/credit) with cumulative monthly balance on the same token. Cancel anytime.</p>
+                </div>
+                <button type="button" class="btn btn-card" onclick="startStripeUsdCheckout('fleet_monthly_usd', this)" data-i18n="pass.stripe.fleet.btn">Subscribe Fleet ($49/mo)</button>
             </div>
         </div>
-        <?php endforeach; ?>
+        <div id="stripe-usd-feedback" role="status" aria-live="polite" style="font-size:.88rem;color:var(--muted);margin-top:.55rem;"></div>
+    </section>
+
+    <div id="brl-secondary-toggle-bar" style="display:none;background:rgba(15,23,42,.55);border:1px solid var(--border);border-radius:10px;padding:.75rem 1rem;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;">
+        <span style="font-size:.86rem;color:var(--muted);" data-i18n="pass.brl_toggle.label">🇧🇷 Paying in Brazilian Reais (Pix / Mercado Pago BRL)?</span>
+        <button type="button" id="btn-toggle-brl-options" class="btn btn-outline" style="width:auto;padding:.42rem .85rem;font-size:.82rem;" onclick="toggleBrlVisibility()" data-i18n="pass.brl_toggle.show">Show Pix &amp; BRL Options</button>
     </div>
+
+    <section id="brl-packages-section" aria-label="BRL Packages (Mercado Pago Pix and Card)">
+        <h2 style="margin-top:0;" data-i18n="pass.packages.title">Packages</h2>
+        <div class="email-row" style="margin:0 0 1rem;">
+            <label for="mp-email" style="font-size:.9rem;color:var(--muted);" data-i18n="pass.email.label">Email for receipt and token delivery (optional):</label>
+            <input type="email" id="mp-email" class="input" placeholder="dev@yourcompany.com" data-i18n-placeholder="pass.email.placeholder" autocomplete="email" />
+        </div>
+        <div class="note" style="border-color:rgba(16,185,129,.45);background:rgba(16,185,129,.08);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;">
+            <div>
+                <strong style="color:#10B981;" data-i18n="pass.pix_banner.title">⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):</strong>
+                <span style="color:var(--text);" data-i18n-html="pass.pix_banner.desc"> Start from <strong>R$ 4,90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0,30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.</span>
+            </div>
+            <button type="button" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
+        </div>
+        <div class="grid" style="margin-bottom:0;">
+            <?php foreach ($packages as $tier => $pkg):
+                $isMicro = ($tier === 'micro');
+                $usdcInt = (int) ($pkg['raw_usdc_units'] / 1000000);
+                $dossiersCount = intdiv((int) $pkg['credits'], 10);
+            ?>
+            <div class="card <?php echo $tier === 'starter' ? 'featured' : ''; ?>" data-tier-card="<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>">
+                <div>
+                    <div class="tag"><span data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.label"><?php echo htmlspecialchars($pkg['label'], ENT_QUOTES, 'UTF-8'); ?></span><?php if ($tier === 'starter'): ?><span data-i18n="pass.pkg.best_value"> · MELHOR CUSTO-BENEFÍCIO</span><?php endif; ?></div>
+                    <div class="price">R$ <?php echo number_format((float) $pkg['amount_brl'], 2, ',', '.'); ?></div>
+                    <div class="price-sub" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.sub">
+                        <?php if ($isMicro): ?>
+                            Pix / Card BRL • 5 KYB Dossiers (90d trial tier)
+                        <?php elseif ($tier === 'finance_pack'): ?>
+                            Exclusivo Forex, Workdays, Feriados &amp; Indicadores • 365 dias
+                        <?php else: ?>
+                            or <?php echo $usdcInt; ?> USDC (<?php echo count($supportedNets); ?> EVM chains) • R$ <?php echo number_format(((float) $pkg['amount_brl']) / max(1, $dossiersCount), 2, ',', '.'); ?>/dossier
+                        <?php endif; ?>
+                    </div>
+                    <div class="credits" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.credits">
+                        <?php if ($tier === 'finance_pack'): ?>
+                            10,000 chamadas financeiras (R$ 0,003/req)
+                        <?php else: ?>
+                            <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> credits (<?php echo $dossiersCount; ?> KYB dossiers or <?php echo number_format((int) $pkg['credits'], 0, '.', ','); ?> std calls)
+                        <?php endif; ?>
+                    </div>
+                    <p class="desc" data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.desc">
+                        <?php if ($isMicro): ?>
+                            Low-friction Pix entry pack to validate up to 5 KYB 360º Dossiers or 50 standard API calls. Valid for 90 days.
+                        <?php elseif ($tier === 'starter'): ?>
+                            Best entry value: 8x more credits than Micro for only R$ 12 (R$ 0,30 per KYB Dossier; 1 credit = 0.0050 USDC). Valid for 180 days.
+                        <?php elseif ($tier === 'pro'): ?>
+                            For autonomous AI agents and continuous automation pipelines (1,000 base + 200 bonus = 1,200 credits; 16.7% off). Valid for 180 days.
+                        <?php elseif ($tier === 'finance_pack'): ?>
+                            Dedicated volume pack for financial automations: 10,000 calls for Forex, Workdays, Holidays &amp; Economic Indicators. Valid for 365 days.
+                        <?php else: ?>
+                            Agent fleets, corporate ERP systems, and high demand (4,000 base + 2,000 bonus = 6,000 credits; 33.3% off). Valid for 365 days.
+                        <?php endif; ?>
+                    </p>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn btn-pix" onclick="startMpPix('<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pkg.<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>.btn_pix">Pay with Pix (R$ <?php echo number_format((float) $pkg['amount_brl'], 2, ',', '.'); ?>)</button>
+                    <button type="button" class="btn btn-card" onclick="startMpCheckoutPro('<?php echo htmlspecialchars($tier, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.btn.card">Pay with Card (Mercado Pago)</button>
+                    <?php if (!$isMicro): ?>
+                    <a class="btn btn-outline" href="#multichain-web3" data-i18n="pass.btn.usdc">Pay with USDC (Web3)</a>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
 
     <!-- Assinatura Mensal Recorrente BRL (Mercado Pago Preapproval) -->
-    <section id="monthly-subscriptions" aria-label="Assinatura Mensal Recorrente BRL" style="margin:1.75rem 0;background:var(--surface);border:1px solid rgba(16,185,129,.4);border-radius:14px;padding:1.4rem;">
+    <section id="monthly-subscriptions" aria-label="Assinatura Mensal Recorrente BRL" style="margin:0;background:var(--surface);border:1px solid rgba(16,185,129,.4);border-radius:14px;padding:1.4rem;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.6rem;">
-            <h2 style="margin:0;color:#34D399;">Assinatura Mensal Recorrente (BRL — Créditos Cumulativos)</h2>
-            <span class="status-pill ok">Sem troca de token</span>
+            <h2 style="margin:0;color:#34D399;" data-i18n="pass.subs.title">Assinatura Mensal Recorrente (BRL — Créditos Cumulativos)</h2>
+            <span class="status-pill ok" data-i18n="pass.subs.badge">Sem troca de token</span>
         </div>
-        <p style="margin:0 0 1rem;font-size:.92rem;color:var(--muted);">
+        <p style="margin:0 0 1rem;font-size:.92rem;color:var(--muted);" data-i18n-html="pass.subs.desc">
             Receba créditos cumulativos automaticamente todos os meses no mesmo <code>pass_g402_...</code> via Mercado Pago. Se você já tem um token em modo Top-Up acima, os créditos mensais serão somados diretamente nele.
         </p>
         <div class="email-row" style="margin:0 0 1rem;">
-            <label for="mp-sub-email" style="font-size:.88rem;color:#CBD5E1;">E-mail do pagador (obrigatório para assinatura Mercado Pago):</label>
-            <input type="email" id="mp-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" autocomplete="email" />
+            <label for="mp-sub-email" style="font-size:.88rem;color:#CBD5E1;" data-i18n="pass.subs.email_label">E-mail do pagador (obrigatório para assinatura Mercado Pago):</label>
+            <input type="email" id="mp-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" data-i18n-placeholder="pass.subs.email_placeholder" autocomplete="email" />
         </div>
         <div class="grid" style="margin:.75rem 0;">
             <?php foreach ($subPlans as $planKey => $sp): ?>
             <div class="card" style="background:#070E20;" data-sub-plan="<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>">
                 <div>
-                    <div class="tag"><?php echo htmlspecialchars((string) $sp['label'], ENT_QUOTES, 'UTF-8'); ?></div>
-                    <div class="price">R$ <?php echo number_format((float) $sp['amount_brl'], 2, ',', '.'); ?><span style="font-size:.9rem;font-weight:500;color:var(--muted);">/mês</span></div>
-                    <div class="credits"><?php echo number_format((int) $sp['credits_per_cycle'], 0, '', '.'); ?> créditos/mês (cumulativos)</div>
-                    <p class="desc">Créditos não expiram no fim do mês enquanto ativa (+45 dias de validade por ciclo pago). Cancele quando quiser em /payment-dashboard.</p>
+                    <div class="tag" data-i18n="pass.subs.<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>.label"><?php echo htmlspecialchars((string) $sp['label'], ENT_QUOTES, 'UTF-8'); ?></div>
+                    <div class="price">R$ <?php echo number_format((float) $sp['amount_brl'], 2, ',', '.'); ?><span style="font-size:.9rem;font-weight:500;color:var(--muted);" data-i18n="pass.subs.per_month">/mês</span></div>
+                    <div class="credits" data-i18n="pass.subs.<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>.credits"><?php echo number_format((int) $sp['credits_per_cycle'], 0, '', '.'); ?> créditos/mês (cumulativos)</div>
+                    <p class="desc" data-i18n="pass.subs.card_desc">Créditos não expiram no fim do mês enquanto ativa (+45 dias de validade por ciclo pago). Cancele quando quiser em /payment-dashboard.</p>
                 </div>
-                <button type="button" class="btn btn-pix" onclick="startMpSubscription('<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>
+                <button type="button" class="btn btn-pix" onclick="startMpSubscription('<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.subs.<?php echo htmlspecialchars($planKey, ENT_QUOTES, 'UTF-8'); ?>.btn">
                     Assinar <?php echo htmlspecialchars((string) $sp['label'], ENT_QUOTES, 'UTF-8'); ?> (R$ <?php echo number_format((float) $sp['amount_brl'], 2, ',', '.'); ?>/mês)
                 </button>
             </div>
@@ -336,34 +390,34 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <div id="mp-sub-feedback" style="font-size:.88rem;color:var(--muted);margin-top:.5rem;"></div>
         <?php if ($isSandbox): ?>
         <div id="mp-sub-sandbox-box" style="display:none;margin-top:.75rem;">
-            <button type="button" class="btn btn-card" style="width:auto;" onclick="approveSandboxSubscription()">Simular Pagamento de Assinatura (Sandbox)</button>
+            <button type="button" class="btn btn-card" style="width:auto;" onclick="approveSandboxSubscription()" data-i18n="pass.subs.sandbox_approve">Simular Pagamento de Assinatura (Sandbox)</button>
         </div>
         <?php endif; ?>
 
         <details style="margin-top:1.1rem;padding:.85rem 1rem;border-radius:10px;background:#070E20;border:1px solid var(--border);">
-            <summary style="cursor:pointer;font-size:.88rem;font-weight:700;color:#FCA5A5;">Cancelar Assinatura Existente (com Token ou E-mail do Pagador)</summary>
+            <summary style="cursor:pointer;font-size:.88rem;font-weight:700;color:#FCA5A5;" data-i18n="pass.subs.cancel.summary">Cancelar Assinatura Existente (com Token ou E-mail do Pagador)</summary>
             <div style="margin-top:.75rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.65rem;align-items:end;">
                 <div>
-                    <label for="cancel-sub-id" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">ID da Assinatura (subscription_id)</label>
-                    <input type="text" id="cancel-sub-id" class="input" placeholder="sub_..." />
+                    <label for="cancel-sub-id" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;" data-i18n="pass.subs.cancel.id_label">ID da Assinatura (subscription_id)</label>
+                    <input type="text" id="cancel-sub-id" class="input" placeholder="sub_..." data-i18n-placeholder="pass.subs.cancel.id_placeholder" />
                 </div>
                 <div>
-                    <label for="cancel-sub-token" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">Token Session Pass (opcional se informar e-mail)</label>
-                    <input type="text" id="cancel-sub-token" class="input" placeholder="pass_g402_..." />
+                    <label for="cancel-sub-token" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;" data-i18n="pass.subs.cancel.token_label">Token Session Pass (opcional se informar e-mail)</label>
+                    <input type="text" id="cancel-sub-token" class="input" placeholder="pass_g402_..." data-i18n-placeholder="pass.subs.cancel.token_placeholder" />
                 </div>
                 <div>
-                    <label for="cancel-sub-email" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;">E-mail da Assinatura (alternativo ao token)</label>
-                    <input type="email" id="cancel-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" />
+                    <label for="cancel-sub-email" style="font-size:.8rem;color:var(--muted);display:block;margin-bottom:.25rem;" data-i18n="pass.subs.cancel.email_label">E-mail da Assinatura (alternativo ao token)</label>
+                    <input type="email" id="cancel-sub-email" class="input" placeholder="financeiro@suaempresa.com.br" data-i18n-placeholder="pass.subs.cancel.email_placeholder" />
                 </div>
                 <div>
-                    <button type="button" class="btn btn-outline" style="border-color:rgba(239,68,68,.55);color:#FCA5A5;" onclick="cancelMpSubAlt(this)">Cancelar Assinatura</button>
+                    <button type="button" class="btn btn-outline" style="border-color:rgba(239,68,68,.55);color:#FCA5A5;" onclick="cancelMpSubAlt(this)" data-i18n="pass.subs.cancel.btn">Cancelar Assinatura</button>
                 </div>
             </div>
             <div id="cancel-sub-alt-feedback" style="margin-top:.55rem;font-size:.84rem;color:var(--muted);"></div>
         </details>
     </section>
 
-    <section aria-label="Transparent Billing Guarantees" style="margin:1.5rem 0; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.3); border-radius:12px; padding:1.15rem 1.25rem;">
+    <section id="guarantees-section" aria-label="Transparent Billing Guarantees" style="margin:0; background:rgba(16,185,129,.06); border:1px solid rgba(16,185,129,.3); border-radius:12px; padding:1.15rem 1.25rem;">
         <h2 style="margin:0 0 .85rem; font-size:1.05rem; color:#34D399;" data-i18n="guarantees.title">Transparent Billing Guarantees</h2>
         <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:.9rem;">
             <div>
@@ -381,10 +435,10 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         </div>
     </section>
 
-    <section id="multichain-web3" style="margin-top:2rem; background:var(--surface); border:1px solid rgba(0,240,255,.35); border-radius:14px; padding:1.5rem;">
+    <section id="multichain-web3" style="margin:0; background:var(--surface); border:1px solid rgba(0,240,255,.35); border-radius:14px; padding:1.5rem;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem;">
             <h2 style="margin:0; font-size:1.25rem;" data-i18n="pass.web3.title">⚡ Multi-Chain Web3 Payment (USDC)</h2>
-            <span style="font-size:.78rem; padding:.2rem .65rem; border-radius:999px; background:rgba(0,240,255,.12); color:var(--cyan); border:1px solid rgba(0,240,255,.3);" data-i18n="pass.web3.badge"><?php echo count($supportedNets); ?> Supported Chains</span>
+            <span style="font-size:.78rem; padding:.2rem .65rem; border-radius:999px; background:rgba(0,240,255,.12); color:var(--cyan); border:1px solid rgba(0,240,255,.3);"><?php echo count($supportedNets); ?> <span data-i18n="pass.web3.badge">Supported Chains</span></span>
         </div>
         <p style="margin-top:0; color:var(--muted); font-size:.92rem;" data-i18n-html="pass.web3.subtitle">
             Choose your preferred blockchain to issue a Session Pass (<strong>2 USDC</strong> Starter • <strong>5 USDC</strong> Pro • <strong>20 USDC</strong> Fleet) with zero bridge fees:
@@ -404,7 +458,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <!-- 1-Click EIP-1193 Wallet Checkout (MetaMask, Coinbase Wallet, Rabby) -->
         <div id="pass-web3-wallet-box" style="background:rgba(0,82,255,.10); border:1px solid rgba(0,82,255,.4); border-radius:10px; padding:1rem; margin-bottom:1rem;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.65rem; margin-bottom:.75rem;">
-                <strong style="font-size:.94rem; color:#F8FAFC;">1-Click Wallet Checkout (MetaMask / EIP-1193)</strong>
+                <strong style="font-size:.94rem; color:#F8FAFC;" data-i18n="pass.web3.wallet_title">1-Click Wallet Checkout (MetaMask / EIP-1193)</strong>
                 <div id="pass-web3-tier-selector" role="radiogroup" aria-label="Select USDC package" style="display:flex; gap:.4rem; flex-wrap:wrap;">
                     <button type="button" class="btn btn-outline pass-tier-btn" data-tier="starter" data-usdc="2" onclick="selectWeb3Tier('starter', 2)" style="width:auto; padding:.38rem .72rem; font-size:.82rem; border-color:var(--cyan); background:rgba(0,240,255,.15); color:#fff;">Starter — 2 USDC (400 cr)</button>
                     <button type="button" class="btn btn-outline pass-tier-btn" data-tier="pro" data-usdc="5" onclick="selectWeb3Tier('pro', 5)" style="width:auto; padding:.38rem .72rem; font-size:.82rem;">Pro — 5 USDC (1,200 cr)</button>
@@ -412,24 +466,24 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
                 </div>
             </div>
             <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center;">
-                <button type="button" id="btn-pass-wallet-pay" class="btn btn-card" style="width:auto; padding:.7rem 1.25rem;" onclick="connectAndPayWeb3Pass(this)">🦊 Connect Wallet &amp; Pay (MetaMask / EIP-1193)</button>
-                <span id="pass-wallet-status" style="font-size:.84rem; color:#CBD5E1;">Sends official USDC transfer on the selected EVM chain and auto-issues your pass.</span>
+                <button type="button" id="btn-pass-wallet-pay" class="btn btn-card" style="width:auto; padding:.7rem 1.25rem;" onclick="connectAndPayWeb3Pass(this)" data-i18n="pass.web3.wallet_btn">🦊 Connect Wallet &amp; Pay (MetaMask / EIP-1193)</button>
+                <span id="pass-wallet-status" style="font-size:.84rem; color:#CBD5E1;" data-i18n="pass.web3.wallet_status">Sends official USDC transfer on the selected EVM chain and auto-issues your pass.</span>
             </div>
         </div>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:.85rem; margin-bottom:1rem;">
             <div style="background:#060B19; border:1px solid var(--border); border-radius:10px; padding:.85rem 1rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:.35rem;">
-                    <span style="font-size:.78rem; color:var(--muted);">EVM Wallet (Base, Arbitrum, Polygon, Optimism, Ethereum):</span>
-                    <button type="button" class="btn btn-outline" style="width:auto; padding:.22rem .55rem; font-size:.75rem;" onclick="copyElementText('pass-evm-addr', this)" aria-label="Copy EVM wallet address">Copy EVM</button>
+                    <span style="font-size:.78rem; color:var(--muted);" data-i18n="pass.web3.evm_label">EVM Wallet (Base, Arbitrum, Polygon, Optimism, Ethereum):</span>
+                    <button type="button" class="btn btn-outline" style="width:auto; padding:.22rem .55rem; font-size:.75rem;" onclick="copyElementText('pass-evm-addr', this)" aria-label="Copy EVM wallet address" data-i18n="pass.web3.copy_evm">Copy EVM</button>
                 </div>
                 <code id="pass-evm-addr" style="color:var(--cyan); font-size:.82rem; word-break:break-all;"><?php echo htmlspecialchars((string) $supportedNets['base']['recipient'], ENT_QUOTES, 'UTF-8'); ?></code>
             </div>
             <?php if ($solanaEnabled && isset($supportedNets['solana'])): ?>
             <div style="background:#060B19; border:1px solid var(--border); border-radius:10px; padding:.85rem 1rem;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:.35rem;">
-                    <span style="font-size:.78rem; color:var(--muted);">Solana Wallet (SPL USDC):</span>
-                    <button type="button" class="btn btn-outline" style="width:auto; padding:.22rem .55rem; font-size:.75rem;" onclick="copyElementText('pass-sol-addr', this)" aria-label="Copy Solana wallet address">Copy Solana</button>
+                    <span style="font-size:.78rem; color:var(--muted);" data-i18n="pass.web3.sol_label">Solana Wallet (SPL USDC):</span>
+                    <button type="button" class="btn btn-outline" style="width:auto; padding:.22rem .55rem; font-size:.75rem;" onclick="copyElementText('pass-sol-addr', this)" aria-label="Copy Solana wallet address" data-i18n="pass.web3.copy_sol">Copy Solana</button>
                 </div>
                 <code id="pass-sol-addr" style="color:#10B981; font-size:.82rem; word-break:break-all;"><?php echo htmlspecialchars((string) $supportedNets['solana']['recipient'], ENT_QUOTES, 'UTF-8'); ?></code>
             </div>
@@ -442,10 +496,19 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
 
         <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center;">
             <input type="text" id="pass-mc-tx-input" placeholder="<?php echo $solanaEnabled ? 'Paste your USDC tx_hash (0x...) or Solana Base58 signature' : 'Paste your EVM USDC tx_hash (0x...)'; ?>" aria-label="USDC transaction hash" style="flex:1; min-width:240px; padding:.65rem .85rem; border-radius:8px; border:1px solid var(--border); background:#060B19; color:#fff; font-family:monospace; font-size:.86rem;">
-            <button type="button" class="btn btn-pix" style="width:auto;" onclick="validateMultiChainPass(this)">⚡ Validate Transaction &amp; Issue Pass</button>
+            <button type="button" class="btn btn-pix" style="width:auto;" onclick="validateMultiChainPass(this)" data-i18n="pass.web3.validate_btn">⚡ Validate Transaction &amp; Issue Pass</button>
         </div>
         <div id="pass-mc-feedback" style="margin-top:.65rem; font-size:.86rem; color:var(--muted);"></div>
     </section>
+
+    <!-- Link secundário discreto para RapidAPI (alternativa de marketplace) -->
+    <section id="rapidapi-usd-section" aria-label="Marketplace Alternative (RapidAPI)" style="margin:0; background:rgba(15,23,42,.45); border:1px solid var(--border); border-radius:10px; padding:.7rem 1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.6rem;">
+        <div style="flex:1; min-width:220px; font-size:.82rem; color:var(--muted);">
+            <span data-i18n="pass.usd.desc">Marketplace alternative: prefer paying through RapidAPI Hub instead of direct Stripe Checkout?</span>
+        </div>
+        <a id="btn-pass-rapidapi-usd" style="font-size:.82rem; color:var(--muted); text-decoration:underline; white-space:nowrap;" href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" data-i18n="pass.usd.cta">Pay via RapidAPI Hub (secondary alternative) →</a>
+    </section>
+    </div>
 
     <h2 data-i18n="pass.howto.title">How to use the token</h2>
     <pre>curl -s -H "X-Payment: pass_g402_YOUR_TOKEN_HERE" \
@@ -485,6 +548,10 @@ function toggleTopupMode() {
         if (stored) inp.value = stored;
     }
     if (isTopup && inp && inp.value.trim()) {
+        const stripeTopup = document.getElementById('stripe-starter-topup');
+        if (stripeTopup && !stripeTopup.value.trim()) {
+            stripeTopup.value = inp.value.trim();
+        }
         checkTopupTokenBalance();
     }
 }
@@ -747,6 +814,8 @@ function showIssuedPass(data) {
     }
     if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
     lastIssuedPassToken = data.pass_token || '';
+    const stripePendingEl = document.getElementById('stripe-pending-actions');
+    if (stripePendingEl) stripePendingEl.style.display = 'none';
     const testResultEl = document.getElementById('mp-test-result');
     if (testResultEl) {
         testResultEl.style.display = 'none';
@@ -894,8 +963,12 @@ function startPolling(orderId) {
 function ensurePassClickwrapAccepted(feedbackEl) {
     const cb = document.getElementById('pass-clickwrap-consent');
     if (cb && !cb.checked) {
-        const msg = 'Marque a caixa de aceite dos Termos, Privacidade e ciência de arrependimento (CDC Art. 49 / UE Art. 16(m)) antes de continuar.';
-        showPanel('Confirmação obrigatória', msg);
+        const isPt = (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt');
+        const title = isPt ? 'Confirmação obrigatória' : 'Confirmation required';
+        const msg = isPt
+            ? 'Marque a caixa de aceite dos Termos, Privacidade e ciência de arrependimento (CDC Art. 49 / UE Art. 16(m)) antes de continuar.'
+            : 'Please check the Terms, Privacy, and digital execution consent box (CDC Art. 49 / EU Art. 16(m)) before continuing.';
+        showPanel(title, msg);
         if (feedbackEl) {
             feedbackEl.style.color = '#F59E0B';
             feedbackEl.textContent = msg;
@@ -905,6 +978,172 @@ function ensurePassClickwrapAccepted(feedbackEl) {
         return false;
     }
     return true;
+}
+
+let stripeCurrentSessionId = '';
+
+function trPass(key, fallback) {
+    if (typeof t === 'function') {
+        const val = t(key);
+        if (val && val !== key) return val;
+    }
+    return fallback;
+}
+
+async function startStripeUsdCheckout(tier, btn) {
+    const fb = document.getElementById('stripe-usd-feedback');
+    if (fb) {
+        fb.style.color = 'var(--muted)';
+        fb.textContent = '';
+    }
+    if (!ensurePassClickwrapAccepted(fb)) return;
+
+    const starterTopupEl = document.getElementById('stripe-starter-topup');
+    const explicitStarterTopup = (tier === 'starter_usd' && starterTopupEl) ? starterTopupEl.value.trim() : '';
+    const topupPassToken = explicitStarterTopup || getSelectedTopupToken();
+    const stripeEmailEl = document.getElementById('stripe-usd-email');
+    const mpEmailEl = document.getElementById('mp-email');
+    const customerEmail = ((stripeEmailEl && stripeEmailEl.value) || (mpEmailEl && mpEmailEl.value) || '').trim();
+
+    if (window.umami) {
+        window.umami.track('checkout_stripe_usd_start', { tier, topup: topupPassToken !== '' });
+        if (topupPassToken !== '') {
+            window.umami.track('pass_topup_start', { tier, method: 'stripe_usd' });
+        }
+    }
+
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = trPass('pass.stripe.btn_loading', 'Opening Stripe Checkout...');
+
+    try {
+        const res = await fetch('/api/v1/pass/stripe-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tier,
+                topup_pass_token: topupPassToken,
+                customer_email: customerEmail,
+            }),
+        });
+        let data = {};
+        try {
+            data = await res.json();
+        } catch (_) {
+            data = {};
+        }
+
+        if (res.status === 503) {
+            const msg503 = data.message || trPass('pass.stripe.err_503', 'USD card checkout (Stripe) is temporarily unavailable on this server. Use Multi-Chain USDC below or RapidAPI Hub.');
+            if (fb) { fb.style.color = '#F59E0B'; fb.textContent = msg503; }
+            showPanel(trPass('pass.stripe.unavailable_title', 'Stripe USD temporarily unavailable'), msg503);
+            return;
+        }
+        if (res.status === 400) {
+            const msg400 = data.message || data.error || trPass('pass.stripe.err_400', 'Invalid request or incompatible top-up token (e.g. restricted Finance Pack).');
+            if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = msg400; }
+            showPanel(trPass('pass.stripe.err_400_title', 'Unable to start USD checkout'), msg400);
+            return;
+        }
+        if (!res.ok || !data.ok || !data.checkout_url) {
+            throw new Error(data.message || data.error || trPass('pass.stripe.err_generic', 'Unable to create Stripe Checkout session.'));
+        }
+
+        window.location.href = data.checkout_url;
+    } catch (e) {
+        const errMsg = (e && e.message) ? e.message : trPass('pass.stripe.err_generic', 'Network error while creating Stripe Checkout session.');
+        if (fb) { fb.style.color = '#FCA5A5'; fb.textContent = errMsg; }
+        showPanel(trPass('pass.stripe.err_400_title', 'Unable to start USD checkout'), errMsg);
+        btn.disabled = false;
+        btn.textContent = orig;
+    } finally {
+        if (btn && btn.disabled && !document.hidden) {
+            btn.disabled = false;
+            btn.textContent = orig;
+        }
+    }
+}
+
+async function pollStripeSessionStatus(sessionId) {
+    stripeCurrentSessionId = sessionId;
+    const res = await fetch('/api/v1/pass/stripe-session-status?session_id=' + encodeURIComponent(sessionId));
+    let sd = {};
+    try {
+        sd = await res.json();
+    } catch (_) {
+        sd = {};
+    }
+    const token = sd.pass_token || sd.token || '';
+    if (res.ok && sd.ok && token) {
+        const spAct = document.getElementById('stripe-pending-actions');
+        if (spAct) spAct.style.display = 'none';
+        const creditsVal = sd.credits_remaining ?? sd.credits_total ?? sd.credits_added ?? sd.credits ?? 1000;
+        const isMonthly = String(sd.tier || sd.plan || '').includes('monthly') || sd.mode === 'subscription';
+        showIssuedPass({
+            pass_token: token,
+            tier: sd.tier || sd.plan || '',
+            credits: creditsVal,
+            credits_added: sd.credits_added ?? creditsVal,
+            credits_remaining: sd.credits_remaining ?? creditsVal,
+            topup_applied: !!sd.topup_applied || !!sd.is_topup,
+            ttl_days: sd.ttl_days || (isMonthly ? 45 : 180),
+            sandbox: !!sd.sandbox,
+        });
+        return 'issued';
+    }
+    if (sd.status === 'canceled' || sd.status === 'expired' || sd.status === 'failed') {
+        const spAct = document.getElementById('stripe-pending-actions');
+        if (spAct) spAct.style.display = 'none';
+        showPanel(
+            trPass('pass.stripe.not_completed_title', 'Stripe payment not completed'),
+            trPass('pass.stripe.not_completed_msg', 'Status: ') + sd.status
+        );
+        return 'terminal';
+    }
+    return 'pending';
+}
+
+async function checkStripeSessionWithPolling(sessionId) {
+    stripeCurrentSessionId = sessionId;
+    showPanel(
+        trPass('pass.stripe.checking_title', 'Confirming USD Card Payment...'),
+        trPass('pass.stripe.checking_msg', 'Checking Stripe session status and issuing your Session Pass...')
+    );
+    const panel = document.getElementById('mp-status-panel');
+    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    const maxAttempts = 5;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            const state = await pollStripeSessionStatus(sessionId);
+            if (state === 'issued' || state === 'terminal') {
+                return;
+            }
+        } catch (_) {}
+        if (attempt < maxAttempts) {
+            await new Promise(r => setTimeout(r, 2000));
+        }
+    }
+
+    const spAct = document.getElementById('stripe-pending-actions');
+    if (spAct) spAct.style.display = 'block';
+    showPanel(
+        trPass('pass.stripe.pending_title', 'Payment confirmation still processing'),
+        trPass('pass.stripe.pending_msg', 'Your Stripe payment is still finalizing via webhook. Click Refresh Payment Status below or check your email in a few seconds.')
+    );
+}
+
+async function retryStripeSessionCheck(btn) {
+    if (!stripeCurrentSessionId) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = trPass('pass.stripe.checking_title', 'Checking...');
+    try {
+        await checkStripeSessionWithPolling(stripeCurrentSessionId);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+    }
 }
 
 async function cancelMpSubAlt(btn) {
@@ -1117,19 +1356,36 @@ function copyToken(btn) {
     });
 }
 
-(async function initFromQuery() {
+async function initFromQuery() {
     const params = new URLSearchParams(window.location.search);
     const topupParam = (params.get('topup') || '').trim();
     if (topupParam) {
         const radTopup = document.getElementById('mode-topup-pass');
         const inpTopup = document.getElementById('pass-topup-input');
+        const stripeTopup = document.getElementById('stripe-starter-topup');
         if (radTopup) radTopup.checked = true;
         if (inpTopup) inpTopup.value = topupParam;
+        if (stripeTopup) stripeTopup.value = topupParam;
         toggleTopupMode();
+    }
+
+    const stripeSessionId = (params.get('stripe_session_id') || '').trim();
+    if (stripeSessionId) {
+        await checkStripeSessionWithPolling(stripeSessionId);
+        return;
+    }
+
+    if (params.get('stripe_canceled') === '1' || params.get('canceled') === '1') {
+        showPanel(
+            trPass('pass.stripe.canceled_title', 'Stripe checkout canceled'),
+            trPass('pass.stripe.canceled_msg', 'No charge was made. Select any USD card package, USDC chain, or BRL option below whenever you are ready.')
+        );
     }
 
     const mpSub = params.get('mp_sub');
     if (mpSub) {
+        window.__g402ShowBrlInEn = true;
+        if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
         mpCurrentSubId = mpSub;
         showPanel('Checking subscription...', 'Querying Mercado Pago status for ' + mpSub + '...');
         try {
@@ -1154,6 +1410,8 @@ function copyToken(btn) {
     const paymentId = params.get('payment_id') || params.get('collection_id');
     const sandboxApprove = params.get('sandbox_approve');
     if (mpOrder) {
+        window.__g402ShowBrlInEn = true;
+        if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
         mpCurrentOrderId = mpOrder;
         showPanel('Checking payment...', 'Querying confirmation for order ' + mpOrder + '...');
         if (sandboxApprove === '1') {
@@ -1171,7 +1429,16 @@ function copyToken(btn) {
     const reqTier = (params.get('tier') || '').toLowerCase();
     const reqMethod = (params.get('method') || '').toLowerCase();
     const autoPix = params.get('autopix') === '1' || params.get('autopix') === 'true' || params.get('ref') === 'http402' || params.get('ref') === 'sandbox429';
-    if (['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(reqTier)) {
+    if (['starter_usd', 'pro_monthly_usd', 'fleet_monthly_usd'].includes(reqTier)) {
+        const stripeCard = document.querySelector(`.card[data-stripe-tier="${reqTier}"]`);
+        if (stripeCard) {
+            stripeCard.classList.add('featured');
+            stripeCard.style.outline = '2px solid var(--cyan)';
+            stripeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    } else if (['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(reqTier)) {
+        window.__g402ShowBrlInEn = true;
+        if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
         const targetCard = document.querySelector(`.card[data-tier-card="${reqTier}"]`);
         if (targetCard) {
             targetCard.classList.add('featured');
@@ -1186,9 +1453,349 @@ function copyToken(btn) {
             }
         }
     }
-})();
+}
 </script>
 <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
 <script src="/assets/js/i18n.js?v=3.5.0"></script>
+<script>
+const PASS_I18N_EXTRA = {
+    pt: {
+        'nav.batch_csv': 'Lote CSV',
+        'pass.subtitle': 'Pague uma vez em <strong>BRL (Pix, Cartão ou Assinatura via Mercado Pago)</strong>, <strong>Cartão Internacional USD (Stripe)</strong> ou em <strong>USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism ou Ethereum)</strong> e receba na hora um token com saldo de requisições (&lt;15ms), sem precisar assinar transação a cada chamada. Ideal para n8n, Make, Zapier, Python, Node e MCP.',
+        'pass.email.label': 'E-mail para recibo e envio do token (opcional):',
+        'pass.email.placeholder': 'dev@suaempresa.com.br',
+        'pass.usd.desc': 'Alternativa via marketplace: prefere pagar em USD pelo RapidAPI Hub?',
+        'pass.usd.cta': 'Pagar via RapidAPI Hub (alternativa) →',
+        'pass.mp_unavailable': '<strong>Checkout BRL (Mercado Pago / Pix) temporariamente indisponível neste servidor.</strong> Utilize pagamento imediato via <a href="#stripe-usd-section" style="color:#00F0FF;">Cartão Internacional (USD)</a>, <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 redes EVM)</a> ou <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">RapidAPI Hub</a>.',
+        'pass.promo.title': '🎁 Tem um cupom promocional?',
+        'pass.promo.desc': 'Experimente <code>MCPTRY50</code> para resgatar 50 créditos iniciais grátis nas 34 tools / 32 APIs — sem cadastro ou carteira.',
+        'pass.promo.placeholder': 'ex.: MCPTRY50',
+        'pass.promo.btn': 'Resgatar Cupom',
+        'pass.mode.new': 'Criar novo Session Pass',
+        'pass.mode.topup': '⚡ Recarregar token existente (mesma chave)',
+        'pass.mode.target_label': 'Token de destino:',
+        'pass.mode.target_placeholder': 'pass_g402_...',
+        'pass.mode.check_btn': 'Consultar Saldo',
+        'pass.panel.title': 'Status do Pagamento',
+        'pass.success.copy_snippet': 'Copiar cURL + MCP',
+        'pass.success.test_btn': '⚡ Testar Pass Agora (1 crédito)',
+        'pass.success.github': '⭐ Favoritar Grid402 no GitHub (receitas MCP e n8n)',
+        'pass.success.catalog': 'Explorar todas as 32 APIs',
+        'pass.success.statement': 'Abrir Extrato de Consumo',
+        'pass.pix_banner.title': '⚡ Ativação Instantânea via Pix BRL (Sem Cadastro / Zero-PII):',
+        'pass.pix_banner.desc': ' Comece a partir de <strong>R$ 4,90 (50 créditos / 5 dossiês KYB)</strong> ou escolha <strong>Starter R$ 12 (400 créditos = R$ 0,30/dossiê, melhor custo-benefício)</strong>. Clique em <em>Pagar com Pix</em> — sem cadastro nem e-mail obrigatório.',
+        'pass.pix_banner.cta': '⚡ Gerar Pix R$ 12 Agora (400 créditos)',
+        'pass.pkg.best_value': ' · MELHOR CUSTO-BENEFÍCIO',
+        'pass.pkg.micro.label': 'Micro Pass (5 Dossiês)',
+        'pass.pkg.micro.sub': 'Pix / Cartão BRL • 5 Dossiês KYB (teste 90d)',
+        'pass.pkg.micro.credits': '50 créditos (5 dossiês KYB ou 50 chamadas padrão)',
+        'pass.pkg.micro.desc': 'Pacote de entrada via Pix para validar até 5 Dossiês KYB 360º ou 50 chamadas padrão da API. Válido por 90 dias.',
+        'pass.pkg.micro.btn_pix': 'Pagar com Pix (R$ 4,90)',
+        'pass.pkg.starter.label': 'Starter Pass',
+        'pass.pkg.starter.sub': 'ou 2 USDC (5 redes EVM) • R$ 0,30/dossiê',
+        'pass.pkg.starter.credits': '400 créditos (40 dossiês KYB ou 400 chamadas padrão)',
+        'pass.pkg.starter.desc': 'Melhor entrada: 8x mais créditos que o Micro por apenas R$ 12 (R$ 0,30 por Dossiê KYB; 1 crédito = 0.0050 USDC). Válido por 180 dias.',
+        'pass.pkg.starter.btn_pix': 'Pagar com Pix (R$ 12,00)',
+        'pass.pkg.pro.label': 'Pro / Agent Pass',
+        'pass.pkg.pro.sub': 'ou 5 USDC (5 redes EVM) • R$ 0,24/dossiê',
+        'pass.pkg.pro.credits': '1.200 créditos (120 dossiês KYB ou 1.200 chamadas padrão)',
+        'pass.pkg.pro.desc': 'Para agentes autônomos de IA e esteiras contínuas (1.000 base + 200 bônus = 1.200 créditos; 16,7% desc.). Válido por 180 dias.',
+        'pass.pkg.pro.btn_pix': 'Pagar com Pix (R$ 29,00)',
+        'pass.pkg.fleet.label': 'Fleet / Enterprise Pass',
+        'pass.pkg.fleet.sub': 'ou 20 USDC (5 redes EVM) • R$ 0,19/dossiê',
+        'pass.pkg.fleet.credits': '6.000 créditos (600 dossiês KYB ou 6.000 chamadas padrão)',
+        'pass.pkg.fleet.desc': 'Frotas de agentes, ERPs corporativos e alto volume (4.000 base + 2.000 bônus = 6.000 créditos; 33,3% desc.). Válido por 365 dias.',
+        'pass.pkg.fleet.btn_pix': 'Pagar com Pix (R$ 115,00)',
+        'pass.pkg.finance_pack.label': 'Passe Financeiro & Automação',
+        'pass.pkg.finance_pack.sub': 'Exclusivo Forex, Workdays, Feriados e Indicadores • 365 dias',
+        'pass.pkg.finance_pack.credits': '10.000 chamadas financeiras (R$ 0,003/req)',
+        'pass.pkg.finance_pack.desc': 'Pacote dedicado para automações financeiras: 10.000 chamadas para Forex, Dias Úteis ANBIMA, Feriados e Indicadores Econômicos. Válido por 365 dias.',
+        'pass.pkg.finance_pack.btn_pix': 'Pagar com Pix (R$ 29,90)',
+        'pass.subs.title': 'Assinatura Mensal Recorrente (BRL — Créditos Cumulativos)',
+        'pass.subs.badge': 'Sem troca de token',
+        'pass.subs.desc': 'Receba créditos cumulativos automaticamente todos os meses no mesmo <code>pass_g402_...</code> via Mercado Pago. Se você já tem um token em modo Top-Up acima, os créditos mensais serão somados diretamente nele.',
+        'pass.subs.email_label': 'E-mail do pagador (obrigatório para assinatura Mercado Pago):',
+        'pass.subs.email_placeholder': 'financeiro@suaempresa.com.br',
+        'pass.subs.per_month': '/mês',
+        'pass.subs.card_desc': 'Créditos não expiram no fim do mês enquanto ativa (+45 dias de validade por ciclo pago). Cancele quando quiser em /payment-dashboard.',
+        'pass.subs.pro_monthly.label': 'Pro Mensal (Recorrente)',
+        'pass.subs.pro_monthly.credits': '1.500 créditos/mês (cumulativos)',
+        'pass.subs.pro_monthly.btn': 'Assinar Pro Mensal (R$ 29,00/mês)',
+        'pass.subs.fleet_monthly.label': 'Fleet Mensal (Recorrente)',
+        'pass.subs.fleet_monthly.credits': '6.000 créditos/mês (cumulativos)',
+        'pass.subs.fleet_monthly.btn': 'Assinar Fleet Mensal (R$ 99,00/mês)',
+        'pass.subs.sandbox_approve': 'Simular Pagamento de Assinatura (Sandbox)',
+        'pass.subs.cancel.summary': 'Cancelar Assinatura Existente (com Token ou E-mail do Pagador)',
+        'pass.subs.cancel.id_label': 'ID da Assinatura (subscription_id)',
+        'pass.subs.cancel.id_placeholder': 'sub_...',
+        'pass.subs.cancel.token_label': 'Token Session Pass (opcional se informar e-mail)',
+        'pass.subs.cancel.token_placeholder': 'pass_g402_...',
+        'pass.subs.cancel.email_label': 'E-mail da Assinatura (alternativo ao token)',
+        'pass.subs.cancel.email_placeholder': 'financeiro@suaempresa.com.br',
+        'pass.subs.cancel.btn': 'Cancelar Assinatura',
+        'pass.stripe.title': '💳 Cartão Internacional / Apple Pay (USD)',
+        'pass.stripe.badge': 'Cartão · Apple Pay · Google Pay',
+        'pass.stripe.desc': 'Pague diretamente em dólar (USD) via Stripe Checkout (Visa, Mastercard, Amex, Apple Pay e Google Pay) e receba seu <code>pass_g402_...</code> na hora — sem carteira cripto nem marketplace externo.',
+        'pass.stripe.email_label': 'E-mail para recibo e entrega do token (opcional):',
+        'pass.stripe.starter.tag': 'Starter · Compra Única',
+        'pass.stripe.starter.unit': ' USD',
+        'pass.stripe.starter.sub': 'Cartão ou Apple Pay • Validade 180 dias',
+        'pass.stripe.starter.credits': '1.000 créditos (100 dossiês KYB ou 1.000 chamadas)',
+        'pass.stripe.starter.desc': 'Emite um novo Session Pass na hora ou recarrega um token existente abaixo. Sem recorrência.',
+        'pass.stripe.starter.topup_label': 'Recarregar token existente (opcional):',
+        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (vazio para novo pass)',
+        'pass.stripe.starter.btn': 'Pagar $5 com Cartão / Apple Pay',
+        'pass.stripe.per_month': '/mês',
+        'pass.stripe.pro.tag': 'Pro Monthly · Mais Popular',
+        'pass.stripe.pro.sub': 'Assinatura mensal • +45 dias por ciclo',
+        'pass.stripe.pro.credits': '3.500 créditos/mês (cumulativos)',
+        'pass.stripe.pro.desc': 'Créditos cumulativos todo mês no mesmo <code>pass_g402_...</code> sem trocar sua chave. Cancele quando quiser.',
+        'pass.stripe.pro.btn': 'Assinar Pro ($15/mês)',
+        'pass.stripe.fleet.tag': 'Fleet Monthly · Alto Volume',
+        'pass.stripe.fleet.sub': 'Frotas de agentes e produção • +45 dias por ciclo',
+        'pass.stripe.fleet.credits': '15.000 créditos/mês (cumulativos)',
+        'pass.stripe.fleet.desc': 'Menor custo unitário ($0.0033/crédito) com saldo mensal cumulativo no mesmo token. Cancele quando quiser.',
+        'pass.stripe.fleet.btn': 'Assinar Fleet ($49/mês)',
+        'pass.stripe.btn_loading': 'Abrindo Stripe Checkout...',
+        'pass.stripe.unavailable_title': 'Checkout Cartão USD temporariamente indisponível',
+        'pass.stripe.err_503': 'O checkout em cartão USD (Stripe) ainda não está ativo neste servidor. Utilize Pix BRL, USDC Multi-Chain ou RapidAPI Hub.',
+        'pass.stripe.err_400_title': 'Não foi possível iniciar o checkout USD',
+        'pass.stripe.err_400': 'Requisição inválida ou token incompatível para recarga (ex.: Finance Pack com restrição de rotas).',
+        'pass.stripe.err_generic': 'Não foi possível criar a sessão no Stripe Checkout.',
+        'pass.stripe.checking_title': 'Confirmando pagamento no cartão USD...',
+        'pass.stripe.checking_msg': 'Consultando status da sessão Stripe e emitindo seu Session Pass...',
+        'pass.stripe.pending_title': 'Confirmação do pagamento ainda em processamento',
+        'pass.stripe.pending_msg': 'O webhook da Stripe ainda está finalizando seu pedido. Clique em Atualizar Status abaixo ou verifique seu e-mail em instantes.',
+        'pass.stripe.retry_btn': 'Atualizar Status do Pagamento',
+        'pass.stripe.not_completed_title': 'Pagamento Stripe não concluído',
+        'pass.stripe.not_completed_msg': 'Status: ',
+        'pass.stripe.canceled_title': 'Checkout Stripe cancelado',
+        'pass.stripe.canceled_msg': 'Nenhuma cobrança foi realizada. Escolha qualquer opção abaixo quando desejar continuar.',
+        'pass.brl_toggle.label': '🇧🇷 Pagando em Reais (Pix / Mercado Pago BRL)?',
+        'pass.brl_toggle.show': 'Mostrar opções Pix e BRL',
+        'pass.brl_toggle.hide': 'Ocultar opções Pix e BRL',
+        'pass.web3.title': '⚡ Pagamento Web3 Multi-Chain (USDC)',
+        'pass.web3.badge': 'Redes Suportadas',
+        'pass.web3.subtitle': 'Escolha sua blockchain preferida para emitir um Session Pass (<strong>2 USDC</strong> Starter • <strong>5 USDC</strong> Pro • <strong>20 USDC</strong> Fleet) sem taxas de bridge:',
+        'pass.web3.wallet_title': 'Checkout em 1 Clique com Carteira (MetaMask / EIP-1193)',
+        'pass.web3.wallet_btn': '🦊 Conectar Carteira e Pagar (MetaMask / EIP-1193)',
+        'pass.web3.wallet_status': 'Envia transferência oficial de USDC na rede EVM selecionada e emite seu passe na hora.',
+        'pass.web3.evm_label': 'Carteira EVM (Base, Arbitrum, Polygon, Optimism, Ethereum):',
+        'pass.web3.copy_evm': 'Copiar EVM',
+        'pass.web3.sol_label': 'Carteira Solana (SPL USDC):',
+        'pass.web3.copy_sol': 'Copiar Solana',
+        'pass.web3.validate_btn': '⚡ Validar Transação e Emitir Passe'
+    },
+    en: {
+        'nav.batch_csv': 'Batch CSV',
+        'pass.subtitle': 'Pay once with <strong>International Card / Apple Pay (USD via Stripe)</strong> or <strong>Multi-Chain USDC (Base, Arbitrum, Polygon, Optimism, or Ethereum)</strong> and instantly receive a token loaded with requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.',
+        'pass.email.label': 'Email for receipt and token delivery (optional):',
+        'pass.email.placeholder': 'dev@yourcompany.com',
+        'pass.usd.desc': 'Marketplace alternative: prefer paying through RapidAPI Hub instead of direct Stripe Checkout?',
+        'pass.usd.cta': 'Pay via RapidAPI Hub (secondary alternative) →',
+        'pass.mp_unavailable': '<strong>BRL Checkout (Mercado Pago / Pix) is temporarily unavailable on this server.</strong> Use instant payment via <a href="#stripe-usd-section" style="color:#00F0FF;">International Card / Apple Pay (USD)</a>, <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 EVM chains)</a>, or <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">RapidAPI Hub</a>.',
+        'pass.promo.title': '🎁 Have a promo code?',
+        'pass.promo.desc': 'Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.',
+        'pass.promo.placeholder': 'e.g. MCPTRY50',
+        'pass.promo.btn': 'Redeem Code',
+        'pass.mode.new': 'Create new Session Pass',
+        'pass.mode.topup': '⚡ Top up existing token (keep same key)',
+        'pass.mode.target_label': 'Target token:',
+        'pass.mode.target_placeholder': 'pass_g402_...',
+        'pass.mode.check_btn': 'Check Balance',
+        'pass.panel.title': 'Payment Status',
+        'pass.success.copy_snippet': 'Copy cURL + MCP',
+        'pass.success.test_btn': '⚡ Test Pass Now (1 credit)',
+        'pass.success.github': '⭐ Star Grid402 on GitHub (MCP & n8n recipes)',
+        'pass.success.catalog': 'Browse all 32 APIs',
+        'pass.success.statement': 'Open Usage Statement',
+        'pass.pix_banner.title': '⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):',
+        'pass.pix_banner.desc': ' Start from <strong>R$ 4.90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0.30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.',
+        'pass.pix_banner.cta': '⚡ Generate R$ 12 Pix QR Now (400 credits)',
+        'pass.pkg.best_value': ' · BEST VALUE',
+        'pass.pkg.micro.label': 'Micro Pass (5 Dossiers)',
+        'pass.pkg.micro.sub': 'Pix / Card BRL • 5 KYB Dossiers (90d trial tier)',
+        'pass.pkg.micro.credits': '50 credits (5 KYB dossiers or 50 std calls)',
+        'pass.pkg.micro.desc': 'Low-friction Pix entry pack to validate up to 5 KYB 360º Dossiers or 50 standard API calls. Valid for 90 days.',
+        'pass.pkg.micro.btn_pix': 'Pay with Pix (R$ 4.90)',
+        'pass.pkg.starter.label': 'Starter Pass',
+        'pass.pkg.starter.sub': 'or 2 USDC (5 EVM chains) • R$ 0.30/dossier',
+        'pass.pkg.starter.credits': '400 credits (40 KYB dossiers or 400 std calls)',
+        'pass.pkg.starter.desc': 'Best entry value: 8x more credits than Micro for only R$ 12 (R$ 0.30 per KYB Dossier; 1 credit = 0.0050 USDC). Valid for 180 days.',
+        'pass.pkg.starter.btn_pix': 'Pay with Pix (R$ 12.00)',
+        'pass.pkg.pro.label': 'Pro / Agent Pass',
+        'pass.pkg.pro.sub': 'or 5 USDC (5 EVM chains) • R$ 0.24/dossier',
+        'pass.pkg.pro.credits': '1,200 credits (120 KYB dossiers or 1,200 std calls)',
+        'pass.pkg.pro.desc': 'For autonomous AI agents and continuous automation pipelines (1,000 base + 200 bonus = 1,200 credits; 16.7% off). Valid for 180 days.',
+        'pass.pkg.pro.btn_pix': 'Pay with Pix (R$ 29.00)',
+        'pass.pkg.fleet.label': 'Fleet / Enterprise Pass',
+        'pass.pkg.fleet.sub': 'or 20 USDC (5 EVM chains) • R$ 0.19/dossier',
+        'pass.pkg.fleet.credits': '6,000 credits (600 KYB dossiers or 6,000 std calls)',
+        'pass.pkg.fleet.desc': 'Agent fleets, corporate ERP systems, and high demand (4,000 base + 2,000 bonus = 6,000 credits; 33.3% off). Valid for 365 days.',
+        'pass.pkg.fleet.btn_pix': 'Pay with Pix (R$ 115.00)',
+        'pass.pkg.finance_pack.label': 'Finance & Automation Pack',
+        'pass.pkg.finance_pack.sub': 'Forex, ANBIMA Workdays, Holidays & Indicators only • 365 days',
+        'pass.pkg.finance_pack.credits': '10,000 financial calls (R$ 0.003/req)',
+        'pass.pkg.finance_pack.desc': 'Dedicated volume pack for financial automations: 10,000 calls for Forex, Workdays, Holidays & Economic Indicators. Valid for 365 days.',
+        'pass.pkg.finance_pack.btn_pix': 'Pay with Pix (R$ 29.90)',
+        'pass.subs.title': 'Monthly Recurring Subscription (BRL — Cumulative Credits)',
+        'pass.subs.badge': 'Same token every month',
+        'pass.subs.desc': 'Receive cumulative credits automatically every month on the same <code>pass_g402_...</code> via Mercado Pago. If you selected Top-Up mode above, monthly credits are added directly to your existing token.',
+        'pass.subs.email_label': 'Payer email (required for Mercado Pago subscription):',
+        'pass.subs.email_placeholder': 'billing@yourcompany.com',
+        'pass.subs.per_month': '/mo',
+        'pass.subs.card_desc': 'Unused credits roll over while active (+45 days validity per paid cycle). Cancel anytime at /payment-dashboard.',
+        'pass.subs.pro_monthly.label': 'Pro Monthly (Recurring)',
+        'pass.subs.pro_monthly.credits': '1,500 credits/mo (cumulative)',
+        'pass.subs.pro_monthly.btn': 'Subscribe Pro Monthly (R$ 29.00/mo)',
+        'pass.subs.fleet_monthly.label': 'Fleet Monthly (Recurring)',
+        'pass.subs.fleet_monthly.credits': '6,000 credits/mo (cumulative)',
+        'pass.subs.fleet_monthly.btn': 'Subscribe Fleet Monthly (R$ 99.00/mo)',
+        'pass.subs.sandbox_approve': 'Simulate Subscription Payment (Sandbox)',
+        'pass.subs.cancel.summary': 'Cancel Existing Subscription (with Token or Payer Email)',
+        'pass.subs.cancel.id_label': 'Subscription ID (subscription_id)',
+        'pass.subs.cancel.id_placeholder': 'sub_...',
+        'pass.subs.cancel.token_label': 'Session Pass Token (optional if email provided)',
+        'pass.subs.cancel.token_placeholder': 'pass_g402_...',
+        'pass.subs.cancel.email_label': 'Subscription Email (alternative to token)',
+        'pass.subs.cancel.email_placeholder': 'billing@yourcompany.com',
+        'pass.subs.cancel.btn': 'Cancel Subscription',
+        'pass.stripe.title': '💳 International Card / Apple Pay (USD)',
+        'pass.stripe.badge': 'Card · Apple Pay · Google Pay',
+        'pass.stripe.desc': 'Pay directly in USD via Stripe Checkout (Visa, Mastercard, Amex, Apple Pay, Google Pay) and get your <code>pass_g402_...</code> immediately — no crypto wallet or external marketplace required.',
+        'pass.stripe.email_label': 'Email for receipt and token delivery (optional):',
+        'pass.stripe.starter.tag': 'Starter · One-Time',
+        'pass.stripe.starter.unit': ' USD',
+        'pass.stripe.starter.sub': 'One-time Card / Apple Pay • 180 days',
+        'pass.stripe.starter.credits': '1,000 credits (100 KYB dossiers or 1,000 std calls)',
+        'pass.stripe.starter.desc': 'Issues a new Session Pass instantly or tops up an existing token below. No recurring charge.',
+        'pass.stripe.starter.topup_label': 'Top up existing token (optional):',
+        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (leave blank for new pass)',
+        'pass.stripe.starter.btn': 'Pay $5 with Card / Apple Pay',
+        'pass.stripe.per_month': '/mo',
+        'pass.stripe.pro.tag': 'Pro Monthly · Most Popular',
+        'pass.stripe.pro.sub': 'Monthly subscription • +45 days per cycle',
+        'pass.stripe.pro.credits': '3,500 credits/mo (cumulative)',
+        'pass.stripe.pro.desc': 'Cumulative credits every month on the same <code>pass_g402_...</code> token without key rotation. Cancel anytime.',
+        'pass.stripe.pro.btn': 'Subscribe Pro ($15/mo)',
+        'pass.stripe.fleet.tag': 'Fleet Monthly · High Volume',
+        'pass.stripe.fleet.sub': 'Agent fleets & production • +45 days per cycle',
+        'pass.stripe.fleet.credits': '15,000 credits/mo (cumulative)',
+        'pass.stripe.fleet.desc': 'Best unit rate ($0.0033/credit) with cumulative monthly balance on the same token. Cancel anytime.',
+        'pass.stripe.fleet.btn': 'Subscribe Fleet ($49/mo)',
+        'pass.stripe.btn_loading': 'Opening Stripe Checkout...',
+        'pass.stripe.unavailable_title': 'Stripe USD temporarily unavailable',
+        'pass.stripe.err_503': 'USD card checkout (Stripe) is temporarily unavailable on this server. Use Multi-Chain USDC below or RapidAPI Hub.',
+        'pass.stripe.err_400_title': 'Unable to start USD checkout',
+        'pass.stripe.err_400': 'Invalid request or incompatible top-up token (e.g. restricted Finance Pack).',
+        'pass.stripe.err_generic': 'Unable to create Stripe Checkout session.',
+        'pass.stripe.checking_title': 'Confirming USD Card Payment...',
+        'pass.stripe.checking_msg': 'Checking Stripe session status and issuing your Session Pass...',
+        'pass.stripe.pending_title': 'Payment confirmation still processing',
+        'pass.stripe.pending_msg': 'Your Stripe payment is still finalizing via webhook. Click Refresh Payment Status below or check your email in a few seconds.',
+        'pass.stripe.retry_btn': 'Refresh Payment Status',
+        'pass.stripe.not_completed_title': 'Stripe payment not completed',
+        'pass.stripe.not_completed_msg': 'Status: ',
+        'pass.stripe.canceled_title': 'Stripe checkout canceled',
+        'pass.stripe.canceled_msg': 'No charge was made. Select any USD card package, USDC chain, or BRL option below whenever you are ready.',
+        'pass.brl_toggle.label': '🇧🇷 Paying in Brazilian Reais (Pix / Mercado Pago BRL)?',
+        'pass.brl_toggle.show': 'Show Pix & BRL Options',
+        'pass.brl_toggle.hide': 'Hide Pix & BRL Options',
+        'pass.web3.title': '⚡ Multi-Chain Web3 Payment (USDC)',
+        'pass.web3.badge': 'Supported Chains',
+        'pass.web3.subtitle': 'Choose your preferred blockchain to issue a Session Pass (<strong>2 USDC</strong> Starter • <strong>5 USDC</strong> Pro • <strong>20 USDC</strong> Fleet) with zero bridge fees:',
+        'pass.web3.wallet_title': '1-Click Wallet Checkout (MetaMask / EIP-1193)',
+        'pass.web3.wallet_btn': '🦊 Connect Wallet & Pay (MetaMask / EIP-1193)',
+        'pass.web3.wallet_status': 'Sends official USDC transfer on the selected EVM chain and auto-issues your pass.',
+        'pass.web3.evm_label': 'EVM Wallet (Base, Arbitrum, Polygon, Optimism, Ethereum):',
+        'pass.web3.copy_evm': 'Copy EVM',
+        'pass.web3.sol_label': 'Solana Wallet (SPL USDC):',
+        'pass.web3.copy_sol': 'Copy Solana',
+        'pass.web3.validate_btn': '⚡ Validate Transaction & Issue Pass'
+    }
+};
+
+if (typeof GRID402_I18N !== 'undefined') {
+    Object.assign(GRID402_I18N.pt, PASS_I18N_EXTRA.pt);
+    Object.assign(GRID402_I18N.en, PASS_I18N_EXTRA.en);
+}
+
+function toggleBrlVisibility() {
+    window.__g402ShowBrlInEn = !window.__g402ShowBrlInEn;
+    applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
+}
+
+function applyLang(lang) {
+    const norm = (lang === 'pt' || lang === 'pt-BR') ? 'pt' : 'en';
+    if (typeof currentLanguage !== 'undefined' && currentLanguage !== norm && typeof window.__g402OrigSetLanguage === 'function' && !window.__g402InApplyLang) {
+        window.__g402InApplyLang = true;
+        try {
+            window.__g402OrigSetLanguage(norm);
+        } finally {
+            window.__g402InApplyLang = false;
+        }
+    }
+
+    const flow = document.getElementById('payment-sections-flow');
+    const stripeSec = document.getElementById('stripe-usd-section');
+    const web3Sec = document.getElementById('multichain-web3');
+    const guaranteesSec = document.getElementById('guarantees-section');
+    const brlToggleBar = document.getElementById('brl-secondary-toggle-bar');
+    const brlSec = document.getElementById('brl-packages-section');
+    const subsSec = document.getElementById('monthly-subscriptions');
+    const rapidSec = document.getElementById('rapidapi-usd-section');
+    const toggleBtn = document.getElementById('btn-toggle-brl-options');
+
+    if (!flow) return;
+
+    const hashTarget = (window.location.hash || '').toLowerCase();
+    const forceShowBrl = !!window.__g402ShowBrlInEn || hashTarget === '#monthly-subscriptions' || hashTarget === '#brl-packages-section';
+
+    if (norm === 'pt') {
+        [brlSec, subsSec, web3Sec, stripeSec, guaranteesSec, rapidSec, brlToggleBar].forEach(el => {
+            if (el) flow.appendChild(el);
+        });
+        if (brlToggleBar) brlToggleBar.style.display = 'none';
+        if (brlSec) brlSec.style.display = '';
+        if (subsSec) subsSec.style.display = '';
+        if (stripeSec) {
+            stripeSec.style.borderColor = 'var(--border)';
+            stripeSec.style.boxShadow = 'none';
+        }
+    } else {
+        [stripeSec, web3Sec, guaranteesSec, rapidSec, brlToggleBar, brlSec, subsSec].forEach(el => {
+            if (el) flow.appendChild(el);
+        });
+        if (stripeSec) {
+            stripeSec.style.borderColor = 'var(--blue)';
+            stripeSec.style.boxShadow = '0 8px 28px rgba(0,82,255,.16)';
+        }
+        if (brlToggleBar) brlToggleBar.style.display = 'flex';
+        if (brlSec) brlSec.style.display = forceShowBrl ? '' : 'none';
+        if (subsSec) subsSec.style.display = forceShowBrl ? '' : 'none';
+        if (toggleBtn) {
+            const labelKey = forceShowBrl ? 'pass.brl_toggle.hide' : 'pass.brl_toggle.show';
+            const fallback = forceShowBrl ? 'Hide Pix & BRL Options' : 'Show Pix & BRL Options';
+            const translated = (typeof trPass === 'function')
+                ? trPass(labelKey, fallback)
+                : ((typeof t === 'function' && t(labelKey) !== labelKey) ? t(labelKey) : fallback);
+            toggleBtn.textContent = translated;
+        }
+    }
+}
+
+if (typeof window.setLanguage === 'function' && !window.__g402OrigSetLanguage) {
+    window.__g402OrigSetLanguage = window.setLanguage;
+    window.setLanguage = function(lang) {
+        window.__g402OrigSetLanguage(lang);
+        applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : lang);
+    };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
+    initFromQuery();
+});
+</script>
 </body>
 </html>

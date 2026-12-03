@@ -90,6 +90,7 @@ jobs:
           php tests/test_billing_country_origin.php
           php tests/test_quickwins_billing.php
           php tests/test_retention_repurchase_loop.php
+          php tests/test_stripe_usd_checkout.php
           php tests/test_admin_x402scan.php
           php tests/test_solana_readiness.php
 

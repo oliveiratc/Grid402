@@ -855,6 +855,79 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     exit;
 }
 
+// 1.3b. Checkout Cartao Internacional / Apple Pay em USD via Stripe
+if (str_starts_with($requestPath, '/api/v1/pass/stripe-')) {
+    grid402_emit_api_cors_headers();
+    require_once __DIR__ . '/services/stripe.php';
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $rawBody = $rawRequestBody !== '' ? $rawRequestBody : (string) @file_get_contents('php://input');
+    $jsonBody = @json_decode($rawBody, true);
+    $input = is_array($jsonBody) ? $jsonBody : $_POST;
+
+    if ($requestPath === '/api/v1/pass/stripe-checkout' && $method === 'POST') {
+        $tier = (string) ($input['tier'] ?? '');
+        $customerEmail = (string) ($input['customer_email'] ?? $input['email'] ?? '');
+        $topupPassToken = (string) ($input['topup_pass_token'] ?? $input['topup_token'] ?? '');
+        $res = grid402_stripe_create_checkout($tier, $customerEmail, $topupPassToken);
+    } elseif ($requestPath === '/api/v1/pass/stripe-webhook' && $method === 'POST') {
+        $reqHeaders = function_exists('getallheaders') ? (getallheaders() ?: []) : [];
+        $hasSig = false;
+        foreach ($reqHeaders as $hk => $hv) {
+            if (strtolower((string) $hk) === 'stripe-signature' && trim((string) $hv) !== '') {
+                $hasSig = true;
+                break;
+            }
+        }
+        if (!$hasSig && !empty($_SERVER['HTTP_STRIPE_SIGNATURE'])) {
+            $reqHeaders['stripe-signature'] = (string) $_SERVER['HTTP_STRIPE_SIGNATURE'];
+        }
+        $webhookRes = grid402_stripe_handle_webhook($reqHeaders, $rawBody);
+        // Nunca expoe pass_token na resposta HTTP do webhook
+        if (!empty($webhookRes['ok'])) {
+            $res = [
+                'ok' => true,
+                'code' => (int) ($webhookRes['code'] ?? 200),
+                'received' => true,
+                'message' => 'Stripe webhook processed.',
+            ];
+        } else {
+            $res = [
+                'ok' => false,
+                'code' => (int) ($webhookRes['code'] ?? 400),
+                'error' => (string) ($webhookRes['error'] ?? 'WebhookFailed'),
+                'message' => (string) ($webhookRes['message'] ?? 'Failed to process Stripe webhook.'),
+            ];
+        }
+    } elseif ($requestPath === '/api/v1/pass/stripe-session-status' && $method === 'GET') {
+        $sessionId = (string) ($_GET['session_id'] ?? $_GET['stripe_session_id'] ?? '');
+        $res = grid402_stripe_get_session_status($sessionId);
+    } else {
+        $res = [
+            'ok' => false,
+            'code' => 405,
+            'error' => 'MethodNotAllowed',
+            'message' => 'Route or HTTP method not supported for Stripe USD checkout.',
+        ];
+    }
+
+    $respCode = (int) ($res['code'] ?? 200);
+    http_response_code($respCode);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+
+    if (empty($res['logged_paid_request']) && function_exists('grid402_log_request')) {
+        grid402_log_request([
+            'service' => 'pass-stripe',
+            'status' => $respCode,
+            'payment_source' => 'none',
+            'error' => !empty($res['ok']) ? null : (string) ($res['error'] ?? null),
+        ]);
+    }
+
+    echo json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // 1.3c. Registro verificado de conexao de carteira Web3 (RF14)
 if ($requestPath === '/api/v1/growth/wallet-connect' || $apiParam === 'wallet-connect') {
     grid402_emit_api_cors_headers();

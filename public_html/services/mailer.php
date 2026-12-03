@@ -65,15 +65,29 @@ function grid402_mailer_is_deliverable_email(string $email): bool {
 }
 
 /**
- * Carrega o template HTML de entrega do Session Pass com fallbacks seguros:
- * 1) public_html/templates/email_session_pass.html
- * 2) docs/templates/email_session_pass.html
+ * Normaliza o idioma do e-mail transacional ('pt-BR' padrao ou 'en').
+ */
+function grid402_mailer_normalize_lang(?string $lang): string {
+    $clean = strtolower(trim((string) $lang));
+    if ($clean === 'en' || str_starts_with($clean, 'en-') || str_starts_with($clean, 'en_')) {
+        return 'en';
+    }
+    return 'pt-BR';
+}
+
+/**
+ * Carrega o template HTML de entrega do Session Pass no idioma solicitado ('pt-BR' ou 'en'):
+ * 1) public_html/templates/email_session_pass[_en].html
+ * 2) docs/templates/email_session_pass[_en].html
  * 3) HTML embutido seguro
  */
-function grid402_mailer_load_session_pass_template(): string {
+function grid402_mailer_load_session_pass_template(string $lang = 'pt-BR'): string {
+    $normLang = grid402_mailer_normalize_lang($lang);
+    $fileName = $normLang === 'en' ? 'email_session_pass_en.html' : 'email_session_pass.html';
+
     $candidates = [
-        dirname(__DIR__) . '/templates/email_session_pass.html',
-        dirname(__DIR__, 2) . '/docs/templates/email_session_pass.html',
+        dirname(__DIR__) . '/templates/' . $fileName,
+        dirname(__DIR__, 2) . '/docs/templates/' . $fileName,
     ];
 
     foreach ($candidates as $path) {
@@ -83,6 +97,19 @@ function grid402_mailer_load_session_pass_template(): string {
                 return $contents;
             }
         }
+    }
+
+    if ($normLang === 'en') {
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Your Grid402 Session Pass</title></head>'
+            . '<body style="font-family:sans-serif;background:#0a0e17;color:#e5e7eb;padding:24px;">'
+            . '<div style="max-width:600px;margin:0 auto;">'
+            . '<h1 style="color:#00f0ff;">Your Grid402 Session Pass is ready</h1>'
+            . '<p>Hi {{customer_name}},</p>'
+            . '<p>Your payment of <strong>{{amount_display}}</strong> has been confirmed.</p>'
+            . '<div style="background:#111827;border:1px solid #00f0ff;border-radius:8px;padding:12px;font-family:monospace;color:#00f0ff;word-break:break-all;">{{pass_token}}</div>'
+            . '<p><strong>Credits:</strong> {{credits_total}} | <strong>Plan:</strong> {{tier}} | <strong>Expires at:</strong> {{expires_at}}</p>'
+            . '<p><a href="https://grid402.online/pass?lang=en" style="color:#00f0ff;">Manage my pass</a></p>'
+            . '</div></body></html>';
     }
 
     return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Seu Session Pass Grid402</title></head>'
@@ -103,13 +130,14 @@ function grid402_mailer_load_session_pass_template(): string {
  * @param array<string, mixed> $vars
  */
 function grid402_mailer_render_session_pass_html(array $vars, ?string $template = null): string {
-    $tpl = ($template !== null && $template !== '') ? $template : grid402_mailer_load_session_pass_template();
+    $normLang = grid402_mailer_normalize_lang(isset($vars['lang']) ? (string) $vars['lang'] : 'pt-BR');
+    $tpl = ($template !== null && $template !== '') ? $template : grid402_mailer_load_session_pass_template($normLang);
 
     $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 
     $customerName = trim((string) ($vars['customer_name'] ?? ''));
     if ($customerName === '') {
-        $customerName = 'Cliente';
+        $customerName = $normLang === 'en' ? 'Customer' : 'Cliente';
     }
 
     $replacements = [
@@ -225,7 +253,7 @@ function grid402_mailer_send_resend(string $to, string $subject, string $html, ?
 /**
  * Envia e-mail transacional de entrega/renovacao de Session Pass.
  *
- * @param array<string, mixed> $vars Placeholders: customer_name, amount_display, pass_token, credits_total, tier, expires_at
+ * @param array<string, mixed> $vars Placeholders: customer_name, amount_display, pass_token, credits_total, tier, expires_at, lang ('pt-BR' | 'en')
  * @return array{status: string, sent: bool, http_code?: int}
  */
 function grid402_mailer_send_session_pass(string $to, array $vars, ?callable $transport = null): array {
@@ -238,8 +266,16 @@ function grid402_mailer_send_session_pass(string $to, array $vars, ?callable $tr
         return ['status' => 'skipped_no_email', 'sent' => false];
     }
 
+    $normLang = grid402_mailer_normalize_lang(isset($vars['lang']) ? (string) $vars['lang'] : 'pt-BR');
     $html = grid402_mailer_render_session_pass_html($vars);
-    $subject = 'Seu Session Pass Grid402 esta pronto';
+    if ($normLang === 'en') {
+        $safeTier = preg_replace('/[\r\n]+/', ' ', trim((string) ($vars['tier'] ?? ''))) ?? '';
+        $subject = $safeTier !== ''
+            ? ('Your Grid402 Session Pass is ready — ' . $safeTier)
+            : 'Your Grid402 Session Pass is ready';
+    } else {
+        $subject = 'Seu Session Pass Grid402 esta pronto';
+    }
 
     return grid402_mailer_send_resend($to, $subject, $html, $transport);
 }

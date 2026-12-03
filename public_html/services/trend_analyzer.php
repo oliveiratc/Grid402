@@ -85,8 +85,9 @@ function grid402_save_trends_history(array $data): bool {
 }
 
 /**
- * Lê métricas reais do funil de checkout e assinaturas a partir de mp_orders.json
- * e mp_subscriptions.json, sem valores hardcoded/fictícios.
+ * Lê métricas reais do funil de checkout e assinaturas a partir de mp_orders.json,
+ * mp_subscriptions.json, stripe_orders.json e stripe_subscriptions.json,
+ * sem valores hardcoded/fictícios.
  *
  * @param string|null $privateDir
  * @param int|null $nowTs Timestamp de referência (opcional; padrão: time())
@@ -106,10 +107,48 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     $subsFile = ($privateDir === null && defined('GRID402_FILE_MP_SUBSCRIPTIONS'))
         ? (string) GRID402_FILE_MP_SUBSCRIPTIONS
         : ($dir . '/mp_subscriptions.json');
+    $stripeOrdersFile = ($privateDir === null && defined('GRID402_FILE_STRIPE_ORDERS'))
+        ? (string) GRID402_FILE_STRIPE_ORDERS
+        : ($dir . '/stripe_orders.json');
+    $stripeSubsFile = ($privateDir === null && defined('GRID402_FILE_STRIPE_SUBSCRIPTIONS'))
+        ? (string) GRID402_FILE_STRIPE_SUBSCRIPTIONS
+        : ($dir . '/stripe_subscriptions.json');
 
     $now = $nowTs ?? time();
     $tzBrt = new DateTimeZone('America/Sao_Paulo');
     $todayBrt = (new DateTimeImmutable('@' . $now))->setTimezone($tzBrt)->format('Y-m-d');
+
+    $isSandboxRecord = static function (array $row): bool {
+        if (!empty($row['sandbox']) || !empty($row['is_test']) || !empty($row['test'])) {
+            return true;
+        }
+        $env = strtolower(trim((string) ($row['environment'] ?? '')));
+        return in_array($env, ['sandbox', 'test'], true);
+    };
+
+    $parseTimestamp = static function (mixed $value): int {
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+            return (int) $value;
+        }
+        if (is_string($value) && trim($value) !== '') {
+            $ts = strtotime($value);
+            return $ts !== false ? $ts : 0;
+        }
+        return 0;
+    };
+
+    $extractAmountUsd = static function (array $row): float {
+        if (isset($row['amount_usd']) && is_numeric($row['amount_usd'])) {
+            return max(0.0, (float) $row['amount_usd']);
+        }
+        if (isset($row['amount_cents']) && is_numeric($row['amount_cents'])) {
+            return max(0.0, ((float) $row['amount_cents']) / 100.0);
+        }
+        if (isset($row['amount_total']) && is_numeric($row['amount_total'])) {
+            return max(0.0, ((float) $row['amount_total']) / 100.0);
+        }
+        return 0.0;
+    };
 
     $hasRealData = false;
     $ordersCreated = 0;
@@ -129,13 +168,13 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
             $hasRealData = true;
             $ordersList = is_array($decodedOrders['orders'] ?? null) ? $decodedOrders['orders'] : [];
             foreach ($ordersList as $order) {
-                if (!is_array($order) || !empty($order['sandbox'])) {
+                if (!is_array($order) || $isSandboxRecord($order)) {
                     continue;
                 }
                 $ordersCreated++;
                 $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
-                $createdAt = isset($order['created_at']) ? (int) $order['created_at'] : 0;
-                $updatedAt = isset($order['updated_at']) ? (int) $order['updated_at'] : 0;
+                $createdAt = $parseTimestamp($order['created_at'] ?? 0);
+                $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
 
                 if ($st === 'approved') {
                     $ordersApproved++;
@@ -183,7 +222,7 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
             $hasRealData = true;
             $subsList = is_array($decodedSubs['subscriptions'] ?? null) ? $decodedSubs['subscriptions'] : [];
             foreach ($subsList as $sub) {
-                if (!is_array($sub) || !empty($sub['sandbox'])) {
+                if (!is_array($sub) || $isSandboxRecord($sub)) {
                     continue;
                 }
                 $subsTotal++;
@@ -196,8 +235,99 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         }
     }
 
+    $stripeHasRealData = false;
+    $stripeOrdersTotal = 0;
+    $stripeOrdersApproved = 0;
+    $stripeOrdersPending = 0;
+    $stripeOrdersPendingExpired = 0;
+    $stripeOrdersExpired = 0;
+    $stripeRevenueUsd = 0.0;
+
+    if (is_file($stripeOrdersFile)) {
+        $rawStripeOrders = @file_get_contents($stripeOrdersFile);
+        $decodedStripeOrders = is_string($rawStripeOrders) ? @json_decode($rawStripeOrders, true) : null;
+        if (is_array($decodedStripeOrders)) {
+            $stripeHasRealData = true;
+            $stripeOrdersList = is_array($decodedStripeOrders['orders'] ?? null)
+                ? $decodedStripeOrders['orders']
+                : (array_is_list($decodedStripeOrders) ? $decodedStripeOrders : []);
+            foreach ($stripeOrdersList as $order) {
+                if (!is_array($order) || $isSandboxRecord($order)) {
+                    continue;
+                }
+                $stripeOrdersTotal++;
+                $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
+                $paySt = strtolower(trim((string) ($order['payment_status'] ?? '')));
+                $createdAt = $parseTimestamp($order['created_at'] ?? 0);
+                $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
+
+                if (
+                    in_array($st, ['approved', 'paid', 'complete', 'completed', 'succeeded'], true)
+                    || ($paySt === 'paid' && !in_array($st, ['cancelled', 'canceled', 'expired', 'failed', 'refunded'], true))
+                ) {
+                    $stripeOrdersApproved++;
+                    $stripeRevenueUsd += $extractAmountUsd($order);
+                } elseif (in_array($st, ['pending', 'open', 'processing', 'unpaid'], true)) {
+                    $refTs = $createdAt > 0 ? $createdAt : $updatedAt;
+                    if ($refTs > 0 && $pendingTtlSeconds > 0 && ($now - $refTs) > $pendingTtlSeconds) {
+                        $stripeOrdersPendingExpired++;
+                        $stripeOrdersExpired++;
+                    } else {
+                        $stripeOrdersPending++;
+                    }
+                } elseif (in_array($st, ['cancelled', 'canceled', 'expired', 'failed'], true)) {
+                    $stripeOrdersExpired++;
+                }
+            }
+        }
+    }
+
+    $stripeSubsTotal = 0;
+    $stripeActiveSubs = 0;
+    $stripeMrrUsd = 0.0;
+
+    if (is_file($stripeSubsFile)) {
+        $rawStripeSubs = @file_get_contents($stripeSubsFile);
+        $decodedStripeSubs = is_string($rawStripeSubs) ? @json_decode($rawStripeSubs, true) : null;
+        if (is_array($decodedStripeSubs)) {
+            $stripeHasRealData = true;
+            $stripeSubsList = is_array($decodedStripeSubs['subscriptions'] ?? null)
+                ? $decodedStripeSubs['subscriptions']
+                : (array_is_list($decodedStripeSubs) ? $decodedStripeSubs : []);
+            foreach ($stripeSubsList as $sub) {
+                if (!is_array($sub) || $isSandboxRecord($sub)) {
+                    continue;
+                }
+                $stripeSubsTotal++;
+                $st = strtolower(trim((string) ($sub['status'] ?? 'pending')));
+                if (in_array($st, ['active', 'authorized'], true)) {
+                    $stripeActiveSubs++;
+                    $stripeMrrUsd += $extractAmountUsd($sub);
+                }
+            }
+        }
+    }
+
+    $stripeConversionRate = $stripeOrdersTotal > 0
+        ? round(($stripeOrdersApproved / $stripeOrdersTotal) * 100, 1)
+        : 0.0;
+
+    $stripeUsd = [
+        'source' => $stripeHasRealData ? 'real_orders' : 'unavailable',
+        'orders_total' => $stripeOrdersTotal,
+        'orders_approved' => $stripeOrdersApproved,
+        'orders_pending' => $stripeOrdersPending,
+        'orders_pending_expired' => $stripeOrdersPendingExpired,
+        'orders_expired' => $stripeOrdersExpired,
+        'conversion_rate' => $stripeConversionRate,
+        'revenue_usd' => round($stripeRevenueUsd, 2),
+        'subscriptions_total' => $stripeSubsTotal,
+        'active_subscriptions' => $stripeActiveSubs,
+        'mrr_usd' => round($stripeMrrUsd, 2),
+    ];
+
     return [
-        'source' => $hasRealData ? 'real_orders' : 'unavailable',
+        'source' => ($hasRealData || $stripeHasRealData) ? 'real_orders' : 'unavailable',
         'orders_created' => $ordersCreated,
         'orders_approved' => $ordersApproved,
         'orders_pending' => $ordersPending,
@@ -212,6 +342,7 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         'subscriptions_total' => $subsTotal,
         'subscriptions_active' => $subsActive,
         'mrr_brl' => round($mrrBrl, 2),
+        'stripe_usd' => $stripeUsd,
     ];
 }
 
