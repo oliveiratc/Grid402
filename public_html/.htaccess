@@ -69,7 +69,7 @@ ServerSignature Off
     RewriteRule ^(.*)$ https://grid402.online/$1 [R=301,L]
 
     RewriteCond %{HTTP_HOST} ^www\.grid402\.online$ [NC]
-    RewriteCond %{REQUEST_URI} !^/(api/|mcp|status|telemetry|workdays|llms|openapi\.json|pricing\.json|\.well-known/) [NC]
+    RewriteCond %{REQUEST_URI} !^/(api/|mcp|a2a|status|telemetry|workdays|llms|openapi\.json|pricing\.json|\.well-known/) [NC]
     RewriteRule ^(.*)$ https://grid402.online/$1 [R=301,L]
 
     RewriteCond %{HTTPS} !=on
@@ -157,6 +157,7 @@ ServerSignature Off
     RewriteRule ^growth_admin/?$ growth_admin.php [QSA,L]
 
     # Rotas Institucionais e Atalhos
+    RewriteRule ^a2a/?$ a2a.php [QSA,L]
     RewriteRule ^status/?$ index.php?api=summary [QSA,L]
     RewriteRule ^telemetry/?$ index.php?api=summary [QSA,L]
     RewriteRule ^about/?$ index.php?page=about [QSA,L]

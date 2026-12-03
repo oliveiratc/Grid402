@@ -293,6 +293,26 @@ if ($paymentProof === '') {
     }
 }
 
+// Roteamento A2A JSON-RPC 2.0 na raiz (POST / com envelope jsonrpc: "2.0" — compatível com agent-card.json)
+if (
+    empty($_GET['api'])
+    && empty($_GET['page'])
+    && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'POST'
+    && $rawRequestBody !== ''
+) {
+    $a2aCandidate = @json_decode($rawRequestBody, true);
+    if (
+        is_array($a2aCandidate)
+        && ($a2aCandidate['jsonrpc'] ?? '') === '2.0'
+        && isset($a2aCandidate['method'])
+        && is_string($a2aCandidate['method'])
+    ) {
+        $GLOBALS['GRID402_A2A_RAW_BODY'] = $rawRequestBody;
+        require __DIR__ . '/a2a.php';
+        exit;
+    }
+}
+
 // Cabeçalhos Globais de IA, Protocolo, Segurança e Conformidade de Dados
 header('Vary: Accept, User-Agent');
 header('Link: </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="help"; type="text/markdown", </.well-known/ai-agent.json>; rel="describedby"; type="application/json", </.well-known/trust.json>; rel="describedby"; type="application/json", </.well-known/agent-card.json>; rel="agent-card"; type="application/json", </.well-known/mcp.json>; rel="mcp"; type="application/json", </.well-known/mcp/server-card.json>; rel="service-meta"; type="application/json", </pricing.json>; rel="pricing"; type="application/json", </sitemap.xml>; rel="sitemap"; type="application/xml", </terms>; rel="terms-of-service"; type="text/html", </privacy>; rel="privacy-policy"; type="text/html", </cookies>; rel="cookies-policy"; type="text/html", </dpa>; rel="dpa"; type="text/html"');

@@ -75,6 +75,7 @@ $directRoutes = [
     '/docs' => 'catalog.php',
     '/trust' => 'trust.php',
     '/mcp' => 'mcp.php',
+    '/a2a' => 'a2a.php',
     '/agents' => 'agents.php',
     '/dossie-kyb' => 'dossie_kyb.php',
     '/lote-cnpj' => 'lote_cnpj.php',

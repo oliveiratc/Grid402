@@ -61,6 +61,7 @@ jobs:
           php tests/test_sandbox_mode.php
           php tests/test_responsive_navigation.php
           php tests/test_agent_discovery.php
+          php tests/test_a2a_endpoint.php
           php tests/test_agentkit_integration.php
 
       - name: Run Multi-Process Concurrency, JSONL Logs & Load Tests
