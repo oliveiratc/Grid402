@@ -882,10 +882,12 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
 function grid402_bazaar_service_metadata(?string $serviceName): array {
     $slug = strtolower(trim((string) $serviceName));
     $oracleProofSample = [
-        'algorithm' => 'secp256k1-sha256',
-        'signer' => defined('GRID402_WALLET_ADDRESS') ? GRID402_WALLET_ADDRESS : '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
-        'payload_hash' => '0x...',
+        'oracle_address' => defined('GRID402_ORACLE_WALLET') ? GRID402_ORACLE_WALLET : '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
+        'timestamp' => 1796000000,
+        'data_hash' => '0x...',
         'signature' => '0x...',
+        'algorithm' => 'secp256k1-sha256',
+        'sandbox' => false,
     ];
 
     $catalog = [

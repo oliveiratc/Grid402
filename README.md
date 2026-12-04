@@ -62,11 +62,18 @@ Example signed response (truncated):
     "upstream_source": "Receita Federal + CGU CEIS/CNEP + Simples Nacional",
     "oracle_wallet": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"
   },
+  "_billing": {
+    "settlement_tx": "0x...",
+    "settlement_network": "base",
+    "settlement_caip2": "eip155:8453"
+  },
   "_oracle_proof": {
+    "oracle_address": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
+    "timestamp": 1796000000,
+    "data_hash": "0x...",
+    "signature": "0x...",
     "algorithm": "secp256k1-sha256",
-    "signer": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-    "payload_hash": "0x...",
-    "signature": "0x..."
+    "sandbox": false
   }
 }
 ```

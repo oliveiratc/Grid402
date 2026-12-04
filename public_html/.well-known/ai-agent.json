@@ -812,8 +812,13 @@
         "type": "object",
         "properties": {
           "valid": { "type": "boolean" },
-          "payload_hash": { "type": "string" },
-          "oracle_address": { "type": "string" }
+          "status": { "type": "string" },
+          "oracle_address": { "type": "string" },
+          "timestamp": { "type": "integer" },
+          "settlement_bound": { "type": "boolean" },
+          "settlement_tx": { "type": "string" },
+          "settlement_network": { "type": "string" },
+          "settlement_caip2": { "type": "string" }
         }
       }
     }
