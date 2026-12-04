@@ -1,0 +1,714 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Grid402 // Motor de Análise Diária de Tendências de Audiência e Faturamento
+ *
+ * Consolida:
+ * 1. Métricas do Umami Analytics (Web Humana: visitantes, visualizações, rejeição, funil, UTMs)
+ * 2. Métricas internas do Grid402 (M2M: requisições, status 200/402/429, pagas, passes)
+ * 3. Índice público On-Chain x402scan (transações, volume USDC, compradores únicos)
+ *
+ * Persistência Zero-DB atômica em `private_data/trends_history.json`.
+ */
+
+if (!defined('GRID402_TRENDS_HISTORY_FILE')) {
+    $privateDir = defined('GRID402_PRIVATE_DIR')
+        ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+        : (__DIR__ . '/../private_data');
+    define('GRID402_TRENDS_HISTORY_FILE', $privateDir . '/trends_history.json');
+}
+
+/**
+ * Lê o histórico de tendências gravado em disco.
+ *
+ * @return array<string, mixed>
+ */
+function grid402_read_trends_history(): array {
+    $filePath = (string) GRID402_TRENDS_HISTORY_FILE;
+    if (!is_file($filePath)) {
+        return [
+            'version' => '1.0',
+            'updated_at' => null,
+            'days' => []
+        ];
+    }
+    $raw = @file_get_contents($filePath);
+    if (!is_string($raw) || trim($raw) === '') {
+        return [
+            'version' => '1.0',
+            'updated_at' => null,
+            'days' => []
+        ];
+    }
+    $decoded = @json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return [
+            'version' => '1.0',
+            'updated_at' => null,
+            'days' => []
+        ];
+    }
+    if (!isset($decoded['days']) || !is_array($decoded['days'])) {
+        $decoded['days'] = [];
+    }
+    return $decoded;
+}
+
+/**
+ * Grava atomicamente o histórico de tendências.
+ *
+ * @param array<string, mixed> $data
+ * @return bool
+ */
+function grid402_save_trends_history(array $data): bool {
+    $filePath = (string) GRID402_TRENDS_HISTORY_FILE;
+    $dir = dirname($filePath);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if (!is_string($json)) {
+        return false;
+    }
+
+    if (function_exists('grid402_atomic_write')) {
+        return grid402_atomic_write($filePath, $json);
+    }
+
+    $tmp = $filePath . '.tmp.' . bin2hex(random_bytes(6));
+    if (@file_put_contents($tmp, $json) === false) {
+        return false;
+    }
+    return @rename($tmp, $filePath);
+}
+
+/**
+ * Lê métricas reais do funil de checkout e assinaturas a partir de mp_orders.json,
+ * mp_subscriptions.json, stripe_orders.json e stripe_subscriptions.json,
+ * sem valores hardcoded/fictícios.
+ *
+ * @param string|null $privateDir
+ * @param int|null $nowTs Timestamp de referência (opcional; padrão: time())
+ * @param int $pendingTtlSeconds Prazo máximo (s) para ordem pending contar como ativa (padrão: 24h)
+ * @return array<string, mixed>
+ */
+function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $nowTs = null, int $pendingTtlSeconds = 86400): array {
+    $dir = $privateDir !== null
+        ? rtrim($privateDir, '/\\')
+        : (defined('GRID402_PRIVATE_DIR')
+            ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+            : (__DIR__ . '/../private_data'));
+
+    $ordersFile = ($privateDir === null && defined('GRID402_FILE_MP_ORDERS'))
+        ? (string) GRID402_FILE_MP_ORDERS
+        : ($dir . '/mp_orders.json');
+    $subsFile = ($privateDir === null && defined('GRID402_FILE_MP_SUBSCRIPTIONS'))
+        ? (string) GRID402_FILE_MP_SUBSCRIPTIONS
+        : ($dir . '/mp_subscriptions.json');
+    $stripeOrdersFile = ($privateDir === null && defined('GRID402_FILE_STRIPE_ORDERS'))
+        ? (string) GRID402_FILE_STRIPE_ORDERS
+        : ($dir . '/stripe_orders.json');
+    $stripeSubsFile = ($privateDir === null && defined('GRID402_FILE_STRIPE_SUBSCRIPTIONS'))
+        ? (string) GRID402_FILE_STRIPE_SUBSCRIPTIONS
+        : ($dir . '/stripe_subscriptions.json');
+
+    $now = $nowTs ?? time();
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $todayBrt = (new DateTimeImmutable('@' . $now))->setTimezone($tzBrt)->format('Y-m-d');
+
+    $isSandboxRecord = static function (array $row): bool {
+        if (!empty($row['sandbox']) || !empty($row['is_test']) || !empty($row['test'])) {
+            return true;
+        }
+        $env = strtolower(trim((string) ($row['environment'] ?? '')));
+        return in_array($env, ['sandbox', 'test'], true);
+    };
+
+    $parseTimestamp = static function (mixed $value): int {
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) {
+            return (int) $value;
+        }
+        if (is_string($value) && trim($value) !== '') {
+            $ts = strtotime($value);
+            return $ts !== false ? $ts : 0;
+        }
+        return 0;
+    };
+
+    $extractAmountUsd = static function (array $row): float {
+        if (isset($row['amount_usd']) && is_numeric($row['amount_usd'])) {
+            return max(0.0, (float) $row['amount_usd']);
+        }
+        if (isset($row['amount_cents']) && is_numeric($row['amount_cents'])) {
+            return max(0.0, ((float) $row['amount_cents']) / 100.0);
+        }
+        if (isset($row['amount_total']) && is_numeric($row['amount_total'])) {
+            return max(0.0, ((float) $row['amount_total']) / 100.0);
+        }
+        return 0.0;
+    };
+
+    $hasRealData = false;
+    $ordersCreated = 0;
+    $ordersApproved = 0;
+    $ordersPending = 0;
+    $ordersPendingExpired = 0;
+    $ordersExpired = 0;
+    $ordersApprovedToday = 0;
+    $approvedRevenueBrl = 0.0;
+    $approvedRevenueTodayBrl = 0.0;
+    $lastApprovedAt = null;
+
+    if (is_file($ordersFile)) {
+        $rawOrders = @file_get_contents($ordersFile);
+        $decodedOrders = is_string($rawOrders) ? @json_decode($rawOrders, true) : null;
+        if (is_array($decodedOrders)) {
+            $hasRealData = true;
+            $ordersList = is_array($decodedOrders['orders'] ?? null) ? $decodedOrders['orders'] : [];
+            foreach ($ordersList as $order) {
+                if (!is_array($order) || $isSandboxRecord($order)) {
+                    continue;
+                }
+                $ordersCreated++;
+                $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
+                $createdAt = $parseTimestamp($order['created_at'] ?? 0);
+                $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
+
+                if ($st === 'approved') {
+                    $ordersApproved++;
+                    $orderAmountBrl = (float) ($order['amount_brl'] ?? 0.0);
+                    $approvedRevenueBrl += $orderAmountBrl;
+
+                    $approvedTs = $updatedAt > 0 ? $updatedAt : $createdAt;
+                    if ($approvedTs > 0) {
+                        if ($lastApprovedAt === null || $approvedTs > $lastApprovedAt) {
+                            $lastApprovedAt = $approvedTs;
+                        }
+                        $approvedDayBrt = (new DateTimeImmutable('@' . $approvedTs))->setTimezone($tzBrt)->format('Y-m-d');
+                        if ($approvedDayBrt === $todayBrt) {
+                            $ordersApprovedToday++;
+                            $approvedRevenueTodayBrl += $orderAmountBrl;
+                        }
+                    }
+                } elseif ($st === 'pending') {
+                    $refTs = $createdAt > 0 ? $createdAt : $updatedAt;
+                    if ($refTs > 0 && $pendingTtlSeconds > 0 && ($now - $refTs) > $pendingTtlSeconds) {
+                        $ordersPendingExpired++;
+                        $ordersExpired++;
+                    } else {
+                        $ordersPending++;
+                    }
+                } elseif (in_array($st, ['cancelled', 'expired'], true)) {
+                    $ordersExpired++;
+                }
+            }
+        }
+    }
+
+    $lastApprovedAtBrt = $lastApprovedAt !== null
+        ? (new DateTimeImmutable('@' . $lastApprovedAt))->setTimezone($tzBrt)->format('d/m/Y H:i')
+        : null;
+
+    $subsTotal = 0;
+    $subsActive = 0;
+    $mrrBrl = 0.0;
+
+    if (is_file($subsFile)) {
+        $rawSubs = @file_get_contents($subsFile);
+        $decodedSubs = is_string($rawSubs) ? @json_decode($rawSubs, true) : null;
+        if (is_array($decodedSubs)) {
+            $hasRealData = true;
+            $subsList = is_array($decodedSubs['subscriptions'] ?? null) ? $decodedSubs['subscriptions'] : [];
+            foreach ($subsList as $sub) {
+                if (!is_array($sub) || $isSandboxRecord($sub)) {
+                    continue;
+                }
+                $subsTotal++;
+                $st = strtolower(trim((string) ($sub['status'] ?? 'pending')));
+                if (in_array($st, ['authorized', 'active'], true)) {
+                    $subsActive++;
+                    $mrrBrl += (float) ($sub['amount_brl'] ?? 0.0);
+                }
+            }
+        }
+    }
+
+    $stripeHasRealData = false;
+    $stripeOrdersTotal = 0;
+    $stripeOrdersApproved = 0;
+    $stripeOrdersPending = 0;
+    $stripeOrdersPendingExpired = 0;
+    $stripeOrdersExpired = 0;
+    $stripeRevenueUsd = 0.0;
+
+    if (is_file($stripeOrdersFile)) {
+        $rawStripeOrders = @file_get_contents($stripeOrdersFile);
+        $decodedStripeOrders = is_string($rawStripeOrders) ? @json_decode($rawStripeOrders, true) : null;
+        if (is_array($decodedStripeOrders)) {
+            $stripeHasRealData = true;
+            $stripeOrdersList = is_array($decodedStripeOrders['orders'] ?? null)
+                ? $decodedStripeOrders['orders']
+                : (array_is_list($decodedStripeOrders) ? $decodedStripeOrders : []);
+            foreach ($stripeOrdersList as $order) {
+                if (!is_array($order) || $isSandboxRecord($order)) {
+                    continue;
+                }
+                $stripeOrdersTotal++;
+                $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
+                $paySt = strtolower(trim((string) ($order['payment_status'] ?? '')));
+                $createdAt = $parseTimestamp($order['created_at'] ?? 0);
+                $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
+
+                if (
+                    in_array($st, ['approved', 'paid', 'complete', 'completed', 'succeeded'], true)
+                    || ($paySt === 'paid' && !in_array($st, ['cancelled', 'canceled', 'expired', 'failed', 'refunded'], true))
+                ) {
+                    $stripeOrdersApproved++;
+                    $stripeRevenueUsd += $extractAmountUsd($order);
+                } elseif (in_array($st, ['pending', 'open', 'processing', 'unpaid'], true)) {
+                    $refTs = $createdAt > 0 ? $createdAt : $updatedAt;
+                    if ($refTs > 0 && $pendingTtlSeconds > 0 && ($now - $refTs) > $pendingTtlSeconds) {
+                        $stripeOrdersPendingExpired++;
+                        $stripeOrdersExpired++;
+                    } else {
+                        $stripeOrdersPending++;
+                    }
+                } elseif (in_array($st, ['cancelled', 'canceled', 'expired', 'failed'], true)) {
+                    $stripeOrdersExpired++;
+                }
+            }
+        }
+    }
+
+    $stripeSubsTotal = 0;
+    $stripeActiveSubs = 0;
+    $stripeMrrUsd = 0.0;
+
+    if (is_file($stripeSubsFile)) {
+        $rawStripeSubs = @file_get_contents($stripeSubsFile);
+        $decodedStripeSubs = is_string($rawStripeSubs) ? @json_decode($rawStripeSubs, true) : null;
+        if (is_array($decodedStripeSubs)) {
+            $stripeHasRealData = true;
+            $stripeSubsList = is_array($decodedStripeSubs['subscriptions'] ?? null)
+                ? $decodedStripeSubs['subscriptions']
+                : (array_is_list($decodedStripeSubs) ? $decodedStripeSubs : []);
+            foreach ($stripeSubsList as $sub) {
+                if (!is_array($sub) || $isSandboxRecord($sub)) {
+                    continue;
+                }
+                $stripeSubsTotal++;
+                $st = strtolower(trim((string) ($sub['status'] ?? 'pending')));
+                if (in_array($st, ['active', 'authorized'], true)) {
+                    $stripeActiveSubs++;
+                    $stripeMrrUsd += $extractAmountUsd($sub);
+                }
+            }
+        }
+    }
+
+    $stripeConversionRate = $stripeOrdersTotal > 0
+        ? round(($stripeOrdersApproved / $stripeOrdersTotal) * 100, 1)
+        : 0.0;
+
+    $stripeUsd = [
+        'source' => $stripeHasRealData ? 'real_orders' : 'unavailable',
+        'orders_total' => $stripeOrdersTotal,
+        'orders_approved' => $stripeOrdersApproved,
+        'orders_pending' => $stripeOrdersPending,
+        'orders_pending_expired' => $stripeOrdersPendingExpired,
+        'orders_expired' => $stripeOrdersExpired,
+        'conversion_rate' => $stripeConversionRate,
+        'revenue_usd' => round($stripeRevenueUsd, 2),
+        'subscriptions_total' => $stripeSubsTotal,
+        'active_subscriptions' => $stripeActiveSubs,
+        'mrr_usd' => round($stripeMrrUsd, 2),
+    ];
+
+    return [
+        'source' => ($hasRealData || $stripeHasRealData) ? 'real_orders' : 'unavailable',
+        'orders_created' => $ordersCreated,
+        'orders_approved' => $ordersApproved,
+        'orders_pending' => $ordersPending,
+        'orders_pending_expired' => $ordersPendingExpired,
+        'orders_expired' => $ordersExpired,
+        'orders_approved_today' => $ordersApprovedToday,
+        'approved_revenue_brl' => round($approvedRevenueBrl, 2),
+        'approved_revenue_today_brl' => round($approvedRevenueTodayBrl, 2),
+        'last_approved_at' => $lastApprovedAt,
+        'last_approved_at_brt' => $lastApprovedAtBrt,
+        'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,
+        'subscriptions_total' => $subsTotal,
+        'subscriptions_active' => $subsActive,
+        'mrr_brl' => round($mrrBrl, 2),
+        'stripe_usd' => $stripeUsd,
+    ];
+}
+
+/**
+ * Consulta estatísticas do Umami via API REST caso configurado,
+ * ou retorna zeros honestos junto do funil real de pedidos/assinaturas.
+ *
+ * @param string $date YYYY-MM-DD (fuso America/Sao_Paulo)
+ * @return array<string, mixed>
+ */
+function grid402_fetch_umami_stats(string $date): array {
+    $override = $GLOBALS['grid402_umami_api_override'] ?? null;
+    if (is_callable($override)) {
+        return $override($date);
+    }
+
+    $billingFunnel = grid402_read_billing_funnel_metrics();
+
+    $endpoint = defined('GRID402_UMAMI_ENDPOINT')
+        ? (string) GRID402_UMAMI_ENDPOINT
+        : (defined('GRID402_UMAMI_HOST_URL')
+            ? (string) GRID402_UMAMI_HOST_URL
+            : (getenv('UMAMI_API_CLIENT_ENDPOINT') ?: (getenv('GRID402_UMAMI_HOST_URL') ?: (getenv('UMAMI_HOST_URL') ?: ''))));
+    $websiteId = defined('GRID402_UMAMI_WEBSITE_ID')
+        ? (string) GRID402_UMAMI_WEBSITE_ID
+        : (getenv('UMAMI_WEBSITE_ID') ?: (getenv('GRID402_UMAMI_WEBSITE_ID') ?: ''));
+    $apiKey = defined('GRID402_UMAMI_API_KEY')
+        ? (string) GRID402_UMAMI_API_KEY
+        : (getenv('UMAMI_API_KEY') ?: (getenv('GRID402_UMAMI_API_KEY') ?: ''));
+
+    $endpoint = trim($endpoint);
+    $websiteId = trim($websiteId);
+    $apiKey = trim($apiKey);
+
+    if ($endpoint === '' || $websiteId === '' || $apiKey === '') {
+        return [
+            'status' => 'unavailable',
+            'visitors' => 0,
+            'visits' => 0,
+            'pageviews' => 0,
+            'bounce_rate' => 0.0,
+            'avg_time_sec' => 0,
+            'funnel' => $billingFunnel,
+            'top_pages' => [],
+            'top_countries' => [],
+            'utm' => null,
+        ];
+    }
+
+    $tz = new DateTimeZone('America/Sao_Paulo');
+    try {
+        $startDt = new DateTimeImmutable($date . ' 00:00:00', $tz);
+        $endDt = new DateTimeImmutable($date . ' 23:59:59', $tz);
+    } catch (\Throwable $e) {
+        $nowDt = new DateTimeImmutable('now', $tz);
+        $startDt = $nowDt->setTime(0, 0, 0);
+        $endDt = $nowDt->setTime(23, 59, 59);
+    }
+    $startAtMs = $startDt->getTimestamp() * 1000;
+    $endAtMs = ($endDt->getTimestamp() * 1000) + 999;
+
+    $url = rtrim($endpoint, '/') . "/api/websites/{$websiteId}/stats?startAt={$startAtMs}&endAt={$endAtMs}";
+    $ch = @curl_init($url);
+    if (!$ch) {
+        return [
+            'status' => 'unavailable',
+            'error' => 'curl_init_failed',
+            'visitors' => 0,
+            'visits' => 0,
+            'pageviews' => 0,
+            'bounce_rate' => 0.0,
+            'avg_time_sec' => 0,
+            'funnel' => $billingFunnel,
+            'top_pages' => [],
+            'top_countries' => [],
+            'utm' => null,
+        ];
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 4,
+        CURLOPT_HTTPHEADER => [
+            'Accept: application/json',
+            'Authorization: Bearer ' . $apiKey,
+            'x-umami-api-key: ' . $apiKey,
+            'User-Agent: Grid402-TrendAnalyzer/1.0'
+        ]
+    ]);
+
+    $raw = @curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($httpCode === 200 && is_string($raw)) {
+        $data = @json_decode($raw, true);
+        if (is_array($data)) {
+            return [
+                'status' => 'live',
+                'visitors' => (int) ($data['visitors']['value'] ?? 0),
+                'visits' => (int) ($data['visits']['value'] ?? 0),
+                'pageviews' => (int) ($data['pageviews']['value'] ?? 0),
+                'bounce_rate' => (float) ($data['bounces']['value'] ?? 0),
+                'avg_time_sec' => (int) ($data['totaltime']['value'] ?? 0),
+                'funnel' => $billingFunnel,
+                'top_pages' => [],
+                'top_countries' => [],
+                'utm' => null,
+            ];
+        }
+    }
+
+    return [
+        'status' => 'unavailable',
+        'visitors' => 0,
+        'visits' => 0,
+        'pageviews' => 0,
+        'bounce_rate' => 0.0,
+        'avg_time_sec' => 0,
+        'funnel' => $billingFunnel,
+        'top_pages' => [],
+        'top_countries' => [],
+        'utm' => null,
+    ];
+}
+
+/**
+ * Lê arquivo JSON de cache de forma segura, retornando array vazio se ausente ou inválido.
+ *
+ * @param string $path
+ * @return array<string, mixed>
+ */
+function grid402_trend_read_json_file(string $path): array {
+    if (!is_file($path)) {
+        return [];
+    }
+    $raw = @file_get_contents($path);
+    if (!is_string($raw) || trim($raw) === '') {
+        return [];
+    }
+    $decoded = @json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/**
+ * Calcula variação percentual segura contra divisão por zero.
+ */
+function grid402_trend_delta_pct(int|float $current, int|float $previous): float {
+    $curr = (float) $current;
+    $prev = (float) $previous;
+    if ($prev > 0.0) {
+        return round((($curr - $prev) / $prev) * 100.0, 1);
+    }
+    return $curr > 0.0 ? 100.0 : 0.0;
+}
+
+/**
+ * Compila o snapshot de tendências para a data informada (padrão: hoje no fuso BRT),
+ * lendo exclusivamente dados reais de metrics.json, caches on-chain e Umami.
+ *
+ * @param string|null $targetDate YYYY-MM-DD
+ * @param bool $forceRefresh
+ * @return array<string, mixed>
+ */
+function grid402_generate_trend_snapshot(?string $targetDate = null, bool $forceRefresh = false): array {
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $now = new DateTimeImmutable('now', $tzBrt);
+    $date = $targetDate ?: $now->format('Y-m-d');
+
+    $history = grid402_read_trends_history();
+    if (!$forceRefresh && isset($history['days'][$date]) && is_array($history['days'][$date])) {
+        // Se já foi gerado recentemente (menos de 1 hora), retorna o snapshot existente
+        $existing = $history['days'][$date];
+        if (!empty($existing['generated_at'])) {
+            $genTime = strtotime((string) $existing['generated_at']);
+            if ($genTime && (time() - $genTime) < 3600) {
+                return $existing;
+            }
+        }
+    }
+
+    // 1. Coleta dados internos reais (metrics, saldos on-chain, câmbio)
+    $privateDir = defined('GRID402_PRIVATE_DIR')
+        ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+        : (__DIR__ . '/../private_data');
+
+    $metrics = grid402_trend_read_json_file($privateDir . '/metrics.json');
+    $onchain = grid402_trend_read_json_file($privateDir . '/onchain_stats_cache.json');
+    $walletCache = grid402_trend_read_json_file($privateDir . '/wallet_balance_cache.json');
+    $x402scan = grid402_trend_read_json_file($privateDir . '/x402scan_cache.json');
+    $forexCache = grid402_trend_read_json_file($privateDir . '/forex_cache.json');
+
+    // 2. Coleta dados do x402scan (zeros honestos se indisponível)
+    $x402d1 = is_array($x402scan['windows']['d1'] ?? null) ? $x402scan['windows']['d1'] : [];
+    $x402d30 = is_array($x402scan['windows']['d30'] ?? null) ? $x402scan['windows']['d30'] : [];
+
+    // 3. Coleta dados do Umami + funil BRL real
+    $umami = grid402_fetch_umami_stats($date);
+    $umamiStatus = (string) ($umami['status'] ?? 'unavailable');
+
+    // 4. Saldo multi-chain real (prioriza wallet_balance_cache.json se preenchido e > 0 ou se onchain_stats_cache.json ausente)
+    $onchainTotal = (float) ($onchain['wallet_usdc_balance_total'] ?? 0.0);
+    $onchainBase = (float) ($onchain['wallet_balances']['base']['usdc_balance'] ?? $onchain['wallet_usdc_balance'] ?? 0.0);
+    $onchainSol = (float) ($onchain['wallet_balances']['solana']['usdc_balance'] ?? 0.0);
+
+    $walletCacheValid = isset($walletCache['cached_at'])
+        && (isset($walletCache['total_usdc_balance']) || isset($walletCache['usdc_balance']));
+    $walletCacheTotal = isset($walletCache['total_usdc_balance'])
+        ? (float) $walletCache['total_usdc_balance']
+        : (float) ($walletCache['usdc_balance'] ?? 0.0);
+
+    if ($walletCacheValid && ($walletCacheTotal > 0.0 || $onchainTotal <= 0.0)) {
+        $balanceTotal = round(max(0.0, $walletCacheTotal), 4);
+        $baseBalance = round(max(0.0, (float) ($walletCache['chains']['base']['usdc_balance'] ?? $walletCache['usdc_balance'] ?? 0.0)), 4);
+        $solBalance = round(max(0.0, (float) ($walletCache['chains']['solana']['usdc_balance'] ?? 0.0)), 4);
+    } else {
+        $balanceTotal = round(max(0.0, $onchainTotal), 4);
+        $baseBalance = round(max(0.0, $onchainBase), 4);
+        $solBalance = round(max(0.0, $onchainSol), 4);
+    }
+
+    // 5. Métricas reais do dia em metrics.json['daily'][$date] (fuso BRT)
+    $daily = is_array($metrics['daily'] ?? null) ? $metrics['daily'] : [];
+    $dayRow = is_array($daily[$date] ?? null) ? $daily[$date] : [];
+
+    $paidRequests = max(0, (int) ($dayRow['paid'] ?? 0));
+    $revenueUsdc = round(max(0.0, (float) ($dayRow['usdc'] ?? 0.0)), 4);
+    $usdBid = (float) ($forexCache['rates']['USD']['bid'] ?? 0.0);
+    $usdRate = $usdBid > 0.0 ? $usdBid : 5.50;
+    $revenueBrl = round($revenueUsdc * $usdRate, 2);
+
+    $dayRequests = max(0, (int) ($dayRow['requests'] ?? 0));
+    $dayHumanPageViews = max(0, (int) ($dayRow['page_views'] ?? 0));
+    $m2mRequests = max(0, (int) ($metrics['total_requests'] ?? 0));
+    $challenges402 = max(0, (int) ($metrics['status_counts']['402'] ?? 0));
+
+    // 6. Comparativo real com dia anterior (D-1)
+    $prevDate = (new DateTimeImmutable($date, $tzBrt))->modify('-1 day')->format('Y-m-d');
+    $prevDay = $history['days'][$prevDate] ?? null;
+    $prevMetricsRow = is_array($daily[$prevDate] ?? null) ? $daily[$prevDate] : [];
+
+    $prevRevenue = is_array($prevDay)
+        ? (float) ($prevDay['revenue']['today_usdc'] ?? 0.0)
+        : (float) ($prevMetricsRow['usdc'] ?? 0.0);
+    $prevPaid = is_array($prevDay)
+        ? (int) ($prevDay['revenue']['paid_requests'] ?? 0)
+        : (int) ($prevMetricsRow['paid'] ?? 0);
+    $prevVisitors = is_array($prevDay)
+        ? (int) ($prevDay['audience']['umami_visitors'] ?? 0)
+        : 0;
+    $prevPageViews = is_array($prevDay)
+        ? (int) ($prevDay['audience']['human_page_views'] ?? $prevDay['audience']['umami_pageviews'] ?? 0)
+        : (int) ($prevMetricsRow['page_views'] ?? 0);
+
+    $revenueD1Pct = grid402_trend_delta_pct($revenueUsdc, $prevRevenue);
+    $paidD1Pct = grid402_trend_delta_pct($paidRequests, $prevPaid);
+    $visitorsD1Pct = ($umamiStatus === 'live')
+        ? grid402_trend_delta_pct((int) ($umami['visitors'] ?? 0), $prevVisitors)
+        : grid402_trend_delta_pct($dayHumanPageViews, $prevPageViews);
+
+    // 7. Determina score de tendência geral com base nos deltas reais
+    $trendScore = 'ESTAVEL';
+    if ($revenueD1Pct > 10.0 || $paidD1Pct > 10.0) {
+        $trendScore = 'ALTA';
+    } elseif ($revenueD1Pct < -10.0 || ($paidD1Pct < -10.0 && $revenueD1Pct <= 0.0)) {
+        $trendScore = 'QUEDA';
+    }
+
+    $revSign = $revenueD1Pct >= 0.0 ? '+' : '';
+    $visSign = $visitorsD1Pct >= 0.0 ? '+' : '';
+    $umamiVisitors = max(0, (int) ($umami['visitors'] ?? 0));
+    $umamiPageviews = max(0, (int) ($umami['pageviews'] ?? 0));
+
+    $snapshot = [
+        'date' => $date,
+        'generated_at' => $now->format('c'),
+        'trend_score' => $trendScore,
+        'revenue' => [
+            'today_usdc' => $revenueUsdc,
+            'today_brl' => $revenueBrl,
+            'paid_requests' => $paidRequests,
+            'x402scan_txs_d1' => max(0, (int) ($x402d1['transactions'] ?? 0)),
+            'x402scan_volume_d1_usdc' => round(max(0.0, (float) ($x402d1['volume_usdc'] ?? 0.0)), 4),
+            'x402scan_txs_d30' => max(0, (int) ($x402d30['transactions'] ?? 0)),
+            'x402scan_volume_d30_usdc' => round(max(0.0, (float) ($x402d30['volume_usdc'] ?? 0.0)), 4),
+            'wallets_balance_total_usdc' => $balanceTotal,
+            'wallet_base_usdc' => $baseBalance,
+            'wallet_solana_usdc' => $solBalance,
+            'comparison_d1_revenue_pct' => $revenueD1Pct,
+            'comparison_d1_paid_pct' => $paidD1Pct,
+        ],
+        'audience' => [
+            'umami_status' => $umamiStatus,
+            'umami_visitors' => $umamiVisitors,
+            'umami_visits' => max(0, (int) ($umami['visits'] ?? 0)),
+            'umami_pageviews' => $umamiPageviews,
+            'umami_bounce_rate_pct' => (float) ($umami['bounce_rate'] ?? 0.0),
+            'umami_avg_time_sec' => max(0, (int) ($umami['avg_time_sec'] ?? 0)),
+            'human_page_views' => $dayHumanPageViews,
+            'day_requests' => $dayRequests,
+            'm2m_total_requests' => $m2mRequests,
+            'm2m_challenges_402' => $challenges402,
+            'comparison_d1_visitors_pct' => $visitorsD1Pct,
+        ],
+        'funnel' => $umami['funnel'] ?? grid402_read_billing_funnel_metrics($privateDir),
+        'top_pages' => $umami['top_pages'] ?? [],
+        'top_countries' => $umami['top_countries'] ?? [],
+        'utm' => $umami['utm'] ?? null,
+        'summary_headline' => sprintf(
+            'Tendência %s: %s%.1f%% em receita (US$ %.4f · %d pagas) e %s%.1f%% em audiência (%d views HTML).',
+            $trendScore,
+            $revSign,
+            $revenueD1Pct,
+            $revenueUsdc,
+            $paidRequests,
+            $visSign,
+            $visitorsD1Pct,
+            $umamiStatus === 'live' ? $umamiPageviews : $dayHumanPageViews
+        )
+    ];
+
+    $history['days'][$date] = $snapshot;
+    $history['updated_at'] = $now->format('c');
+
+    // Mantém no máximo 90 dias no arquivo
+    if (count($history['days']) > 90) {
+        ksort($history['days']);
+        $history['days'] = array_slice($history['days'], -90, 90, true);
+    }
+
+    grid402_save_trends_history($history);
+
+    return $snapshot;
+}
+
+/**
+ * Preenche dias recentes faltantes em trends_history.json a partir de metrics.json['daily']
+ * e gera/atualiza o snapshot do dia atual (fuso BRT).
+ *
+ * @param int $lookbackDays
+ * @return array<string, mixed> Snapshot do dia atual
+ */
+function grid402_sync_missing_trend_days(int $lookbackDays = 7): array {
+    $tzBrt = new DateTimeZone('America/Sao_Paulo');
+    $now = new DateTimeImmutable('now', $tzBrt);
+    $todayKey = $now->format('Y-m-d');
+
+    $privateDir = defined('GRID402_PRIVATE_DIR')
+        ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
+        : (__DIR__ . '/../private_data');
+
+    $metrics = grid402_trend_read_json_file($privateDir . '/metrics.json');
+    $daily = is_array($metrics['daily'] ?? null) ? $metrics['daily'] : [];
+    $history = grid402_read_trends_history();
+    $existingDays = is_array($history['days'] ?? null) ? $history['days'] : [];
+
+    $days = max(0, $lookbackDays);
+    for ($i = $days; $i >= 1; $i--) {
+        $dayKey = $now->modify("-{$i} days")->format('Y-m-d');
+        if ($dayKey === $todayKey) {
+            continue;
+        }
+        if (isset($daily[$dayKey]) && !isset($existingDays[$dayKey])) {
+            grid402_generate_trend_snapshot($dayKey, true);
+        }
+    }
+
+    return grid402_generate_trend_snapshot($todayKey, true);
+}
