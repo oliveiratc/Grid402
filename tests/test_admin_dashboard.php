@@ -1080,6 +1080,13 @@ assert($evalAlerts['summary']['medium'] === 2, 'Deve detectar os 2 alertas de se
 assert($evalAlerts['summary']['low'] === 2, 'Deve detectar os 2 alertas de severidade low (0 ETH, baixa tracao)');
 assert($evalAlerts['alerts'][0]['severity'] === 'high' && $evalAlerts['alerts'][count($evalAlerts['alerts']) - 1]['severity'] === 'low', 'Alertas devem estar ordenados high -> medium -> low');
 
+// Validação da janela móvel de 24h para alertas 5xx (evita falso alarme eterno por histórico antigo)
+$al5xxHistoricOnly = grid402_admin_evaluate_alerts($mockMetrics, $mockAnalytics, ['error_5xx_count' => 4, 'error_5xx_24h_count' => 0, 'technical_success_rate' => 100.0], []);
+assert(!in_array('error_5xx', array_column($al5xxHistoricOnly['alerts'], 'id'), true), 'Nao deve emitir alerta high error_5xx quando error_5xx_24h_count=0 mesmo com historico acumulado');
+$al5xxRecent = grid402_admin_evaluate_alerts($mockMetrics, $mockAnalytics, ['error_5xx_count' => 4, 'error_5xx_24h_count' => 2, 'technical_success_rate' => 99.5], []);
+$al5xxMatches = array_values(array_filter($al5xxRecent['alerts'], static fn(array $a): bool => ($a['id'] ?? '') === 'error_5xx'));
+assert(count($al5xxMatches) === 1 && ($al5xxMatches[0]['severity'] ?? '') === 'high' && str_contains((string) ($al5xxMatches[0]['detail'] ?? ''), 'últimas 24h'), 'Deve emitir alerta high error_5xx citando ultimas 24h quando error_5xx_24h_count > 0');
+
 // Validação dos alertas da Fase 1 (Índice Oficial de Sanções 4 Blocos e Solana x402 sem ATA)
 $alSanMissing = grid402_admin_evaluate_alerts($mockMetrics, $mockAnalytics, ['sanctions_available' => false, 'sanctions_freshness' => 'UNAVAILABLE'], []);
 assert(in_array('sanctions_index_missing', array_column($alSanMissing['alerts'], 'id'), true), 'Deve emitir sanctions_index_missing (high) quando indice ausente');

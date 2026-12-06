@@ -154,11 +154,38 @@ function grid402_admin_operational_health(
 
     $recentEvents = is_array($metrics['recent_events'] ?? null) ? $metrics['recent_events'] : [];
     $burst429Recent = 0;
+    $cutoff24h = time() - 86400;
+    $error5xx24hFromEvents = 0;
     foreach ($recentEvents as $ev) {
-        if (is_array($ev) && (int) ($ev['status'] ?? 0) === 429) {
+        if (!is_array($ev)) {
+            continue;
+        }
+        $evStatus = (int) ($ev['status'] ?? 0);
+        if ($evStatus === 429) {
             $burst429Recent++;
         }
+        if ($evStatus >= 500) {
+            $evTs = isset($ev['ts']) ? strtotime((string) $ev['ts']) : (isset($ev['timestamp']) ? strtotime((string) $ev['timestamp']) : false);
+            if ($evTs !== false && $evTs >= $cutoff24h) {
+                $error5xx24hFromEvents++;
+            }
+        }
     }
+
+    $error5xx24hFromLog = 0;
+    if (function_exists('grid402_read_recent_payment_failures')) {
+        $recentFailures = grid402_read_recent_payment_failures(100);
+        foreach ($recentFailures as $rf) {
+            if (!is_array($rf) || (int) ($rf['status'] ?? 0) < 500) {
+                continue;
+            }
+            $rfTs = isset($rf['ts']) ? strtotime((string) $rf['ts']) : (isset($rf['timestamp']) ? strtotime((string) $rf['timestamp']) : false);
+            if ($rfTs !== false && $rfTs >= $cutoff24h) {
+                $error5xx24hFromLog++;
+            }
+        }
+    }
+    $error5xx24h = max($error5xx24hFromLog, $error5xx24hFromEvents);
 
     $fac = is_array($runtimeStatus['facilitator'] ?? null) ? $runtimeStatus['facilitator'] : [];
     $col = is_array($runtimeStatus['collector'] ?? null) ? $runtimeStatus['collector'] : [];
@@ -174,6 +201,7 @@ function grid402_admin_operational_health(
         'uptime_30d_pct' => round($uptime30dPct, 2),
         'sla_target_pct' => round($slaTargetPct, 2),
         'error_5xx_count' => (int) ($analytics['error_5xx_count'] ?? 0),
+        'error_5xx_24h_count' => $error5xx24h,
         'technical_success_rate' => round((float) ($analytics['technical_success_rate'] ?? 100.0), 1),
         'latency_p50_ms' => round((float) ($analytics['latency_p50_ms'] ?? 0.0), 2),
         'latency_p95_ms' => round((float) ($analytics['latency_p95_ms'] ?? 0.0), 2),
@@ -225,14 +253,20 @@ function grid402_admin_evaluate_alerts(
 ): array {
     $alerts = [];
 
-    // 1. [HIGH] Erros 5xx
-    $error5xx = (int) ($operationalHealth['error_5xx_count'] ?? ($analytics['error_5xx_count'] ?? 0));
-    if ($error5xx > 0) {
+    // 1. [HIGH] Erros 5xx (prioriza janela movel de 24h quando disponivel; evita falso alarme eterno por historico antigo)
+    $error5xxTotal = (int) ($operationalHealth['error_5xx_count'] ?? ($analytics['error_5xx_count'] ?? 0));
+    $hasWindow24h = array_key_exists('error_5xx_24h_count', $operationalHealth);
+    $error5xxActive = $hasWindow24h ? (int) $operationalHealth['error_5xx_24h_count'] : $error5xxTotal;
+    if ($error5xxActive > 0) {
+        $slaFmt = number_format((float) ($operationalHealth['technical_success_rate'] ?? 100.0), 1, ',', '.');
+        $detail5xx = $hasWindow24h
+            ? "{$error5xxActive} erro(s) 5xx nas últimas 24h ({$error5xxTotal} histórico acumulado; SLA técnico: {$slaFmt}%)."
+            : "{$error5xxActive} erro(s) 5xx acumulado(s) na telemetria (SLA técnico: {$slaFmt}%).";
         $alerts[] = [
             'id' => 'error_5xx',
             'severity' => 'high',
             'title' => 'Erros HTTP 5xx detectados na plataforma',
-            'detail' => "{$error5xx} erro(s) 5xx acumulado(s) na telemetria (SLA técnico: " . number_format((float) ($operationalHealth['technical_success_rate'] ?? 100.0), 1, ',', '.') . '%).',
+            'detail' => $detail5xx,
             'action' => 'Verifique imediatamente a aba Saúde e Alertas e o log estruturado requests.jsonl.',
         ];
     }
