@@ -18,6 +18,9 @@ require_once __DIR__ . '/growth.php';
 require_once __DIR__ . '/services/forex.php';
 require_once __DIR__ . '/services/crypto.php';
 require_once __DIR__ . '/services/sanctions_index.php';
+if (is_file(__DIR__ . '/services/cgu_index.php')) {
+    require_once __DIR__ . '/services/cgu_index.php';
+}
 
 // 1. Verificação de Autorização
 $isCli = (php_sapi_name() === 'cli');
@@ -420,6 +423,16 @@ $totalDurationMs = round((microtime(true) - $startTime) * 1000, 2);
 $uptimeHistory = grid402_record_uptime_snapshot($upCount, count($servicesSummary), $totalDurationMs);
 
 $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402_sanctions_index_summary() : ['available' => false, 'freshness_status' => 'MISSING'];
+$cguIndexSummary = function_exists('grid402_cgu_index_status_summary') ? grid402_cgu_index_status_summary() : ['available' => false, 'freshness_status' => 'MISSING'];
+$cguFreshness = (string) ($cguIndexSummary['freshness_status'] ?? 'MISSING');
+foreach (['sanctions', 'compliance', 'dossier'] as $cguDependentSvc) {
+    if (isset($servicesSummary[$cguDependentSvc])) {
+        $servicesSummary[$cguDependentSvc]['cgu_index_status'] = $cguFreshness;
+        if ($cguFreshness === 'EXPIRED' || $cguFreshness === 'MISSING') {
+            $servicesSummary[$cguDependentSvc]['degraded_warning'] = 'Local CGU (CEIS/CNEP) index is ' . $cguFreshness . '; queries depend on live CGU API fallback.';
+        }
+    }
+}
 $summaryPayload = [
     'protocol' => 'x402',
     'hub' => 'Grid402',
@@ -433,6 +446,7 @@ $summaryPayload = [
     'execution_time_ms' => $totalDurationMs,
     'uptime_30d' => $uptimeHistory,
     'sanctions_index' => $sanctionsSummary,
+    'cgu_index' => $cguIndexSummary,
     'services' => $servicesSummary,
     'notice' => 'Consultas detalhadas e sob demanda requerem micropagamento a partir de US$ ' . GRID402_PRICE_DISPLAY . ' em USDC na Base via cabeçalho X-Payment (ou Session Pass pré-pago: 1 crédito = 0.0050 USDC). Consulte https://grid402.online/llms.txt',
 ];

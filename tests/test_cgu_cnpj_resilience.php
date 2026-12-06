@@ -358,5 +358,55 @@ ccr_assert(
     'Cache CNPJ com 40 dias (> 30d) + 3 upstreams 503 retorna HTTP 502 fail-closed'
 );
 
+// -----------------------------------------------------------------------------
+// 8. P0 Hardening: fallback D0..D-5 (fim de semana), guarda parcial e status summary
+// -----------------------------------------------------------------------------
+echo "\n[8/8] Testando P0 Hardening CGU (D0..D-5, guarda contra sobrescrita parcial e status_summary):\n";
+$attemptedUrls = [];
+$GLOBALS['grid402_cgu_download_transport'] = static function (string $reg, string $url, string $destPath) use (&$attemptedUrls, $fixtureDir): array {
+    $attemptedUrls[] = $url;
+    // Simula domingo 20261206 e sabado 20261205 retornando 403, e sexta 20261204 retornando 200
+    if (str_contains($url, '20261204')) {
+        $src = $fixtureDir . DIRECTORY_SEPARATOR . ($reg === 'ceis' ? '20261202_CEIS.zip' : '20261202_CNEP.zip');
+        @copy($src, $destPath);
+        return ['ok' => true, 'status' => 200, 'error' => null];
+    }
+    return ['ok' => false, 'status' => 403, 'error' => 'HTTP 403 Weekend'];
+};
+$weekendDl = grid402_cgu_download_zip('ceis', $tmpDir . DIRECTORY_SEPARATOR . 'weekend_ceis.zip', '20261206');
+ccr_assert(
+    !empty($weekendDl['ok']) && ($weekendDl['date_used'] ?? '') === '20261204' && count($attemptedUrls) === 3,
+    'Download CGU no domingo (20261206) retrocede D0..D-5 e baixa sexta-feira (20261204) apos 403 no fim de semana'
+);
+@unlink($tmpDir . DIRECTORY_SEPARATOR . 'weekend_ceis.zip');
+
+// Guarda contra sobrescrita parcial: primeiro garante indice valido com CEIS + CNEP, depois falha apenas CEIS
+unset($GLOBALS['grid402_cgu_download_transport']);
+grid402_cgu_sync_index($fixtureDir, $indexDir, '20261204');
+$GLOBALS['grid402_cgu_download_transport'] = static function (string $reg, string $url, string $destPath) use ($fixtureDir): array {
+    if ($reg === 'ceis') {
+        return ['ok' => false, 'status' => 503, 'error' => 'CEIS Down'];
+    }
+    @copy($fixtureDir . DIRECTORY_SEPARATOR . '20261202_CNEP.zip', $destPath);
+    return ['ok' => true, 'status' => 200, 'error' => null];
+};
+$partialSync = grid402_cgu_sync_index(null, $indexDir, '20261204');
+unset($GLOBALS['grid402_cgu_download_transport']);
+$afterPartialJson = json_decode((string) @file_get_contents(grid402_cgu_index_file($indexDir)), true);
+ccr_assert(
+    ($partialSync['ok'] ?? true) === false
+    && !empty($partialSync['partial_failure'])
+    && !empty($partialSync['preserved_previous'])
+    && (int) ($afterPartialJson['counts']['ceis_pj'] ?? 0) === 1,
+    'Falha parcial (CEIS 503 + CNEP 200) preserva indice anterior integro sem apagar registros CEIS'
+);
+
+grid402_cgu_reset_memory_cache();
+$sumFresh = grid402_cgu_index_status_summary($indexDir);
+ccr_assert(
+    !empty($sumFresh['available']) && ($sumFresh['freshness_status'] ?? '') === 'FRESH' && (int) ($sumFresh['total_cnpjs'] ?? 0) === 1,
+    'grid402_cgu_index_status_summary reporta FRESH com contagem real de CNPJs'
+);
+
 echo "\n=== RESUMO RESILIENCIA CGU & CNPJ: {$passed} PASSOU | {$failed} FALHOU ===\n";
 exit($failed === 0 ? 0 : 1);

@@ -242,6 +242,12 @@ if (!function_exists('grid402_run_sanctions_sync')) {
 
             $manifest = grid402_sanctions_build_index($parsedBySource, $targetDir, $syncedAt);
 
+            // Libera memoria das 5 listas globais antes do parser streaming ZIP/CSV da CGU (evita OOM em hospedagem compartilhada)
+            unset($parsedBySource);
+            if (function_exists('gc_collect_cycles')) {
+                gc_collect_cycles();
+            }
+
             $cguSyncResult = ['ok' => false, 'status' => 'skipped'];
             if ($fromDir !== null && trim($fromDir) !== '') {
                 $baseFrom = rtrim(trim($fromDir), '/\\');
@@ -262,6 +268,15 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                 } catch (Throwable $cguErr) {
                     $cguSyncResult = ['ok' => false, 'status' => 'error', 'error' => $cguErr->getMessage()];
                 }
+            }
+
+            if (empty($cguSyncResult['ok'])) {
+                error_log('[Grid402][sync_sanctions] CGU sync failed (previous index preserved if present): ' . json_encode([
+                    'status' => $cguSyncResult['status'] ?? 'failed',
+                    'error' => $cguSyncResult['error'] ?? null,
+                    'errors' => $cguSyncResult['errors'] ?? null,
+                    'preserved_previous' => $cguSyncResult['preserved_previous'] ?? null,
+                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             }
 
             return [
@@ -320,6 +335,13 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
                 echo "[OK] Indice de sancoes sincronizado em {$res['target_dir']}\n";
                 echo "     synced_at={$m['synced_at']} | sha256={$m['dataset_sha256']}\n";
                 echo "     total_entities={$m['total_entities']} | total_addresses={$m['total_addresses']}\n";
+                $cguResCli = is_array($res['cgu_sync'] ?? null) ? $res['cgu_sync'] : [];
+                if (empty($cguResCli['ok'])) {
+                    fwrite(STDERR, "[WARN] cgu_sync falhou (indice anterior preservado se existente): " . json_encode($cguResCli['errors'] ?? ($cguResCli['error'] ?? 'unknown')) . "\n");
+                } elseif (($cguResCli['status'] ?? '') !== 'skipped_no_fixture') {
+                    $cguCounts = is_array($cguResCli['counts'] ?? null) ? $cguResCli['counts'] : [];
+                    echo "     cgu_index=OK | snapshot=" . ($cguResCli['snapshot_date'] ?? '') . " | total_cnpjs=" . ($cguCounts['total_cnpjs'] ?? 0) . "\n";
+                }
             }
             exit(0);
         } catch (Throwable $e) {

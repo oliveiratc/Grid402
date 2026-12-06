@@ -238,4 +238,31 @@ t_assert("queryParams vazio removido de schema.input.properties em /api/v1/forex
 // Limpeza
 @unlink(GRID402_FILE_USED_NONCES);
 
+// -----------------------------------------------------------------------------
+// Teste extra P2: CAUD Polygon Permit2 preserva asset e amount (x150) sem sobrescrever com USDC
+// -----------------------------------------------------------------------------
+$caudAsset = '0xB1EF313E3119e13f827E14D7c90E03180ac828ed';
+$caudAccepted = [
+    'scheme' => 'exact',
+    'network' => 'eip155:137',
+    'amount' => '1500000', // 10000 raw USDC * 150
+    'asset' => $caudAsset,
+    'payTo' => GRID402_WALLET_ADDRESS,
+    'maxTimeoutSeconds' => 300,
+    'extra' => [
+        'assetTransferMethod' => 'permit2',
+        'name' => 'CAUD',
+        'version' => '1',
+    ],
+];
+$caudReqs = grid402_build_payment_requirements(2, 10000, 'https://grid402.online/api/v1/abn', 'eip155:137', 'permit2', $caudAccepted['extra'], $caudAccepted);
+t_assert(
+    'CAUD Polygon Permit2 preserva asset CAUD e amount x150 sem sobrescrever com USDC',
+    strtolower((string) ($caudReqs['asset'] ?? '')) === strtolower($caudAsset)
+        && (string) ($caudReqs['amount'] ?? '') === '1500000'
+        && ($caudReqs['extra']['assetTransferMethod'] ?? '') === 'permit2'
+        && ($caudReqs['extra']['name'] ?? '') === 'CAUD',
+    json_encode($caudReqs)
+);
+
 t_finish("test_x402_exact_settlement");

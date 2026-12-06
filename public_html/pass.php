@@ -1734,24 +1734,18 @@ function applyLang(lang) {
             stripeSec.style.boxShadow = 'none';
         }
     } else {
-        [stripeSec, web3Sec, guaranteesSec, rapidSec, brlToggleBar, brlSec, subsSec].forEach(el => {
+        [stripeSec, web3Sec, brlSec, subsSec, guaranteesSec, rapidSec, brlToggleBar].forEach(el => {
             if (el) flow.appendChild(el);
         });
         if (stripeSec) {
             stripeSec.style.borderColor = 'var(--blue)';
             stripeSec.style.boxShadow = '0 8px 28px rgba(0,82,255,.16)';
         }
-        if (brlToggleBar) brlToggleBar.style.display = 'flex';
-        if (brlSec) brlSec.style.display = forceShowBrl ? '' : 'none';
-        if (subsSec) subsSec.style.display = forceShowBrl ? '' : 'none';
-        if (toggleBtn) {
-            const labelKey = forceShowBrl ? 'pass.brl_toggle.hide' : 'pass.brl_toggle.show';
-            const fallback = forceShowBrl ? 'Hide Pix & BRL Options' : 'Show Pix & BRL Options';
-            const translated = (typeof trPass === 'function')
-                ? trPass(labelKey, fallback)
-                : ((typeof t === 'function' && t(labelKey) !== labelKey) ? t(labelKey) : fallback);
-            toggleBtn.textContent = translated;
-        }
+        // Mantem Pix/BRL e assinaturas sempre visiveis abaixo de Stripe USD e Web3
+        // para nao ocultar o funil brasileiro de devs com navegador em ingles
+        if (brlToggleBar) brlToggleBar.style.display = 'none';
+        if (brlSec) brlSec.style.display = '';
+        if (subsSec) subsSec.style.display = '';
     }
 }
 

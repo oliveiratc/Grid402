@@ -146,10 +146,10 @@ function grid402_cgu_download_zip(string $registry, string $destPath, ?string $d
         $baseDt = new DateTimeImmutable('now', $tz);
     }
 
-    $candidates = [
-        $baseDt->format('Ymd'),
-        $baseDt->modify('-1 day')->format('Ymd'),
-    ];
+    $candidates = [];
+    for ($d = 0; $d <= 5; $d++) {
+        $candidates[] = ($d === 0) ? $baseDt->format('Ymd') : $baseDt->modify("-{$d} days")->format('Ymd');
+    }
 
     $transport = $GLOBALS['grid402_cgu_download_transport'] ?? null;
     $lastErr = 'Download failed';
@@ -666,11 +666,15 @@ function grid402_cgu_sync_index(?string $fromDir = null, ?string $outputDir = nu
         @rmdir($tmpWork);
     }
 
-    // Se nenhuma das fontes foi processada (ou ambas falharam na rede), preserva indice anterior valido
-    if ($sourcesOk === 0) {
+    // Se nenhuma das fontes foi processada, ou se houve falha parcial (apenas 1 de 2 cadastros)
+    // enquanto ja existe um indice anterior valido em disco, preserva o indice anterior intacto
+    // para evitar sobrescrever CEIS+CNEP com apenas um dos cadastros.
+    $hasPrevious = is_file($targetFile);
+    if ($sourcesOk === 0 || ($sourcesOk < 2 && $hasPrevious)) {
         return [
             'ok' => false,
-            'preserved_previous' => is_file($targetFile),
+            'partial_failure' => ($sourcesOk > 0 && $sourcesOk < 2),
+            'preserved_previous' => $hasPrevious,
             'index_file' => $targetFile,
             'errors' => $errors,
         ];
@@ -806,5 +810,78 @@ function grid402_cgu_lookup_local_index(string $cleanCnpj, ?int $maxAgeSeconds =
         'age_seconds' => $age,
         'snapshot_date' => (string) ($data['snapshot_date'] ?? ''),
         'counts' => is_array($data['counts'] ?? null) ? $data['counts'] : [],
+    ];
+}
+
+/**
+ * Retorna resumo publico de frescor e saude do indice local CGU (CEIS + CNEP) para /status e monitoramento.
+ *
+ * @return array{available: bool, freshness_status: string, updated_at: ?string, age_hours: ?float, snapshot_date: ?string, total_cnpjs: int, counts: array<string, int>}
+ */
+function grid402_cgu_index_status_summary(?string $outputDir = null): array {
+    $file = grid402_cgu_index_file($outputDir);
+    if (!is_file($file) || !is_readable($file)) {
+        return [
+            'available' => false,
+            'freshness_status' => 'MISSING',
+            'updated_at' => null,
+            'age_hours' => null,
+            'snapshot_date' => null,
+            'total_cnpjs' => 0,
+            'counts' => ['ceis_pj' => 0, 'cnep_pj' => 0, 'skipped_cpf' => 0, 'total_cnpjs' => 0],
+        ];
+    }
+
+    $data = grid402_cgu_load_index_cached($outputDir);
+    if (!is_array($data)) {
+        return [
+            'available' => false,
+            'freshness_status' => 'MISSING',
+            'updated_at' => null,
+            'age_hours' => null,
+            'snapshot_date' => null,
+            'total_cnpjs' => 0,
+            'counts' => ['ceis_pj' => 0, 'cnep_pj' => 0, 'skipped_cpf' => 0, 'total_cnpjs' => 0],
+        ];
+    }
+
+    $updatedTs = isset($data['updated_ts']) ? (int) $data['updated_ts'] : (@filemtime($file) ?: 0);
+    if ($updatedTs <= 0 && !empty($data['updated_at'])) {
+        $parsedTs = strtotime((string) $data['updated_at']);
+        if ($parsedTs !== false) {
+            $updatedTs = $parsedTs;
+        }
+    }
+    $ageSeconds = $updatedTs > 0 ? max(0, time() - $updatedTs) : null;
+    $ageHours = $ageSeconds !== null ? round($ageSeconds / 3600, 2) : null;
+
+    $freshMax = grid402_cgu_index_max_age_seconds();
+    $staleMax = grid402_cgu_stale_max_age_seconds();
+    if ($ageSeconds === null) {
+        $status = 'EXPIRED';
+    } elseif ($ageSeconds <= $freshMax) {
+        $status = 'FRESH';
+    } elseif ($ageSeconds <= $staleMax) {
+        $status = 'STALE';
+    } else {
+        $status = 'EXPIRED';
+    }
+
+    $counts = is_array($data['counts'] ?? null) ? $data['counts'] : [];
+    $totalCnpjs = (int) ($counts['total_cnpjs'] ?? count($data['by_cnpj'] ?? []));
+
+    return [
+        'available' => true,
+        'freshness_status' => $status,
+        'updated_at' => (string) ($data['updated_at'] ?? ($updatedTs > 0 ? gmdate('Y-m-d\TH:i:s\Z', $updatedTs) : '')),
+        'age_hours' => $ageHours,
+        'snapshot_date' => (string) ($data['snapshot_date'] ?? ''),
+        'total_cnpjs' => $totalCnpjs,
+        'counts' => [
+            'ceis_pj' => (int) ($counts['ceis_pj'] ?? 0),
+            'cnep_pj' => (int) ($counts['cnep_pj'] ?? 0),
+            'skipped_cpf' => (int) ($counts['skipped_cpf'] ?? 0),
+            'total_cnpjs' => $totalCnpjs,
+        ],
     ];
 }

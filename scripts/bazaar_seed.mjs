@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 /**
- * Grid402 // Bazaar Batch Seeder (Base Mainnet x402 v2)
+ * Grid402 // Bazaar Batch Seeder (Multi-Chain x402 v2: Polygon/Arbitrum -> PayAI Bazaar; Base -> CDP)
  *
  * Descobre os endpoints pagos de `/.well-known/x402.json`, verifica quais ja estao
  * indexados no PayAI Bazaar e executa 1 liquidacao EIP-3009 real por rota faltante
  * para popular o catalogo publico.
+ *
+ * Importante: em producao, Base (eip155:8453) roteia para Coinbase CDP; para atualizar
+ * o PayAI Bazaar use `--network=polygon` (padrao) ou `--network=arbitrum`.
  *
  * Seguranca:
  * - Por padrao roda em `--dry-run` (nao gasta nada). Passe `--execute` para assinar.
@@ -12,9 +15,9 @@
  * - Pula `/api/v1/pass` (2.0000 USDC) por padrao; inclua `--include-pass` se desejar.
  *
  * Uso:
- *   node scripts/bazaar_seed.mjs
- *   node scripts/bazaar_seed.mjs --only=cnpj,workdays,forex
- *   $env:GRID402_BUYER_PRIVATE_KEY='0x...'; node scripts/bazaar_seed.mjs --execute
+ *   node scripts/bazaar_seed.mjs --network=polygon
+ *   node scripts/bazaar_seed.mjs --network=polygon --only=abn,batch,token-safety
+ *   $env:GRID402_BUYER_PRIVATE_KEY='0x...'; node scripts/bazaar_seed.mjs --network=polygon --execute
  */
 
 import { ethers } from 'ethers';
@@ -23,8 +26,29 @@ import readline from 'node:readline/promises';
 const BASE_URL = (process.env.GRID402_BASE_URL || 'https://grid402.online').replace(/\/+$/, '');
 const PAY_TO = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
 const DISCOVERY_URL = `https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`;
-const BASE_RPC = 'https://mainnet.base.org';
-const USDC_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+const NETWORK_CONFIGS = {
+  polygon: {
+    label: 'Polygon Mainnet',
+    caip2: 'eip155:137',
+    chainId: 137,
+    rpc: 'https://polygon-bor-rpc.publicnode.com',
+    usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
+  },
+  arbitrum: {
+    label: 'Arbitrum One',
+    caip2: 'eip155:42161',
+    chainId: 42161,
+    rpc: 'https://arb1.arbitrum.io/rpc',
+    usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+  },
+  base: {
+    label: 'Base Mainnet',
+    caip2: 'eip155:8453',
+    chainId: 8453,
+    rpc: 'https://mainnet.base.org',
+    usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+  },
+};
 
 const QUERY_DEFAULTS = {
   'dns': { domain: 'base.org' },
@@ -51,6 +75,7 @@ const QUERY_DEFAULTS = {
   'sec-company': { ticker: 'AAPL', forms: '10-K,10-Q', limit: '5' },
   'vuln-audit': { id: 'CVE-2021-44228' },
   'chain-telemetry': { chain: 'base' },
+  'abn': { abn: '53004085616' },
 };
 
 const POST_BODIES = {
@@ -67,8 +92,17 @@ function parseFlags(argv) {
     execute: argv.includes('--execute'),
     includeExisting: argv.includes('--include-existing'),
     includePass: argv.includes('--include-pass'),
+    network: 'polygon',
     only: null,
   };
+  const netArg = argv.find((a) => a.startsWith('--network='));
+  if (netArg) {
+    const netVal = netArg.slice('--network='.length).trim().toLowerCase();
+    if (!NETWORK_CONFIGS[netVal]) {
+      throw new Error(`Rede invalida em --network=${netVal}. Use: polygon, arbitrum ou base.`);
+    }
+    flags.network = netVal;
+  }
   const onlyArg = argv.find((a) => a.startsWith('--only='));
   if (onlyArg) {
     flags.only = new Set(
@@ -92,23 +126,23 @@ async function fetchJson(url) {
   return { status: res.status, headers: res.headers, json: JSON.parse(text) };
 }
 
-async function readUsdcBalanceRaw(address) {
+async function readUsdcBalanceRaw(address, netCfg) {
   const padded = address.toLowerCase().replace(/^0x/, '').padStart(64, '0');
-  const res = await fetch(BASE_RPC, {
+  const res = await fetch(netCfg.rpc, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
       method: 'eth_call',
-      params: [{ to: USDC_BASE, data: `0x70a08231${padded}` }, 'latest'],
+      params: [{ to: netCfg.usdc, data: `0x70a08231${padded}` }, 'latest'],
     }),
   });
   const data = await res.json();
   return BigInt(data?.result || '0x0');
 }
 
-async function signTransferAuthorization(wallet, accept, slug, challenge) {
+async function signTransferAuthorization(wallet, accept, slug, challenge, netCfg) {
   const amount = String(accept.amount);
   const nonce = '0x' + Buffer.from(ethers.randomBytes(32)).toString('hex');
   const validAfter = 0n;
@@ -117,7 +151,7 @@ async function signTransferAuthorization(wallet, accept, slug, challenge) {
   const domain = {
     name: accept.extra?.name || 'USD Coin',
     version: accept.extra?.version || '2',
-    chainId: 8453,
+    chainId: netCfg.chainId,
     verifyingContract: ethers.getAddress(accept.asset),
   };
   const types = {
@@ -167,13 +201,14 @@ async function signTransferAuthorization(wallet, accept, slug, challenge) {
 
 async function main() {
   const flags = parseFlags(process.argv.slice(2));
+  const netCfg = NETWORK_CONFIGS[flags.network];
   const [{ json: manifest }, { json: discovery }] = await Promise.all([
     fetchJson(`${BASE_URL}/.well-known/x402.json`),
     fetchJson(DISCOVERY_URL),
   ]);
 
   const indexedUrls = new Set((discovery.items || []).map((it) => String(it.resource || '').replace(/\/+$/, '')));
-  console.log(`PayAI Bazaar atual: ${indexedUrls.size} item(ns) para ${PAY_TO}`);
+  console.log(`PayAI Bazaar atual: ${indexedUrls.size} item(ns) para ${PAY_TO} | Rede alvo: ${netCfg.label} (${netCfg.caip2})`);
 
   const candidates = [];
   for (const entry of manifest.resources || []) {
@@ -212,23 +247,27 @@ async function main() {
       continue;
     }
     const decoded = JSON.parse(Buffer.from(hdr, 'base64').toString('utf8'));
-    const accept = (decoded.accepts || []).find((a) => a.network === 'eip155:8453' && a.scheme === 'exact');
+    const accept = (decoded.accepts || []).find(
+      (a) => a.network === netCfg.caip2
+        && a.scheme === 'exact'
+        && String(a.asset || '').toLowerCase() === netCfg.usdc.toLowerCase()
+    );
     if (!accept) {
-      console.log(`  [WARN] ${slug.padEnd(16)} sem oferta Base Mainnet exact`);
+      console.log(`  [WARN] ${slug.padEnd(16)} sem oferta ${netCfg.label} USDC exact`);
       continue;
     }
     const rawAmt = BigInt(accept.amount);
     totalRaw += rawAmt;
     ready.push({ slug, url, decoded, accept, rawAmt });
-    console.log(`  [PLAN] ${slug.padEnd(16)} ${(Number(rawAmt) / 1e6).toFixed(4)} USDC -> ${url}`);
+    console.log(`  [PLAN] ${slug.padEnd(16)} ${(Number(rawAmt) / 1e6).toFixed(4)} USDC (${netCfg.caip2}) -> ${url}`);
   }
 
   const totalUsdc = (Number(totalRaw) / 1e6).toFixed(4);
-  console.log(`\nTotal estimado para ${ready.length} rota(s): ${totalUsdc} USDC (100% retorna para ${PAY_TO})`);
+  console.log(`\nTotal estimado para ${ready.length} rota(s) em ${netCfg.label}: ${totalUsdc} USDC (100% retorna para ${PAY_TO})`);
 
   if (!flags.execute) {
-    console.log('\nModo --dry-run ativo. Para executar pagamentos reais na Base Mainnet:');
-    console.log("  $env:GRID402_BUYER_PRIVATE_KEY='0xSUA_CHAVE'; node scripts/bazaar_seed.mjs --execute");
+    console.log(`\nModo --dry-run ativo. Para executar pagamentos reais em ${netCfg.label}:`);
+    console.log(`  $env:GRID402_BUYER_PRIVATE_KEY='0xSUA_CHAVE'; node scripts/bazaar_seed.mjs --network=${flags.network} --execute`);
     return;
   }
 
@@ -255,8 +294,8 @@ async function main() {
   }
 
   const wallet = new ethers.Wallet(pk);
-  const balanceRaw = await readUsdcBalanceRaw(wallet.address);
-  console.log(`\nCarteira pagadora: ${wallet.address} | Saldo Base USDC: ${(Number(balanceRaw) / 1e6).toFixed(6)}`);
+  const balanceRaw = await readUsdcBalanceRaw(wallet.address, netCfg);
+  console.log(`\nCarteira pagadora: ${wallet.address} | Saldo ${netCfg.label} USDC: ${(Number(balanceRaw) / 1e6).toFixed(6)}`);
   if (balanceRaw < totalRaw) {
     console.error(`ERRO: saldo insuficiente (${(Number(balanceRaw) / 1e6).toFixed(6)} < ${totalUsdc} USDC).`);
     process.exit(1);
@@ -264,7 +303,7 @@ async function main() {
 
   let okCount = 0;
   for (const item of ready) {
-    const proof = await signTransferAuthorization(wallet, item.accept, item.slug, item.decoded);
+    const proof = await signTransferAuthorization(wallet, item.accept, item.slug, item.decoded, netCfg);
     const postBody = POST_BODIES[item.slug] ? JSON.stringify(POST_BODIES[item.slug]) : null;
     const reqHeaders = {
       Accept: 'application/json',

@@ -2276,15 +2276,22 @@ if ($isValidApiAction) {
             $chainsLabel = $solanaOn ? 'Base/Polygon/Arbitrum/Solana' : 'Base/Polygon/Arbitrum';
             $errPayload['upgrade_to_production'] = [
                 'session_pass_url' => $upgradeSessionUrl,
+                'stripe_credit_card_usd' => [
+                    'portal_url' => 'https://grid402.online/pass?lang=en#stripe-usd-section',
+                    'starter_url' => 'https://grid402.online/pass?tier=starter_usd&lang=en',
+                    'pro_monthly_url' => 'https://grid402.online/pass?tier=pro_monthly_usd&lang=en',
+                    'fleet_monthly_url' => 'https://grid402.online/pass?tier=fleet_monthly_usd&lang=en',
+                    'pricing' => 'Starter $5.00 USD (1,000 credits, 180d) | Pro Monthly $15/mo (3,500 credits/mo) | Fleet Monthly $49/mo (15,000 credits/mo)',
+                ],
                 'pix_micro_url' => 'https://grid402.online/pass?tier=micro&method=pix',
                 'pix_starter_url' => 'https://grid402.online/pass?tier=starter&method=pix',
                 'pix_instant_starter_url' => 'https://grid402.online/pass?tier=starter&method=pix',
                 'pix_pro_url' => 'https://grid402.online/pass?tier=pro&method=pix',
-                'starter_tier' => 'Micro R$ 4.90 (50 credits / 5 KYB dossiers) | Starter 2.0000 USDC or R$ 12.00 (Pix/Card) = 400 credits (180d)',
+                'starter_tier' => 'Stripe USD $5.00 (1,000 credits) | Micro R$ 4.90 (50 credits / 5 KYB dossiers) | Starter 2.0000 USDC or R$ 12.00 (Pix/Card) = 400 credits (180d)',
                 'how_to_continue' => [
                     'x402_gasless' => 'Sign the x402 v2 challenge in accepts[] and retry with header PAYMENT-SIGNATURE: <base64_payload>',
                     'x402_onchain' => "Send {$servicePriceDisplay} USDC ({$servicePriceRaw} raw units) to " . GRID402_WALLET_ADDRESS . " on {$chainsLabel} and retry with X-Payment: <tx_hash>",
-                    'session_pass_no_wallet' => 'Get a prepaid token at https://grid402.online/pass (Pix/Card or EVM USDC) and retry with X-Payment: pass_g402_<token>',
+                    'session_pass_no_wallet' => 'Get a prepaid token at https://grid402.online/pass (Stripe USD Card / Apple Pay from $5, Pix BRL from R$ 4.90, or Multi-Chain USDC) and retry with X-Payment: pass_g402_<token>',
                     'rapidapi_credit_card_usd' => 'Subscribe with international Credit Card (USD) at https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
                 ],
                 'rapidapi_credit_card_usd' => [
@@ -3102,14 +3109,16 @@ if ($isValidApiAction) {
         $remQuota = (int) ($validation['remaining'] ?? 0);
         $limQuota = (int) ($validation['limit'] ?? GRID402_SANDBOX_RATE_LIMIT);
         $solanaPublicOn = function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled();
+        $sandboxChainsText = $solanaPublicOn ? 'Base, Polygon, Arbitrum, Solana' : 'Base, Polygon, Arbitrum';
         $result['sandbox_info'] = [
             'quota_remaining_today' => $remQuota,
             'quota_limit_per_day' => $limQuota,
             'quota_remaining_this_hour' => $remQuota,
             'quota_limit_per_hour' => $limQuota,
             'window_seconds' => defined('GRID402_SANDBOX_WINDOW_SECONDS') ? GRID402_SANDBOX_WINDOW_SECONDS : 86400,
-            'message' => "Sandbox query executed ({$remQuota}/{$limQuota} remaining today). Switch to production (<15ms) via Pix/Card (from R$ 4.90), Session Pass at https://grid402.online/pass, RapidAPI (USD Card) or Multi-Chain EVM USDC (Base, Polygon, Arbitrum).",
+            'message' => "Sandbox query executed ({$remQuota}/{$limQuota} remaining today). Switch to production (<15ms) via Stripe USD Card / Apple Pay (from $5), Pix/Card BRL (from R$ 4.90), Session Pass at https://grid402.online/pass, RapidAPI (USD Card) or Multi-Chain USDC ({$sandboxChainsText}).",
             'upgrade_to_production' => [
+                'stripe_usd_url' => 'https://grid402.online/pass?tier=starter_usd&lang=en',
                 'session_pass_pix_and_multichain_url' => 'https://grid402.online/pass?tier=starter&method=pix',
                 'micro_tier' => 'R$ 4,90 (Pix/Cartão) = 50 créditos (5 Dossiês KYB, 90 dias)',
                 'starter_tier' => 'R$ 12,00 (Pix/Cartão) ou 2.0000 USDC = 400 créditos (180 dias)',

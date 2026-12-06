@@ -377,7 +377,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             </div>
             <div id="pass-balance-info" style="margin-top:.75rem;font-size:.85rem;color:var(--muted);"></div>
             <p style="margin-top:1rem;font-size:.82rem;color:var(--muted);">
-                Precisa de mais volume (1.200 ou 6.000 créditos) ou pagar com cartão/USDC? <a href="/pass" style="color:var(--cyan);">Ver planos no /pass →</a>
+                Precisa de mais volume (1.200 ou 6.000 créditos) ou pagar com cartão/USDC? <a href="/pass?lang=pt" style="color:var(--cyan);">Ver planos no /pass →</a>
             </p>
         </div>
     </section>
@@ -485,7 +485,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         <a href="/api-cnpj">API de Consulta CNPJ</a>
         <a href="/api-sancoes-cgu">API de Sanções CGU (CEIS/CNEP)</a>
         <a href="/api-dias-uteis-anbima">API de Dias Úteis ANBIMA</a>
-        <a href="/pass">Planos Session Pass (Pix / USDC)</a>
+        <a href="/pass?lang=pt">Planos Session Pass (Pix / USDC)</a>
     </nav>
     <?php echo grid402_render_legal_footer(); ?>
 </main>

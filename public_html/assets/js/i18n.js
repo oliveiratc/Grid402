@@ -2115,8 +2115,18 @@ function setLanguage(lang) {
 document.addEventListener('DOMContentLoaded', () => {
     let saved = null;
     try {
-        saved = localStorage.getItem('grid402_lang');
+        const urlLang = (new URLSearchParams(window.location.search).get('lang') || '').trim().toLowerCase();
+        if (urlLang === 'pt' || urlLang === 'pt-br') {
+            saved = 'pt';
+        } else if (urlLang === 'en' || urlLang === 'en-us') {
+            saved = 'en';
+        }
     } catch (_) {}
+    if (!saved) {
+        try {
+            saved = localStorage.getItem('grid402_lang');
+        } catch (_) {}
+    }
     if (!saved) {
         const navLang = ((typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) || '').toLowerCase();
         saved = navLang.startsWith('pt') ? 'pt' : 'en';

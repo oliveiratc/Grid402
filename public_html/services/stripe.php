@@ -975,14 +975,14 @@ function grid402_stripe_finalize_payment_order(array $session): array {
                 null,
                 $isSandbox ? 0.0 : $amountUsd,
                 $isSandbox ? 'sandbox' : 'paid',
-                ['payment_source' => $isSandbox ? 'sandbox' : 'pass', 'tier' => (string) ($res['tier'] ?? 'starter_usd')]
+                ['payment_source' => $isSandbox ? 'sandbox' : 'stripe', 'tier' => (string) ($res['tier'] ?? 'starter_usd')]
             );
         }
         if (function_exists('grid402_log_request')) {
             grid402_log_request([
                 'service' => 'pass-stripe',
                 'status' => 200,
-                'payment_source' => $isSandbox ? 'sandbox' : 'pass',
+                'payment_source' => $isSandbox ? 'sandbox' : 'stripe',
                 'price_usdc' => $isSandbox ? '0.0000' : number_format($amountUsd, 4, '.', ''),
                 'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'POST'),
             ]);
@@ -995,6 +995,17 @@ function grid402_stripe_finalize_payment_order(array $session): array {
                 'amount_usdc' => $amountUsd,
                 'proof' => $proofId,
             ]);
+        }
+        if (!$isSandbox && function_exists('grid402_notify_telegram_purchase')) {
+            $stripeCountry = trim((string) ($session['customer_details']['address']['country'] ?? ''));
+            grid402_notify_telegram_purchase(
+                'pass (' . ($res['tier'] ?? 'starter_usd') . ' Stripe USD)',
+                $amountUsd,
+                $proofId,
+                false,
+                'stripe',
+                $stripeCountry !== '' ? strtoupper($stripeCountry) : null
+            );
         }
 
         // E-mail transacional idempotente em ingles via Resend (fail-safe e Zero-PII)
@@ -1098,9 +1109,25 @@ function grid402_stripe_apply_subscription_paid_cycle(
             return [['done' => true, 'response' => ['ok' => false, 'code' => 404, 'error' => 'SubscriptionNotFound', 'message' => 'Stripe subscription not found.']], false];
         }
         $sub = $store['subscriptions'][$cleanSubId];
+        $linkedSessionId = $sessionId !== '' ? $sessionId : trim((string) ($sub['stripe_session_id'] ?? ''));
+        $sessionKey = $linkedSessionId !== '' ? ('session_' . $linkedSessionId) : '';
+        $isUnboundCycle1Invoice = $sessionKey !== ''
+            && str_starts_with($cleanInvRef, 'in_')
+            && isset($store['processed_invoices'][$sessionKey])
+            && empty($sub['first_cycle_invoice_bound'])
+            && (int) ($sub['cycles_paid'] ?? 0) === 1;
 
-        if (isset($store['processed_invoices'][$cleanInvRef]) || ($sessionId !== '' && isset($store['processed_invoices']['session_' . $sessionId]))) {
-            $prev = $store['processed_invoices'][$cleanInvRef] ?? $store['processed_invoices']['session_' . $sessionId] ?? [];
+        if (isset($store['processed_invoices'][$cleanInvRef])
+            || ($sessionId !== '' && isset($store['processed_invoices']['session_' . $sessionId]))
+            || $isUnboundCycle1Invoice
+        ) {
+            $dirtyBind = false;
+            if ($isUnboundCycle1Invoice) {
+                $store['subscriptions'][$cleanSubId]['first_cycle_invoice_bound'] = $cleanInvRef;
+                $store['processed_invoices'][$cleanInvRef] = $store['processed_invoices'][$sessionKey];
+                $dirtyBind = true;
+            }
+            $prev = $store['processed_invoices'][$cleanInvRef] ?? ($sessionKey !== '' ? ($store['processed_invoices'][$sessionKey] ?? []) : []);
             return [[
                 'done' => true,
                 'response' => [
@@ -1121,7 +1148,7 @@ function grid402_stripe_apply_subscription_paid_cycle(
                     'cycles_paid' => (int) ($sub['cycles_paid'] ?? 1),
                     'sandbox' => !empty($sub['sandbox']),
                 ],
-            ], false];
+            ], $dirtyBind];
         }
 
         $subStatus = strtolower((string) ($sub['status'] ?? 'pending'));
@@ -1227,11 +1254,28 @@ function grid402_stripe_apply_subscription_paid_cycle(
         ]);
     }
 
-    $saved = grid402_stripe_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanInvRef, $sessionId, $targetToken, $credits, $creditsRemaining, $isSandbox): array {
+    $saved = grid402_stripe_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanInvRef, $sessionId, $targetToken, $credits, $creditsTotal, $creditsRemaining, $isSandbox): array {
         if (!isset($store['subscriptions'][$cleanSubId]) || !is_array($store['subscriptions'][$cleanSubId])) {
             return [['ok' => false, 'code' => 404, 'error' => 'SubscriptionNotFound', 'message' => 'Stripe subscription not found.'], false];
         }
-        if (isset($store['processed_invoices'][$cleanInvRef]) || ($sessionId !== '' && isset($store['processed_invoices']['session_' . $sessionId]))) {
+        $subNowCur = $store['subscriptions'][$cleanSubId];
+        $linkedSess = $sessionId !== '' ? $sessionId : trim((string) ($subNowCur['stripe_session_id'] ?? ''));
+        $sessKey = $linkedSess !== '' ? ('session_' . $linkedSess) : '';
+        $isUnboundC1 = $sessKey !== ''
+            && str_starts_with($cleanInvRef, 'in_')
+            && isset($store['processed_invoices'][$sessKey])
+            && empty($subNowCur['first_cycle_invoice_bound'])
+            && (int) ($subNowCur['cycles_paid'] ?? 0) === 1;
+        if (isset($store['processed_invoices'][$cleanInvRef])
+            || ($sessionId !== '' && isset($store['processed_invoices']['session_' . $sessionId]))
+            || $isUnboundC1
+        ) {
+            $dirtyBind = false;
+            if ($isUnboundC1) {
+                $store['subscriptions'][$cleanSubId]['first_cycle_invoice_bound'] = $cleanInvRef;
+                $store['processed_invoices'][$cleanInvRef] = $store['processed_invoices'][$sessKey];
+                $dirtyBind = true;
+            }
             $subNow = $store['subscriptions'][$cleanSubId];
             return [[
                 'ok' => true,
@@ -1250,21 +1294,29 @@ function grid402_stripe_apply_subscription_paid_cycle(
                 'credits_added' => $credits,
                 'cycles_paid' => (int) ($subNow['cycles_paid'] ?? 1),
                 'sandbox' => $isSandbox,
-            ], false];
+            ], $dirtyBind];
         }
 
         $now = time();
         $nowIso = gmdate('Y-m-d\TH:i:s\Z', $now);
+        $newCycleNum = (int) ($store['subscriptions'][$cleanSubId]['cycles_paid'] ?? 0) + 1;
         $store['subscriptions'][$cleanSubId]['status'] = 'active';
         $store['subscriptions'][$cleanSubId]['pass_token'] = $targetToken;
-        $store['subscriptions'][$cleanSubId]['cycles_paid'] = (int) ($store['subscriptions'][$cleanSubId]['cycles_paid'] ?? 0) + 1;
+        $store['subscriptions'][$cleanSubId]['cycles_paid'] = $newCycleNum;
         $store['subscriptions'][$cleanSubId]['last_payment_at'] = $nowIso;
         $store['subscriptions'][$cleanSubId]['updated_at'] = $now;
-        $store['processed_invoices'][$cleanInvRef] = [
+        $invRecord = [
             'subscription_id' => $cleanSubId,
             'credited' => $credits,
             'ts' => $nowIso,
         ];
+        $store['processed_invoices'][$cleanInvRef] = $invRecord;
+        if ($newCycleNum === 1 && str_starts_with($cleanInvRef, 'in_')) {
+            $store['subscriptions'][$cleanSubId]['first_cycle_invoice_bound'] = $cleanInvRef;
+            if ($sessKey !== '') {
+                $store['processed_invoices'][$sessKey] = $invRecord;
+            }
+        }
 
         $subNow = $store['subscriptions'][$cleanSubId];
         return [[
@@ -1280,7 +1332,7 @@ function grid402_stripe_apply_subscription_paid_cycle(
             'amount_cents' => (int) ($subNow['amount_cents'] ?? 0),
             'amount_usd' => (float) ($subNow['amount_usd'] ?? 0),
             'pass_token' => $targetToken,
-            'credits' => $creditsTotal ?? $credits,
+            'credits' => $creditsTotal,
             'credits_added' => $credits,
             'credits_remaining' => $creditsRemaining,
             'cycles_paid' => (int) $subNow['cycles_paid'],
@@ -1303,18 +1355,28 @@ function grid402_stripe_apply_subscription_paid_cycle(
                 null,
                 $isSandbox ? 0.0 : $amountUsd,
                 $isSandbox ? 'sandbox' : 'paid',
-                ['payment_source' => $isSandbox ? 'sandbox' : 'pass', 'tier' => $tierName]
+                ['payment_source' => $isSandbox ? 'sandbox' : 'stripe', 'tier' => $tierName]
             );
         }
         if (function_exists('grid402_log_request')) {
             grid402_log_request([
                 'service' => 'pass-stripe-subscription',
                 'status' => 200,
-                'payment_source' => $isSandbox ? 'sandbox' : 'pass',
+                'payment_source' => $isSandbox ? 'sandbox' : 'stripe',
                 'price_usdc' => $isSandbox ? '0.0000' : number_format($amountUsd, 4, '.', ''),
                 'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'POST'),
             ]);
             $saved['logged_paid_request'] = true;
+        }
+        if (!$isSandbox && function_exists('grid402_notify_telegram_purchase')) {
+            grid402_notify_telegram_purchase(
+                'subscription (' . $tierName . ' Stripe USD ciclo #' . ($saved['cycles_paid'] ?? 1) . ')',
+                $amountUsd,
+                $proofId,
+                false,
+                'stripe',
+                null
+            );
         }
 
         // E-mail transacional idempotente por ciclo de assinatura em ingles (fail-safe e Zero-PII)

@@ -235,6 +235,7 @@ function grid402_log_request(array $event): bool {
         'facilitator_verify_only',
         'rapidapi',
         'mercadopago',
+        'stripe',
         'web3_topup',
         'solana_spl',
         'mcp',

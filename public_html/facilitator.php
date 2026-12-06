@@ -1149,9 +1149,23 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
         'extra' => ['name' => GRID402_X402_TOKEN_NAME, 'version' => GRID402_X402_TOKEN_VERSION],
     ];
 
-    $extra = is_array($netSpec['extra'] ?? null) ? $netSpec['extra'] : [];
+    $isCaudPolygon = ($netSpec['v2'] === 'eip155:137')
+        && ($authType === 'permit2')
+        && is_array($clientAccepted)
+        && (strtolower(trim((string) ($clientAccepted['asset'] ?? ''))) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed');
+
+    $extra = $isCaudPolygon ? [] : (is_array($netSpec['extra'] ?? null) ? $netSpec['extra'] : []);
     if (($netSpec['kind'] ?? 'evm') === 'evm') {
-        if ($authType === 'permit2') {
+        if ($isCaudPolygon) {
+            $extra['assetTransferMethod'] = 'permit2';
+            if (is_array($acceptedExtra)) {
+                foreach (['name', 'version', 'spenderAddress'] as $caudKey) {
+                    if (isset($acceptedExtra[$caudKey]) && is_string($acceptedExtra[$caudKey]) && trim($acceptedExtra[$caudKey]) !== '') {
+                        $extra[$caudKey] = trim($acceptedExtra[$caudKey]);
+                    }
+                }
+            }
+        } elseif ($authType === 'permit2') {
             $extra['assetTransferMethod'] = 'permit2';
             if (is_array($acceptedExtra) && !empty($acceptedExtra['spenderAddress']) && is_string($acceptedExtra['spenderAddress']) && preg_match('/^0x[a-fA-F0-9]{40}$/', trim($acceptedExtra['spenderAddress']))) {
                 $extra['spenderAddress'] = trim($acceptedExtra['spenderAddress']);
@@ -1165,9 +1179,10 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
     }
 
     $reqPayTo = (string) $netSpec['payTo'];
-    $reqAsset = (string) $netSpec['asset'];
+    $reqAsset = $isCaudPolygon ? '0xB1EF313E3119e13f827E14D7c90E03180ac828ed' : (string) $netSpec['asset'];
     $reqTimeout = 300;
-    $reqAmountStr = (string) $requiredRawUnits;
+    $minRequiredUnits = $isCaudPolygon ? ($requiredRawUnits * 150) : $requiredRawUnits;
+    $reqAmountStr = (string) $minRequiredUnits;
 
     if ($version === 2 && is_array($clientAccepted)) {
         if (($netSpec['kind'] ?? 'evm') === 'evm') {
@@ -1186,7 +1201,7 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
         }
         if (isset($clientAccepted['amount'])) {
             $accAmt = grid402_normalize_uint_string($clientAccepted['amount']);
-            if ($accAmt !== null && strlen($accAmt) <= 18 && (int) $accAmt >= $requiredRawUnits) {
+            if ($accAmt !== null && strlen($accAmt) <= 18 && (int) $accAmt >= $minRequiredUnits) {
                 $reqAmountStr = $accAmt;
             }
         }
@@ -1405,9 +1420,13 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
     }
 
     $clientAccepted = is_array($paymentPayload['accepted'] ?? null) ? $paymentPayload['accepted'] : null;
+    $isCaudPolygonExact = ($netSpec['v2'] === 'eip155:137')
+        && ($authType === 'permit2')
+        && (strtolower((string) ($decoded['asset'] ?? '')) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed');
+    $maxAcceptedAmount = $isCaudPolygonExact ? ($requiredRawUnits * 150) : $rawPaidUnits;
     if ($decoded['version'] === 2 && !$isSvm && is_array($clientAccepted) && isset($clientAccepted['amount'])) {
         $accAmtNorm = grid402_normalize_uint_string($clientAccepted['amount']);
-        if ($accAmtNorm !== null && strlen($accAmtNorm) <= 18 && (int) $accAmtNorm > $rawPaidUnits) {
+        if ($accAmtNorm !== null && strlen($accAmtNorm) <= 18 && (int) $accAmtNorm > $maxAcceptedAmount) {
             unset($clientAccepted['amount']);
         }
     }

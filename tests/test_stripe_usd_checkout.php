@@ -364,8 +364,91 @@ suc_assert(
     && str_contains($passSrc, 'data-i18n="pass.stripe.title"')
     && str_contains($passSrc, '/api/v1/pass/stripe-checkout')
     && str_contains($passSrc, '/api/v1/pass/stripe-session-status')
-    && str_contains($passSrc, 'stripe_session_id'),
-    'pass.php contem #stripe-usd-section, #monthly-subscriptions com data-i18n, endpoints Stripe e retorno ?stripe_session_id='
+    && str_contains($passSrc, 'stripe_session_id')
+    && !str_contains($passSrc, "brlSec.style.display = forceShowBrl ? '' : 'none'"),
+    'pass.php contem #stripe-usd-section, #monthly-subscriptions com data-i18n, endpoints Stripe e nunca esconde Pix/BRL em EN'
+);
+
+// Dedup bidirecional ciclo 1: checkout.session.completed sem invoice seguido de invoice.paid nao duplica creditos
+$subC1Res = grid402_stripe_create_checkout('pro_monthly_usd', 'cycle1@example.com');
+$subC1SessId = (string) ($subC1Res['session_id'] ?? '');
+$evC1NoInv = (string) json_encode([
+    'id' => 'evt_c1_noinv',
+    'type' => 'checkout.session.completed',
+    'data' => [
+        'object' => [
+            'id' => $subC1SessId,
+            'mode' => 'subscription',
+            'payment_status' => 'paid',
+            'amount_total' => 1500,
+            'currency' => 'usd',
+            'livemode' => true,
+            'subscription' => 'sub_stripe_c1_dedup',
+            'invoice' => '',
+            'customer_details' => ['email' => 'cycle1@example.com'],
+            'metadata' => ['subscription_id' => $subC1Res['subscription_id'] ?? '', 'tier' => 'pro_monthly_usd'],
+        ],
+    ],
+]);
+$hookC1NoInv = grid402_stripe_handle_webhook(['Stripe-Signature' => suc_sign_stripe($evC1NoInv, $secret, time())], $evC1NoInv);
+$tokC1 = (string) ($hookC1NoInv['pass_token'] ?? '');
+$balC1Before = (int) (grid402_get_session_pass_status($tokC1)['credits_remaining'] ?? 0);
+
+$evC1Inv1 = (string) json_encode([
+    'id' => 'evt_c1_inv1',
+    'type' => 'invoice.paid',
+    'data' => [
+        'object' => [
+            'id' => 'in_stripe_c1_dedup_001',
+            'subscription' => 'sub_stripe_c1_dedup',
+            'amount_paid' => 1500,
+            'currency' => 'usd',
+            'livemode' => true,
+            'customer_email' => 'cycle1@example.com',
+        ],
+    ],
+]);
+$hookC1InvPaid = grid402_stripe_handle_webhook(['Stripe-Signature' => suc_sign_stripe($evC1Inv1, $secret, time())], $evC1Inv1);
+$balC1AfterInv1 = (int) (grid402_get_session_pass_status($tokC1)['credits_remaining'] ?? 0);
+
+$evC1Inv2 = (string) json_encode([
+    'id' => 'evt_c1_inv2',
+    'type' => 'invoice.paid',
+    'data' => [
+        'object' => [
+            'id' => 'in_stripe_c1_dedup_002',
+            'subscription' => 'sub_stripe_c1_dedup',
+            'amount_paid' => 1500,
+            'currency' => 'usd',
+            'livemode' => true,
+            'customer_email' => 'cycle1@example.com',
+        ],
+    ],
+]);
+$hookC1Inv2 = grid402_stripe_handle_webhook(['Stripe-Signature' => suc_sign_stripe($evC1Inv2, $secret, time())], $evC1Inv2);
+$balC1AfterInv2 = (int) (grid402_get_session_pass_status($tokC1)['credits_remaining'] ?? 0);
+suc_assert(
+    !empty($hookC1NoInv['ok'])
+    && !empty($hookC1InvPaid['idempotent'])
+    && $balC1Before === 3500
+    && $balC1AfterInv1 === 3500
+    && empty($hookC1Inv2['idempotent'])
+    && $balC1AfterInv2 === 7000,
+    'Dedup bidirecional ciclo 1 impede credito duplicado entre session sem invoice e invoice.paid, mantendo renovacao ciclo 2 (3500 -> 3500 -> 7000)'
+);
+
+// Verificar payment_source=stripe gravado em requests.jsonl
+$logLines = file_exists(GRID402_FILE_REQUEST_LOGS) ? (string) file_get_contents(GRID402_FILE_REQUEST_LOGS) : '';
+suc_assert(
+    str_contains($logLines, '"payment_source":"stripe"'),
+    'stripe.php registra payment_source=stripe na telemetria JSONL'
+);
+
+// Verificar que x402.php anuncia stripe_credit_card_usd nos desafios 402
+$x402Src = (string) file_get_contents(__DIR__ . '/../public_html/x402.php');
+suc_assert(
+    str_contains($x402Src, "'stripe_credit_card_usd'") && str_contains($x402Src, "'stripe_usd_url'"),
+    'x402.php anuncia stripe_credit_card_usd nos desafios 402 e stripe_usd_url no 429'
 );
 
 // -----------------------------------------------------------------------------
