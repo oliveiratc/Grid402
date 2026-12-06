@@ -52,8 +52,6 @@ Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **C
 
 ## 🚀 Como Configurar e Instalar
 
-> 🎁 **50 Créditos Grátis (`MCPTRY50`):** Resgate **50 créditos gratuitos** imediatamente em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (sem cartão e sem carteira cripto) para testar qualquer uma das 34 ferramentas em produção.
-
 ### 1. Remote MCP HTTP (Zero Install — Recomendado)
 
 Conecte diretamente ao servidor MCP Streamable HTTP oficial no **Claude**, **Cursor**, **Windsurf** ou qualquer cliente compatível com MCP remoto, sem instalar pacotes locais:
@@ -109,8 +107,6 @@ Adicione ao seu arquivo de configuração (`claude_desktop_config.json`):
 }
 ```
 
-> 💡 **50 Créditos Grátis (`MCPTRY50`):** Ative seu Session Pass gratuito com o cupom **`MCPTRY50`** em `https://grid402.online/pass?promo=MCPTRY50` e informe `"GRID402_SESSION_PASS": "pass_g402_..."` para execução em `<15ms` sem chave privada.
->
 > 💡 **Modo Sandbox Gratuito:** Você pode definir `"GRID402_SANDBOX": "true"` para testar todas as ferramentas sem gastar USDC nem configurar chave privada (limite de 3 consultas por dia por IP).
 >
 > 💡 **Session Pass Pré-Pago (a partir de R$ 4,90):** Adquira pacotes a partir do **Micro (R$ 4,90 / 50 créditos)** ou **Starter (R$ 12 / 400 créditos)** via Pix ou USDC em `https://grid402.online/pass`.

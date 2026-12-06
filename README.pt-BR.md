@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>31 APIs em produção de dados públicos, SEC EDGAR, auditoria de vulnerabilidades, telemetria on-chain, token-safety, mercados preditivos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC e <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC, recargas via Pix e assinatura mensal), <strong>Lote CSV KYB</strong> no-code (até 500 CNPJs) e <strong>Servidor MCP com 33 ferramentas</strong>.
+  <strong>32 APIs em produção de dados públicos, ABN/ACN da Austrália, SEC EDGAR, auditoria de vulnerabilidades, telemetria on-chain, token-safety, mercados preditivos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC e <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC, recargas via Pix e assinatura mensal), <strong>Lote CSV KYB</strong> no-code (até 500 CNPJs) e <strong>Servidor MCP com 34 ferramentas</strong>.
 </p>
 
 <p align="center">
@@ -71,7 +71,7 @@ Exemplo de resposta assinada (resumida):
 }
 ```
 
-### Adicione as 33 Ferramentas no Claude, Cursor ou Windsurf
+### Adicione as 34 Ferramentas no Claude, Cursor ou Windsurf
 
 #### Opção 1: Remote MCP HTTP (Zero Install — Recomendado)
 
@@ -99,11 +99,9 @@ Exemplo de configuração remota (`mcp.json`):
 npx -y grid402-mcp
 ```
 
-> **50 Créditos Grátis (`MCPTRY50`):** Resgate **50 créditos gratuitos** com o cupom **`MCPTRY50`** em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50) (sem cartão de crédito e sem carteira cripto).
-
 #### Saia do Sandbox Grátis para Produção em 10 Segundos (`claude_desktop_config.json` / Cursor `mcp.json`)
 
-O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para liberar chamadas sub-15ms com seus **50 créditos grátis do cupom `MCPTRY50`** ou com um Session Pass pré-pago (a partir de **R$ 4,90 no Pix Micro / 50 créditos**, R$ 12 Starter, assinatura mensal ou 2 USDC em [`https://grid402.online/pass?promo=MCPTRY50`](https://grid402.online/pass?promo=MCPTRY50)) ou pagamentos autônomos gasless via x402 (`GRID402_PRIVATE_KEY`), adicione `env`:
+O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para liberar chamadas sub-15ms com um Session Pass pré-pago (a partir de **US$ 5 no Cartão/Apple Pay**, **R$ 4,90 no Pix Micro / 50 créditos**, R$ 12 Starter, assinatura mensal ou 2 USDC em [`https://grid402.online/pass`](https://grid402.online/pass)) ou pagamentos autônomos gasless via x402 (`GRID402_PRIVATE_KEY`), adicione `env`:
 
 ```json
 {
@@ -129,7 +127,7 @@ O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para 
 | **Enriquecimento B2B + KYB 360 (Email Verify + Dossiê + Extract)** | n8n (importação JSON em 1 clique) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **Compliance 360 de CNPJ + CEP Automático** | n8n (workflow pronto) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **Compliance CNPJ + Session Pass via Pix** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **MCP para Claude Desktop e Cursor (33 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **MCP para Claude Desktop e Cursor (34 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **Ferramentas para LangChain e CrewAI** | Python (wrappers `@tool`) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit (Auto-Settlement)** | TypeScript e Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **Plugin Oficial para ElizaOS** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -241,7 +239,7 @@ Carteiras recebedoras oficiais:
 ## Integrações com Frameworks de IA
 
 ### 1. Servidor MCP (Remote HTTP `https://grid402.online/mcp` + `npx -y grid402-mcp`)
-Conecte diretamente via Streamable HTTP (`https://grid402.online/mcp`), ou configure via stdio no Claude Desktop / Cursor usando um Session Pass (resgate **50 créditos grátis** com **`MCPTRY50`** em `https://grid402.online/pass?promo=MCPTRY50`):
+Conecte diretamente via Streamable HTTP (`https://grid402.online/mcp`), ou configure via stdio no Claude Desktop / Cursor usando um Session Pass (adquira em `https://grid402.online/pass`):
 
 ```json
 {
@@ -337,7 +335,7 @@ Veja [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Manifesto Smithery.ai para instalação MCP em 1 clique
-├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 33 tools)
+├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 34 tools)
 ├── sdk/                     # SDK oficial JavaScript/TypeScript (npm: grid402)
 ├── python/                  # SDK oficial Python (PyPI: grid402)
 ├── integrations/            # Provedor Coinbase CDP AgentKit e plugin ElizaOS

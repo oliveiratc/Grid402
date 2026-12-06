@@ -2170,7 +2170,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Payment",
-        "description": "Gasless x402 v2 PAYMENT-SIGNATURE (PayAI across Base, Polygon, Arbitrum), Session Pass token (pass_g402_...), or on-chain USDC transaction hash. For free testing and CI/CD, pass value 'demo' to simulate in Sandbox mode (up to 3 calls/day per IP) or claim 50 free credits with MCPTRY50 at https://grid402.online/pass?promo=MCPTRY50."
+        "description": "Gasless x402 v2 PAYMENT-SIGNATURE (PayAI across Base, Polygon, Arbitrum), Session Pass token (pass_g402_...), or on-chain USDC transaction hash. For free testing and CI/CD, pass value 'demo' to simulate in Sandbox mode (up to 3 calls/day per IP)."
       },
       "x402PaymentSignature": {
         "type": "apiKey",
