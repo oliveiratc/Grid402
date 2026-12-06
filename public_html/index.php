@@ -611,6 +611,7 @@ if ($requestPath === '/agents' || $pageParam === 'agents') {
 // 1.3. Checkout Mercado Pago (Pix + Checkout Pro) para Session Pass
 if ($requestPath === '/api/v1/tools/anbima-calc') {
     grid402_emit_api_cors_headers();
+    require_once __DIR__ . '/services/tools_rate_limit.php';
     $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     if ($method !== 'GET') {
         http_response_code(405);
@@ -634,6 +635,7 @@ if ($requestPath === '/api/v1/tools/anbima-calc') {
         exit;
     }
 
+    // Valida datas ANTES de consumir cota diaria (parametro invalido 400 nao gasta cota)
     $calc = grid402_service_workdays($params);
     if (isset($calc['success']) && $calc['success'] === false) {
         $code = (int) ($calc['code'] ?? 400);
@@ -648,6 +650,31 @@ if ($requestPath === '/api/v1/tools/anbima-calc') {
         exit;
     }
 
+    $dailyLimit = max(1, (int) grid402_env('GRID402_TOOLS_ANBIMA_DAILY_LIMIT', '5'));
+    $clientIp = function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $rate = grid402_tools_rate_limit_check('anbima_calc', $clientIp, $dailyLimit, true);
+
+    if (empty($rate['allowed'])) {
+        http_response_code(429);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        header('Retry-After: ' . (int) ($rate['retry_after'] ?? 3600));
+        echo json_encode([
+            'ok' => false,
+            'code' => 429,
+            'error' => 'DailyLimitExceeded',
+            'message' => "Limite gratuito de {$dailyLimit} calculos ANBIMA por dia atingido. Ative o Passe Financeiro via Pix (R$ 29,90 = 10.000 calculos) ou Starter Pix (R$ 12 = 400 calculos).",
+            'quota_remaining_today' => 0,
+            'quota_limit_per_day' => $dailyLimit,
+            'upgrade_urls' => [
+                'finance_pack' => '/pass?tier=finance_pack&method=pix',
+                'pix_starter' => '/pass?tier=starter&method=pix',
+                'api_docs' => '/api-dias-uteis-anbima',
+            ],
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     $holidaysRange = $calc['holidays_in_range'] ?? $calc['holidays_in_projection'] ?? [];
     if (empty($holidaysRange) && ($calc['mode'] ?? '') === 'check' && !empty($calc['holiday_name'])) {
         $holidaysRange = [['date' => $calc['date'], 'name' => $calc['holiday_name']]];
@@ -655,6 +682,8 @@ if ($requestPath === '/api/v1/tools/anbima-calc') {
 
     $response = array_merge($calc, [
         'ok' => true,
+        'quota_remaining_today' => (int) $rate['remaining'],
+        'quota_limit_per_day' => (int) $rate['limit'],
         'holidays_in_range' => $holidaysRange,
         'upgrade_cta' => [
             'finance_pack_url' => '/pass?tier=finance_pack&method=pix',
@@ -666,7 +695,7 @@ if ($requestPath === '/api/v1/tools/anbima-calc') {
 
     http_response_code(200);
     header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: public, max-age=300');
+    header('Cache-Control: no-store');
     echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

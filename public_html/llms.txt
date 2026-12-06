@@ -10,7 +10,7 @@
   - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
   - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
   - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
-- **MCP Auto-Trial (`/mcp`)**: 34 MCP JSON-RPC 2.0 tools including a daily free MCP auto-trial (1 call/day per IP across paid utility tools before requiring `payment_proof`).
+- **MCP Hosted Endpoint (`/mcp`)**: 34 MCP JSON-RPC 2.0 tools emitting immediate `@x402/mcp` challenges (`_meta["x402/error"]` and `PAYMENT-REQUIRED` header) on unpaid paid calls, with explicit free sandbox testing via `payment_tx_hash="demo"` or `X-Payment: demo` (3 req/day per IP).
 - **RapidAPI Hub (USD)**: Available via RapidAPI Hub billed in USD (`X-RapidAPI-Proxy-Secret` bridge; `/api/v1/dossier` enforces a 15 req/day safety cap on RapidAPI).
 - **Sandbox / Demo Header**: Use `X-Payment: demo` (strictly rate-limited per IP; max 2 items in `/api/v1/batch`; cannot issue Session Passes).
 

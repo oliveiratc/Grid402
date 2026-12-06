@@ -30,6 +30,15 @@ $rapidApiAllUrl = 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-
 $requestedPromo = strtoupper(trim((string) ($_GET['promo'] ?? $_GET['code'] ?? '')));
 $promoStatus = $requestedPromo !== '' ? grid402_promo_get_status($requestedPromo) : null;
 $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promoStatus['campaign'] : null;
+$reqTierParam = strtolower(trim((string) ($_GET['tier'] ?? '')));
+$reqMethodParam = strtolower(trim((string) ($_GET['method'] ?? '')));
+$reqLangParam = strtolower(trim((string) ($_GET['lang'] ?? '')));
+$isUsdExplicit = ($reqLangParam === 'en' || in_array($reqTierParam, ['starter_usd', 'pro_monthly_usd', 'fleet_monthly_usd'], true));
+$preferBrlFirst = !$isUsdExplicit && (
+    in_array($reqMethodParam, ['pix', 'card'], true)
+    || in_array($reqTierParam, ['micro', 'starter', 'pro', 'fleet', 'finance_pack'], true)
+    || $reqLangParam === 'pt'
+);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -87,6 +96,9 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.8rem; font-weight:700; background:rgba(245,158,11,.15); color:var(--warn); border:1px solid rgba(245,158,11,.35); }
         .status-pill.ok { background:rgba(16,185,129,.15); color:var(--green); border-color:rgba(16,185,129,.35); }
         .token-box { background:#050914; border:1px solid var(--green); border-radius:10px; padding:1rem; margin-top:.75rem; word-break:break-all; font-family:'JetBrains Mono',monospace; font-size:1rem; color:var(--cyan); }
+        .g402-clickwrap-box { position:sticky; top:8px; z-index:30; backdrop-filter:blur(10px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+        .g402-clickwrap-box.clickwrap-ok { border-color:rgba(16,185,129,.7) !important; background:rgba(6,78,59,.45) !important; }
+        .g402-clickwrap-box.clickwrap-warn { border-color:#F59E0B !important; box-shadow:0 0 0 3px rgba(245,158,11,.25); background:rgba(120,53,15,.48) !important; }
         a { color:var(--cyan); }
     </style>
 </head>
@@ -265,7 +277,7 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
         <button type="button" id="btn-toggle-brl-options" class="btn btn-outline" style="width:auto;padding:.42rem .85rem;font-size:.82rem;" onclick="toggleBrlVisibility()" data-i18n="pass.brl_toggle.show">Show Pix &amp; BRL Options</button>
     </div>
 
-    <section id="brl-packages-section" aria-label="BRL Packages (Mercado Pago Pix and Card)">
+    <section id="brl-packages-section" aria-label="BRL Packages (Mercado Pago Pix and Card)"<?php echo $preferBrlFirst ? ' style="order:-1;"' : ''; ?>>
         <h2 style="margin-top:0;" data-i18n="pass.packages.title">Packages</h2>
         <div class="email-row" style="margin:0 0 1rem;">
             <label for="mp-email" style="font-size:.9rem;color:var(--muted);" data-i18n="pass.email.label">Email for receipt and token delivery (optional):</label>
@@ -931,23 +943,40 @@ function startPolling(orderId) {
     mpPollTimer = setInterval(() => pollOrderStatus(orderId), 2000);
 }
 
+function syncPassClickwrapUi(warn = false) {
+    const cb = document.getElementById('pass-clickwrap-consent');
+    const box = cb ? cb.closest('.g402-clickwrap-box') : null;
+    if (!box || !cb) return;
+    box.classList.toggle('clickwrap-ok', !!cb.checked);
+    box.classList.toggle('clickwrap-warn', !cb.checked && warn);
+}
+
 function ensurePassClickwrapAccepted(feedbackEl) {
     const cb = document.getElementById('pass-clickwrap-consent');
     if (cb && !cb.checked) {
-        const isPt = (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt');
+        const isPt = (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
         const title = isPt ? 'Confirmação obrigatória' : 'Confirmation required';
         const msg = isPt
-            ? 'Marque a caixa de aceite dos Termos, Privacidade e ciência de arrependimento (CDC Art. 49 / UE Art. 16(m)) antes de continuar.'
-            : 'Please check the Terms, Privacy, and digital execution consent box (CDC Art. 49 / EU Art. 16(m)) before continuing.';
+            ? 'Marque a caixa fixa de aceite no topo da área de pagamento (Termos, Privacidade e CDC Art. 49 / UE Art. 16(m)) para liberar o checkout.'
+            : 'Please check the sticky Terms, Privacy, and digital execution consent box (CDC Art. 49 / EU Art. 16(m)) before continuing.';
+        syncPassClickwrapUi(true);
         showPanel(title, msg);
         if (feedbackEl) {
             feedbackEl.style.color = '#F59E0B';
             feedbackEl.textContent = msg;
         }
-        cb.focus();
-        cb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        try {
+            cb.focus({ preventScroll: true });
+        } catch (_) {
+            cb.focus();
+        }
+        const rect = cb.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight) {
+            cb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         return false;
     }
+    syncPassClickwrapUi(false);
     return true;
 }
 
@@ -1401,16 +1430,20 @@ async function initFromQuery() {
     const reqMethod = (params.get('method') || '').toLowerCase();
     const autoPix = params.get('autopix') === '1' || params.get('autopix') === 'true' || params.get('ref') === 'http402' || params.get('ref') === 'sandbox429';
     if (['starter_usd', 'pro_monthly_usd', 'fleet_monthly_usd'].includes(reqTier)) {
+        window.__g402PreferBrlFirst = false;
+        window.__g402ForceUsdFirst = true;
+        if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
         const stripeCard = document.querySelector(`.card[data-stripe-tier="${reqTier}"]`);
         if (stripeCard) {
             stripeCard.classList.add('featured');
             stripeCard.style.outline = '2px solid var(--cyan)';
             stripeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
-    } else if (['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(reqTier)) {
+    } else if (['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(reqTier) || ['pix', 'card'].includes(reqMethod)) {
         window.__g402ShowBrlInEn = true;
+        window.__g402PreferBrlFirst = true;
         if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
-        const targetCard = document.querySelector(`.card[data-tier-card="${reqTier}"]`);
+        const targetCard = reqTier ? document.querySelector(`.card[data-tier-card="${reqTier}"]`) : null;
         if (targetCard) {
             targetCard.classList.add('featured');
             targetCard.style.outline = '2px solid var(--green)';
@@ -1722,7 +1755,8 @@ function applyLang(lang) {
     const hashTarget = (window.location.hash || '').toLowerCase();
     const forceShowBrl = !!window.__g402ShowBrlInEn || hashTarget === '#monthly-subscriptions' || hashTarget === '#brl-packages-section';
 
-    if (norm === 'pt') {
+    if (norm === 'pt' || (window.__g402PreferBrlFirst && !window.__g402ForceUsdFirst)) {
+        if (brlSec) brlSec.style.order = '';
         [brlSec, subsSec, web3Sec, stripeSec, guaranteesSec, rapidSec, brlToggleBar].forEach(el => {
             if (el) flow.appendChild(el);
         });
@@ -1734,6 +1768,7 @@ function applyLang(lang) {
             stripeSec.style.boxShadow = 'none';
         }
     } else {
+        if (brlSec) brlSec.style.order = '';
         [stripeSec, web3Sec, brlSec, subsSec, guaranteesSec, rapidSec, brlToggleBar].forEach(el => {
             if (el) flow.appendChild(el);
         });
@@ -1758,6 +1793,21 @@ if (typeof window.setLanguage === 'function' && !window.__g402OrigSetLanguage) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    const qParams = new URLSearchParams(window.location.search);
+    const qTier = (qParams.get('tier') || '').toLowerCase();
+    const qMethod = (qParams.get('method') || '').toLowerCase();
+    const qLang = (qParams.get('lang') || '').toLowerCase();
+    const isUsdReq = qLang === 'en' || ['starter_usd', 'pro_monthly_usd', 'fleet_monthly_usd'].includes(qTier);
+    if (!isUsdReq && (['pix', 'card'].includes(qMethod) || ['micro', 'starter', 'pro', 'fleet', 'finance_pack'].includes(qTier) || qLang === 'pt')) {
+        window.__g402PreferBrlFirst = true;
+    } else if (isUsdReq) {
+        window.__g402ForceUsdFirst = true;
+    }
+    const cw = document.getElementById('pass-clickwrap-consent');
+    if (cw) {
+        cw.addEventListener('change', () => syncPassClickwrapUi(false));
+        syncPassClickwrapUi(false);
+    }
     applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
     initFromQuery();
 });

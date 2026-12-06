@@ -349,6 +349,25 @@ try {
     $rAnbimaBad = f1_http('GET', $base . '/api/v1/tools/anbima-calc?mode=range&start_date=9999-99-99&end_date=2026-12-28');
     t_assert('anbima-calc rejeita data invalida com HTTP 400', $rAnbimaBad['code'] === 400);
 
+    // Continua consumindo as 3 chamadas restantes da cota 5/dia (erro 400 acima nao pode ter gasto cota)
+    for ($an = 3; $an <= 5; $an++) {
+        $rAnOk = f1_http('GET', $base . '/api/v1/tools/anbima-calc?mode=check&date=2026-12-23');
+        $dAnOk = json_decode($rAnOk['body'], true);
+        t_assert("anbima-calc chamada {$an}/5 retorna 200 e quota_remaining_today=" . (5 - $an),
+            $rAnOk['code'] === 200
+            && !empty($dAnOk['ok'])
+            && (int) ($dAnOk['quota_remaining_today'] ?? -1) === (5 - $an)
+        );
+    }
+
+    $rAnbima6 = f1_http('GET', $base . '/api/v1/tools/anbima-calc?mode=check&date=2026-12-23');
+    $dAnbima6 = json_decode($rAnbima6['body'], true);
+    t_assert('6a chamada anbima-calc retorna HTTP 429 com CTA finance_pack',
+        $rAnbima6['code'] === 429
+        && (int) ($dAnbima6['quota_remaining_today'] ?? -1) === 0
+        && str_contains((string) ($dAnbima6['upgrade_urls']['finance_pack'] ?? ''), '/pass?tier=finance_pack&method=pix')
+    );
+
     // 5c. Endpoint /api/v1/tools/email-check (cota 5/dia, 400 nao consome cota, 429 na 6a, Zero-PII)
     $rEmailBad = f1_http('POST', $base . '/api/v1/tools/email-check', ['Content-Type: application/json'], json_encode(['email' => 'invalido']));
     t_assert('email-check rejeita e-mail malformado com HTTP 400', $rEmailBad['code'] === 400);
@@ -389,10 +408,11 @@ try {
     );
 
     $rCalcPage = f1_http('GET', $base . '/calculadora-dias-uteis-anbima');
-    t_assert('/calculadora-dias-uteis-anbima renderiza HTTP 200 PT-BR com JSON-LD e CTA finance_pack',
+    t_assert('/calculadora-dias-uteis-anbima renderiza HTTP 200 PT-BR com JSON-LD, paywall anbima-limit-card e CTA finance_pack',
         $rCalcPage['code'] === 200
         && str_contains($rCalcPage['body'], '<html lang="pt-BR">')
         && str_contains($rCalcPage['body'], 'WebApplication')
+        && str_contains($rCalcPage['body'], 'id="anbima-limit-card"')
         && str_contains($rCalcPage['body'], '/pass?tier=finance_pack&method=pix')
     );
 

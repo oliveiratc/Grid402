@@ -14,6 +14,8 @@ if (!defined('GRID402_EXEC')) {
 }
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/metrics.php';
+require_once __DIR__ . '/services/tools_rate_limit.php';
+require_once __DIR__ . '/services/workdays.php';
 
 if (function_exists('grid402_record_page_visit')) {
     grid402_record_page_visit('/calculadora-dias-uteis-anbima', grid402_get_trusted_client_ip(), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
@@ -25,6 +27,10 @@ header('X-Content-Type-Options: nosniff');
 $domain = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
 $today = gmdate('Y-m-d');
 $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
+$dailyLimit = max(1, (int) grid402_env('GRID402_TOOLS_ANBIMA_DAILY_LIMIT', '5'));
+$quotaNow = grid402_tools_rate_limit_check('anbima_calc', null, $dailyLimit, false);
+$initialCalc = grid402_service_workdays(['mode' => 'range', 'start_date' => $today, 'end_date' => $plus30]);
+$initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCalc['holidays_in_range'] : [];
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -88,6 +94,9 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
         .kpi-lbl { font-size:.78rem; color:var(--muted); }
         pre { background:#050914; border:1px solid var(--border); border-radius:10px; padding:.95rem; overflow-x:auto; color:#E2E8F0; font-size:.84rem; font-family:'JetBrains Mono',monospace; }
         .upsell { background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(0,82,255,.12)); border:1px solid rgba(16,185,129,.45); border-radius:14px; padding:1.4rem; }
+        .quota-bar { margin-top:.8rem; font-size:.86rem; color:var(--muted); }
+        .upsell-429 { display:none; margin-top:1rem; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.45); border-radius:12px; padding:1.15rem; }
+        .upsell-429.show { display:block; }
         table { width:100%; border-collapse:collapse; font-size:.86rem; margin-top:.6rem; }
         th, td { text-align:left; padding:.5rem .65rem; border-bottom:1px solid var(--border); }
         th { color:var(--muted); }
@@ -97,7 +106,7 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
 <?php require_once __DIR__ . '/includes/nav.php'; grid402_render_public_nav(['active' => '', 'domain' => $domain, 'show_lang' => false]); ?>
 
 <main class="wrap">
-    <div class="badge-top">📅 Convenção ANBIMA / Febraban · 100% Gratuita · Feriados 1900–2100</div>
+    <div class="badge-top">📅 Convenção ANBIMA / Febraban · <?php echo (int) $dailyLimit; ?> cálculos grátis/dia · API Pix R$ 0,003/req</div>
     <h1>Calculadora Gratuita de Dias Úteis ANBIMA e Vencimento D+N</h1>
     <p class="lead">
         Conte dias úteis bancários entre duas datas, projete vencimentos <strong>D+N / D-N</strong> de boletos, títulos e CDI, ou confira se uma data é dia útil bancário considerando Carnaval, Sexta-Feira Santa, Corpus Christi e todos os feriados nacionais.
@@ -128,16 +137,40 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
                 <button type="submit" class="btn btn-primary" style="width:100%;" id="btn-calc-submit">Calcular Dias Úteis</button>
             </div>
         </form>
+        <div class="quota-bar" id="anbima-quota-bar">
+            Cota gratuita restante hoje: <strong id="anbima-quota-rem-val"><?php echo (int) $quotaNow['remaining']; ?></strong> / <?php echo (int) $quotaNow['limit']; ?> cálculos
+        </div>
+
+        <div id="anbima-limit-card" class="upsell-429<?php echo ((int) $quotaNow['remaining'] <= 0) ? ' show' : ''; ?>" role="region" aria-live="polite">
+            <strong style="color:#FCD34D;">Você atingiu o limite gratuito de <?php echo (int) $dailyLimit; ?> cálculos ANBIMA de hoje.</strong>
+            <p style="margin:.4rem 0 .85rem;color:#FDE68A;font-size:.92rem;">
+                Libere <strong>10.000 cálculos financeiros</strong> por apenas <strong>R$ 29,90 no Pix</strong> (<code>R$ 0,003</code>/cálculo, validade 365 dias) para usar na API, ERP ou n8n, ou comece no Starter Pix por R$ 12 (400 cálculos).
+            </p>
+            <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
+                <a href="/pass?tier=finance_pack&method=pix" class="btn btn-pix">⚡ Liberar 10.000 cálculos por R$ 29,90 no Pix</a>
+                <a href="/pass?tier=starter&method=pix" class="btn btn-outline">Starter Pix (R$ 12 · 400 cr)</a>
+            </div>
+        </div>
 
         <div id="calc-error" style="display:none;margin-top:.85rem;color:#FCA5A5;font-size:.9rem;" role="alert"></div>
 
-        <div id="calc-result" class="result-box" aria-live="polite">
-            <div class="kpis" id="calc-kpis"></div>
-            <div id="calc-holidays-wrap" style="display:none;">
+        <div id="calc-result" class="result-box<?php echo (!empty($initialCalc['workdays']) || isset($initialCalc['workdays'])) ? ' show' : ''; ?>" aria-live="polite">
+            <div class="kpis" id="calc-kpis">
+                <?php if (isset($initialCalc['workdays'])): ?>
+                <div class="kpi"><div class="kpi-val"><?php echo (int) $initialCalc['workdays']; ?></div><div class="kpi-lbl">Dias úteis ANBIMA</div></div>
+                <div class="kpi"><div class="kpi-val"><?php echo (int) ($initialCalc['calendar_days'] ?? 0); ?></div><div class="kpi-lbl">Dias corridos</div></div>
+                <div class="kpi"><div class="kpi-val"><?php echo count($initialHols); ?></div><div class="kpi-lbl">Feriados no período</div></div>
+                <?php endif; ?>
+            </div>
+            <div id="calc-holidays-wrap" style="display:<?php echo !empty($initialHols) ? 'block' : 'none'; ?>;">
                 <strong style="font-size:.9rem;color:#CBD5E1;">Feriados bancários no período:</strong>
                 <table>
                     <thead><tr><th>Data</th><th>Feriado Nacional / Bancário</th></tr></thead>
-                    <tbody id="calc-holidays-body"></tbody>
+                    <tbody id="calc-holidays-body">
+                        <?php foreach ($initialHols as $hRow): ?>
+                        <tr><td><code><?php echo htmlspecialchars((string) ($hRow['date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></code></td><td><?php echo htmlspecialchars((string) ($hRow['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></td></tr>
+                        <?php endforeach; ?>
+                    </tbody>
                 </table>
             </div>
         </div>
@@ -185,6 +218,7 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
     async function runCalc(e) {
         if (e) e.preventDefault();
         $('calc-error').style.display = 'none';
+        $('anbima-limit-card').classList.remove('show');
         const start = $('calc-start').value;
         let qs = 'mode=' + encodeURIComponent(mode) + '&start_date=' + encodeURIComponent(start);
         if (mode === 'range') {
@@ -197,12 +231,22 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
 
         try {
             const r = await fetch('/api/v1/tools/anbima-calc?' + qs);
-            const d = await r.json();
+            const d = await r.json().catch(() => ({}));
+            if (r.status === 429) {
+                $('anbima-quota-rem-val').textContent = '0';
+                $('anbima-limit-card').classList.add('show');
+                $('calc-result').classList.remove('show');
+                trackUmami('seo_tool_anbima_limit_429', { mode: mode });
+                return;
+            }
             if (!r.ok || !d.ok) {
                 $('calc-result').classList.remove('show');
                 $('calc-error').textContent = d.message || 'Parâmetros de data inválidos.';
                 $('calc-error').style.display = 'block';
                 return;
+            }
+            if (typeof d.quota_remaining_today === 'number') {
+                $('anbima-quota-rem-val').textContent = String(d.quota_remaining_today);
             }
             trackUmami('seo_tool_anbima_calc', { mode: mode });
 
@@ -237,7 +281,6 @@ $plus30 = gmdate('Y-m-d', strtotime('+30 days'));
     }
 
     $('anbima-form').addEventListener('submit', runCalc);
-    runCalc();
 })();
 </script>
 </body>

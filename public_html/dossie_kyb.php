@@ -158,6 +158,9 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         .pix-flex { display: flex; gap: 1.25rem; flex-wrap: wrap; align-items: center; }
         .qr-frame { background: #fff; padding: .55rem; border-radius: 10px; width: 205px; height: 205px; display: flex; align-items: center; justify-content: center; }
         .qr-frame img { max-width: 100%; max-height: 100%; display: block; }
+        .g402-clickwrap-box { transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+        .g402-clickwrap-box.clickwrap-ok { border-color: rgba(16, 185, 129, .7) !important; background: rgba(6, 78, 59, .38) !important; }
+        .g402-clickwrap-box.clickwrap-warn { border-color: #F59E0B !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, .25); background: rgba(120, 53, 15, .42) !important; }
         .report-wrap { display: none; }
         .report-wrap.show { display: block; }
         .verdict-banner {
@@ -674,8 +677,17 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 unlockPreviewBtn.addEventListener('click', () => {
                     selectPixTier('micro');
                     const genPixBtn = $('btn-gen-pix');
+                    const consentCb = $('kyb-clickwrap-consent');
+                    const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
                     if (genPixBtn) {
                         genPixBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    if (consentCb && consentCb.checked) {
+                        generatePixSelected();
+                    } else if (consentCb) {
+                        if (consentBox) consentBox.classList.add('clickwrap-warn');
+                        showAlert('Marque o aceite dos Termos/Privacidade destacado abaixo e clique em "Gerar QR Code Pix" para exibir o QR Code.', 'ok');
+                        consentCb.focus();
                     }
                 });
             }
@@ -800,10 +812,16 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 
     async function generatePixSelected() {
         const consentCb = $('kyb-clickwrap-consent');
+        const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
         if (consentCb && !consentCb.checked) {
+            if (consentBox) consentBox.classList.add('clickwrap-warn');
             showAlert('Marque a caixa de aceite dos Termos, Privacidade e ciência CDC Art. 49 / Diretiva UE Art. 16(m) antes de gerar o Pix.');
             consentCb.focus();
             return;
+        }
+        if (consentBox && consentCb && consentCb.checked) {
+            consentBox.classList.remove('clickwrap-warn');
+            consentBox.classList.add('clickwrap-ok');
         }
         try {
             if (window.umami) {
@@ -968,6 +986,15 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     });
 
     $('btn-gen-pix').addEventListener('click', generatePixSelected);
+    if ($('kyb-clickwrap-consent')) {
+        $('kyb-clickwrap-consent').addEventListener('change', () => {
+            const cb = $('kyb-clickwrap-consent');
+            const box = cb ? cb.closest('.g402-clickwrap-box') : null;
+            if (!box || !cb) return;
+            box.classList.toggle('clickwrap-ok', !!cb.checked);
+            if (cb.checked) box.classList.remove('clickwrap-warn');
+        });
+    }
     if ($('btn-open-sample-dossier')) {
         $('btn-open-sample-dossier').addEventListener('click', openRealSampleDossier);
     }

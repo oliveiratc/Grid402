@@ -1275,6 +1275,135 @@ function grid402_emit_payment_required_header(?string $serviceName, string $pric
 }
 
 /**
+ * Detecta se a chamada ao desafio HTTP 402 veio de navegacao direta por humano (Accept: text/html)
+ * sem afetar agentes M2M, clientes x402, cURL ou chamadas XHR/fetch esperando JSON.
+ */
+function grid402_402_wants_html_paywall(): bool {
+    if (strtolower(trim((string) ($_GET['format'] ?? ''))) === 'json') {
+        return false;
+    }
+    if (strtolower(trim((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''))) === 'xmlhttprequest') {
+        return false;
+    }
+    $secFetchMode = strtolower(trim((string) ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')));
+    if ($secFetchMode !== '' && $secFetchMode !== 'navigate') {
+        return false;
+    }
+
+    $accept = strtolower(trim((string) ($_SERVER['HTTP_ACCEPT'] ?? '')));
+    if ($accept === '' || !str_contains($accept, 'text/html')) {
+        return false;
+    }
+    if (str_contains($accept, 'application/json')) {
+        $htmlPos = strpos($accept, 'text/html');
+        $jsonPos = strpos($accept, 'application/json');
+        if ($htmlPos === false || $jsonPos === false || $jsonPos <= $htmlPos) {
+            return false;
+        }
+    }
+
+    $ua = trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    if ($ua === '') {
+        return false;
+    }
+    if (function_exists('grid402_is_bot_user_agent') && grid402_is_bot_user_agent($ua)) {
+        return false;
+    }
+    if (preg_match('/curl\/|python|node|go-http-client|axios|undici|x402|mcp|wget|httpie|postman|insomnia|okhttp|libwww|scrapy|headless|playwright|puppeteer/i', $ua) === 1) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Renderiza paywall HTML amigavel (mantendo status HTTP 402 e headers x402 intactos) para navegadores humanos.
+ *
+ * @param array<string, mixed> $payload
+ */
+function grid402_render_402_html_paywall(array $payload, string $canonicalBase): string {
+    $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $svc = (string) ($payload['service'] ?? 'api');
+    $priceUsdc = (string) ($payload['price_usdc'] ?? '0.0050');
+    $credits = (int) ($payload['credits_cost'] ?? 1);
+    $isPass = strtolower(trim($svc)) === 'pass';
+    $microUrl = $canonicalBase . '/pass?tier=micro&method=pix&ref=http402';
+    $starterPixUrl = $canonicalBase . '/pass?tier=starter&method=pix&ref=http402';
+    $stripeUrl = $canonicalBase . '/pass?tier=starter_usd&lang=en&ref=http402';
+    $web3Url = $canonicalBase . '/pass?ref=http402#multichain-web3';
+
+    $webToolBtn = '';
+    $svcLower = strtolower($svc);
+    if (in_array($svcLower, ['cnpj', 'dossier', 'kyb-audit', 'compliance', 'sanctions', 'simples'], true)) {
+        $webToolBtn = '<a class="btn btn-outline" href="' . $e($canonicalBase . '/dossie-kyb') . '">📄 Gerar Dossiê KYB na Web</a>';
+    } elseif (in_array($svcLower, ['workdays', 'holidays'], true)) {
+        $webToolBtn = '<a class="btn btn-outline" href="' . $e($canonicalBase . '/calculadora-dias-uteis-anbima') . '">📅 Abrir Calculadora ANBIMA</a>';
+    } elseif ($svcLower === 'email-verify') {
+        $webToolBtn = '<a class="btn btn-outline" href="' . $e($canonicalBase . '/verificador-email-b2b') . '">✉️ Testar Verificador de E-mail</a>';
+    }
+
+    $lockedHtml = '';
+    $lockedList = is_array($payload['locked_fields'] ?? null) ? $payload['locked_fields'] : [];
+    if (!empty($lockedList)) {
+        $pills = [];
+        foreach (array_slice($lockedList, 0, 10) as $lf) {
+            if (is_string($lf) && $lf !== '') {
+                $pills[] = '<span class="pill">🔒 ' . $e($lf) . '</span>';
+            }
+        }
+        if (!empty($pills)) {
+            $lockedHtml = '<div class="block"><div class="label">Campos prontos para liberação neste endpoint:</div><div class="pills">' . implode('', $pills) . '</div></div>';
+        }
+    }
+
+    $reqUri = (string) ($_SERVER['REQUEST_URI'] ?? ('/api/v1/' . $svc));
+    $curlTarget = $canonicalBase . (str_starts_with($reqUri, '/') ? $reqUri : ('/' . $reqUri));
+    $curlSnippet = $isPass
+        ? "curl -s \"{$canonicalBase}/api/v1/pass/balance?token=pass_g402_SEU_TOKEN\""
+        : "curl -sL -H \"X-Payment: demo\" \"{$curlTarget}\"";
+    $jsonPretty = (string) json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
+        . '<meta name="robots" content="noindex">'
+        . '<title>Desbloquear ' . $e($svc) . ' (HTTP 402) | Grid402</title>'
+        . '<style>'
+        . '*{box-sizing:border-box}body{margin:0;background:#060B19;color:#F8FAFC;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.55;padding:1.5rem 1rem 3rem}'
+        . '.wrap{max-width:780px;margin:1.25rem auto;background:#0B132B;border:1px solid #1E2C4F;border-radius:16px;padding:1.65rem;box-shadow:0 16px 40px rgba(0,82,255,.16)}'
+        . '.badge{display:inline-flex;align-items:center;gap:.4rem;padding:.26rem .75rem;border-radius:999px;font-size:.78rem;font-weight:700;background:rgba(0,240,255,.12);color:#00F0FF;border:1px solid rgba(0,240,255,.35);margin-bottom:.85rem}'
+        . 'h1{margin:0 0 .5rem;font-size:clamp(1.4rem,3.4vw,1.95rem);line-height:1.2}'
+        . '.sub{color:#94A3B8;margin:0 0 1.25rem;font-size:.98rem}'
+        . '.ctas{display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:1.25rem}'
+        . '.btn{display:inline-flex;align-items:center;justify-content:center;padding:.78rem 1.15rem;border-radius:10px;font-weight:700;font-size:.92rem;text-decoration:none;border:1px solid transparent}'
+        . '.btn:focus-visible{outline:2px solid #00F0FF;outline-offset:2px}'
+        . '.btn-pix{background:linear-gradient(135deg,#059669,#10B981);color:#04120D}'
+        . '.btn-card{background:linear-gradient(135deg,#0052FF,#0284C7);color:#fff}'
+        . '.btn-outline{background:transparent;border-color:#2A3B66;color:#E2E8F0}'
+        . '.block{background:#070E20;border:1px solid #1E2C4F;border-radius:12px;padding:1rem;margin-top:.95rem}'
+        . '.label{font-size:.82rem;color:#94A3B8;font-weight:600;margin-bottom:.45rem}'
+        . '.pills{display:flex;flex-wrap:wrap;gap:.45rem}'
+        . '.pill{font-size:.78rem;padding:.25rem .6rem;border-radius:6px;background:rgba(15,23,42,.9);border:1px solid #263864;color:#CBD5E1;font-family:monospace}'
+        . 'pre{margin:.4rem 0 0;background:#050914;border:1px solid #1E2C4F;border-radius:8px;padding:.85rem;overflow-x:auto;font-size:.8rem;color:#E2E8F0;white-space:pre-wrap;word-break:break-word}'
+        . 'summary{cursor:pointer;font-size:.86rem;font-weight:700;color:#00F0FF}'
+        . '</style></head><body><main class="wrap">'
+        . '<div class="badge">HTTP 402 · Acesso Imediato sem Cadastro · Zero-PII</div>'
+        . '<h1>Desbloqueie <code>/api/v1/' . $e($svc) . '</code> em segundos</h1>'
+        . '<p class="sub">Esta API utiliza micro-cobrança sob demanda: <strong>' . $e($priceUsdc) . ' USDC</strong> (<strong>' . $credits . ' crédito(s)</strong> no Session Pass). Escolha Pix, Cartão Internacional (USD) ou USDC Multi-Chain abaixo para gerar seu token <code>pass_g402_...</code> na hora.</p>'
+        . '<div class="ctas">'
+        . '<a class="btn btn-pix" href="' . $e($microUrl) . '">⚡ Liberar via Pix (Micro R$ 4,90 · 50 créditos)</a>'
+        . '<a class="btn btn-outline" href="' . $e($starterPixUrl) . '">Starter Pix (R$ 12 · 400 cr)</a>'
+        . '<a class="btn btn-card" href="' . $e($stripeUrl) . '">💳 Cartão / Apple Pay ($5 USD)</a>'
+        . '<a class="btn btn-outline" href="' . $e($web3Url) . '">🌐 Pagar com USDC Web3</a>'
+        . $webToolBtn
+        . '</div>'
+        . $lockedHtml
+        . '<div class="block"><div class="label">' . ($isPass ? 'Consultar saldo de token existente:' : 'Quer apenas testar no terminal? Teste grátis em Sandbox (3 req/dia):') . '</div>'
+        . '<pre>' . $e($curlSnippet) . '</pre></div>'
+        . '<details class="block"><summary>Ver payload técnico x402 v2 completo (JSON)</summary><pre>' . $e($jsonPretty) . '</pre></details>'
+        . '</main></body></html>';
+}
+
+/**
  * Emite a resposta HTTP 402 Payment Required estruturada compativel com x402 v2
  */
 function grid402_respond_402(?string $serviceName = null, ?string $errorMessage = null, ?string $priceDisplay = null, ?int $priceRawUnits = null, ?array $preview = null, ?array $lockedFields = null): void {
@@ -1423,6 +1552,12 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
             'payment_source' => 'none',
             'error' => 'PaymentRequired',
         ]);
+    }
+    if (grid402_402_wants_html_paywall()) {
+        header('Content-Type: text/html; charset=utf-8', true);
+        header('Vary: Accept, User-Agent');
+        echo grid402_render_402_html_paywall($payload, $canonicalBase);
+        exit;
     }
     echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;

@@ -127,27 +127,8 @@ try {
         ($metricsAfterPass['total_paid_requests'] ?? 0) === 1 && abs((float)($metricsAfterPass['total_revenue_usdc'] ?? 0.0)) < 0.0001
     );
 
-    echo "\n=== [5] Hosted MCP (/mcp.php): precos corretos, auto-trial 1/dia e execucao com Session Pass sem TypeError ===\n";
-    // 1a chamada sem credencial recebe auto-trial 1/dia (mcp_sandbox) com _trial_notice
-    $mcpAutoTrial = rev_http('POST', "{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([
-        'jsonrpc' => '2.0',
-        'id' => 10,
-        'method' => 'tools/call',
-        'params' => ['name' => 'grid402_domain_audit', 'arguments' => ['domain' => 'base.org']],
-    ]));
-    $mcpTrialJson = json_decode($mcpAutoTrial['body'], true) ?: [];
-    $mcpTrialPayload = json_decode((string) ($mcpTrialJson['result']['content'][0]['text'] ?? ''), true) ?: [];
-    rev_check(
-        'MCP 1a chamada sem pagamento concede auto-trial 1/dia (mcp_sandbox) com _trial_notice pago sem MCPTRY50',
-        empty($mcpTrialJson['result']['isError']) &&
-        !empty($mcpTrialPayload['sandbox']) &&
-        ($mcpTrialPayload['_trial_notice']['mode'] ?? '') === 'mcp_sandbox' &&
-        !str_contains($mcpAutoTrial['body'], 'MCPTRY50') &&
-        !str_contains($mcpAutoTrial['body'], 'promo-claim'),
-        'body=' . substr($mcpAutoTrial['body'], 0, 220)
-    );
-
-    // 2a chamada sem pagamento no mesmo dia retorna formato @x402/mcp com 0.0150 USDC (15000)
+    echo "\n=== [5] Hosted MCP (/mcp.php): precos corretos, desafio @x402/mcp imediato, sandbox demo e execucao com Session Pass sem TypeError ===\n";
+    // 1a chamada sem credencial devolve imediatamente formato @x402/mcp com 0.0150 USDC (15000) e Stripe USD
     $mcpUnpaid = rev_http('POST', "{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0',
         'id' => 1,
@@ -157,12 +138,34 @@ try {
     $mcpUnpaidJson = json_decode($mcpUnpaid['body'], true) ?: [];
     $mcpUnpaidErr = $mcpUnpaidJson['result']['_meta']['x402/error'] ?? [];
     rev_check(
-        'MCP domain_audit 2a chamada sem pagamento retorna formato @x402/mcp (isError + _meta[x402/error] + PAYMENT-REQUIRED) com 0.0150 USDC (15000)',
+        'MCP domain_audit 1a chamada sem pagamento retorna formato @x402/mcp imediato (isError + _meta[x402/error] + PAYMENT-REQUIRED) com 0.0150 USDC (15000) e Stripe USD',
         ($mcpUnpaidJson['result']['isError'] ?? false) === true &&
         ($mcpUnpaidErr['price_usdc'] ?? '') === '0.0150' &&
         ($mcpUnpaidErr['price_raw_units'] ?? 0) === 15000 &&
+        !empty($mcpUnpaidErr['fiat_and_card_checkout']['stripe_credit_card_usd']) &&
+        !str_contains($mcpUnpaid['body'], 'MCPTRY50') &&
+        !str_contains($mcpUnpaid['body'], 'promo-claim') &&
         !empty($mcpUnpaid['headers']['payment-required']),
         'body=' . substr($mcpUnpaid['body'], 0, 220)
+    );
+
+    // Sandbox no MCP exige payment_tx_hash="demo" explicito
+    $mcpExplicitDemo = rev_http('POST', "{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([
+        'jsonrpc' => '2.0',
+        'id' => 10,
+        'method' => 'tools/call',
+        'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026, 'payment_tx_hash' => 'demo']],
+    ]));
+    $mcpDemoJson = json_decode($mcpExplicitDemo['body'], true) ?: [];
+    $mcpDemoPayload = json_decode((string) ($mcpDemoJson['result']['content'][0]['text'] ?? ''), true) ?: [];
+    rev_check(
+        'MCP com payment_tx_hash=demo explicito executa em sandbox sem MCPTRY50',
+        empty($mcpDemoJson['result']['isError']) &&
+        !empty($mcpDemoPayload['sandbox']) &&
+        !empty($mcpDemoPayload['_oracle_proof']) &&
+        !str_contains($mcpExplicitDemo['body'], 'MCPTRY50') &&
+        !str_contains($mcpExplicitDemo['body'], 'promo-claim'),
+        'body=' . substr($mcpExplicitDemo['body'], 0, 220)
     );
 
     $mcpPassUnpaid = rev_http('POST', "{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([

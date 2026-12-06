@@ -335,30 +335,10 @@ if ($ready) {
     ]));
     g402_assert(!empty($mcpPass['json']['result']['isError']), '/mcp nunca libera auto-trial para grid402_pass');
 
-    // 5f) /mcp 1a chamada sem credencial em grid402_holidays recebe auto-trial 1/dia com _trial_notice pago sem MCPTRY50
-    $mcpTrial1 = g402_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
-        'jsonrpc' => '2.0',
-        'id' => 3,
-        'method' => 'tools/call',
-        'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026]],
-    ]));
-    $t1Text = (string) ($mcpTrial1['json']['result']['content'][0]['text'] ?? '');
-    $t1Payload = json_decode($t1Text, true);
-    g402_assert(
-        empty($mcpTrial1['json']['result']['isError'])
-        && !empty($t1Payload['sandbox'])
-        && ($t1Payload['_trial_notice']['mode'] ?? '') === 'mcp_sandbox'
-        && !array_key_exists('promo_code', $t1Payload['_trial_notice'] ?? [])
-        && !str_contains($t1Text, 'MCPTRY50')
-        && !str_contains($t1Text, 'promo-claim')
-        && !empty($t1Payload['_oracle_proof']),
-        '/mcp concede 1 auto-trial diario (mcp_sandbox) sem MCPTRY50/promo-claim e com _oracle_proof'
-    );
-
-    // 5g) /mcp 2a chamada sem credencial no mesmo dia bloqueia com required_raw_units/accepts e canais pagos (sem MCPTRY50 e sem Solana)
+    // 5f) /mcp 1a chamada sem credencial em grid402_holidays retorna imediatamente desafio @x402/mcp sem MCPTRY50 e sem Solana
     $mcpTrial2 = g402_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0',
-        'id' => 4,
+        'id' => 3,
         'method' => 'tools/call',
         'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026]],
     ]));
@@ -370,12 +350,32 @@ if ($ready) {
         !empty($mcpTrial2['json']['result']['isError'])
         && (int) ($t2Err['required_raw_units'] ?? 0) > 0
         && !empty($t2Err['required_usdc'])
+        && !empty($t2Err['fiat_and_card_checkout']['stripe_credit_card_usd'])
         && !str_contains($t2Text, 'MCPTRY50')
         && !str_contains($t2Text, 'promo-claim')
         && str_contains($t2Text, '/pass')
         && str_contains($t2Text, 'rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities')
         && !in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $t2Nets, true),
-        '/mcp 2a chamada sem prova expoe required_raw_units, /pass e RapidAPI USD em ingles sem MCPTRY50 e sem Solana'
+        '/mcp 1a chamada sem prova devolve desafio @x402/mcp imediato (required_raw_units, Stripe USD, /pass e RapidAPI USD sem MCPTRY50 e sem Solana)'
+    );
+
+    // 5g) /mcp com payment_tx_hash=demo explicito executa em sandbox com _oracle_proof e sem MCPTRY50
+    @unlink($tmpDir . '/sandbox_rates_change1.json');
+    $mcpDemoExplicit = g402_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
+        'jsonrpc' => '2.0',
+        'id' => 4,
+        'method' => 'tools/call',
+        'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026, 'payment_tx_hash' => 'demo']],
+    ]));
+    $t1Text = (string) ($mcpDemoExplicit['json']['result']['content'][0]['text'] ?? '');
+    $t1Payload = json_decode($t1Text, true);
+    g402_assert(
+        empty($mcpDemoExplicit['json']['result']['isError'])
+        && !empty($t1Payload['sandbox'])
+        && !str_contains($t1Text, 'MCPTRY50')
+        && !str_contains($t1Text, 'promo-claim')
+        && !empty($t1Payload['_oracle_proof']),
+        '/mcp sandbox explicito (payment_tx_hash=demo) funciona com _oracle_proof e sem MCPTRY50/promo-claim'
     );
 
     // 5h) Alias de header X-Payment-Signature reconhecido no /mcp (prova invalida gera motivo de validacao, nao challenge vazio)

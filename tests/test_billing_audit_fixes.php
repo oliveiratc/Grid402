@@ -447,34 +447,35 @@ try {
     // =========================================================================
     echo "\n[5/9] V-06 + Extra #1 — MCP HTTP (@x402/mcp, objeto _meta, refund e telemetria):\n";
 
-    // 5.1 Sem pagamento -> 1a chamada recebe auto-trial 1/dia (mcp_sandbox); 2a chamada retorna formato @x402/mcp + header PAYMENT-REQUIRED
-    $rMcpTrial = $httpReq('POST', "{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
-        'jsonrpc' => '2.0', 'id' => 200, 'method' => 'tools/call',
-        'params' => ['name' => 'grid402_forex', 'arguments' => []],
-    ]));
-    $mcpTrialTxt = (string) ($rMcpTrial['json']['result']['content'][0]['text'] ?? '');
-    $mcpTrialPayload = json_decode($mcpTrialTxt, true) ?: [];
-    t_assert('V-06/RF10: /mcp 1a chamada sem pagamento concede auto-trial 1/dia (mcp_sandbox)',
-        $rMcpTrial['code'] === 200 &&
-        empty($rMcpTrial['json']['result']['isError']) &&
-        !empty($mcpTrialPayload['sandbox']) &&
-        ($mcpTrialPayload['_trial_notice']['mode'] ?? '') === 'mcp_sandbox',
-        substr($rMcpTrial['body'], 0, 240)
-    );
-
+    // 5.1 Sem pagamento -> 1a chamada ja devolve desafio @x402/mcp imediato + header PAYMENT-REQUIRED; sandbox exige payment_tx_hash=demo
     $rMcp402 = $httpReq('POST', "{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 201, 'method' => 'tools/call',
         'params' => ['name' => 'grid402_forex', 'arguments' => []],
     ]));
     $mcpErrMeta = $rMcp402['json']['result']['_meta']['x402/error'] ?? [];
-    t_assert('V-06: /mcp 2a chamada sem pagamento devolve result.isError=true + _meta[x402/error] + PAYMENT-REQUIRED',
+    t_assert('V-06/RF10: /mcp 1a chamada sem pagamento devolve desafio @x402/mcp imediato (isError + _meta[x402/error] + PAYMENT-REQUIRED + stripe_credit_card_usd)',
         $rMcp402['code'] === 200 &&
         ($rMcp402['json']['result']['isError'] ?? false) === true &&
         ($mcpErrMeta['x402Version'] ?? 0) === 2 &&
         ($mcpErrMeta['price_usdc'] ?? '') === '0.0050' &&
         !empty($mcpErrMeta['accepts']) &&
+        !empty($mcpErrMeta['fiat_and_card_checkout']['stripe_credit_card_usd']) &&
         !empty($rMcp402['headers']['payment-required']),
         substr($rMcp402['body'], 0, 240)
+    );
+
+    $rMcpDemo = $httpReq('POST', "{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
+        'jsonrpc' => '2.0', 'id' => 200, 'method' => 'tools/call',
+        'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026, 'payment_tx_hash' => 'demo']],
+    ]));
+    $mcpDemoTxt = (string) ($rMcpDemo['json']['result']['content'][0]['text'] ?? '');
+    $mcpDemoPayload = json_decode($mcpDemoTxt, true) ?: [];
+    t_assert('V-06: /mcp com payment_tx_hash=demo explicito retorna 200 sandbox com _oracle_proof',
+        $rMcpDemo['code'] === 200 &&
+        empty($rMcpDemo['json']['result']['isError']) &&
+        !empty($mcpDemoPayload['sandbox']) &&
+        !empty($mcpDemoPayload['_oracle_proof']),
+        substr($rMcpDemo['body'], 0, 240)
     );
 
     // 5.2 Envio de _meta['x402/payment'] como OBJETO JSON (padrão @x402/mcp, não string base64)

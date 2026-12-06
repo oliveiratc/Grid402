@@ -59,8 +59,19 @@ const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
 const MCP_SERVER_VERSION = '2.3.0';
-const MCP_AUTO_TRIAL_DAILY_LIMIT = 1;
+const MCP_AUTO_TRIAL_DAILY_LIMIT = 0;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
+
+/**
+ * Retorna o limite diario efetivo de auto-trial no /mcp (0 por padrao: desafio @x402/mcp imediato).
+ * Pode ser sobrescrito via GRID402_MCP_AUTO_TRIAL_DAILY_LIMIT em staging/testes.
+ */
+function mcp_auto_trial_daily_limit(): int {
+    $raw = function_exists('grid402_env')
+        ? grid402_env('GRID402_MCP_AUTO_TRIAL_DAILY_LIMIT', (string) MCP_AUTO_TRIAL_DAILY_LIMIT)
+        : (string) MCP_AUTO_TRIAL_DAILY_LIMIT;
+    return max(0, (int) $raw);
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
@@ -138,7 +149,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. First paid data tool call per IP/day gets 1 free auto-trial (max 2 items on grid402_batch); pay via x402 v2 (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix at https://grid402.online/pass), or RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) when unpaid; pay via x402 v2 USDC (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix BRL / Web3 USDC at https://grid402.online/pass), RapidAPI USD, or explicit sandbox payment_tx_hash="demo" (3 req/day per IP).',
         ]);
         break;
 
@@ -314,6 +325,10 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
         'description' => 'Grid402 x402 API service: /api/v1/' . $service . ' (' . $price . ' USDC)',
         'mimeType' => 'application/json',
     ];
+    $primaryNet = (defined('GRID402_X402_NETWORK') && GRID402_X402_NETWORK === 'base-sepolia') ? 'eip155:84532' : 'eip155:8453';
+    $facMap = function_exists('grid402_facilitator_active_map') ? grid402_facilitator_active_map() : [];
+    $primaryFacilitator = (string) ($facMap[$primaryNet]['url'] ?? (defined('GRID402_FACILITATOR_URL') ? GRID402_FACILITATOR_URL : 'https://facilitator.payai.network'));
+
     $payload = [
         'error' => 'PaymentRequired',
         'payment_required' => true,
@@ -325,13 +340,14 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
         'x402Version' => 2,
         'resource' => $resource,
         'accepts' => grid402_build_accepts($rawUnits),
-        'facilitator' => 'https://facilitator.payai.network',
+        'facilitator' => $primaryFacilitator,
         'payTo' => GRID402_ORACLE_WALLET,
         'network' => 'base-mainnet',
         'chain_id' => 8453,
         'token' => 'USDC',
         'token_contract' => GRID402_USDC_CONTRACT,
         'fiat_and_card_checkout' => [
+            'stripe_credit_card_usd' => $domain . '/pass?tier=starter_usd&lang=en (Starter $5 = 1,000 cr | Pro $15/mo | Fleet $49/mo)',
             'pix_brl' => $domain . '/pass?tier=starter&method=pix (Micro R$ 4.90 = 50 cr | Starter R$ 12 = 400 cr, <15ms)',
             'session_pass_url' => $domain . '/pass',
             'rapidapi_credit_card_usd' => [
@@ -340,7 +356,7 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
                 'brazil_kyb_cnpj_anbima' => 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
             ],
         ],
-        'hint' => 'Send signed x402 v2 payment in params._meta["x402/payment"] or header PAYMENT-SIGNATURE, use a prepaid Session Pass token from ' . $domain . '/pass (Pix BRL or EVM USDC), or subscribe with Credit Card (USD) on RapidAPI.',
+        'hint' => 'Send signed x402 v2 payment in params._meta["x402/payment"] or header PAYMENT-SIGNATURE, use a prepaid Session Pass token via Stripe USD (' . $domain . '/pass?tier=starter_usd&lang=en), Pix BRL, or EVM/Solana USDC (' . $domain . '/pass), or subscribe with Credit Card (USD) on RapidAPI.',
     ];
     if ($reason !== null && $reason !== '') {
         $payload['reason'] = $reason;
@@ -387,7 +403,7 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
         . $reasonLine
         . "How to unlock immediately:\n"
         . "1) Autonomous x402 v2 Gasless / Multi-Chain USDC ({$chainsText}): send signed x402 payload in `params._meta[\"x402/payment\"]` or header `PAYMENT-SIGNATURE`, or pay {$unpaid['price_usdc']} USDC ({$rawCost} raw units) to {$unpaid['payTo']} and pass the txHash.\n"
-        . "2) Prepaid Session Pass via Pix/Card BRL (from R$ 4.90 = 50 cr | Starter R$ 12 = 400 cr, <15ms) or EVM USDC: {$domain}/pass (Pix plans: {$domain}/pass?tier=starter&method=pix) -> `X-Payment: pass_g402_...`\n"
+        . "2) Prepaid Session Pass via Stripe USD Card/Apple Pay (Starter $5 = 1,000 cr: {$domain}/pass?tier=starter_usd&lang=en), Pix/Card BRL (Micro R$ 4.90 = 50 cr | Starter R$ 12 = 400 cr, <15ms: {$domain}/pass?tier=starter&method=pix), or Multi-Chain USDC: {$domain}/pass -> `X-Payment: pass_g402_...`\n"
         . "3) RapidAPI Hub (International Credit Card in USD): https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities\n"
         . $sandboxLine
         . "\nMachine-readable x402 v2 challenge:\n"
@@ -411,6 +427,10 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
  * Permite descoberta imediata sem header manual em ferramentas de dados (nunca em grid402_pass).
  */
 function mcp_consume_auto_trial(string $clientIp): array {
+    $limit = mcp_auto_trial_daily_limit();
+    if ($limit <= 0) {
+        return ['allowed' => false, 'limit' => 0, 'remaining' => 0, 'retry_after' => 0];
+    }
     $dir = defined('GRID402_PRIVATE_DIR')
         ? rtrim((string) GRID402_PRIVATE_DIR, '/\\')
         : (function_exists('grid402_get_storage_dir') ? grid402_get_storage_dir() : (__DIR__ . '/private_data'));
@@ -422,7 +442,6 @@ function mcp_consume_auto_trial(string $clientIp): array {
     $ipKey = hash_hmac('sha256', trim($clientIp !== '' ? $clientIp : '127.0.0.1'), 'mcp_trial:' . $secret);
     $now = time();
     $window = MCP_AUTO_TRIAL_WINDOW_SECONDS;
-    $limit = MCP_AUTO_TRIAL_DAILY_LIMIT;
 
     $fp = @fopen($file, 'c+');
     if (!$fp) {
@@ -695,11 +714,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
 
     $usedAutoTrial = false;
     $validation = null;
+    $autoTrialLimit = mcp_auto_trial_daily_limit();
     if ($effectiveProof === '') {
-        if ($service === 'batch' && is_array($batchPreCheck) && ((int) ($batchPreCheck['item_count'] ?? 0)) > 2) {
+        if ($autoTrialLimit > 0 && $service === 'batch' && is_array($batchPreCheck) && ((int) ($batchPreCheck['item_count'] ?? 0)) > 2) {
             mcp_payment_required_result($responseId, $service, $rawCost, 'Free MCP auto-trial allows max 2 items per batch. Supply x402 payment or Session Pass.');
         }
-        if ($service !== 'pass') {
+        if ($service !== 'pass' && $autoTrialLimit > 0) {
             $trialRes = mcp_consume_auto_trial($clientIp);
             if (!empty($trialRes['allowed'])) {
                 $usedAutoTrial = true;
@@ -709,7 +729,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'source' => 'mcp_sandbox',
                     'mcp_auto_trial' => true,
                     'remaining' => (int) ($trialRes['remaining'] ?? 0),
-                    'limit' => (int) ($trialRes['limit'] ?? MCP_AUTO_TRIAL_DAILY_LIMIT),
+                    'limit' => (int) ($trialRes['limit'] ?? $autoTrialLimit),
                     'code' => 200,
                 ];
             }
@@ -734,8 +754,8 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'type' => 'mcp',
                 ]);
             }
-            $trialExhaustedReason = ($service !== 'pass')
-                ? 'Daily free MCP auto-trial (1/day per IP) already used. Continue with x402 v2 USDC, prepaid Session Pass (' . mcp_canonical_domain() . '/pass), or RapidAPI USD.'
+            $trialExhaustedReason = ($service !== 'pass' && $autoTrialLimit > 0)
+                ? 'Daily free MCP auto-trial (' . $autoTrialLimit . '/day per IP) already used. Continue with x402 v2 USDC, prepaid Session Pass (' . mcp_canonical_domain() . '/pass), or RapidAPI USD.'
                 : null;
             mcp_payment_required_result($responseId, $service, $rawCost, $trialExhaustedReason);
         }
@@ -1167,14 +1187,17 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     }
 
     if (is_array($result) && (!isset($result['code']) || $result['code'] === 200)) {
+        if ($isSandbox) {
+            $result['sandbox'] = true;
+        }
         if (!empty($validation['mcp_auto_trial'])) {
             $result['sandbox'] = true;
             $result['_trial_notice'] = [
                 'mode' => 'mcp_sandbox',
-                'quota_limit_per_day' => MCP_AUTO_TRIAL_DAILY_LIMIT,
+                'quota_limit_per_day' => mcp_auto_trial_daily_limit(),
                 'quota_remaining_today' => (int) ($validation['remaining'] ?? 0),
                 'upgrade_url' => mcp_canonical_domain() . '/pass',
-                'message' => 'Free daily MCP auto-trial used (1/day per IP). For ongoing production queries, continue via x402 v2 USDC, prepaid Session Pass at ' . mcp_canonical_domain() . '/pass, or RapidAPI USD.',
+                'message' => 'Free daily MCP auto-trial used. For ongoing production queries, continue via x402 v2 USDC, prepaid Session Pass at ' . mcp_canonical_domain() . '/pass, or RapidAPI USD.',
             ];
         }
         $result = grid402_attach_provenance_meta($result, $service);
