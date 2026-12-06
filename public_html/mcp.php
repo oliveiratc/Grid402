@@ -138,7 +138,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. First paid data tool call per IP/day gets 1 free auto-trial (max 2 items on grid402_batch); unlock 50 FREE credits (no wallet needed) with promo code MCPTRY50 at https://grid402.online/pass?promo=MCPTRY50, or pay via x402 v2 (Base/Polygon/Arbitrum/Solana) / Session Pass / RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. First paid data tool call per IP/day gets 1 free auto-trial (max 2 items on grid402_batch); pay via x402 v2 (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix at https://grid402.online/pass), or RapidAPI USD.',
         ]);
         break;
 

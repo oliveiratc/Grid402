@@ -87,6 +87,11 @@ function grid402_promo_campaigns(): array {
     if ($mcptryEndsAt === '' || strtotime($mcptryEndsAt) === false) {
         $mcptryEndsAt = '2027-12-31T23:59:59Z';
     }
+    $mcptryEnabled = in_array(
+        strtolower(trim((string) grid402_env('GRID402_PROMO_MCPTRY50_ENABLED', 'false'))),
+        ['1', 'true', 'yes', 'on'],
+        true
+    );
 
     return [
         'MCPTRY50' => [
@@ -99,10 +104,10 @@ function grid402_promo_campaigns(): array {
             'validity_days' => 30,
             'daily_credit_limit' => 25,
             'max_claims' => $mcptryMax,
-            // Campanha evergreen ativa de 30/nov/2026 00:00 UTC até 31/dez/2027 23:59:59 UTC com teto de 250 vagas
+            // Campanha desativada por padrão (pode ser reativada via GRID402_PROMO_MCPTRY50_ENABLED=true)
             'starts_at' => $mcptryStartsAt,
             'ends_at' => $mcptryEndsAt,
-            'enabled' => true,
+            'enabled' => $mcptryEnabled,
         ],
     ];
 }

@@ -137,18 +137,32 @@ qw_assert(
 );
 
 // ---------------------------------------------------------------------------
-// (b) MCPTRY50 evergreen + copy atualizada
+// (b) MCPTRY50 desativado por padrão (e reativável via GRID402_PROMO_MCPTRY50_ENABLED=true)
 // ---------------------------------------------------------------------------
-echo "\n[B] Campanha MCPTRY50 evergreen + copy atualizada\n";
+echo "\n[B] Campanha MCPTRY50 desativada por padrão + copy atualizada\n";
 
 $afterOldEnd = strtotime('2026-12-15T12:00:00Z');
+$promoDefault = grid402_promo_get_status('MCPTRY50', $afterOldEnd);
+qw_assert(
+    !empty($promoDefault['ok']) && empty($promoDefault['campaign']['active']),
+    'MCPTRY50 vem desativado por padrão (active=false)'
+);
+$claimDefault = grid402_promo_claim_pass('MCPTRY50', '198.51.100.99', $afterOldEnd);
+qw_assert(
+    empty($claimDefault['ok'])
+    && (int) ($claimDefault['code'] ?? 0) === 410
+    && ($claimDefault['error'] ?? '') === 'PromoDisabled',
+    'Tentativa de resgate de MCPTRY50 desativado retorna HTTP 410 PromoDisabled'
+);
+
+putenv('GRID402_PROMO_MCPTRY50_ENABLED=true');
 $promoAfterOld = grid402_promo_get_status('MCPTRY50', $afterOldEnd);
 qw_assert(
     !empty($promoAfterOld['ok'])
     && !empty($promoAfterOld['campaign']['active'])
     && empty($promoAfterOld['campaign']['expired'])
     && ($promoAfterOld['campaign']['ends_at'] ?? '') === '2027-12-31T23:59:59Z',
-    'MCPTRY50 permanece ativo em 15/12/2026 (após 08/12/2026) com ends_at 2027-12-31T23:59:59Z'
+    'Quando reativado via env, MCPTRY50 permanece ativo em 15/12/2026 com ends_at 2027-12-31T23:59:59Z'
 );
 
 $desc = (string) ($promoAfterOld['campaign']['description'] ?? '');
@@ -163,21 +177,21 @@ qw_assert(
     !empty($promoExpired['ok']) && empty($promoExpired['campaign']['active']) && !empty($promoExpired['campaign']['expired']),
     'MCPTRY50 expira corretamente após 2027-12-31T23:59:59Z'
 );
+putenv('GRID402_PROMO_MCPTRY50_ENABLED');
 
 // ---------------------------------------------------------------------------
-// (c) /pass exibe campo de cupom sem ?promo= na URL
+// (c) /pass NÃO exibe caixa promocional nem MCPTRY50 quando campanha está desativada
 // ---------------------------------------------------------------------------
-echo "\n[C] Campo de cupom sempre visível em /pass\n";
+echo "\n[C] /pass oculta seção promocional quando campanha está desativada\n";
 
 $_GET = [];
 ob_start();
 require __DIR__ . '/../public_html/pass.php';
 $passHtmlNoPromo = (string) ob_get_clean();
 qw_assert(
-    str_contains($passHtmlNoPromo, 'id="promo-claim-section"')
-    && str_contains($passHtmlNoPromo, 'id="promo-code-input"')
-    && str_contains($passHtmlNoPromo, 'MCPTRY50'),
-    'Renderização real de /pass sem ?promo= exibe #promo-claim-section e #promo-code-input com dica MCPTRY50'
+    !str_contains($passHtmlNoPromo, 'id="promo-claim-section"')
+    && !str_contains($passHtmlNoPromo, 'MCPTRY50'),
+    'Renderização real de /pass sem campanha ativa não exibe #promo-claim-section nem MCPTRY50'
 );
 
 // ---------------------------------------------------------------------------

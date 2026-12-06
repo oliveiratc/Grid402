@@ -159,7 +159,7 @@ $pages = [
         'faq' => [
             [
                 'q' => 'How much does URL-to-Markdown extraction cost?',
-                'a' => 'Each extraction costs $0.0050 USDC (1 credit). You can pay per call with gasless x402 v2 (Base, Polygon, Arbitrum), claim 50 free credits with MCPTRY50 at /pass?promo=MCPTRY50, buy a prepaid Session Pass (400 pages for $2 USDC), or subscribe with Credit Card on RapidAPI ($9.90/mo for 1,500 standard calls).',
+                'a' => 'Each extraction costs $0.0050 USDC (1 credit). You can pay per call with gasless x402 v2 (Base, Polygon, Arbitrum, Solana), buy a prepaid Session Pass (Stripe USD, Pix, or USDC), or subscribe with Credit Card on RapidAPI ($9.90/mo for 1,500 standard calls).',
             ],
             [
                 'q' => 'Does Grid402 store the extracted web pages?',
@@ -239,7 +239,7 @@ $pages = [
             ],
             [
                 'q' => 'How is pricing structured for high-volume B2B pipelines?',
-                'a' => 'Pay $0.0050 USDC per verification on Base, Polygon, or Arbitrum, claim 50 free credits with MCPTRY50 at /pass?promo=MCPTRY50, buy a prepaid Session Pass (6,000 checks for $20 USDC), or subscribe on RapidAPI Hub starting at $9.90/mo.',
+                'a' => 'Pay $0.0050 USDC per verification on Base, Polygon, Arbitrum, or Solana, buy a prepaid Session Pass (Stripe USD, Pix, or USDC — up to 6,000 checks for $20 USDC), or subscribe on RapidAPI Hub starting at $9.90/mo.',
             ],
             [
                 'q' => 'Does it detect throwaway/disposable email domains?',

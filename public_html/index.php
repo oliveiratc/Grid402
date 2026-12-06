@@ -4840,15 +4840,15 @@ grid402_log_public_visit('/');
                 </div>
             </div>
 
-            <!-- Opcao Fiat em USD (Cartao de Credito Internacional via RapidAPI) + Cupom MCPTRY50 -->
+            <!-- Opcao Fiat em USD (Cartao de Credito Internacional via Stripe / RapidAPI) -->
             <div id="topup-rapidapi-usd-box" style="background: rgba(0, 82, 255, 0.10); border: 1px solid rgba(0, 240, 255, 0.35); border-radius: 12px; padding: 1.15rem 1.35rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                 <div style="flex: 1; min-width: 240px;">
                     <strong style="color: #F8FAFC; font-size: 0.98rem;" data-i18n="topup.usd.title">💳 Outside Brazil or prefer International Credit Card (USD)?</strong>
-                    <div style="color: #94a3b8; font-size: 0.86rem; margin-top: 0.25rem;" data-i18n="topup.usd.desc">Subscribe with any USD credit card on RapidAPI Hub (Free Basic 25/mo · Pro $9.90/mo for 1,500 calls) or redeem 50 free credits with code MCPTRY50.</div>
+                    <div style="color: #94a3b8; font-size: 0.86rem; margin-top: 0.25rem;" data-i18n="topup.usd.desc">Pay directly with International Card / Apple Pay (USD via Stripe) at /pass or subscribe on RapidAPI Hub (Free Basic 25/mo · Pro $9.90/mo for 1,500 calls).</div>
                 </div>
                 <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
-                    <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); color: #041024; font-weight: 800; text-decoration: none; white-space: nowrap; padding: 0.65rem 1.15rem;" data-i18n="topup.usd.cta">💳 Pay with Credit Card (USD) on RapidAPI</a>
-                    <a href="/pass?promo=MCPTRY50" class="btn btn-outline" style="border-color: rgba(16, 185, 129, 0.5); color: #34D399; text-decoration: none; white-space: nowrap; padding: 0.65rem 1rem;" data-i18n="topup.usd.promo_cta">🎁 Claim 50 Free Credits (MCPTRY50)</a>
+                    <a href="/pass#stripe-usd-section" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); color: #041024; font-weight: 800; text-decoration: none; white-space: nowrap; padding: 0.65rem 1.15rem;">💳 Pay with Card / Apple Pay (USD)</a>
+                    <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="border-color: rgba(0, 240, 255, 0.45); color: #00F0FF; text-decoration: none; white-space: nowrap; padding: 0.65rem 1rem;" data-i18n="topup.usd.cta">💳 Pay with Credit Card (USD) on RapidAPI</a>
                 </div>
             </div>
 
@@ -4972,7 +4972,7 @@ grid402_log_public_visit('/');
                             <input type="text" id="playground-pass-token-input" class="console-input" placeholder="pass_g402_..." autocomplete="off" style="width: 100%; font-family: var(--font-mono); font-size: 0.84rem;" />
                             <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; font-size: 0.78rem; color: var(--text-muted);">
                                 <span id="playground-pass-balance-hint">Auto-loaded from your saved Session Pass when available.</span>
-                                <a href="/pass?promo=MCPTRY50" style="color: #34d399; text-decoration: none; font-weight: 700;">🎁 Get 50 free credits (MCPTRY50) →</a>
+                                <a href="/pass" style="color: #00F0FF; text-decoration: none; font-weight: 700;">🔑 Get Session Pass (Stripe USD / Pix / USDC) →</a>
                             </div>
                         </div>
                     </div>
@@ -5103,9 +5103,6 @@ grid402_log_public_visit('/');
                                 <span id="playground-sandbox-quota-text">Ready for production without rate limits (&lt;15 ms)?</span>
                             </div>
                             <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                                <a href="/pass?promo=MCPTRY50" class="btn-sm" style="text-decoration:none; background: linear-gradient(135deg, #059669, #10B981); color: #04120D; font-weight: 800; padding: 0.48rem 0.9rem; border-radius: 7px;">
-                                    🎁 50 Free Credits (MCPTRY50)
-                                </a>
                                 <a href="/pass?tier=starter&amp;method=pix" class="btn-sm btn-outline" style="text-decoration:none; border-color: rgba(16, 185, 129, 0.55); color: #34D399; font-weight: 700; padding: 0.48rem 0.85rem; border-radius: 7px;">
                                     ⚡ Pix R$ 4,90 / R$ 12
                                 </a>
@@ -6181,8 +6178,8 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 if (!tok || !tok.startsWith('pass_g402_')) {
                     if (statusBadge) statusBadge.textContent = isEn ? 'Session Pass Required' : 'Token Session Pass Necessário';
                     if (viewer) viewer.textContent = isEn
-                        ? '// Paste a valid pass_g402_... token above or claim 50 free credits with MCPTRY50 at /pass?promo=MCPTRY50'
-                        : '// Cole um token pass_g402_... válido acima ou resgate 50 créditos grátis com MCPTRY50 em /pass?promo=MCPTRY50';
+                        ? '// Paste a valid pass_g402_... token above or buy a Session Pass at /pass'
+                        : '// Cole um token pass_g402_... válido acima ou adquira um Session Pass em /pass';
                     if (passInp) passInp.focus();
                     return;
                 }

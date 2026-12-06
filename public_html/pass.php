@@ -105,57 +105,28 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
     <h1 data-i18n-html="pass.title">Buy Session Pass <code>pass_g402_...</code></h1>
     <p data-i18n-html="pass.subtitle">Pay once with <strong>International Card / Apple Pay (USD via Stripe)</strong> or <strong>Multi-Chain USDC (Base, Arbitrum, Polygon, Optimism, or Ethereum)</strong> and instantly receive a token loaded with requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.</p>
 
-    <!-- Promo Code Claim Box (sempre acessível em /pass) -->
-    <section id="promo-claim-section" aria-label="Promo Code Redemption" style="margin:1.25rem 0; background:linear-gradient(135deg, rgba(0,82,255,.16), rgba(0,240,255,.10)); border:1px solid <?php echo $promoCampaign ? 'var(--cyan)' : 'rgba(0,240,255,.35)'; ?>; border-radius:12px; padding:1.25rem; <?php echo $promoCampaign ? 'box-shadow:0 8px 28px rgba(0,240,255,.16);' : ''; ?>">
-        <?php if ($promoCampaign): ?>
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
-                <strong style="font-size:1.08rem; color:#fff;">⚡ <?php echo htmlspecialchars((string) $promoCampaign['title'], ENT_QUOTES, 'UTF-8'); ?></strong>
-                <span id="promo-remaining-badge" class="status-pill <?php echo !empty($promoCampaign['active']) ? 'ok' : ''; ?>">
-                    <?php
-                    if (!empty($promoCampaign['active'])) {
-                        echo (int) $promoCampaign['remaining_claims'] . ' / ' . (int) $promoCampaign['max_claims'] . ' remaining';
-                    } elseif (!empty($promoCampaign['upcoming'])) {
-                        echo 'Starts Nov 30, 2026 (00:00 UTC) • ' . (int) $promoCampaign['max_claims'] . ' available';
-                    } elseif (!empty($promoCampaign['exhausted'])) {
-                        echo 'Fully claimed';
-                    } else {
-                        echo 'Campaign ended';
-                    }
-                    ?>
-                </span>
-            </div>
-            <p style="margin:.25rem 0 .85rem; color:#E2E8F0; font-size:.93rem;">
-                <?php echo htmlspecialchars((string) $promoCampaign['description'], ENT_QUOTES, 'UTF-8'); ?>
-                <br><span style="color:var(--muted); font-size:.84rem;">Code: <code><?php echo htmlspecialchars((string) $promoCampaign['code'], ENT_QUOTES, 'UTF-8'); ?></code> • Valid <?php echo (int) $promoCampaign['validity_days']; ?> days • Daily cap: <?php echo (int) $promoCampaign['daily_credit_limit']; ?> credits/day • Limit: 1 pass per IP (Zero-PII).</span>
-            </p>
-            <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center;">
-                <input type="hidden" id="promo-code-input" value="<?php echo htmlspecialchars((string) $promoCampaign['code'], ENT_QUOTES, 'UTF-8'); ?>" />
-                <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.72rem 1.35rem;" onclick="claimPromoPass(this)" <?php echo empty($promoCampaign['active']) ? 'disabled' : ''; ?>>
-                    ⚡ Claim <?php echo (int) $promoCampaign['credits']; ?> Free Credits Now (No Wallet Needed)
-                </button>
-                <span id="promo-feedback" style="font-size:.86rem; color:<?php echo !empty($promoCampaign['upcoming']) ? '#38BDF8' : 'var(--muted)'; ?>;">
-                    <?php if (!empty($promoCampaign['upcoming'])): ?>
-                        Scheduled to open automatically on 30/11/2026 00:00 UTC (<?php echo (int) $promoCampaign['max_claims']; ?> passes available).
-                    <?php endif; ?>
-                </span>
-            </div>
-        <?php else: ?>
-            <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-                <div style="font-size:.9rem; color:#E2E8F0;">
-                    <strong data-i18n="pass.promo.title">🎁 Have a promo code?</strong> <span style="color:var(--muted);" data-i18n-html="pass.promo.desc">Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.</span>
-                </div>
-                <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;">
-                    <input type="text" id="promo-code-input" class="input" style="min-width:170px; max-width:210px; text-transform:uppercase;" placeholder="e.g. MCPTRY50" data-i18n-placeholder="pass.promo.placeholder" value="<?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Promo code" />
-                    <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.68rem 1.1rem;" onclick="claimPromoPass(this)" data-i18n="pass.promo.btn">Redeem Code</button>
-                </div>
-            </div>
-            <div id="promo-feedback" style="margin-top:.5rem; font-size:.86rem; color:<?php echo ($requestedPromo !== '' && !$promoCampaign) ? '#F59E0B' : 'var(--muted)'; ?>;">
-                <?php if ($requestedPromo !== '' && !$promoCampaign): ?>
-                    Promo code <code><?php echo htmlspecialchars($requestedPromo, ENT_QUOTES, 'UTF-8'); ?></code> was not found.
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
+    <?php if ($promoCampaign && !empty($promoCampaign['active'])): ?>
+    <!-- Promo Code Claim Box (exibida apenas quando uma campanha promocional ativa for solicitada) -->
+    <section id="promo-claim-section" aria-label="Promo Code Redemption" style="margin:1.25rem 0; background:linear-gradient(135deg, rgba(0,82,255,.16), rgba(0,240,255,.10)); border:1px solid var(--cyan); border-radius:12px; padding:1.25rem; box-shadow:0 8px 28px rgba(0,240,255,.16);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-bottom:.45rem;">
+            <strong style="font-size:1.08rem; color:#fff;">⚡ <?php echo htmlspecialchars((string) $promoCampaign['title'], ENT_QUOTES, 'UTF-8'); ?></strong>
+            <span id="promo-remaining-badge" class="status-pill ok">
+                <?php echo (int) $promoCampaign['remaining_claims'] . ' / ' . (int) $promoCampaign['max_claims'] . ' remaining'; ?>
+            </span>
+        </div>
+        <p style="margin:.25rem 0 .85rem; color:#E2E8F0; font-size:.93rem;">
+            <?php echo htmlspecialchars((string) $promoCampaign['description'], ENT_QUOTES, 'UTF-8'); ?>
+            <br><span style="color:var(--muted); font-size:.84rem;">Code: <code><?php echo htmlspecialchars((string) $promoCampaign['code'], ENT_QUOTES, 'UTF-8'); ?></code> • Valid <?php echo (int) $promoCampaign['validity_days']; ?> days • Daily cap: <?php echo (int) $promoCampaign['daily_credit_limit']; ?> credits/day • Limit: 1 pass per IP (Zero-PII).</span>
+        </p>
+        <div style="display:flex; gap:.65rem; flex-wrap:wrap; align-items:center;">
+            <input type="hidden" id="promo-code-input" value="<?php echo htmlspecialchars((string) $promoCampaign['code'], ENT_QUOTES, 'UTF-8'); ?>" />
+            <button type="button" id="btn-promo-claim" class="btn btn-card" style="width:auto; padding:.72rem 1.35rem;" onclick="claimPromoPass(this)">
+                ⚡ Claim <?php echo (int) $promoCampaign['credits']; ?> Free Credits Now (No Wallet Needed)
+            </button>
+            <span id="promo-feedback" style="font-size:.86rem; color:var(--muted);"></span>
+        </div>
     </section>
+    <?php endif; ?>
 
     <?php if ($isSandbox): ?>
     <div class="note" style="border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.08);" data-i18n-html="pass.sandbox_note">
@@ -903,7 +874,7 @@ async function claimPromoPass(btn) {
     const badge = document.getElementById('promo-remaining-badge');
     const code = (inp ? inp.value : '').trim().toUpperCase();
     if (!code) {
-        if (fb) { fb.style.color = '#F59E0B'; fb.textContent = 'Enter a promo code first (e.g. MCPTRY50).'; }
+        if (fb) { fb.style.color = '#F59E0B'; fb.textContent = 'Enter a valid promo code first.'; }
         return;
     }
     const orig = btn.textContent;
@@ -1468,8 +1439,8 @@ const PASS_I18N_EXTRA = {
         'pass.usd.cta': 'Pagar via RapidAPI Hub (alternativa) →',
         'pass.mp_unavailable': '<strong>Checkout BRL (Mercado Pago / Pix) temporariamente indisponível neste servidor.</strong> Utilize pagamento imediato via <a href="#stripe-usd-section" style="color:#00F0FF;">Cartão Internacional (USD)</a>, <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 redes EVM)</a> ou <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">RapidAPI Hub</a>.',
         'pass.promo.title': '🎁 Tem um cupom promocional?',
-        'pass.promo.desc': 'Experimente <code>MCPTRY50</code> para resgatar 50 créditos iniciais grátis nas 34 tools / 32 APIs — sem cadastro ou carteira.',
-        'pass.promo.placeholder': 'ex.: MCPTRY50',
+        'pass.promo.desc': 'Insira seu código promocional para resgatar créditos iniciais.',
+        'pass.promo.placeholder': 'Código promocional',
         'pass.promo.btn': 'Resgatar Cupom',
         'pass.mode.new': 'Criar novo Session Pass',
         'pass.mode.topup': '⚡ Recarregar token existente (mesma chave)',
@@ -1595,8 +1566,8 @@ const PASS_I18N_EXTRA = {
         'pass.usd.cta': 'Pay via RapidAPI Hub (secondary alternative) →',
         'pass.mp_unavailable': '<strong>BRL Checkout (Mercado Pago / Pix) is temporarily unavailable on this server.</strong> Use instant payment via <a href="#stripe-usd-section" style="color:#00F0FF;">International Card / Apple Pay (USD)</a>, <a href="#multichain-web3" style="color:#00F0FF;">USDC Web3 (5 EVM chains)</a>, or <a href="<?php echo htmlspecialchars($rapidApiAllUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" style="color:#00F0FF;">RapidAPI Hub</a>.',
         'pass.promo.title': '🎁 Have a promo code?',
-        'pass.promo.desc': 'Try <code>MCPTRY50</code> for 50 free starter credits across all 34 tools / 32 APIs — zero signup or wallet required.',
-        'pass.promo.placeholder': 'e.g. MCPTRY50',
+        'pass.promo.desc': 'Enter your promo code to redeem starter credits.',
+        'pass.promo.placeholder': 'Promo code',
         'pass.promo.btn': 'Redeem Code',
         'pass.mode.new': 'Create new Session Pass',
         'pass.mode.topup': '⚡ Top up existing token (keep same key)',

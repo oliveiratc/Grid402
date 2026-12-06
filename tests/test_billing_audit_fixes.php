@@ -36,6 +36,8 @@ putenv('GRID402_FILE_SANDBOX_RATES=' . $sandboxFile);
 $_ENV['GRID402_FILE_SANDBOX_RATES'] = $sandboxFile;
 putenv('GRID402_FILE_PROMO_CLAIMS=' . $promoFile);
 $_ENV['GRID402_FILE_PROMO_CLAIMS'] = $promoFile;
+putenv('GRID402_PROMO_MCPTRY50_ENABLED=true');
+$_ENV['GRID402_PROMO_MCPTRY50_ENABLED'] = 'true';
 putenv('GRID402_DISABLE_TELEGRAM=1');
 $_ENV['GRID402_DISABLE_TELEGRAM'] = '1';
 
@@ -136,6 +138,7 @@ $server = grid402_start_server([
         'GRID402_FILE_REQUEST_LOGS' => $logFile,
         'GRID402_FILE_SANDBOX_RATES' => $sandboxFile,
         'GRID402_FILE_PROMO_CLAIMS' => $promoFile,
+        'GRID402_PROMO_MCPTRY50_ENABLED' => 'true',
         'GRID402_DISABLE_TELEGRAM' => '1',
         'GRID402_TRUST_CF_HEADER' => 'false',
         'GRID402_MP_WEBHOOK_SECRET' => 'whsec_audit_suite_123',

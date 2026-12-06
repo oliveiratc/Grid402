@@ -10,7 +10,6 @@
   - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
   - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
   - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
-- **Instant Free Promo (`MCPTRY50`)**: Claim 50 free trial credits with promo code `MCPTRY50` at https://grid402.online/pass (no crypto wallet required).
 - **MCP Auto-Trial (`/mcp`)**: 34 MCP JSON-RPC 2.0 tools including a daily free MCP auto-trial (1 call/day per IP across paid utility tools before requiring `payment_proof`).
 - **RapidAPI Hub (USD)**: Available via RapidAPI Hub billed in USD (`X-RapidAPI-Proxy-Secret` bridge; `/api/v1/dossier` enforces a 15 req/day safety cap on RapidAPI).
 - **Sandbox / Demo Header**: Use `X-Payment: demo` (strictly rate-limited per IP; max 2 items in `/api/v1/batch`; cannot issue Session Passes).
@@ -61,7 +60,7 @@
 
 - [Trust and Governance Manifest](https://grid402.online/.well-known/trust.json): Machine-readable Privacy by Design, Fail-Closed SLA, and upstream provenance guarantees
 - [Trust Center (Human)](https://grid402.online/trust): Security, ECDSA Oracle Proof, compliance architecture, and version changelog
-- [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, promo activation, and x402 payment header examples
+- [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, Session Pass, and x402 payment header examples
 - [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 34 tools
 - [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract
 - [AI Agent Manifest](https://grid402.online/.well-known/ai-agent.json): Full capabilities and payment discovery manifest
