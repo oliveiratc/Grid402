@@ -5482,6 +5482,9 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <a href="https://wellknown.network/agents/grid402-mcp" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://wellknown.network/agents/grid402-mcp/badge.svg" alt="Wellknown Verified MCP Status" loading="lazy" style="height:22px;">
                 </a>
+                <a href="https://x402brasil.com.br/pt/ecossistema" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
+                    <img src="https://x402brasil.com.br/api/badge/grid402-api.svg" alt="Grid402 Gateway de Créditos Verificado x402 Brasil" height="28" loading="lazy" />
+                </a>
             </div>
         </section>
 

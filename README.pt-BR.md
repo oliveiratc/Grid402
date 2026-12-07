@@ -311,12 +311,13 @@ Veja [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 ## Diretórios Verificados e Badges do Ecossistema
 
 <details>
-<summary>Clique para ver todas as listagens verificadas (x402scan, Glama, PayAPI Market, PayCensus, SealKeeper, RapidAPI, mcptry, Wellknown)</summary>
+<summary>Clique para ver todas as listagens verificadas (x402scan, x402 Brasil, Glama, PayAPI Market, PayCensus, SealKeeper, RapidAPI, mcptry, Wellknown)</summary>
 
 <br>
 
 [![PayAPI Market](https://img.shields.io/badge/PayAPI_Market-Verified-10B981?logo=checkmarx)](https://payapi.market/api/grid402-brazil-public-data-network-oracle)
 [![x402scan](https://img.shields.io/badge/x402scan-Verified_Server_(24_APIs)-00F0FF)](https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50)
+[![Grid402 Gateway de Créditos Verificado x402 Brasil](https://x402brasil.com.br/api/badge/grid402-api.svg)](https://x402brasil.com.br/pt/ecossistema)
 [![Glama](https://img.shields.io/badge/Glama-Verified_MCP_(27_Tools)-0052FF)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 [![PayCensus Trust](https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981)](https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html)
 [![SealKeeper](https://img.shields.io/badge/SealKeeper-Verified_Owner_(27_Tools)-10B981)](https://sealkeeper.run/agents/grid402.online/grid402-online)
