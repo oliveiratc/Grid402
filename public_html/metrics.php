@@ -151,6 +151,7 @@ function grid402_default_metrics(): array {
             'facilitator_disabled' => 0,
             'mercadopago_gateway_error' => 0,
             'sandbox_rate_limited' => 0,
+            'compliance_probe' => 0,
             'unknown' => 0,
         ],
         'daily' => [],
@@ -430,6 +431,7 @@ function grid402_record_telemetry(
             'facilitator_disabled' => 0,
             'mercadopago_gateway_error' => 0,
             'sandbox_rate_limited' => 0,
+            'compliance_probe' => 0,
             'unknown' => 0,
         ];
         if (!isset($metrics['payment_sources']) || !is_array($metrics['payment_sources'])) {

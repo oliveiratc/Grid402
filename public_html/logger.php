@@ -448,12 +448,19 @@ function grid402_is_noise_payment_failure(int $status, string $svc, string $src,
 /**
  * Identifica padrões óbvios de provas sintéticas geradas por suítes/scanners de conformidade.
  */
-function grid402_is_synthetic_probe_failure(string $error, string $proofDiag = ''): bool {
-    $haystack = strtolower($error . ' ' . $proofDiag);
+function grid402_is_synthetic_probe_failure(string $error, string $proofDiag = '', string $userAgent = ''): bool {
+    $haystack = strtolower($error . ' ' . $proofDiag . ' ' . $userAgent);
     if (preg_match('/0x(?:1{16,}|a{16,}|0{16,}|f{16,}|deadbeef)/i', $haystack) === 1) {
         return true;
     }
-    if (str_contains($haystack, 'compliance_probe') || str_contains($haystack, 'synthetic_probe')) {
+    if (
+        str_contains($haystack, 'compliance_probe')
+        || str_contains($haystack, 'synthetic_probe')
+        || str_contains($haystack, 'x402lint')
+        || str_contains($haystack, 'x402-preflight')
+        || str_contains($haystack, 'sipiteno-x402-preflight')
+        || str_contains($haystack, 'grid402-elizaos-plugin')
+    ) {
         return true;
     }
     return false;

@@ -2050,6 +2050,7 @@ $failureCategoryLabels = [
     'facilitator_disabled' => 'Facilitador desativado',
     'mercadopago_gateway_error' => 'Falha gateway Mercado Pago',
     'sandbox_rate_limited' => 'Cota sandbox atingida (429)',
+    'compliance_probe' => 'Probes de conformidade (x402lint/preflight)',
     'unknown' => 'Outros',
 ];
 $paymentSourceKeys = array_keys($paymentSourceLabels);

@@ -452,7 +452,7 @@ function grid402_decode_x402_payload(string $proof): array {
         return ['ok' => false, 'error' => 'Payload x402 sem "payload.signature" valido (hex).'];
     }
     $signature = trim($signature);
-    if (preg_match('/^[a-fA-F0-9]{128,512}$/', $signature)) {
+    if (preg_match('/^[a-fA-F0-9]{128,8192}$/', $signature)) {
         $signature = '0x' . $signature;
         $raw['payload']['signature'] = $signature;
     } elseif (!preg_match('/^0x[a-fA-F0-9]+$/', $signature)) {

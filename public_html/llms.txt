@@ -1,18 +1,32 @@
 # Grid402 (HTTP x402 v2 M2M Oracle)
 
-> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (Pix, Card, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 34 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
+> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 34 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
 
 ## Payment Options and Free Trials
 
 - **HTTP x402 v2 Multi-Chain Pay-Per-Call (USDC and CAUD)**: Supported networks include Base (`eip155:8453`, primary USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), Polygon (`eip155:137` — native USDC and **Cloud AUD / CAUD** `0xB1EF313E3119e13f827E14D7c90E03180ac828ed` via Permit2), Arbitrum (`eip155:42161`), Optimism (`eip155:10`), Ethereum (`eip155:1`), and SPL/SVM networks. Collector address: `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`. Calls are priced from `0.0050` USDC (`0.0075` CAUD) to `0.0500` USDC (`0.0750` CAUD), plus dynamic sums on `/api/v1/batch`.
-- **Grid402 Session Pass (`/pass`)**: Prepaid bearer token (`Authorization: Bearer pass_g402_...` or `X-Payment`) for sub-15ms zero-gas calls. Tiers:
-  - **Micro**: R$ 4.90 (50 credits / 5 KYB dossiers, 90-day TTL)
-  - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
-  - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
-  - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
+- **Grid402 Session Pass (`/pass`)**: Prepaid bearer token (`Authorization: Bearer pass_g402_...` or `X-Payment`) for sub-15ms zero-gas calls — no crypto wallet required:
+  - **Stripe USD (International Card / Apple Pay / Google Pay — `https://grid402.online/pass?lang=en#stripe-usd-section`)**:
+    - **Starter USD (One-Time)**: `$5.00 USD` (1,000 credits, 180-day TTL — `https://grid402.online/pass?tier=starter_usd`)
+    - **Pro Monthly USD**: `$15.00/mo` (3,500 cumulative credits/mo, +45d per cycle — `https://grid402.online/pass?tier=pro_monthly_usd`)
+    - **Fleet Monthly USD**: `$49.00/mo` (15,000 cumulative credits/mo, +45d per cycle — `https://grid402.online/pass?tier=fleet_monthly_usd`)
+  - **Pix BRL / Multi-Chain USDC**:
+    - **Micro**: R$ 4.90 (50 credits / 5 KYB dossiers, 90-day TTL)
+    - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
+    - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
+    - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
 - **MCP Hosted Endpoint (`/mcp`)**: 34 MCP JSON-RPC 2.0 tools emitting immediate `@x402/mcp` challenges (`_meta["x402/error"]` and `PAYMENT-REQUIRED` header) on unpaid paid calls, with explicit free sandbox testing via `payment_tx_hash="demo"` or `X-Payment: demo` (3 req/day per IP).
 - **RapidAPI Hub (USD)**: Available via RapidAPI Hub billed in USD (`X-RapidAPI-Proxy-Secret` bridge; `/api/v1/dossier` enforces a 15 req/day safety cap on RapidAPI).
 - **Sandbox / Demo Header**: Use `X-Payment: demo` (strictly rate-limited per IP; max 2 items in `/api/v1/batch`; cannot issue Session Passes).
+
+## Flagship Compliance and KYB Suite (Top Production Endpoints)
+
+Most adopted endpoints by US and global AI agents for automated onboarding, AML/sanctions screening, and corporate risk verification:
+- `GET /api/v1/ofac` (`0.0200` USDC): 5-block global sanctions (US OFAC SDN, UN, EU FSFi, UK OFSI, AU DFAT) + Web3 EVM/Solana/BTC/Tron AML
+- `GET /api/v1/lei` (`0.0100` USDC): GLEIF ISO 17442 global corporate identity across 200+ jurisdictions
+- `GET /api/v1/sec-company` (`0.0100` USDC): US SEC EDGAR company profile, 10-K/10-Q/8-K filings, and bounded XBRL facts
+- `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
+- `POST /api/v1/email-verify` (`0.0050` USDC): RAM-only Zero-PII B2B email deliverability audit (MX/SPF/DMARC/disposable)
 
 ## Core API Catalog (32 Services)
 

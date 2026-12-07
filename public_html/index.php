@@ -2222,6 +2222,18 @@ if ($isValidApiAction) {
         $isSandboxRateLimited = ($statusCode === 429 && (!empty($valResult['sandbox']) || ($valResult['category'] ?? '') === 'sandbox_rate_limited'));
         $includeChallenge = ($statusCode === 402 || $statusCode === 400 || $isSandboxRateLimited);
         $failureCategory = (string) ($valResult['category'] ?? ($isSandboxRateLimited ? 'sandbox_rate_limited' : 'payment_rejected'));
+        $proofDiagEarly = function_exists('grid402_summarize_rejected_proof_shape')
+            ? (string) grid402_summarize_rejected_proof_shape($paymentProofSourceHeader, $paymentProof)
+            : '';
+        $reqUaEarly = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (
+            !$isSandboxRateLimited
+            && in_array($statusCode, [400, 402, 403], true)
+            && function_exists('grid402_is_synthetic_probe_failure')
+            && grid402_is_synthetic_probe_failure((string) ($valResult['reason'] ?? ''), $proofDiagEarly, $reqUaEarly)
+        ) {
+            $failureCategory = 'compliance_probe';
+        }
         grid402_record_telemetry(
             $serviceLabel,
             $statusCode,

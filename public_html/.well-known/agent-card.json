@@ -1,6 +1,6 @@
 {
   "name": "Grid402",
-  "description": "Global M2M verifiable public-data, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents over HTTP x402 v2 and MCP.",
+  "description": "Global M2M verifiable public-data, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents over HTTP x402 v2, Stripe USD Session Passes, and MCP.",
   "url": "https://grid402.online",
   "version": "3.9.0",
   "provider": {
@@ -264,6 +264,8 @@
     "mcp": "https://grid402.online/mcp",
     "openapi": "https://grid402.online/openapi.json",
     "pricing": "https://grid402.online/pricing.json",
+    "sessionPass": "https://grid402.online/pass",
+    "sessionPassUsd": "https://grid402.online/pass?lang=en#stripe-usd-section",
     "trust": "https://grid402.online/.well-known/trust.json",
     "terms": "https://grid402.online/terms?format=json",
     "privacy": "https://grid402.online/privacy?format=json",

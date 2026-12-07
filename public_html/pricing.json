@@ -19,7 +19,13 @@
     "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
     "facilitator": "https://facilitator.payai.network",
-    "sessionPassPortal": "https://grid402.online/pass"
+    "sessionPassPortal": "https://grid402.online/pass",
+    "stripeUsdCheckout": {
+      "portal": "https://grid402.online/pass?lang=en#stripe-usd-section",
+      "starter_usd": "https://grid402.online/pass?tier=starter_usd",
+      "pro_monthly_usd": "https://grid402.online/pass?tier=pro_monthly_usd",
+      "fleet_monthly_usd": "https://grid402.online/pass?tier=fleet_monthly_usd"
+    }
   },
   "creditUnitUsd": 0.005,
   "products": [
@@ -364,6 +370,33 @@
       "unit": "pack",
       "endpoint": "https://grid402.online/api/v1/pass-emitir",
       "notes": "4,000 base credits plus 2,000 bonus credits (+50%), valid for 365 days."
+    },
+    {
+      "id": "stripe-starter-usd",
+      "name": "Stripe USD Starter Session Pass (1,000 credits)",
+      "price": 5,
+      "credits": 1000,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=starter_usd",
+      "notes": "One-time international Credit Card / Apple Pay / Google Pay checkout via Stripe USD, valid for 180 days."
+    },
+    {
+      "id": "stripe-pro-monthly-usd",
+      "name": "Stripe USD Pro Monthly Subscription (3,500 credits/mo)",
+      "price": 15,
+      "credits": 3500,
+      "unit": "month",
+      "endpoint": "https://grid402.online/pass?tier=pro_monthly_usd",
+      "notes": "Cumulative monthly credits on the same pass_g402_ token (+45 days TTL per cycle), cancel anytime."
+    },
+    {
+      "id": "stripe-fleet-monthly-usd",
+      "name": "Stripe USD Fleet Monthly Subscription (15,000 credits/mo)",
+      "price": 49,
+      "credits": 15000,
+      "unit": "month",
+      "endpoint": "https://grid402.online/pass?tier=fleet_monthly_usd",
+      "notes": "High-volume cumulative monthly credits on the same pass_g402_ token (+45 days TTL per cycle), cancel anytime."
     }
   ]
 }

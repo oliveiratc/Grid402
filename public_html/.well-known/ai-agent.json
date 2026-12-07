@@ -1,6 +1,6 @@
 {
   "name": "Grid402",
-  "description": "Global M2M verifiable public-data, SEC EDGAR, vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch orchestration, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents. Settled pay-per-call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum) or sub-15ms Prepaid Session Passes, with ECDSA secp256k1 _oracle_proof signatures.",
+  "description": "Global M2M verifiable public-data, SEC EDGAR, vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch orchestration, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents. Settled pay-per-call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum) or sub-15ms Prepaid Session Passes (Stripe USD Credit Card / Apple Pay from $5, Pix BRL, or USDC), with ECDSA secp256k1 _oracle_proof signatures.",
   "url": "https://grid402.online",
   "version": "3.10.0",
   "capabilities": [
@@ -841,7 +841,10 @@
       { "id": "dossier", "price": 0.05, "unit": "call" },
       { "id": "pass-starter", "price": 2, "unit": "pack" },
       { "id": "pass-pro", "price": 5, "unit": "pack" },
-      { "id": "pass-fleet", "price": 20, "unit": "pack" }
+      { "id": "pass-fleet", "price": 20, "unit": "pack" },
+      { "id": "stripe-starter-usd", "price": 5, "unit": "pack" },
+      { "id": "stripe-pro-monthly-usd", "price": 15, "unit": "month" },
+      { "id": "stripe-fleet-monthly-usd", "price": 49, "unit": "month" }
     ]
   },
   "contact": {
@@ -853,7 +856,7 @@
     "type": "x402",
     "schemes": ["x402", "session-pass", "none"],
     "headers": ["PAYMENT-SIGNATURE", "X-Payment", "X-Session-Pass"],
-    "note": "No account or API key required. Pay per call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum), use a prepaid Session Pass (X-Payment: pass_g402_..., available at https://grid402.online/pass), or test free in Sandbox mode (X-Payment: demo, 3 req/day per IP). Discovery and verification endpoints are free."
+    "note": "No account or API key required. Pay per call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum), use a prepaid Session Pass (X-Payment: pass_g402_..., available via Stripe USD Credit Card / Apple Pay from $5 for 1,000 credits at https://grid402.online/pass?lang=en#stripe-usd-section, Pix BRL, or Multi-Chain USDC — no crypto wallet required), or test free in Sandbox mode (X-Payment: demo, 3 req/day per IP). Discovery and verification endpoints are free."
   },
   "rateLimit": {
     "sandbox": "3 requests per day per IP (X-Payment: demo, data endpoints only)",

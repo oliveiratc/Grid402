@@ -67,11 +67,16 @@ Existem 4 formas de liquidacao suportadas pelo Grid402:
    - Modo Sandbox gratuito para desenvolvimento em rotas de dados: `X-Payment: demo` (limite de 3 requisicoes por dia por IP; nao permitido em `/api/v1/pass`).
 
 2. **Session Pass de Alta Frequencia (<15ms, sem espera de bloco, `1 credito = 0.0050 USDC`):**
-   - Compre creditos pre-pagos no portal `https://grid402.online/pass` (Pix/Cartao ou USDC) ou via `GET /api/v1/pass` com pagamento real USDC (`PAYMENT-SIGNATURE` ou txHash):
-     - **Micro Pass (Pix R$ 4,90):** `50 creditos` (5 dossies KYB, validade 90 dias)
-     - **Starter Pass (2 USDC / R$ 12):** `400 creditos` (validade 180 dias)
-     - **Pro / Agent Pass (5 USDC / R$ 29):** `1.000 base + 200 bonus (+20%) = 1.200 creditos` (validade 180 dias)
-     - **Fleet / Enterprise Pass (20 USDC / R$ 115):** `4.000 base + 2.000 bonus (+50%) = 6.000 creditos` (validade 365 dias)
+   - Compre creditos pre-pagos no portal `https://grid402.online/pass` (Cartao Internacional USD via Stripe, Pix/Cartao BRL ou USDC) ou via `GET /api/v1/pass` com pagamento real USDC (`PAYMENT-SIGNATURE` ou txHash):
+     - **Stripe USD (Cartao Internacional / Apple Pay / Google Pay — `https://grid402.online/pass?tier=starter_usd`):**
+       - **Starter USD ($5.00 USD — compra unica):** `1.000 creditos` (validade 180 dias)
+       - **Pro Monthly USD ($15.00/mes):** `3.500 creditos/mes` cumulativos (+45 dias por ciclo)
+       - **Fleet Monthly USD ($49.00/mes):** `15.000 creditos/mes` cumulativos (+45 dias por ciclo)
+     - **Pix BRL / Multi-Chain USDC:**
+       - **Micro Pass (Pix R$ 4,90):** `50 creditos` (5 dossies KYB, validade 90 dias)
+       - **Starter Pass (2 USDC / R$ 12):** `400 creditos` (validade 180 dias)
+       - **Pro / Agent Pass (5 USDC / R$ 29):** `1.000 base + 200 bonus (+20%) = 1.200 creditos` (validade 180 dias)
+       - **Fleet / Enterprise Pass (20 USDC / R$ 115):** `4.000 base + 2.000 bonus (+50%) = 6.000 creditos` (validade 365 dias)
    - Reenvie as consultas incluindo `X-Payment: pass_g402_...`.
    - Consulte saldo gratuitamente em `GET /api/v1/pass/balance?token=pass_g402_...` e configure Spend Controls (`daily_credit_limit` e `allowed_endpoints`) em `POST /api/v1/pass/limits`.
 
