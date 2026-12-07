@@ -21,6 +21,7 @@
   <a href="https://glama.ai/mcp/servers/oliveiratc/Grid402"><img src="https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg" alt="oliveiratc/Grid402 MCP server"></a>
   <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402"><img src="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg" alt="Grid402 MCP connector"></a>
   <a href="https://x402brasil.com.br/pt/ecossistema"><img src="https://x402brasil.com.br/api/badge/grid402-api.svg" alt="Grid402 Gateway de Créditos Verificado x402 Brasil" height="28"></a>
+  <a href="https://tryponcho.com/m/grid402.online"><img src="https://img.shields.io/badge/Try_on-Poncho_MCP-7C3AED" alt="Try Grid402 MCP on Poncho"></a>
 </p>
 
 <p align="center">
@@ -33,6 +34,7 @@
   <a href="https://grid402.online/lote-cnpj">CSV Batch KYB</a> ·
   <a href="https://grid402.online/dossie-kyb">KYB Dossier</a> ·
   <a href="https://grid402.online/pass">Session Pass</a> ·
+  <a href="https://tryponcho.com/m/grid402.online">Try on Poncho</a> ·
   <a href="https://grid402.online/trust">Trust Center (SLA)</a> ·
   <a href="https://grid402.online/.well-known/trust.json">M2M Governance (trust.json)</a> ·
   <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0">Release v2.1.0 and Demo</a> ·

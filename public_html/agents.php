@@ -461,7 +461,8 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
             <p style="color:#94A3B8;" data-i18n-html="agents.nowallet.desc">You can test right now with <code>X-Payment: demo</code> (3 queries per day per IP). For production without managing transactions, install the SDK/MCP and configure the PayAI facilitator or a Session Pass; your agent simply calls the URL.</p>
             <div class="code-box" style="margin:.75rem 0;"><pre><code>curl -H "X-Payment: demo" https://grid402.online/api/v1/cnpj?cnpj=00000000000191</code></pre></div>
             <a href="/catalog" style="color:#00F0FF;font-weight:700;" data-i18n="agents.nowallet.btn.catalog">View prices, limits and examples →</a> &nbsp;·&nbsp;
-            <a href="/pass" style="color:#00F0FF;font-weight:700;" data-i18n="agents.nowallet.btn.pass">Buy Session Pass →</a>
+            <a href="/pass" style="color:#00F0FF;font-weight:700;" data-i18n="agents.nowallet.btn.pass">Buy Session Pass →</a> &nbsp;·&nbsp;
+            <a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color:#A78BFA;font-weight:700;">Try live on Poncho (1-click MCP) →</a>
         </div>
 
         <div class="features-grid">
@@ -481,7 +482,10 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
 
         <!-- 1. Model Context Protocol (MCP) -->
         <h2 class="section-title" data-i18n="agents.s1.title">1. Model Context Protocol (MCP) Integration</h2>
-        <p class="section-sub" data-i18n="agents.s1.sub">Add all 33 MCP tools (31 endpoints + summary + pass balance) to Claude Desktop or Cursor with 1 click.</p>
+        <p class="section-sub" data-i18n="agents.s1.sub">Add all 34 MCP tools (32 endpoints + summary + pass balance) to Claude Desktop or Cursor with 1 click.</p>
+        <p style="margin:-0.5rem 0 1.25rem; font-size:0.9rem; color:#CBD5E1;">
+            ⚡ Prefer testing in the browser first? <a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color:#A78BFA; font-weight:700; text-decoration:underline;">Try Grid402 MCP live on Poncho (1 click) ↗</a>
+        </p>
 
         <div class="code-box">
             <button class="copy-btn" onclick="copySnippet('code-mcp', this)" data-i18n="agents.btn.copy_json">Copy JSON</button>
