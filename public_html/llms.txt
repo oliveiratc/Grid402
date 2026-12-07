@@ -83,3 +83,11 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [Full LLM Documentation](https://grid402.online/llms-full.txt): Extended technical specification and integration reference
 - [Legal JSON Feeds](https://grid402.online/privacy?format=json): Structured legal metadata on `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json`, and `/dpa?format=json`
 - [Live Network Status](https://grid402.online/status): Public uptime and telemetry summary (Free)
+
+## Technical Guides and Comparisons
+
+- [Technical Guides Hub](https://grid402.online/guias): Server-rendered developer guides covering n8n automation, corporate KYB, ANBIMA workdays, and autonomous agent payments
+- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 34 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
+- [Firecrawl Alternative Comparison](https://grid402.online/alternativa-firecrawl-url-markdown): Honest comparison of SSRF-hardened stateless URL-to-Markdown extraction ($0.005/page) versus headless-browser subscriptions
+- [No-Subscription Brazil CNPJ API Comparison](https://grid402.online/alternativa-api-cnpj-sem-mensalidade): Comparison of pay-per-call Pix Zero-PII CNPJ lookup versus monthly enterprise contracts
+- [Zero-PII Email Verification Comparison](https://grid402.online/alternativa-zerobounce-zero-pii): Comparison of RAM-only DNS email verification (MX, SPF, DMARC) versus traditional cloud validators

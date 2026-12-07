@@ -192,6 +192,16 @@ $initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCal
         <pre>curl -sL "https://grid402.online/api/v1/workdays?start_date=<?php echo htmlspecialchars($today, ENT_QUOTES, 'UTF-8'); ?>&amp;days=5" \
   -H "X-Payment: pass_g402_SEU_TOKEN"</pre>
     </section>
+
+    <?php require_once __DIR__ . '/includes/organic_growth_banner.php'; grid402_render_organic_growth_banner([
+        'lang' => 'pt-BR',
+        'context' => 'tool_calculadora_anbima',
+        'links' => [
+            ['href' => '/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api', 'label' => 'Guia: Dias Úteis ANBIMA e Boletos via API', 'type' => 'guide'],
+            ['href' => '/api-dias-uteis-anbima', 'label' => 'API de Dias Úteis ANBIMA', 'type' => 'guide'],
+            ['href' => '/guias', 'label' => 'Ver todos os Guias Técnicos', 'type' => 'guide'],
+        ],
+    ]); ?>
 </main>
 
 <script>

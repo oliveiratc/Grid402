@@ -93,18 +93,35 @@ if (isset($directRoutes[$normalizedUri])) {
     exit;
 }
 
-// 6. Paginas SEO landings
+// 6. Paginas SEO landings e comparativos
 $seoLandings = [
     '/api-cnpj' => 'api-cnpj',
     '/api-sancoes-cgu' => 'api-sancoes-cgu',
     '/api-dias-uteis-anbima' => 'api-dias-uteis-anbima',
+    '/api-dossie-kyb' => 'api-dossie-kyb',
+    '/api-lote-cnpj' => 'api-lote-cnpj',
+    '/api-n8n-cnpj' => 'api-n8n-cnpj',
     '/url-to-markdown-api' => 'url-to-markdown-api',
     '/global-kyb-api' => 'global-kyb-api',
     '/zero-pii-email-verification-api' => 'zero-pii-email-verification-api',
+    '/alternativa-api-cnpj-sem-mensalidade' => 'alternativa-api-cnpj-sem-mensalidade',
+    '/alternativa-firecrawl-url-markdown' => 'alternativa-firecrawl-url-markdown',
+    '/alternativa-zerobounce-zero-pii' => 'alternativa-zerobounce-zero-pii',
 ];
 if (isset($seoLandings[$normalizedUri])) {
     $_GET['slug'] = $seoLandings[$normalizedUri];
     require __DIR__ . '/seo_landing.php';
+    exit;
+}
+
+// 6b. Hub Editorial SSR (/guias e /guias/<slug>)
+if ($normalizedUri === '/guias') {
+    require __DIR__ . '/guides.php';
+    exit;
+}
+if (preg_match('#^/guias/([a-zA-Z0-9\-]+)$#', $normalizedUri, $guideMatch)) {
+    $_GET['slug'] = $guideMatch[1];
+    require __DIR__ . '/guides.php';
     exit;
 }
 

@@ -408,6 +408,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             <p class="faq-answer">Não. A leitura da planilha, validação de dígitos, montagem do CSV enriquecido e exibição da tabela acontecem 100% no seu navegador. O servidor processa apenas cada consulta individual sem armazenar sua lista ou histórico de CNPJs.</p>
         </details>
     </section>
+    <?php require_once __DIR__ . '/includes/organic_growth_banner.php'; grid402_render_organic_growth_banner([
+        'lang' => 'pt-BR',
+        'context' => 'tool_lote_cnpj',
+        'links' => [
+            ['href' => '/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil', 'label' => 'Guia: KYB de Fornecedores em Lote', 'type' => 'guide'],
+            ['href' => '/api-lote-cnpj', 'label' => 'Landing Page API Lote CNPJ', 'type' => 'guide'],
+            ['href' => '/alternativa-api-cnpj-sem-mensalidade', 'label' => 'Comparativo: API CNPJ sem Mensalidade', 'type' => 'comparison'],
+        ],
+    ]); ?>
     <?php echo grid402_render_legal_footer(); ?>
 </main>
 
@@ -436,9 +445,19 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     let activeOrderId = '';
     let pixPollTimer = null;
 
+    let lastTrackedBatchCount = 0;
+    function batchBucket(n) {
+        if (n <= 10) return '1-10';
+        if (n <= 50) return '11-50';
+        if (n <= 200) return '51-200';
+        return '201-500';
+    }
+
     function trackUmami(ev, data) {
         try {
-            if (window.umami && typeof window.umami.track === 'function') {
+            if (window.grid402Track) {
+                window.grid402Track(ev, data || {});
+            } else if (window.umami && typeof window.umami.track === 'function') {
                 window.umami.track(ev, data || {});
             }
         } catch (_) {}
@@ -514,6 +533,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         }
 
         validCnpjs = valid;
+        if (valid.length > 0 && valid.length !== lastTrackedBatchCount) {
+            lastTrackedBatchCount = valid.length;
+            trackUmami('lote_csv_loaded', { page: 'lote_cnpj', mode: currentMode, batch_bucket: batchBucket(valid.length) });
+        } else if (valid.length === 0) {
+            lastTrackedBatchCount = 0;
+        }
         $('stat-valid').textContent = String(valid.length);
         $('stat-dups').textContent = String(dups);
         $('stat-invalid').textContent = String(invalid);
@@ -657,6 +682,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         if (existingTok && window.Grid402PassStorage && window.Grid402PassStorage.isValidToken(existingTok)) {
             body.topup_token = existingTok;
         }
+        trackUmami('pix_checkout_started', { page: 'lote_cnpj', tier: tier, currency: 'BRL', payment_method: 'pix' });
         $('btn-lote-pix').disabled = true;
         try {
             const r = await fetch('/api/v1/pass/mp-pix', {
@@ -692,6 +718,19 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             if (r.ok && d.ok && d.status === 'approved' && d.pass_token) {
                 clearInterval(pixPollTimer);
                 pixPollTimer = null;
+                try {
+                    if (window.grid402TrackPurchase) {
+                        window.grid402TrackPurchase({
+                            page: 'lote_cnpj',
+                            tier: d.tier || ($('lote-tier') ? $('lote-tier').value : 'starter'),
+                            credits: d.credits || null,
+                            value: d.amount_brl || null,
+                            currency: 'BRL',
+                            payment_method: 'pix',
+                            transaction_id: d.order_id || activeOrderId || ''
+                        });
+                    }
+                } catch (_) {}
                 $('lote-pix-status').textContent = 'Aprovado!';
                 saveToken(d.pass_token);
                 showAlert('Pix confirmado! Token ' + d.pass_token + ' carregado com saldo pronto.', 'ok');
@@ -873,6 +912,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         a.download = 'grid402-lote-cnpj-' + currentMode + '.csv';
         document.body.appendChild(a);
         a.click();
+        trackUmami('lote_csv_exported', { page: 'lote_cnpj', mode: currentMode, batch_bucket: batchBucket(validCnpjs.length) });
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
@@ -962,6 +1002,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     $('btn-copy-lote-pix').addEventListener('click', async () => {
         try {
             await navigator.clipboard.writeText($('lote-pix-code').value);
+            trackUmami('pix_code_copied', { page: 'lote_cnpj' });
             $('btn-copy-lote-pix').textContent = '✓ Copiado';
             setTimeout(() => { $('btn-copy-lote-pix').textContent = 'Copiar'; }, 1800);
         } catch (_) {}

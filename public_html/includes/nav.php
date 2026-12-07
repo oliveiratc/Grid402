@@ -17,6 +17,7 @@ if (!function_exists('grid402_render_public_nav')) {
             ['href' => $base . '/dossie-kyb', 'key' => '/dossie-kyb', 'label' => 'Dossiê KYB', 'i18n' => 'nav.dossier'],
             ['href' => $base . '/lote-cnpj', 'key' => '/lote-cnpj', 'label' => 'Lote CSV', 'i18n' => 'nav.batch_csv'],
             ['href' => $base . '/pass', 'key' => '/pass', 'label' => 'Session Pass', 'i18n' => 'nav.pass'],
+            ['href' => $base . '/guias', 'key' => '/guias', 'label' => 'Guias', 'i18n' => 'nav.guides'],
             ['href' => $base . '/agents', 'key' => '/agents', 'label' => 'AI Agents', 'i18n' => 'nav.agents'],
             ['href' => $base . '/trust', 'key' => '/trust', 'label' => 'Trust', 'i18n' => 'nav.trust'],
         ];

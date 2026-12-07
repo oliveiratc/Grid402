@@ -506,11 +506,21 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 
     <nav class="seo-crosslinks no-print" aria-label="Outras soluções em português">
         <strong>Guias Técnicos em PT-BR:</strong>
+        <a href="/guias">Hub de Guias</a>
         <a href="/api-cnpj">API de Consulta CNPJ</a>
         <a href="/api-sancoes-cgu">API de Sanções CGU (CEIS/CNEP)</a>
         <a href="/api-dias-uteis-anbima">API de Dias Úteis ANBIMA</a>
         <a href="/pass?lang=pt">Planos Session Pass (Pix / USDC)</a>
     </nav>
+    <?php require_once __DIR__ . '/includes/organic_growth_banner.php'; grid402_render_organic_growth_banner([
+        'lang' => 'pt-BR',
+        'context' => 'tool_dossie_kyb',
+        'links' => [
+            ['href' => '/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil', 'label' => 'Guia: Como fazer KYB no Brasil', 'type' => 'guide'],
+            ['href' => '/api-dossie-kyb', 'label' => 'API Dossiê 360º KYB', 'type' => 'guide'],
+            ['href' => '/alternativa-api-cnpj-sem-mensalidade', 'label' => 'Comparativo API CNPJ sem Mensalidade', 'type' => 'comparison'],
+        ],
+    ]); ?>
     <?php echo grid402_render_legal_footer(); ?>
 </main>
 
@@ -643,7 +653,9 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 
     async function loadPreview(cnpjDigits) {
         try {
-            if (window.umami) {
+            if (window.grid402Track) {
+                window.grid402Track('preview_cnpj_searched', { page: 'dossie_kyb' });
+            } else if (window.umami) {
                 window.umami.track('dossie_search_cnpj');
             }
         } catch (_) {}
@@ -892,7 +904,16 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             consentBox.classList.add('clickwrap-ok');
         }
         try {
-            if (window.umami) {
+            if (window.grid402Track) {
+                const tierPriceMap = { micro: 4.9, starter: 12, pro: 29, fleet: 115 };
+                window.grid402Track('pix_checkout_started', {
+                    page: 'dossie_kyb',
+                    tier: selectedPixTier,
+                    value: tierPriceMap[selectedPixTier] || undefined,
+                    currency: 'BRL',
+                    payment_method: 'pix'
+                });
+            } else if (window.umami) {
                 window.umami.track('dossie_pix_start', { tier: selectedPixTier });
             }
         } catch (_) {}
@@ -968,7 +989,17 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 clearPendingKybPix();
                 if (fb) fb.textContent = '';
                 try {
-                    if (window.umami) {
+                    if (window.grid402TrackPurchase) {
+                        window.grid402TrackPurchase({
+                            page: 'dossie_kyb',
+                            tier: data.tier || selectedPixTier || 'starter',
+                            credits: data.credits || null,
+                            value: data.amount_brl || null,
+                            currency: 'BRL',
+                            payment_method: 'pix',
+                            transaction_id: data.order_id || currentOrderId || ''
+                        });
+                    } else if (window.umami) {
                         window.umami.track('purchase_completed', {
                             tier: data.tier || selectedPixTier || null,
                             credits: data.credits || null
@@ -1103,7 +1134,13 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         if (!code) return;
         const btn = $('btn-copy-pix');
         const markCopied = () => {
-            try { if (window.umami) window.umami.track('pix_code_copied', { page: 'dossie_kyb', tier: selectedPixTier }); } catch (_) {}
+            try {
+            if (window.grid402Track) {
+                window.grid402Track('pix_code_copied', { page: 'dossie_kyb', tier: selectedPixTier });
+            } else if (window.umami) {
+                window.umami.track('pix_code_copied', { page: 'dossie_kyb', tier: selectedPixTier });
+            }
+        } catch (_) {}
             btn.textContent = '✓ Código Pix copiado! Abra o app do banco';
             setTimeout(() => { btn.textContent = '📋 Copiar Código Pix (Copia e Cola)'; }, 2400);
         };
@@ -1179,6 +1216,11 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
+                try {
+                    if (window.grid402Track) {
+                        window.grid402Track('dossier_pdf_downloaded', { page: 'dossie_kyb' });
+                    }
+                } catch (_) {}
                 setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
             } catch (_) {
                 showAlert('Erro de conexão ao gerar PDF. Utilize o botão "Imprimir (Navegador)" ao lado.');

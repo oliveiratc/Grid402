@@ -8,6 +8,7 @@ Allow: /status
 Allow: /catalog
 Allow: /trust
 Allow: /pass
+Allow: /guias
 Allow: /agents
 Allow: /api/v1/
 Allow: /llms.txt

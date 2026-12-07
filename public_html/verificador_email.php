@@ -156,6 +156,16 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
             <a href="/zero-pii-email-verification-api" class="btn btn-outline">Documentação API &amp; n8n →</a>
         </div>
     </section>
+
+    <?php require_once __DIR__ . '/includes/organic_growth_banner.php'; grid402_render_organic_growth_banner([
+        'lang' => 'pt-BR',
+        'context' => 'tool_verificador_email',
+        'links' => [
+            ['href' => '/alternativa-zerobounce-zero-pii', 'label' => 'Comparativo: Alternativa ZeroBounce Zero-PII', 'type' => 'comparison'],
+            ['href' => '/guias', 'label' => 'Hub de Guias Técnicos (/guias)', 'type' => 'guide'],
+            ['href' => '/zero-pii-email-verification-api', 'label' => 'API Zero-PII Email Verification', 'type' => 'guide'],
+        ],
+    ]); ?>
 </main>
 
 <script>

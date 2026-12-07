@@ -35,7 +35,7 @@ ServerSignature Off
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" env=HTTPS
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cloud.umami.is https://gateway.umami.is; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://mainnet.base.org https://base.llamarpc.com https://1rpc.io/base https://sepolia.base.org https://www.walletlink.org https://*.walletlink.org wss://www.walletlink.org wss://*.walletlink.org; frame-ancestors 'self'; frame-src 'self' https://www.walletlink.org https://*.walletlink.org; base-uri 'self'; form-action 'self';"
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cloud.umami.is https://gateway.umami.is https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https://cloud.umami.is https://gateway.umami.is https://api-gateway.umami.dev https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.google.com https://www.google.com.br https://mainnet.base.org https://base.llamarpc.com https://1rpc.io/base https://sepolia.base.org https://www.walletlink.org https://*.walletlink.org wss://www.walletlink.org wss://*.walletlink.org; frame-ancestors 'self'; frame-src 'self' https://www.googletagmanager.com https://bid.g.doubleclick.net https://www.walletlink.org https://*.walletlink.org; base-uri 'self'; form-action 'self';"
 </IfModule>
 
 # CORS amplo isolado para arquivos públicos de descoberta e schemas M2M
@@ -140,9 +140,17 @@ ServerSignature Off
     RewriteRule ^api-cnpj/?$ seo_landing.php?slug=api-cnpj [QSA,L]
     RewriteRule ^api-sancoes-cgu/?$ seo_landing.php?slug=api-sancoes-cgu [QSA,L]
     RewriteRule ^api-dias-uteis-anbima/?$ seo_landing.php?slug=api-dias-uteis-anbima [QSA,L]
+    RewriteRule ^api-dossie-kyb/?$ seo_landing.php?slug=api-dossie-kyb [QSA,L]
+    RewriteRule ^api-lote-cnpj/?$ seo_landing.php?slug=api-lote-cnpj [QSA,L]
+    RewriteRule ^api-n8n-cnpj/?$ seo_landing.php?slug=api-n8n-cnpj [QSA,L]
     RewriteRule ^url-to-markdown-api/?$ seo_landing.php?slug=url-to-markdown-api [QSA,L]
     RewriteRule ^global-kyb-api/?$ seo_landing.php?slug=global-kyb-api [QSA,L]
     RewriteRule ^zero-pii-email-verification-api/?$ seo_landing.php?slug=zero-pii-email-verification-api [QSA,L]
+    RewriteRule ^alternativa-api-cnpj-sem-mensalidade/?$ seo_landing.php?slug=alternativa-api-cnpj-sem-mensalidade [QSA,L]
+    RewriteRule ^alternativa-firecrawl-url-markdown/?$ seo_landing.php?slug=alternativa-firecrawl-url-markdown [QSA,L]
+    RewriteRule ^alternativa-zerobounce-zero-pii/?$ seo_landing.php?slug=alternativa-zerobounce-zero-pii [QSA,L]
+    RewriteRule ^guias/?$ guides.php [QSA,L]
+    RewriteRule ^guias/([a-zA-Z0-9\-]+)/?$ guides.php?slug=$1 [QSA,L]
 
     # Web3 Agent Growth Program
     RewriteRule ^growth/?$ growth_program.php [QSA,L]
