@@ -2311,6 +2311,9 @@ if ($apiParam === 'stats') {
     $todayUsdc = (float)($metrics['daily'][$today]['usdc'] ?? 0.0);
     $totalPageViews = (int)($metrics['total_page_views'] ?? 0);
     $todayPageViews = (int)($metrics['daily'][$today]['page_views'] ?? 0);
+    $pageViewsByRoute = function_exists('grid402_get_page_views_by_route_summary')
+        ? grid402_get_page_views_by_route_summary($metrics, $today)
+        : [];
 
     $paymentSources = [];
     $rawSources = is_array($metrics['payment_sources'] ?? null) ? $metrics['payment_sources'] : [];
@@ -2341,6 +2344,7 @@ if ($apiParam === 'stats') {
         'total_crawler_requests' => (int)($metrics['total_crawler_requests'] ?? 0),
         'total_page_views' => $totalPageViews,
         'today_page_views' => $todayPageViews,
+        'page_views_by_route' => $pageViewsByRoute,
         'total_bot_views' => (int)($metrics['total_bot_views'] ?? 0),
         'total_paid_requests' => (int)($metrics['total_paid_requests'] ?? 0),
         'total_sandbox_requests' => (int)($metrics['total_sandbox_requests'] ?? 0),
@@ -2691,6 +2695,9 @@ $paymentFailuresSummary = function_exists('grid402_summarize_payment_failures')
 
 $totalPageViews = (int)($metrics['total_page_views'] ?? 0);
 $todayPageViews = (int)($metrics['daily'][$today]['page_views'] ?? 0);
+$pageViewsByRoute = function_exists('grid402_get_page_views_by_route_summary')
+    ? grid402_get_page_views_by_route_summary($metrics, $today)
+    : [];
 
 $totalReqs = (int)($metrics['total_requests'] ?? 0);
 $paidReqs = (int)($metrics['total_paid_requests'] ?? 0);

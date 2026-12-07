@@ -992,6 +992,51 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 </div>
             </div>
 
+            <div class="panel" id="panel-page-views-by-route" style="margin-bottom: 1.25rem;">
+                <div class="panel-title">
+                    <span>Page Views Humanos por Página (Funil Local — Zero-DB)</span>
+                    <span class="panel-subtitle">Contagem em tempo real por rota (exclui bots, HEAD e sessões admin)</span>
+                </div>
+                <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
+                    <table style="min-width: 520px;">
+                        <thead>
+                            <tr>
+                                <th>Rota</th>
+                                <th>Papel no Funil</th>
+                                <th>Hoje (BRT)</th>
+                                <th>Acumulado</th>
+                                <th>% Hoje</th>
+                            </tr>
+                        </thead>
+                        <tbody id="page-views-by-route-tbody">
+                            <?php
+                            $pvRoutes = is_array($pageViewsByRoute ?? null) ? $pageViewsByRoute : [];
+                            if (empty($pvRoutes)):
+                            ?>
+                            <tr>
+                                <td colspan="5" style="color: var(--text-muted); text-align: center; padding: 1rem;">
+                                    Nenhuma visita humana por rota registrada ainda neste período.
+                                </td>
+                            </tr>
+                            <?php else: ?>
+                            <?php foreach ($pvRoutes as $pvRow):
+                                $pvPath = (string) ($pvRow['route'] ?? '/');
+                                $isFunnelKey = in_array($pvPath, ['/pass', '/dossie-kyb', '/calculadora-dias-uteis-anbima', '/lote-cnpj', '/verificador-email-b2b'], true);
+                            ?>
+                            <tr>
+                                <td><strong style="color: <?php echo $isFunnelKey ? '#38BDF8' : '#E2E8F0'; ?>;"><?php echo htmlspecialchars($pvPath, ENT_QUOTES, 'UTF-8'); ?></strong></td>
+                                <td style="color: <?php echo $isFunnelKey ? '#34D399' : 'var(--text-muted)'; ?>; font-size: 0.82rem;"><?php echo htmlspecialchars((string) ($pvRow['role'] ?? 'Página Pública / SEO'), ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td style="color: <?php echo ((int) ($pvRow['today'] ?? 0)) > 0 ? '#34D399' : 'var(--text-muted)'; ?>;"><strong><?php echo number_format((int) ($pvRow['today'] ?? 0), 0, ',', '.'); ?></strong></td>
+                                <td><?php echo number_format((int) ($pvRow['total'] ?? 0), 0, ',', '.'); ?></td>
+                                <td style="color: var(--text-muted);"><?php echo number_format((float) ($pvRow['share_today_pct'] ?? 0.0), 1, ',', '.'); ?>%</td>
+                            </tr>
+                            <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             <div class="analytics-row">
                 <div class="panel">
                     <div class="panel-title">
@@ -2795,6 +2840,61 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 setTxt('kpi-paid-main', paid.toLocaleString('pt-BR'));
                 setTxt('kpi-total-visits', Number(data.total_page_views || 0).toLocaleString('pt-BR'));
                 setTxt('kpi-today-visits', Number(data.today_page_views || 0).toLocaleString('pt-BR') + ' hoje · ' + Number(data.total_bot_views || 0).toLocaleString('pt-BR') + ' bots filtrados');
+                if (Array.isArray(data.page_views_by_route)) {
+                    const pvTbody = document.getElementById('page-views-by-route-tbody');
+                    if (pvTbody) {
+                        pvTbody.textContent = '';
+                        if (data.page_views_by_route.length === 0) {
+                            const tr = document.createElement('tr');
+                            const td = document.createElement('td');
+                            td.colSpan = 5;
+                            td.style.cssText = 'color: var(--text-muted); text-align: center; padding: 1rem;';
+                            td.textContent = 'Nenhuma visita humana por rota registrada ainda neste período.';
+                            tr.appendChild(td);
+                            pvTbody.appendChild(tr);
+                        } else {
+                            const funnelSet = new Set(['/pass', '/dossie-kyb', '/calculadora-dias-uteis-anbima', '/lote-cnpj', '/verificador-email-b2b']);
+                            data.page_views_by_route.forEach((row) => {
+                                const tr = document.createElement('tr');
+                                const routeStr = String(row.route || '/');
+                                const isKey = funnelSet.has(routeStr);
+                                const todayVal = Number(row.today || 0);
+                                const totalVal = Number(row.total || 0);
+                                const shareVal = Number(row.share_today_pct || 0);
+
+                                const tdRoute = document.createElement('td');
+                                const stRoute = document.createElement('strong');
+                                stRoute.style.color = isKey ? '#38BDF8' : '#E2E8F0';
+                                stRoute.textContent = routeStr;
+                                tdRoute.appendChild(stRoute);
+
+                                const tdRole = document.createElement('td');
+                                tdRole.style.cssText = 'font-size: 0.82rem; color: ' + (isKey ? '#34D399' : 'var(--text-muted)') + ';';
+                                tdRole.textContent = String(row.role || 'Página Pública / SEO');
+
+                                const tdToday = document.createElement('td');
+                                tdToday.style.color = todayVal > 0 ? '#34D399' : 'var(--text-muted)';
+                                const stToday = document.createElement('strong');
+                                stToday.textContent = todayVal.toLocaleString('pt-BR');
+                                tdToday.appendChild(stToday);
+
+                                const tdTotal = document.createElement('td');
+                                tdTotal.textContent = totalVal.toLocaleString('pt-BR');
+
+                                const tdShare = document.createElement('td');
+                                tdShare.style.color = 'var(--text-muted)';
+                                tdShare.textContent = shareVal.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+
+                                tr.appendChild(tdRoute);
+                                tr.appendChild(tdRole);
+                                tr.appendChild(tdToday);
+                                tr.appendChild(tdTotal);
+                                tr.appendChild(tdShare);
+                                pvTbody.appendChild(tr);
+                            });
+                        }
+                    }
+                }
                 setTxt('kpi-paid-reqs', reqs402.toLocaleString('pt-BR') + ' desafios 402 • ' + Number(data.total_sandbox_requests || 0).toLocaleString('pt-BR') + ' sandbox');
                 setTxt('kpi-arpu-usdc', 'US$ ' + Number(data.arpu_usdc || 0).toFixed(4));
                 setTxt('kpi-arpu-brl', '≈ R$ ' + Number(data.arpu_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 4 }) + ' / consulta paga');

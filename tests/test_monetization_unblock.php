@@ -214,6 +214,44 @@ try {
         && str_contains($rDossie['body'], 'visibilitychange')
         && !str_contains($rDossie['body'], 'id="kyb-clickwrap-consent" name="legal_consent" value="1" required style="width:16px;height:16px;margin-top:.18rem;accent-color:#10B981;flex-shrink:0;" checked')
     );
+
+    echo "\n=== [5] Telemetria /admin: Page Views Humanos por Rota (Zero-DB) ===\n";
+    $humanUa = ['User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36'];
+    mu_http('GET', "{$baseUrl}/pass?tier=starter&method=pix", $humanUa);
+    mu_http('GET', "{$baseUrl}/dossie-kyb", $humanUa);
+    mu_http('GET', "{$baseUrl}/calculadora-dias-uteis-anbima", $humanUa);
+    mu_http('GET', "{$baseUrl}/dossie-kyb", ['User-Agent: Googlebot/2.1 (+http://www.google.com/bot.html)']);
+
+    $metricsJsonPath = $tmpDir . DIRECTORY_SEPARATOR . 'metrics.json';
+    $metricsData = is_file($metricsJsonPath) ? (json_decode((string) file_get_contents($metricsJsonPath), true) ?: []) : [];
+    $byRoute = is_array($metricsData['page_views_by_route'] ?? null) ? $metricsData['page_views_by_route'] : [];
+    mu_assert(
+        'Visitas humanas gravam page_views_by_route normalizado (/pass, /dossie-kyb, /calculadora-dias-uteis-anbima) e ignoram Googlebot',
+        (int) ($byRoute['/pass'] ?? 0) >= 1
+        && (int) ($byRoute['/dossie-kyb'] ?? 0) === 1
+        && (int) ($byRoute['/calculadora-dias-uteis-anbima'] ?? 0) === 1,
+        json_encode($byRoute)
+    );
+
+    if (!defined('GRID402_EXEC')) {
+        define('GRID402_EXEC', true);
+    }
+    require_once __DIR__ . '/../public_html/metrics.php';
+    $summaryRoutes = grid402_get_page_views_by_route_summary($metricsData, grid402_metrics_today());
+    $summaryMap = [];
+    foreach ($summaryRoutes as $sr) {
+        $summaryMap[$sr['route']] = $sr;
+    }
+    $cockpitSrc = (string) file_get_contents(__DIR__ . '/../public_html/includes/admin_cockpit_view.php');
+    mu_assert(
+        'Resumo por rota identifica papeis no funil e admin_cockpit_view.php renderiza tabela em tempo real',
+        ($summaryMap['/dossie-kyb']['role'] ?? '') === 'Gerador Dossiê KYB (PDF)'
+        && ($summaryMap['/calculadora-dias-uteis-anbima']['role'] ?? '') === 'Isca ANBIMA (5 grátis/dia → Pix)'
+        && (int) ($summaryMap['/dossie-kyb']['today'] ?? 0) === 1
+        && str_contains($cockpitSrc, 'id="panel-page-views-by-route"')
+        && str_contains($cockpitSrc, 'id="page-views-by-route-tbody"'),
+        json_encode($summaryMap)
+    );
 } finally {
     grid402_stop_server($server);
     $it = new RecursiveIteratorIterator(

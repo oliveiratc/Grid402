@@ -154,6 +154,7 @@ function grid402_default_metrics(): array {
             'unknown' => 0,
         ],
         'daily' => [],
+        'page_views_by_route' => [],
         'recent_events' => [],
         'latency_samples_ms' => [],
     ];
@@ -213,6 +214,19 @@ function grid402_normalize_metrics(array $metrics): array {
     }
     if (!isset($metrics['daily']) || !is_array($metrics['daily'])) {
         $metrics['daily'] = [];
+    }
+    if (!isset($metrics['page_views_by_route']) || !is_array($metrics['page_views_by_route'])) {
+        $metrics['page_views_by_route'] = [];
+    } else {
+        $cleanRoutes = [];
+        foreach ($metrics['page_views_by_route'] as $rk => $rv) {
+            $normKey = grid402_normalize_page_route((string) $rk);
+            $cnt = max(0, (int) $rv);
+            if ($cnt > 0) {
+                $cleanRoutes[$normKey] = ($cleanRoutes[$normKey] ?? 0) + $cnt;
+            }
+        }
+        $metrics['page_views_by_route'] = $cleanRoutes;
     }
 
     foreach ($metrics['daily'] as $day => $stats) {
@@ -766,6 +780,95 @@ function grid402_is_markdown_negotiation(?string $accept = null): bool {
     return true;
 }
 
+function grid402_normalize_page_route(?string $path): string {
+    $raw = trim((string) ($path ?? '/'));
+    if ($raw === '') {
+        return '/';
+    }
+    $parsed = parse_url($raw, PHP_URL_PATH);
+    $clean = is_string($parsed) ? trim($parsed) : $raw;
+    $clean = preg_replace('/[\r\n\t]+/', '', $clean);
+    if ($clean === '' || $clean === null) {
+        return '/';
+    }
+    if ($clean[0] !== '/') {
+        $clean = '/' . $clean;
+    }
+    if (strlen($clean) > 1) {
+        $clean = rtrim($clean, '/');
+    }
+    return substr(strtolower($clean), 0, 120);
+}
+
+/**
+ * Consolida ranking de pageviews humanos por rota (Hoje BRT vs Acumulado) para o /admin.
+ * Quando `page_views_by_route` ainda estiver vazio (recém-deployado), usa fallback leve de `recent_visits`.
+ */
+function grid402_get_page_views_by_route_summary(array $metrics, string $today): array {
+    $totalMap = is_array($metrics['page_views_by_route'] ?? null) ? $metrics['page_views_by_route'] : [];
+    $todayMap = is_array($metrics['daily'][$today]['routes'] ?? null) ? $metrics['daily'][$today]['routes'] : [];
+
+    if (empty($totalMap) && !empty($metrics['recent_visits']) && is_array($metrics['recent_visits'])) {
+        foreach ($metrics['recent_visits'] as $rv) {
+            if (!is_array($rv)) {
+                continue;
+            }
+            $rk = grid402_normalize_page_route((string) ($rv['path'] ?? '/'));
+            $totalMap[$rk] = ($totalMap[$rk] ?? 0) + 1;
+            $ts = (string) ($rv['timestamp'] ?? '');
+            if ($ts !== '' && grid402_metrics_day_of($ts) === $today) {
+                $todayMap[$rk] = ($todayMap[$rk] ?? 0) + 1;
+            }
+        }
+    }
+
+    $roleLabels = [
+        '/pass' => 'Checkout Pix / Stripe / Web3',
+        '/dossie-kyb' => 'Gerador Dossiê KYB (PDF)',
+        '/calculadora-dias-uteis-anbima' => 'Isca ANBIMA (5 grátis/dia → Pix)',
+        '/lote-cnpj' => 'Consulta CNPJ em Lote',
+        '/verificador-email-b2b' => 'Isca Email Verify Zero-PII',
+        '/' => 'Landing Principal',
+        '/catalog' => 'Catálogo 32 APIs',
+        '/payment-dashboard' => 'Extrato Session Pass',
+        '/agent-hub' => 'Agent Hub (MCP/x402)',
+        '/api-cnpj' => 'SEO API CNPJ',
+        '/api-sancoes-cgu' => 'SEO API Sanções CGU',
+        '/api-dias-uteis-anbima' => 'SEO API Dias Úteis ANBIMA',
+    ];
+
+    $allRoutes = array_values(array_unique(array_merge(array_keys($totalMap), array_keys($todayMap))));
+    $todaySum = 0;
+    foreach ($todayMap as $c) {
+        $todaySum += max(0, (int) $c);
+    }
+
+    $rows = [];
+    foreach ($allRoutes as $route) {
+        $norm = grid402_normalize_page_route((string) $route);
+        $todayCnt = max(0, (int) ($todayMap[$norm] ?? $todayMap[$route] ?? 0));
+        $totalCnt = max($todayCnt, (int) ($totalMap[$norm] ?? $totalMap[$route] ?? 0));
+        if ($totalCnt <= 0) {
+            continue;
+        }
+        $rows[] = [
+            'route' => $norm,
+            'role' => $roleLabels[$norm] ?? 'Página Pública / SEO',
+            'today' => $todayCnt,
+            'total' => $totalCnt,
+            'share_today_pct' => $todaySum > 0 ? round(($todayCnt / $todaySum) * 100, 1) : 0.0,
+        ];
+    }
+
+    usort($rows, static function (array $a, array $b): int {
+        return ($b['today'] <=> $a['today'])
+            ?: ($b['total'] <=> $a['total'])
+            ?: strcmp($a['route'], $b['route']);
+    });
+
+    return array_slice($rows, 0, 20);
+}
+
 function grid402_record_page_visit(?string $path = null, ?string $ip = null, ?string $ua = null, ?string $accept = null): void {
     // Ignora requisicoes HEAD (healthchecks, crawlers e probes HTTP)
     $reqMethod = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -813,6 +916,23 @@ function grid402_record_page_visit(?string $path = null, ?string $ip = null, ?st
         } else {
             $metrics['total_page_views'] = (int)($metrics['total_page_views'] ?? 0) + 1;
             $metrics['daily'][$today]['page_views'] = (int)($metrics['daily'][$today]['page_views'] ?? 0) + 1;
+            $routeKey = grid402_normalize_page_route($path);
+            if (!isset($metrics['page_views_by_route']) || !is_array($metrics['page_views_by_route'])) {
+                $metrics['page_views_by_route'] = [];
+            }
+            $metrics['page_views_by_route'][$routeKey] = (int) ($metrics['page_views_by_route'][$routeKey] ?? 0) + 1;
+            if (count($metrics['page_views_by_route']) > 60) {
+                arsort($metrics['page_views_by_route']);
+                $metrics['page_views_by_route'] = array_slice($metrics['page_views_by_route'], 0, 60, true);
+            }
+            if (!isset($metrics['daily'][$today]['routes']) || !is_array($metrics['daily'][$today]['routes'])) {
+                $metrics['daily'][$today]['routes'] = [];
+            }
+            $metrics['daily'][$today]['routes'][$routeKey] = (int) ($metrics['daily'][$today]['routes'][$routeKey] ?? 0) + 1;
+            if (count($metrics['daily'][$today]['routes']) > 60) {
+                arsort($metrics['daily'][$today]['routes']);
+                $metrics['daily'][$today]['routes'] = array_slice($metrics['daily'][$today]['routes'], 0, 60, true);
+            }
         }
 
         // Rotação determinística: manter apenas os 14 dias mais recentes
