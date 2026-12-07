@@ -144,6 +144,46 @@ function test_trend_analyzer_suite(string $tmpDir): void {
         "admin_cockpit_view.php não contém mais valores hardcoded antigos"
     );
 
+    // 7. Montagem de URL Umami Cloud v1 vs self-hosted
+    $uCloud = grid402_umami_build_stats_url('https://cloud.umami.is', 'web-123', 1000, 2000);
+    $uApiV1 = grid402_umami_build_stats_url('https://api.umami.is/v1', 'web-123', 1000, 2000);
+    $uEmpty = grid402_umami_build_stats_url('', 'web-123', 1000, 2000);
+    $uSelf = grid402_umami_build_stats_url('https://umami.selfhosted.example', 'web-123', 1000, 2000);
+    ta_assert(
+        $uCloud === 'https://api.umami.is/v1/websites/web-123/stats?startAt=1000&endAt=2000'
+        && $uApiV1 === 'https://api.umami.is/v1/websites/web-123/stats?startAt=1000&endAt=2000'
+        && $uEmpty === 'https://api.umami.is/v1/websites/web-123/stats?startAt=1000&endAt=2000'
+        && $uSelf === 'https://umami.selfhosted.example/api/websites/web-123/stats?startAt=1000&endAt=2000',
+        "grid402_umami_build_stats_url resolve corretamente Umami Cloud v1 e self-hosted"
+    );
+
+    // 8. Parsing de payload Umami (formato Cloud escalar e formato objeto {value: N})
+    $parsedScalar = grid402_umami_parse_stats_payload([
+        'visitors' => 25,
+        'visits' => 40,
+        'pageviews' => 90,
+        'bounces' => 10,
+        'totaltime' => 2400,
+    ]);
+    $parsedObj = grid402_umami_parse_stats_payload([
+        'visitors' => ['value' => 12],
+        'visits' => ['value' => 20],
+        'pageviews' => ['value' => 50],
+        'bounces' => ['value' => 5],
+        'totaltime' => ['value' => 600],
+    ]);
+    ta_assert(
+        $parsedScalar['visitors'] === 25
+        && $parsedScalar['visits'] === 40
+        && $parsedScalar['pageviews'] === 90
+        && $parsedScalar['bounce_rate'] === 25.0
+        && $parsedScalar['avg_time_sec'] === 60
+        && $parsedObj['visitors'] === 12
+        && $parsedObj['bounce_rate'] === 25.0
+        && $parsedObj['avg_time_sec'] === 30,
+        "grid402_umami_parse_stats_payload suporta formatos Cloud v2 escalar e objeto {value}"
+    );
+
     echo "=== Todos os testes de Trend Analyzer passaram! ===\n";
 }
 

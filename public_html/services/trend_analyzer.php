@@ -397,6 +397,59 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
 }
 
 /**
+ * Monta a URL correta de estatisticas do Umami (suporta Umami Cloud v1 e instancias self-hosted).
+ */
+function grid402_umami_build_stats_url(string $endpoint, string $websiteId, int $startAtMs, int $endAtMs): string {
+    $base = rtrim(trim($endpoint), '/');
+    $host = $base !== '' ? strtolower((string) parse_url($base, PHP_URL_HOST)) : '';
+    $qs = "startAt={$startAtMs}&endAt={$endAtMs}";
+
+    if ($base === '' || $host === 'cloud.umami.is' || $host === 'api.umami.is') {
+        return "https://api.umami.is/v1/websites/{$websiteId}/stats?{$qs}";
+    }
+    if (preg_match('#/(v1|api)$#i', $base) === 1) {
+        return "{$base}/websites/{$websiteId}/stats?{$qs}";
+    }
+    return "{$base}/api/websites/{$websiteId}/stats?{$qs}";
+}
+
+/**
+ * Normaliza o payload de /stats do Umami (aceita formato Cloud v2 escalar ou objeto {value: N}).
+ *
+ * @param array<string, mixed> $data
+ * @return array{visitors: int, visits: int, pageviews: int, bounce_rate: float, avg_time_sec: int}
+ */
+function grid402_umami_parse_stats_payload(array $data): array {
+    $extractNum = static function (array $src, string $key): float {
+        if (!array_key_exists($key, $src)) {
+            return 0.0;
+        }
+        $val = $src[$key];
+        if (is_array($val) && array_key_exists('value', $val) && is_numeric($val['value'])) {
+            return (float) $val['value'];
+        }
+        return is_numeric($val) ? (float) $val : 0.0;
+    };
+
+    $visitors = max(0, (int) round($extractNum($data, 'visitors')));
+    $visits = max(0, (int) round($extractNum($data, 'visits')));
+    $pageviews = max(0, (int) round($extractNum($data, 'pageviews')));
+    $bounces = max(0.0, $extractNum($data, 'bounces'));
+    $totaltime = max(0.0, $extractNum($data, 'totaltime'));
+
+    $bounceRate = $visits > 0 ? round(min(100.0, ($bounces / $visits) * 100.0), 1) : 0.0;
+    $avgTimeSec = $visits > 0 ? (int) round($totaltime / $visits) : 0;
+
+    return [
+        'visitors' => $visitors,
+        'visits' => $visits,
+        'pageviews' => $pageviews,
+        'bounce_rate' => $bounceRate,
+        'avg_time_sec' => $avgTimeSec,
+    ];
+}
+
+/**
  * Consulta estatísticas do Umami via API REST caso configurado,
  * ou retorna zeros honestos junto do funil real de pedidos/assinaturas.
  *
@@ -411,21 +464,46 @@ function grid402_fetch_umami_stats(string $date): array {
 
     $billingFunnel = grid402_read_billing_funnel_metrics();
 
-    $endpoint = defined('GRID402_UMAMI_ENDPOINT')
-        ? (string) GRID402_UMAMI_ENDPOINT
-        : (defined('GRID402_UMAMI_HOST_URL')
-            ? (string) GRID402_UMAMI_HOST_URL
-            : (getenv('UMAMI_API_CLIENT_ENDPOINT') ?: (getenv('GRID402_UMAMI_HOST_URL') ?: (getenv('UMAMI_HOST_URL') ?: ''))));
-    $websiteId = defined('GRID402_UMAMI_WEBSITE_ID')
-        ? (string) GRID402_UMAMI_WEBSITE_ID
-        : (getenv('UMAMI_WEBSITE_ID') ?: (getenv('GRID402_UMAMI_WEBSITE_ID') ?: ''));
-    $apiKey = defined('GRID402_UMAMI_API_KEY')
-        ? (string) GRID402_UMAMI_API_KEY
-        : (getenv('UMAMI_API_KEY') ?: (getenv('GRID402_UMAMI_API_KEY') ?: ''));
+    $readEnv = static function (array $constNames, array $envNames): string {
+        foreach ($constNames as $c) {
+            if (defined($c)) {
+                $v = trim((string) constant($c));
+                if ($v !== '') {
+                    return $v;
+                }
+            }
+        }
+        foreach ($envNames as $e) {
+            if (function_exists('grid402_env')) {
+                $v = trim((string) grid402_env($e, ''));
+                if ($v !== '') {
+                    return $v;
+                }
+            }
+            $gv = getenv($e);
+            if ($gv !== false && trim((string) $gv) !== '') {
+                return trim((string) $gv);
+            }
+        }
+        return '';
+    };
 
-    $endpoint = trim($endpoint);
-    $websiteId = trim($websiteId);
-    $apiKey = trim($apiKey);
+    $endpoint = $readEnv(
+        ['GRID402_UMAMI_ENDPOINT', 'GRID402_UMAMI_HOST_URL'],
+        ['GRID402_UMAMI_ENDPOINT', 'UMAMI_API_CLIENT_ENDPOINT', 'GRID402_UMAMI_HOST_URL', 'UMAMI_HOST_URL']
+    );
+    $websiteId = $readEnv(
+        ['GRID402_UMAMI_WEBSITE_ID'],
+        ['GRID402_UMAMI_WEBSITE_ID', 'UMAMI_WEBSITE_ID']
+    );
+    $apiKey = $readEnv(
+        ['GRID402_UMAMI_API_KEY'],
+        ['GRID402_UMAMI_API_KEY', 'UMAMI_API_KEY']
+    );
+
+    if ($websiteId !== '' && $apiKey !== '' && $endpoint === '') {
+        $endpoint = 'https://api.umami.is/v1';
+    }
 
     if ($endpoint === '' || $websiteId === '' || $apiKey === '') {
         return [
@@ -454,7 +532,7 @@ function grid402_fetch_umami_stats(string $date): array {
     $startAtMs = $startDt->getTimestamp() * 1000;
     $endAtMs = ($endDt->getTimestamp() * 1000) + 999;
 
-    $url = rtrim($endpoint, '/') . "/api/websites/{$websiteId}/stats?startAt={$startAtMs}&endAt={$endAtMs}";
+    $url = grid402_umami_build_stats_url($endpoint, $websiteId, $startAtMs, $endAtMs);
     $ch = @curl_init($url);
     if (!$ch) {
         return [
@@ -490,13 +568,14 @@ function grid402_fetch_umami_stats(string $date): array {
     if ($httpCode === 200 && is_string($raw)) {
         $data = @json_decode($raw, true);
         if (is_array($data)) {
+            $parsed = grid402_umami_parse_stats_payload($data);
             return [
                 'status' => 'live',
-                'visitors' => (int) ($data['visitors']['value'] ?? 0),
-                'visits' => (int) ($data['visits']['value'] ?? 0),
-                'pageviews' => (int) ($data['pageviews']['value'] ?? 0),
-                'bounce_rate' => (float) ($data['bounces']['value'] ?? 0),
-                'avg_time_sec' => (int) ($data['totaltime']['value'] ?? 0),
+                'visitors' => $parsed['visitors'],
+                'visits' => $parsed['visits'],
+                'pageviews' => $parsed['pageviews'],
+                'bounce_rate' => $parsed['bounce_rate'],
+                'avg_time_sec' => $parsed['avg_time_sec'],
                 'funnel' => $billingFunnel,
                 'top_pages' => [],
                 'top_countries' => [],
@@ -507,6 +586,7 @@ function grid402_fetch_umami_stats(string $date): array {
 
     return [
         'status' => 'unavailable',
+        'http_status' => $httpCode,
         'visitors' => 0,
         'visits' => 0,
         'pageviews' => 0,
