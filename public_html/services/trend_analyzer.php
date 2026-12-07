@@ -160,6 +160,16 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     $approvedRevenueBrl = 0.0;
     $approvedRevenueTodayBrl = 0.0;
     $lastApprovedAt = null;
+    $ordersBySource = [];
+    $recent7dCutoff = $now - (7 * 86400);
+    $recent7d = [
+        'created' => 0,
+        'approved' => 0,
+        'pending' => 0,
+        'expired' => 0,
+        'approved_revenue_brl' => 0.0,
+        'conversion_rate_pct' => 0.0,
+    ];
 
     if (is_file($ordersFile)) {
         $rawOrders = @file_get_contents($ordersFile);
@@ -175,11 +185,33 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                 $st = strtolower(trim((string) ($order['status'] ?? 'pending')));
                 $createdAt = $parseTimestamp($order['created_at'] ?? 0);
                 $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
+                $rawSource = strtolower(trim((string) ($order['source'] ?? '')));
+                $srcKey = ($rawSource !== '' && preg_match('/^[a-z0-9_-]{1,32}$/', $rawSource) === 1) ? $rawSource : 'legacy';
+                if (!isset($ordersBySource[$srcKey])) {
+                    $ordersBySource[$srcKey] = [
+                        'created' => 0,
+                        'approved' => 0,
+                        'pending' => 0,
+                        'expired' => 0,
+                        'approved_revenue_brl' => 0.0,
+                    ];
+                }
+                $ordersBySource[$srcKey]['created']++;
+                $inRecent7d = ($createdAt > 0 && $createdAt >= $recent7dCutoff);
+                if ($inRecent7d) {
+                    $recent7d['created']++;
+                }
 
                 if ($st === 'approved') {
                     $ordersApproved++;
                     $orderAmountBrl = (float) ($order['amount_brl'] ?? 0.0);
                     $approvedRevenueBrl += $orderAmountBrl;
+                    $ordersBySource[$srcKey]['approved']++;
+                    $ordersBySource[$srcKey]['approved_revenue_brl'] = round($ordersBySource[$srcKey]['approved_revenue_brl'] + $orderAmountBrl, 2);
+                    if ($inRecent7d) {
+                        $recent7d['approved']++;
+                        $recent7d['approved_revenue_brl'] = round($recent7d['approved_revenue_brl'] + $orderAmountBrl, 2);
+                    }
 
                     $approvedTs = $updatedAt > 0 ? $updatedAt : $createdAt;
                     if ($approvedTs > 0) {
@@ -197,15 +229,31 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                     if ($refTs > 0 && $pendingTtlSeconds > 0 && ($now - $refTs) > $pendingTtlSeconds) {
                         $ordersPendingExpired++;
                         $ordersExpired++;
+                        $ordersBySource[$srcKey]['expired']++;
+                        if ($inRecent7d) {
+                            $recent7d['expired']++;
+                        }
                     } else {
                         $ordersPending++;
+                        $ordersBySource[$srcKey]['pending']++;
+                        if ($inRecent7d) {
+                            $recent7d['pending']++;
+                        }
                     }
                 } elseif (in_array($st, ['cancelled', 'expired'], true)) {
                     $ordersExpired++;
+                    $ordersBySource[$srcKey]['expired']++;
+                    if ($inRecent7d) {
+                        $recent7d['expired']++;
+                    }
                 }
             }
         }
     }
+    $recent7d['conversion_rate_pct'] = $recent7d['created'] > 0
+        ? round(($recent7d['approved'] / $recent7d['created']) * 100, 1)
+        : 0.0;
+    uasort($ordersBySource, static fn(array $a, array $b): int => ((int) $b['created']) <=> ((int) $a['created']));
 
     $lastApprovedAtBrt = $lastApprovedAt !== null
         ? (new DateTimeImmutable('@' . $lastApprovedAt))->setTimezone($tzBrt)->format('d/m/Y H:i')
@@ -339,6 +387,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         'last_approved_at' => $lastApprovedAt,
         'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,
+        'orders_by_source' => $ordersBySource,
+        'recent_7d' => $recent7d,
         'subscriptions_total' => $subsTotal,
         'subscriptions_active' => $subsActive,
         'mrr_brl' => round($mrrBrl, 2),

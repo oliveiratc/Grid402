@@ -487,6 +487,19 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'playground.unlock.flow_note': '<strong style="color:#fff;">Fluxo principal:</strong> clique em “Desbloquear agora”. Preço do endpoint (R$/USDC) está no catálogo.',
         'playground.unlock.other_ways': 'Outras formas de desbloquear',
         'playground.unlock.price_btn': 'Ver preço do endpoint',
+        'playground.rl.title': '⏱️ Limite Gratuito Diário Atingido (HTTP 429 · 3/dia)',
+        'playground.rl.badge': '⚡ Pix a partir de R$ 4,90 · Stripe $5 USD',
+        'playground.rl.desc': 'Desbloqueie agora mesmo via <strong>Pix</strong> (ativação automática em segundos) ou <strong>Cartão Internacional USD (Stripe)</strong> abaixo.',
+        'playground.rl.stripe.title': '💳 Cartão Internacional / Apple Pay (Stripe USD)',
+        'playground.rl.stripe.desc': 'Token na hora · Sem carteira cripto',
+        'playground.rl.stripe.cta': '💳 Pagar $5 USD (1.000 créditos · Cartão / Apple Pay)',
+        'playground.rl.stripe.pro_cta': 'Pro $15/mês (3.500 cr/mês)',
+        'playground.rl.pix.email_placeholder': 'Seu e-mail para recibo Pix (opcional)',
+        'playground.rl.pix.copy_btn': '📋 Copiar Código Pix',
+        'playground.rl.pix.verify_btn': '🔄 Já paguei — Verificar agora',
+        'playground.rl.has_pass': '🔑 Já tenho Session Pass',
+        'playground.rl.other_plans': '🌐 Outros Planos (USDC / Pro / Fleet)',
+        'playground.rl.card_usd': '💳 Cartão Internacional (USD · Stripe)',
 
         // Pagina /catalog
         'catalog.title': 'Catálogo de Serviços e Preços',
@@ -1344,6 +1357,19 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'playground.unlock.flow_note': '<strong style="color:#fff;">Primary flow:</strong> click “Unlock now”. Endpoint pricing (USDC/BRL) is listed in the catalog.',
         'playground.unlock.other_ways': 'Other ways to unlock',
         'playground.unlock.price_btn': 'See endpoint price',
+        'playground.rl.title': '⏱️ Daily Free Sandbox Quota Reached (HTTP 429 · 3/day)',
+        'playground.rl.badge': '⚡ Stripe $5 USD · Pix BRL from R$ 4.90',
+        'playground.rl.desc': 'Unlock production immediately via <strong>Stripe USD (Card / Apple Pay)</strong> or instant <strong>Pix BRL</strong> below.',
+        'playground.rl.stripe.title': '💳 International Card / Apple Pay (Stripe USD)',
+        'playground.rl.stripe.desc': 'Instant token · No crypto wallet required',
+        'playground.rl.stripe.cta': '💳 Pay $5 USD (1,000 credits · Card / Apple Pay)',
+        'playground.rl.stripe.pro_cta': 'Pro $15/mo (3,500 cr/mo)',
+        'playground.rl.pix.email_placeholder': 'Email for Pix receipt (optional)',
+        'playground.rl.pix.copy_btn': '📋 Copy Pix Code',
+        'playground.rl.pix.verify_btn': '🔄 I already paid — Check now',
+        'playground.rl.has_pass': '🔑 I have a Session Pass',
+        'playground.rl.other_plans': '🌐 Other Plans (USDC / Pro / Fleet)',
+        'playground.rl.card_usd': '💳 Credit Card (USD · Stripe)',
 
         // /catalog Page
         'catalog.title': 'Complete Service Catalog',
@@ -2106,6 +2132,29 @@ function setLanguage(lang) {
         manualInp.placeholder = (lang === 'en')
             ? 'Paste the JSON response containing the _oracle_proof block...'
             : 'Cole o JSON da resposta contendo o bloco _oracle_proof...';
+    }
+    const rlFlow = document.getElementById('pg-rl-checkout-flow');
+    const rlStripe = document.getElementById('pg-rl-stripe-checkout');
+    const rlPix = document.getElementById('pg-rl-pix-checkout');
+    if (rlFlow && rlStripe && rlPix) {
+        if (lang === 'en') {
+            rlFlow.appendChild(rlStripe);
+            rlFlow.appendChild(rlPix);
+            rlStripe.style.borderColor = 'rgba(0, 240, 255, 0.65)';
+            rlPix.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+        } else {
+            rlFlow.appendChild(rlPix);
+            rlFlow.appendChild(rlStripe);
+            rlPix.style.borderColor = 'rgba(16, 185, 129, 0.55)';
+            rlStripe.style.borderColor = 'rgba(0, 240, 255, 0.3)';
+        }
+    }
+    const rlGenBtn = document.getElementById('btn-pg-rl-gen-pix');
+    if (rlGenBtn && !rlGenBtn.disabled) {
+        const isStarter = (typeof pgInlinePixTier !== 'undefined' && pgInlinePixTier === 'starter');
+        rlGenBtn.textContent = isStarter
+            ? (lang === 'en' ? '⚡ Generate Pix QR (R$ 12.00)' : '⚡ Gerar QR Code Pix (R$ 12,00)')
+            : (lang === 'en' ? '⚡ Generate Pix QR (R$ 4.90)' : '⚡ Gerar QR Code Pix (R$ 4,90)');
     }
 }
 

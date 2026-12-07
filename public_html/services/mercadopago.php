@@ -349,9 +349,29 @@ function grid402_mp_validate_topup_token(string $topupToken, string $tier = ''):
 }
 
 /**
- * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token).
+ * Normaliza a origem (source) informada no checkout Pix para uma whitelist curta.
  */
-function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = ''): array {
+function grid402_mp_normalize_source(string $source): string {
+    $norm = strtolower(trim($source));
+    $allowed = ['pass', 'playground_429', 'dossie_kyb', 'lote_cnpj', 'api'];
+    return in_array($norm, $allowed, true) ? $norm : 'direct';
+}
+
+/**
+ * Calcula HMAC-SHA256 pseudonimizado do IP do cliente (Zero-PII / LGPD).
+ */
+function grid402_mp_client_ip_hmac(): string {
+    $ip = function_exists('grid402_get_trusted_client_ip')
+        ? (string) grid402_get_trusted_client_ip()
+        : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+    $secret = defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_ip_salt';
+    return 'ip_' . substr(hash_hmac('sha256', trim($ip), $secret), 0, 24);
+}
+
+/**
+ * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token e source).
+ */
+function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = ''): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
@@ -369,6 +389,8 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         ];
     }
     $cleanTopupToken = (string) ($topupCheck['token'] ?? '');
+    $cleanSource = grid402_mp_normalize_source($source);
+    $ipHmac = grid402_mp_client_ip_hmac();
 
     $sandbox = grid402_mp_is_sandbox();
     $hasTransport = is_callable($GLOBALS['grid402_mp_http_transport'] ?? null);
@@ -401,6 +423,150 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
     $domain = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
     $now = time();
 
+    // Deduplicacao de Pix pendente (20 min padrao) + Rate limit anti-abuso por IP (10 min padrao)
+    $dedupeWindow = function_exists('grid402_env')
+        ? (int) grid402_env('GRID402_MP_PIX_DEDUPE_SECONDS', '1200')
+        : 1200;
+    $maxPer10m = function_exists('grid402_env')
+        ? (int) grid402_env('GRID402_MP_PIX_RATE_LIMIT_10M', '8')
+        : 8;
+    $normEmailKey = strtolower((string) ($customerEmail ?? ''));
+
+    $preGate = grid402_mp_with_orders(static function (array &$store) use (
+        $now,
+        $dedupeWindow,
+        $maxPer10m,
+        $sandbox,
+        $pkg,
+        $cleanTopupToken,
+        $ipHmac,
+        $normEmailKey,
+        $cleanSource
+    ): array {
+        $orders = is_array($store['orders'] ?? null) ? $store['orders'] : [];
+
+        // 1. Reaproveita Pix pendente equivalente ainda valido
+        if ($dedupeWindow > 0) {
+            $bestMatch = null;
+            $bestCreated = -1;
+            foreach ($orders as $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                if (strtolower((string) ($o['status'] ?? '')) !== 'pending') {
+                    continue;
+                }
+                if (strtolower((string) ($o['method'] ?? '')) !== 'pix') {
+                    continue;
+                }
+                if ((bool) ($o['sandbox'] ?? false) !== $sandbox) {
+                    continue;
+                }
+                if ((string) ($o['tier'] ?? '') !== (string) $pkg['tier']) {
+                    continue;
+                }
+                if ((string) ($o['topup_token'] ?? '') !== $cleanTopupToken) {
+                    continue;
+                }
+                if ((string) ($o['ip_hmac'] ?? '') !== $ipHmac) {
+                    continue;
+                }
+                if (strtolower((string) ($o['payer_email'] ?? '')) !== $normEmailKey) {
+                    continue;
+                }
+                if (empty($o['qr_code'])) {
+                    continue;
+                }
+                $createdAt = (int) ($o['created_at'] ?? 0);
+                if ($createdAt <= 0 || ($now - $createdAt) >= $dedupeWindow) {
+                    continue;
+                }
+                $expIso = trim((string) ($o['expires_at'] ?? ''));
+                if ($expIso !== '') {
+                    $expTs = strtotime($expIso);
+                    if ($expTs !== false && $expTs <= ($now + 120)) {
+                        continue;
+                    }
+                }
+                if ($createdAt > $bestCreated) {
+                    $bestCreated = $createdAt;
+                    $bestMatch = $o;
+                }
+            }
+            if ($bestMatch !== null) {
+                $existingTopup = (string) ($bestMatch['topup_token'] ?? '');
+                return [[
+                    'action' => 'reuse',
+                    'response' => [
+                        'ok' => true,
+                        'code' => 200,
+                        'order_id' => (string) ($bestMatch['order_id'] ?? ''),
+                        'tier' => (string) ($bestMatch['tier'] ?? $pkg['tier']),
+                        'label' => (string) ($bestMatch['label'] ?? $pkg['label']),
+                        'amount_brl' => (float) ($bestMatch['amount_brl'] ?? $pkg['amount_brl']),
+                        'credits' => (int) ($bestMatch['credits'] ?? $pkg['credits']),
+                        'ttl_days' => (int) ($bestMatch['ttl_days'] ?? $pkg['ttl_days']),
+                        'status' => 'pending',
+                        'sandbox' => (bool) ($bestMatch['sandbox'] ?? $sandbox),
+                        'mp_payment_id' => (string) ($bestMatch['mp_payment_id'] ?? ''),
+                        'qr_code' => (string) ($bestMatch['qr_code'] ?? ''),
+                        'qr_code_base64' => (string) ($bestMatch['qr_code_base64'] ?? ''),
+                        'qr_mime' => (string) ($bestMatch['qr_mime'] ?? 'image/png'),
+                        'ticket_url' => (string) ($bestMatch['ticket_url'] ?? ''),
+                        'expires_at' => (string) ($bestMatch['expires_at'] ?? gmdate('Y-m-d\TH:i:s\Z', $bestCreated + 1800)),
+                        'topup_token' => ($existingTopup !== '' ? $existingTopup : null),
+                        'mode' => ($existingTopup !== '' ? 'topup' : 'new'),
+                        'source' => (string) ($bestMatch['source'] ?? $cleanSource),
+                        'reused' => true,
+                    ],
+                ], false];
+            }
+        }
+
+        // 2. Rate limit por IP para criacao de novas cobrancas Pix (janela 10 min)
+        if ($maxPer10m > 0) {
+            $recentCount = 0;
+            $oldestInWindow = $now;
+            foreach ($orders as $o) {
+                if (!is_array($o)) {
+                    continue;
+                }
+                if (strtolower((string) ($o['method'] ?? '')) !== 'pix') {
+                    continue;
+                }
+                if ((string) ($o['ip_hmac'] ?? '') !== $ipHmac) {
+                    continue;
+                }
+                $createdAt = (int) ($o['created_at'] ?? 0);
+                if ($createdAt > 0 && ($now - $createdAt) < 600) {
+                    $recentCount++;
+                    if ($createdAt < $oldestInWindow) {
+                        $oldestInWindow = $createdAt;
+                    }
+                }
+            }
+            if ($recentCount >= $maxPer10m) {
+                $retryAfter = max(1, 600 - ($now - $oldestInWindow));
+                return [[
+                    'action' => 'rate_limited',
+                    'response' => [
+                        'ok' => false,
+                        'code' => 429,
+                        'error' => 'PixRateLimitExceeded',
+                        'message' => 'Muitas cobranças Pix geradas em poucos minutos. Utilize o QR Code anterior ou aguarde alguns instantes.',
+                        'retry_after' => $retryAfter,
+                    ],
+                ], false];
+            }
+        }
+
+        return [['action' => 'create'], false];
+    });
+
+    if (($preGate['action'] ?? '') === 'reuse' || ($preGate['action'] ?? '') === 'rate_limited') {
+        return $preGate['response'];
+    }
+
     if ($sandbox && !$hasTransport) {
         $qrCode = '00020126580014BR.GOV.BCB.PIX0136grid402-sandbox-' . $orderId . '5204000053039865405' . number_format($pkg['amount_brl'], 2, '.', '') . '5802BR5907GRID4026009SAO PAULO62070503***6304ABCD';
         $qrBase64 = grid402_mp_sandbox_qr_base64($orderId, (float) $pkg['amount_brl']);
@@ -415,6 +581,7 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
             'payment_method_id' => 'pix',
             'external_reference' => $orderId,
             'notification_url' => $domain . '/api/v1/pass/mp-webhook?source_news=webhooks',
+            'date_of_expiration' => gmdate('Y-m-d\TH:i:s.000\Z', $now + 1800),
             'payer' => ['email' => $payerEmail],
         ];
         $resp = grid402_mp_http('POST', '/v1/payments', $payload, $orderId);
@@ -446,6 +613,8 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'credits' => (int) $pkg['credits'],
         'ttl_days' => (int) $pkg['ttl_days'],
         'method' => 'pix',
+        'source' => $cleanSource,
+        'ip_hmac' => $ipHmac,
         'status' => 'pending',
         'sandbox' => $sandbox,
         'mp_payment_id' => ($mpPaymentId !== '' ? $mpPaymentId : null),
@@ -457,6 +626,11 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'payer_email' => $customerEmail,
         'email_status' => null,
         'email_sent_at' => null,
+        'expires_at' => $expiresAt,
+        'qr_code' => $qrCode,
+        'qr_code_base64' => $qrBase64,
+        'qr_mime' => $qrMime,
+        'ticket_url' => $ticketUrl,
         'created_at' => $now,
         'updated_at' => $now,
     ];
@@ -479,6 +653,7 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
                 $alertMsg = "🛒 *[Grid402] Novo Checkout Pix Iniciado!*\n\n"
                     . "• *Plano:* " . ($orderRecord['label'] ?? $pkg['tier']) . "\n"
                     . "• *Valor:* R$ " . number_format((float) $pkg['amount_brl'], 2, ',', '.') . "\n"
+                    . "• *Origem:* `" . $cleanSource . "`\n"
                     . "• *Ordem:* `" . $orderId . "`\n"
                     . "• *Status:* Aguardando pagamento no app do banco.";
                 $ch = @curl_init('https://api.telegram.org/bot' . $tgToken . '/sendMessage');
@@ -524,6 +699,8 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'expires_at' => $expiresAt,
         'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
         'mode' => ($cleanTopupToken !== '' ? 'topup' : 'new'),
+        'source' => $cleanSource,
+        'reused' => false,
     ];
 }
 
@@ -906,6 +1083,7 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
             $store['orders'][$orderId]['credits_remaining'] = (int) ($issued['credits_remaining'] ?? 0);
         }
         $store['orders'][$orderId]['updated_at'] = $now;
+        unset($store['orders'][$orderId]['qr_code_base64']);
         if ($mpPaymentId !== '') {
             $store['payment_map'][$mpPaymentId] = $orderId;
         }

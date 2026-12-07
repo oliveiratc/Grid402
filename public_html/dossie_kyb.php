@@ -907,7 +907,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             const res = await fetch('/api/v1/pass/mp-pix', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tier: selectedPixTier, email })
+                body: JSON.stringify({ tier: selectedPixTier, email, source: 'dossie_kyb' })
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {

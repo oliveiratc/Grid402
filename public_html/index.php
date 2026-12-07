@@ -789,7 +789,12 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     $input = is_array($jsonBody) ? $jsonBody : $_POST;
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
-        $res = grid402_mp_create_pix((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
+        $res = grid402_mp_create_pix(
+            (string) ($input['tier'] ?? ''),
+            (string) ($input['email'] ?? ''),
+            (string) ($input['topup_token'] ?? ''),
+            (string) ($input['source'] ?? '')
+        );
     } elseif ($requestPath === '/api/v1/pass/mp-checkout' && $method === 'POST') {
         $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-subscribe' && $method === 'POST') {
@@ -832,6 +837,9 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     http_response_code((int) ($res['code'] ?? 200));
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    if ((int) ($res['code'] ?? 200) === 429 && !empty($res['retry_after'])) {
+        header('Retry-After: ' . (int) $res['retry_after']);
+    }
 
     $mpStatusVal = strtolower((string) ($res['status'] ?? ''));
     $isMpApprovalRoute = ($requestPath === '/api/v1/pass/mp-webhook' || $requestPath === '/api/v1/pass/mp-status');
@@ -1024,6 +1032,9 @@ if ($requestPath === '/api/v1/pass/promo-status' || $requestPath === '/api/v1/pa
     http_response_code((int) ($res['code'] ?? 200));
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
+    if ((int) ($res['code'] ?? 200) === 429 && !empty($res['retry_after'])) {
+        header('Retry-After: ' . (int) $res['retry_after']);
+    }
     grid402_log_request([
         'service' => 'pass-promo',
         'status' => (int) ($res['code'] ?? 200),
@@ -5076,40 +5087,64 @@ grid402_log_public_visit('/');
                         </div>
                     </div>
 
-                    <!-- Card Dedicado de Limite Sandbox (HTTP 429 — Checkout Pix Inline + Sem Loop de 402) -->
+                    <!-- Card Dedicado de Limite Sandbox (HTTP 429 — Bilingue Stripe USD + Checkout Pix Inline) -->
                     <div id="playground-rate-limit-card" style="display: none; margin-bottom: 0.85rem; padding: 1.05rem 1.15rem; border-radius: 10px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(0, 82, 255, 0.16)); border: 1px solid rgba(245, 158, 11, 0.55);">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
-                            <strong style="color: #FCD34D; font-size: 0.94rem;">⏱️ Limite Gratuito Diário Atingido (HTTP 429 · 3/dia)</strong>
-                            <span style="font-size: 0.76rem; color: #34D399; font-weight: 700;">⚡ Pix Instantâneo a partir de R$ 4,90</span>
+                            <strong style="color: #FCD34D; font-size: 0.94rem;" data-i18n="playground.rl.title">⏱️ Limite Gratuito Diário Atingido (HTTP 429 · 3/dia)</strong>
+                            <span style="font-size: 0.76rem; color: #34D399; font-weight: 700;" data-i18n="playground.rl.badge">⚡ Pix a partir de R$ 4,90 · Stripe $5 USD</span>
                         </div>
-                        <p id="playground-rate-limit-msg" style="margin: 0 0 0.75rem; font-size: 0.83rem; color: #E2E8F0; line-height: 1.5;">
-                            Desbloqueie agora mesmo sem sair desta tela via <strong>Pix</strong> (ativação automática em segundos) ou escolha outro método de produção abaixo.
+                        <p id="playground-rate-limit-msg" style="margin: 0 0 0.75rem; font-size: 0.83rem; color: #E2E8F0; line-height: 1.5;" data-i18n-html="playground.rl.desc">
+                            Desbloqueie agora mesmo via <strong>Pix</strong> (ativação automática em segundos) ou <strong>Cartão Internacional USD (Stripe)</strong> abaixo.
                         </p>
 
-                        <!-- Checkout Pix Inline -->
-                        <div id="pg-rl-pix-checkout" style="padding: 0.85rem; border-radius: 8px; background: rgba(6, 11, 25, 0.72); border: 1px solid rgba(16, 185, 129, 0.35); margin-bottom: 0.75rem;">
-                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
-                                <button type="button" class="btn-sm pg-rl-tier-btn" data-pg-tier="micro" onclick="selectPlaygroundPixTier('micro')" style="padding: 0.48rem 0.8rem; border-radius: 7px; border: 1.5px solid #10B981; background: rgba(16, 185, 129, 0.14); color: #F8FAFC; font-weight: 700; font-size: 0.78rem; cursor: pointer;">
-                                    🇧🇷 Micro · R$ 4,90 (50 cr / 5 dossiês)
-                                </button>
-                                <button type="button" class="btn-sm pg-rl-tier-btn" data-pg-tier="starter" onclick="selectPlaygroundPixTier('starter')" style="padding: 0.48rem 0.8rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: transparent; color: #CBD5E1; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
-                                    🇧🇷 Starter · R$ 12,00 (400 cr / melhor custo)
-                                </button>
+                        <div id="pg-rl-checkout-flow" style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 0.75rem;">
+                            <!-- Bloco Stripe USD (Cartao Internacional / Apple Pay) -->
+                            <div id="pg-rl-stripe-checkout" style="padding: 0.85rem; border-radius: 8px; background: rgba(6, 11, 25, 0.78); border: 1px solid rgba(0, 240, 255, 0.42);">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem;">
+                                    <strong style="color: #00F0FF; font-size: 0.86rem;" data-i18n="playground.rl.stripe.title">💳 International Card / Apple Pay (Stripe USD)</strong>
+                                    <span style="font-size: 0.74rem; color: #94A3B8;" data-i18n="playground.rl.stripe.desc">Instant token · No crypto wallet required</span>
+                                </div>
+                                <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                                    <a href="/pass?tier=starter_usd&amp;lang=en" class="btn-sm" data-i18n="playground.rl.stripe.cta" style="text-decoration:none; background: linear-gradient(135deg, #0052FF, #00A3FF); color: #fff; font-weight: 800; padding: 0.52rem 0.95rem; border-radius: 7px;">
+                                        💳 Pay $5 USD (1,000 credits · Card / Apple Pay)
+                                    </a>
+                                    <a href="/pass?tier=pro_monthly_usd&amp;lang=en" class="btn-sm btn-outline" data-i18n="playground.rl.stripe.pro_cta" style="text-decoration:none; border-color: rgba(0, 240, 255, 0.45); color: #00F0FF; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 7px;">
+                                        Pro $15/mo (3,500 cr/mo)
+                                    </a>
+                                </div>
                             </div>
-                            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                                <input type="email" id="pg-rl-pix-email" placeholder="Seu e-mail para recibo Pix (opcional)" aria-label="E-mail para recibo Pix (opcional)" style="flex: 1 1 210px; min-width: 190px; padding: 0.5rem 0.75rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(11, 19, 43, 0.9); color: #F8FAFC; font-size: 0.82rem;">
-                                <button type="button" id="btn-pg-rl-gen-pix" onclick="startPlaygroundInlinePix()" class="btn-sm" style="background: linear-gradient(135deg, #059669, #10B981); color: #04120D; font-weight: 800; padding: 0.54rem 0.95rem; border-radius: 7px; border: none; cursor: pointer;">
-                                    ⚡ Gerar QR Code Pix (R$ 4,90)
-                                </button>
-                            </div>
-                            <div id="pg-rl-feedback" style="display: none; margin-top: 0.55rem; font-size: 0.8rem; line-height: 1.45;"></div>
-                            <div id="pg-rl-pix-qr-box" style="display: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(148, 163, 184, 0.25);">
-                                <div style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap;">
-                                    <img id="pg-rl-pix-qr-img" alt="QR Code Pix Grid402" style="width: 148px; height: 148px; background: #fff; border-radius: 8px; padding: 6px;">
-                                    <div style="flex: 1 1 220px;">
-                                        <div id="pg-rl-pix-status" style="font-size: 0.8rem; font-weight: 700; color: #FCD34D; margin-bottom: 0.45rem;">⏳ Aguardando confirmação do Pix...</div>
-                                        <input type="text" id="pg-rl-pix-code" readonly aria-label="Código Pix Copia e Cola" style="width: 100%; box-sizing: border-box; padding: 0.42rem 0.6rem; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.35); background: #060B19; color: #E2E8F0; font-family: var(--font-mono); font-size: 0.74rem; margin-bottom: 0.45rem;">
-                                        <button type="button" id="btn-pg-rl-copy-pix" onclick="copyPlaygroundInlinePixCode()" class="btn-sm btn-outline" style="padding: 0.4rem 0.75rem; font-size: 0.76rem;">📋 Copiar Código Pix</button>
+
+                            <!-- Checkout Pix Inline -->
+                            <div id="pg-rl-pix-checkout" style="padding: 0.85rem; border-radius: 8px; background: rgba(6, 11, 25, 0.72); border: 1px solid rgba(16, 185, 129, 0.35);">
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.65rem;">
+                                    <button type="button" class="btn-sm pg-rl-tier-btn" data-pg-tier="micro" onclick="selectPlaygroundPixTier('micro')" style="padding: 0.48rem 0.8rem; border-radius: 7px; border: 1.5px solid #10B981; background: rgba(16, 185, 129, 0.14); color: #F8FAFC; font-weight: 700; font-size: 0.78rem; cursor: pointer;">
+                                        🇧🇷 Micro · R$ 4,90 (50 cr / 5 dossiês)
+                                    </button>
+                                    <button type="button" class="btn-sm pg-rl-tier-btn" data-pg-tier="starter" onclick="selectPlaygroundPixTier('starter')" style="padding: 0.48rem 0.8rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: transparent; color: #CBD5E1; font-weight: 600; font-size: 0.78rem; cursor: pointer;">
+                                        🇧🇷 Starter · R$ 12,00 (400 cr / melhor custo)
+                                    </button>
+                                </div>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                                    <input type="email" id="pg-rl-pix-email" placeholder="Seu e-mail para recibo Pix (opcional)" data-i18n-placeholder="playground.rl.pix.email_placeholder" aria-label="E-mail para recibo Pix (opcional)" style="flex: 1 1 210px; min-width: 190px; padding: 0.5rem 0.75rem; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(11, 19, 43, 0.9); color: #F8FAFC; font-size: 0.82rem;">
+                                    <button type="button" id="btn-pg-rl-gen-pix" onclick="startPlaygroundInlinePix()" class="btn-sm" style="background: linear-gradient(135deg, #059669, #10B981); color: #04120D; font-weight: 800; padding: 0.54rem 0.95rem; border-radius: 7px; border: none; cursor: pointer;">
+                                        ⚡ Gerar QR Code Pix (R$ 4,90)
+                                    </button>
+                                </div>
+                                <div id="pg-rl-feedback" style="display: none; margin-top: 0.55rem; font-size: 0.8rem; line-height: 1.45;"></div>
+                                <div id="pg-rl-pix-qr-box" style="display: none; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(148, 163, 184, 0.25);">
+                                    <div style="display: flex; gap: 0.85rem; align-items: center; flex-wrap: wrap;">
+                                        <img id="pg-rl-pix-qr-img" alt="QR Code Pix Grid402" style="width: 148px; height: 148px; background: #fff; border-radius: 8px; padding: 6px;">
+                                        <div style="flex: 1 1 220px;">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
+                                                <div id="pg-rl-pix-status" style="font-size: 0.8rem; font-weight: 700; color: #FCD34D;">⏳ Aguardando confirmação do Pix...</div>
+                                                <span id="pg-rl-pix-countdown" style="font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; color: #6EE7B7; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 999px; padding: 0.14rem 0.52rem;">Expira em 30:00</span>
+                                            </div>
+                                            <input type="text" id="pg-rl-pix-code" readonly aria-label="Código Pix Copia e Cola" style="width: 100%; box-sizing: border-box; padding: 0.42rem 0.6rem; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.35); background: #060B19; color: #E2E8F0; font-family: var(--font-mono); font-size: 0.74rem; margin-bottom: 0.45rem;">
+                                            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+                                                <button type="button" id="btn-pg-rl-copy-pix" onclick="copyPlaygroundInlinePixCode()" class="btn-sm btn-outline" data-i18n="playground.rl.pix.copy_btn" style="padding: 0.4rem 0.75rem; font-size: 0.76rem;">📋 Copiar Código Pix</button>
+                                                <button type="button" id="btn-pg-rl-verify-pix" onclick="verifyPlaygroundInlinePixNow(this)" class="btn-sm btn-outline" data-i18n="playground.rl.pix.verify_btn" style="padding: 0.4rem 0.75rem; font-size: 0.76rem; border-color: rgba(16, 185, 129, 0.5); color: #6EE7B7;">🔄 Já paguei — Verificar agora</button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -5121,14 +5156,14 @@ grid402_log_public_visit('/');
                                 🎁 Resgatar 50 Créditos Grátis (MCPTRY50)
                             </button>
 <?php endif; ?>
-                            <button type="button" class="btn-sm btn-primary" onclick="setPlaygroundMode('pass')" style="padding: 0.5rem 0.9rem; font-size: 0.8rem; font-weight: 700;">
+                            <button type="button" class="btn-sm btn-primary" onclick="setPlaygroundMode('pass')" data-i18n="playground.rl.has_pass" style="padding: 0.5rem 0.9rem; font-size: 0.8rem; font-weight: 700;">
                                 🔑 Já tenho Session Pass
                             </button>
-                            <a href="/pass" class="btn-sm btn-outline" style="text-decoration:none; border-color: rgba(0, 240, 255, 0.45); color: #00F0FF; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 7px;">
+                            <a href="/pass" class="btn-sm btn-outline" data-i18n="playground.rl.other_plans" style="text-decoration:none; border-color: rgba(0, 240, 255, 0.45); color: #00F0FF; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 7px;">
                                 🌐 Outros Planos (USDC / Pro / Fleet)
                             </a>
-                            <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" class="btn-sm btn-outline" style="text-decoration:none; border-color: rgba(148, 163, 184, 0.45); color: #E2E8F0; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 7px;">
-                                💳 Credit Card (USD)
+                            <a href="/pass?tier=starter_usd&amp;lang=en" class="btn-sm btn-outline" data-i18n="playground.rl.card_usd" style="text-decoration:none; border-color: rgba(148, 163, 184, 0.45); color: #E2E8F0; font-weight: 700; padding: 0.5rem 0.85rem; border-radius: 7px;">
+                                💳 Credit Card (USD · Stripe)
                             </a>
                         </div>
                     </div>
@@ -6503,6 +6538,57 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         let pgInlinePixTier = 'micro';
         let pgInlinePixOrderId = null;
         let pgInlinePixPollTimer = null;
+        let pgInlinePixCountdownTimer = null;
+
+        function isPlaygroundEn() {
+            return (typeof currentLanguage !== 'undefined' && currentLanguage === 'en');
+        }
+
+        function stopPlaygroundPixCountdown() {
+            if (pgInlinePixCountdownTimer) {
+                clearInterval(pgInlinePixCountdownTimer);
+                pgInlinePixCountdownTimer = null;
+            }
+        }
+
+        function startPlaygroundPixCountdown(expiresAtIso) {
+            stopPlaygroundPixCountdown();
+            const el = document.getElementById('pg-rl-pix-countdown');
+            const stEl = document.getElementById('pg-rl-pix-status');
+            if (!el) return;
+            let expMs = expiresAtIso ? Date.parse(expiresAtIso) : NaN;
+            if (!Number.isFinite(expMs) || expMs <= Date.now()) {
+                expMs = Date.now() + 30 * 60 * 1000;
+            }
+            const tick = () => {
+                const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+                const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+                const ss = String(remSec % 60).padStart(2, '0');
+                const isEn = isPlaygroundEn();
+                if (remSec <= 0) {
+                    stopPlaygroundPixCountdown();
+                    if (pgInlinePixPollTimer) {
+                        clearInterval(pgInlinePixPollTimer);
+                        pgInlinePixPollTimer = null;
+                    }
+                    el.style.color = '#FCA5A5';
+                    el.style.borderColor = 'rgba(239, 68, 68, 0.45)';
+                    el.textContent = isEn ? 'QR expired' : 'QR expirado';
+                    if (stEl) {
+                        stEl.style.color = '#FCA5A5';
+                        stEl.textContent = isEn
+                            ? 'Pix QR expired. Click Generate Pix QR again to refresh.'
+                            : 'QR Code Pix expirado. Clique novamente em Gerar QR Code Pix.';
+                    }
+                    return;
+                }
+                el.style.color = remSec <= 300 ? '#FCD34D' : '#6EE7B7';
+                el.style.borderColor = remSec <= 300 ? 'rgba(245, 158, 11, 0.45)' : 'rgba(16, 185, 129, 0.35)';
+                el.textContent = (isEn ? 'Expires in ' : 'Expira em ') + mm + ':' + ss;
+            };
+            tick();
+            pgInlinePixCountdownTimer = setInterval(tick, 1000);
+        }
 
         function selectPlaygroundPixTier(tier) {
             pgInlinePixTier = (tier === 'starter') ? 'starter' : 'micro';
@@ -6515,9 +6601,10 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             });
             const genBtn = document.getElementById('btn-pg-rl-gen-pix');
             if (genBtn) {
+                const isEn = isPlaygroundEn();
                 genBtn.textContent = pgInlinePixTier === 'starter'
-                    ? '⚡ Gerar QR Code Pix (R$ 12,00)'
-                    : '⚡ Gerar QR Code Pix (R$ 4,90)';
+                    ? (isEn ? '⚡ Generate Pix QR (R$ 12.00)' : '⚡ Gerar QR Code Pix (R$ 12,00)')
+                    : (isEn ? '⚡ Generate Pix QR (R$ 4.90)' : '⚡ Gerar QR Code Pix (R$ 4,90)');
             }
         }
 
@@ -6536,6 +6623,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 clearInterval(pgInlinePixPollTimer);
                 pgInlinePixPollTimer = null;
             }
+            stopPlaygroundPixCountdown();
             if (window.Grid402PassStorage) {
                 window.Grid402PassStorage.save(cleanTok);
             } else {
@@ -6555,6 +6643,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
 
         async function startPlaygroundInlinePix() {
+            const isEn = isPlaygroundEn();
             try {
                 if (window.umami) {
                     window.umami.track('playground_pix_start', { tier: pgInlinePixTier });
@@ -6566,17 +6655,17 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             const origText = btn ? btn.textContent : '';
             if (btn) {
                 btn.disabled = true;
-                btn.textContent = 'Gerando QR Code...';
+                btn.textContent = isEn ? 'Generating QR Code...' : 'Gerando QR Code...';
             }
             try {
                 const res = await fetch('/api/v1/pass/mp-pix', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({ tier: pgInlinePixTier, email: email })
+                    body: JSON.stringify({ tier: pgInlinePixTier, email: email, source: 'playground_429' })
                 });
                 const data = await res.json();
                 if (!res.ok || !data.ok) {
-                    showPlaygroundRlFeedback(data.message || data.error || ('Falha ao gerar Pix (HTTP ' + res.status + ').'), false);
+                    showPlaygroundRlFeedback(data.message || data.error || ((isEn ? 'Failed to generate Pix (HTTP ' : 'Falha ao gerar Pix (HTTP ') + res.status + ').'), false);
                     return;
                 }
                 pgInlinePixOrderId = data.order_id;
@@ -6591,17 +6680,23 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 if (pixCodeInp) pixCodeInp.value = data.qr_code || '';
                 if (pixSt) {
                     pixSt.style.color = '#FCD34D';
-                    pixSt.textContent = '⏳ Aguardando pagamento Pix... (após pagar, sua consulta roda automaticamente)';
+                    pixSt.textContent = isEn
+                        ? '⏳ Waiting for Pix confirmation... (query auto-runs once paid)'
+                        : '⏳ Aguardando pagamento Pix... (após pagar, sua consulta roda automaticamente)';
                 }
                 if (qrBox) qrBox.style.display = 'block';
-                showPlaygroundRlFeedback('QR Code Pix gerado! Escaneie no app do banco ou copie o código.', true);
+                startPlaygroundPixCountdown(data.expires_at);
+                showPlaygroundRlFeedback(
+                    isEn ? 'Pix QR Code ready! Scan in your bank app or copy the code.' : 'QR Code Pix gerado! Escaneie no app do banco ou copie o código.',
+                    true
+                );
 
                 if (pgInlinePixPollTimer) clearInterval(pgInlinePixPollTimer);
                 pgInlinePixPollTimer = setInterval(() => {
                     pollPlaygroundInlinePix(pgInlinePixOrderId);
-                }, 3500);
+                }, 2000);
             } catch (_) {
-                showPlaygroundRlFeedback('Erro de conexão ao gerar Pix.', false);
+                showPlaygroundRlFeedback(isEn ? 'Network error while generating Pix.' : 'Erro de conexão ao gerar Pix.', false);
             } finally {
                 if (btn) {
                     btn.disabled = false;
@@ -6611,7 +6706,8 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
 
         async function pollPlaygroundInlinePix(orderId) {
-            if (!orderId) return;
+            if (!orderId) return false;
+            const isEn = isPlaygroundEn();
             try {
                 const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId), { cache: 'no-store' });
                 const data = await res.json();
@@ -6619,22 +6715,53 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     const pixSt = document.getElementById('pg-rl-pix-status');
                     if (pixSt) {
                         pixSt.style.color = '#34D399';
-                        pixSt.textContent = '✅ Pix aprovado! Ativando Session Pass e reexecutando consulta...';
+                        pixSt.textContent = isEn
+                            ? '✅ Pix approved! Activating Session Pass and retrying query...'
+                            : '✅ Pix aprovado! Ativando Session Pass e reexecutando consulta...';
                     }
                     activatePlaygroundPassAndRetry(data.pass_token);
+                    return true;
                 }
             } catch (_) {}
+            return false;
+        }
+
+        async function verifyPlaygroundInlinePixNow(btn) {
+            if (!pgInlinePixOrderId) return;
+            const isEn = isPlaygroundEn();
+            const orig = btn ? btn.textContent : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = isEn ? 'Checking...' : 'Verificando...';
+            }
+            try {
+                const approved = await pollPlaygroundInlinePix(pgInlinePixOrderId);
+                if (!approved) {
+                    showPlaygroundRlFeedback(
+                        isEn
+                            ? 'Still waiting for bank confirmation (usually takes 2–5s).'
+                            : 'Ainda aguardando confirmação do banco (normal levar 2–5s).',
+                        true
+                    );
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = orig;
+                }
+            }
         }
 
         async function copyPlaygroundInlinePixCode() {
             const inp = document.getElementById('pg-rl-pix-code');
             const btn = document.getElementById('btn-pg-rl-copy-pix');
             if (!inp || !inp.value) return;
+            const isEn = isPlaygroundEn();
             try {
                 await navigator.clipboard.writeText(inp.value);
                 if (btn) {
-                    btn.textContent = '✓ Copiado!';
-                    setTimeout(() => { btn.textContent = '📋 Copiar Código Pix'; }, 2000);
+                    btn.textContent = isEn ? '✓ Copied!' : '✓ Copiado!';
+                    setTimeout(() => { btn.textContent = isEn ? '📋 Copy Pix Code' : '📋 Copiar Código Pix'; }, 2000);
                 }
             } catch (_) {}
         }

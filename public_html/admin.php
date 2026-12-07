@@ -518,6 +518,14 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
     $subsTotal = max(0, (int) ($funnel['subscriptions_total'] ?? 0));
     $subsActive = max(0, (int) ($funnel['subscriptions_active'] ?? 0));
     $mrrBrl = round(max(0.0, (float) ($funnel['mrr_brl'] ?? 0.0)), 2);
+    $ordersBySource = is_array($funnel['orders_by_source'] ?? null) ? $funnel['orders_by_source'] : [];
+    $recent7dRaw = is_array($funnel['recent_7d'] ?? null) ? $funnel['recent_7d'] : [];
+    $recent7dCreated = max(0, (int) ($recent7dRaw['created'] ?? 0));
+    $recent7dApproved = max(0, (int) ($recent7dRaw['approved'] ?? 0));
+    $recent7dPending = max(0, (int) ($recent7dRaw['pending'] ?? 0));
+    $recent7dExpired = max(0, (int) ($recent7dRaw['expired'] ?? 0));
+    $recent7dRevBrl = round(max(0.0, (float) ($recent7dRaw['approved_revenue_brl'] ?? 0.0)), 2);
+    $recent7dConvPct = $recent7dCreated > 0 ? round(($recent7dApproved / $recent7dCreated) * 100, 1) : 0.0;
 
     $stripeFunnel = is_array($funnel['stripe_usd'] ?? null) ? $funnel['stripe_usd'] : [];
     $stripeOrdersTotal = max(0, (int) ($stripeFunnel['orders_total'] ?? 0));
@@ -557,6 +565,15 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
         'last_approved_at' => $lastApprovedAt,
         'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $conversionRatePct,
+        'orders_by_source' => $ordersBySource,
+        'recent_7d' => [
+            'created' => $recent7dCreated,
+            'approved' => $recent7dApproved,
+            'pending' => $recent7dPending,
+            'expired' => $recent7dExpired,
+            'approved_revenue_brl' => $recent7dRevBrl,
+            'conversion_rate_pct' => $recent7dConvPct,
+        ],
         'subscriptions_total' => $subsTotal,
         'subscriptions_active' => $subsActive,
         'mrr_brl' => $mrrBrl,
@@ -681,6 +698,36 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         $todayLastHtml .= ' · Último: <strong>' . $e($lastApprovedAtBrt) . ' BRT</strong>';
     }
 
+    $recent7d = is_array($overview['recent_7d'] ?? null) ? $overview['recent_7d'] : [];
+    $r7Created = max(0, (int) ($recent7d['created'] ?? 0));
+    $r7Approved = max(0, (int) ($recent7d['approved'] ?? 0));
+    $r7RevBrl = (float) ($recent7d['approved_revenue_brl'] ?? 0.0);
+    $r7ConvPct = $r7Created > 0 ? round(($r7Approved / $r7Created) * 100, 1) : 0.0;
+    $r7Text = number_format($r7Approved, 0, ',', '.') . ' aprovados / ' . number_format($r7Created, 0, ',', '.')
+        . ' gerados (' . number_format($r7ConvPct, 1, ',', '.') . '% · R$ ' . number_format($r7RevBrl, 2, ',', '.') . ')';
+
+    $ordersBySource = is_array($overview['orders_by_source'] ?? null) ? $overview['orders_by_source'] : [];
+    $sourceChips = [];
+    foreach ($ordersBySource as $srcName => $srcStats) {
+        if (!is_array($srcStats)) {
+            continue;
+        }
+        $sc = max(0, (int) ($srcStats['created'] ?? 0));
+        $sa = max(0, (int) ($srcStats['approved'] ?? 0));
+        if ($sc <= 0) {
+            continue;
+        }
+        $sourceChips[] = '<span style="display:inline-flex;align-items:center;gap:0.3rem;padding:0.16rem 0.55rem;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid var(--border);font-size:0.76rem;color:#CBD5E1;">'
+            . '<code>' . $e((string) $srcName) . '</code>: <strong>' . number_format($sa, 0, ',', '.') . '/' . number_format($sc, 0, ',', '.') . '</strong></span>';
+    }
+    $sourcesHtml = !empty($sourceChips)
+        ? implode(' ', $sourceChips)
+        : '<span style="color:var(--muted);font-size:0.78rem;">sem ordens registradas</span>';
+    $brlCroBreakdownHtml = '<div id="funnel-brl-cro-breakdown" style="margin-top:0.75rem;padding:0.65rem 0.85rem;border-radius:8px;background:rgba(6,11,25,0.55);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;font-size:0.8rem;">'
+        . '<div><span style="color:var(--muted);">Últimos 7 dias (pós-CRO):</span> <strong id="funnel-recent-7d" style="color:#E2E8F0;">' . $e($r7Text) . '</strong></div>'
+        . '<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;"><span style="color:var(--muted);">Por origem:</span> ' . $sourcesHtml . '</div>'
+        . '</div>';
+
     return '<section id="billing-funnel-mrr-panel" class="panel" aria-labelledby="billing-funnel-title">'
         . '<div class="panel-title">'
         . '<span id="billing-funnel-title">Funil de Checkout BRL/USD, MRR &amp; Canais (Acumulado Histórico)</span>'
@@ -715,6 +762,7 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . '<div class="kpi-sub">Receita recorrente mensal ativa</div>'
         . '</div>'
         . '</div>'
+        . $brlCroBreakdownHtml
         . '<div style="border-top: 1px solid var(--border); padding-top: 0.9rem; margin-top: 0.9rem;">'
         . '<div class="panel-title" style="font-size: 0.9rem; margin-bottom: 0.65rem;">'
         . '<span>Stripe Checkout USD (Cartão Internacional / Apple Pay)</span>'

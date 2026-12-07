@@ -1310,7 +1310,7 @@ async function startMpPix(tier, btn) {
         const res = await fetch('/api/v1/pass/mp-pix', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tier, email, topup_token: topupToken })
+            body: JSON.stringify({ tier, email, topup_token: topupToken, source: 'pass' })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {

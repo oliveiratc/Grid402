@@ -653,7 +653,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         }
         const tier = $('pix-tier-select').value || 'starter';
         const existingTok = getToken();
-        const body = { tier: tier };
+        const body = { tier: tier, source: 'lote_cnpj' };
         if (existingTok && window.Grid402PassStorage && window.Grid402PassStorage.isValidToken(existingTok)) {
             body.topup_token = existingTok;
         }

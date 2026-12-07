@@ -497,7 +497,7 @@ function grid402_validate_payment(
                 'remaining' => 0,
                 'upgrade_url' => 'https://grid402.online/pass',
                 'stripe_usd_url' => 'https://grid402.online/pass?tier=starter_usd&lang=en',
-                'quick_pix_pass_url' => 'https://grid402.online/pass?tier=micro&method=pix&autopix=1&ref=sandbox429',
+                'quick_pix_pass_url' => 'https://grid402.online/pass?tier=micro&method=pix&ref=sandbox429',
                 'quick_pix_price_brl' => 4.90,
             ];
         }
