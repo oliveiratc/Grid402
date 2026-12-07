@@ -41,6 +41,7 @@ putenv('GRID402_FACILITATOR_MODE=settle');
 putenv('GRID402_DISABLE_TELEGRAM=1');
 
 define('GRID402_EXEC', true);
+define('GRID402_TESTING', true);
 require_once __DIR__ . '/helpers_server.php';
 require_once $publicDir . '/config.php';
 require_once $publicDir . '/services/multichain.php';
@@ -105,7 +106,11 @@ $exactNets = grid402_exact_supported_networks();
 $acceptsAudit = grid402_build_accepts(15000, '/api/v1/dossier', 'eip155:8453');
 $acceptsByNet = [];
 foreach ($acceptsAudit as $opt) {
-    $acceptsByNet[(string) ($opt['network'] ?? '')] = $opt;
+    $net = (string) ($opt['network'] ?? '');
+    $expectedAsset = strtolower((string) ($exactNets[$net]['asset'] ?? ''));
+    if ($net !== '' && $expectedAsset !== '' && strtolower((string) ($opt['asset'] ?? '')) === $expectedAsset) {
+        $acceptsByNet[$net] = $opt;
+    }
 }
 foreach (['eip155:8453', 'eip155:137', 'eip155:42161'] as $evmNet) {
     $aExtra = $acceptsByNet[$evmNet]['extra'] ?? [];
@@ -198,9 +203,11 @@ echo "\n=== [3/4] Testes HTTP E2E: x402, MCP, Admin, Playground 429 e PDF ===\n"
 
 $server = grid402_start_server([
     'docroot' => $publicDir,
+    'router' => $publicDir . '/router.php',
     'env' => [
         'GRID402_STORAGE_DIR' => $tmpDir,
         'GRID402_SOLANA_X402_ENABLED' => 'false',
+        'GRID402_PROMO_MCPTRY50_ENABLED' => 'true',
         'GRID402_PROMO_MCPTRY50_STARTS_AT' => '2026-11-23T00:00:00Z',
         'GRID402_DISABLE_TELEGRAM' => '1',
     ],
@@ -470,11 +477,12 @@ try {
     grid402_stop_server($srvInactive);
 }
 
-// Bloco 4b: Antes de 30/11/2026 00:00Z, /pass?promo=MCPTRY50 exibe estado agendado (Starts Nov 30, 2026) com 250 available
+// Bloco 4b: Antes da abertura (starts_at futuro), /pass?promo=MCPTRY50 oculta #promo-claim-section sem exibir Campaign ended
 $srvScheduled = grid402_start_server([
     'docroot' => $publicDir,
     'env' => [
         'GRID402_STORAGE_DIR' => $tmpDir,
+        'GRID402_PROMO_MCPTRY50_ENABLED' => 'true',
         'GRID402_PROMO_MCPTRY50_STARTS_AT' => '2099-11-30T00:00:00Z',
         'GRID402_DISABLE_TELEGRAM' => '1',
     ],
@@ -483,10 +491,10 @@ try {
     $passScheduled = cb_http('GET', $srvScheduled['base_url'] . '/pass.php?promo=MCPTRY50');
     cb_assert(
         $passScheduled['status'] === 200 &&
-        str_contains($passScheduled['body'], 'Starts Nov 30, 2026 (00:00 UTC)') &&
-        str_contains($passScheduled['body'], '250 available') &&
+        !str_contains($passScheduled['body'], 'id="promo-claim-section"') &&
+        !str_contains($passScheduled['body'], 'id="btn-promo-claim"') &&
         !str_contains($passScheduled['body'], 'Campaign ended'),
-        'Antes da abertura, /pass?promo=MCPTRY50 exibe estado agendado Starts Nov 30, 2026 (250 available) sem Campaign ended'
+        'Antes da abertura, /pass?promo=MCPTRY50 oculta promo-claim-section e btn-promo-claim sem Campaign ended'
     );
 } finally {
     grid402_stop_server($srvScheduled);

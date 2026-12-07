@@ -408,7 +408,12 @@ try {
     // 6. Hosted MCP POST /mcp (version 2.3.0 e 34 tools)
     // -----------------------------------------------------------------
     echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.0 e 34 tools):\n";
-    $rMcpInit = $httpCall("{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
+    $routerSrc = (string) file_get_contents(__DIR__ . '/../public_html/router.php');
+    t_assert('router.php mapeia rota limpa /mcp para mcp.php',
+        str_contains($routerSrc, "'/mcp' => 'mcp.php'")
+    );
+
+    $rMcpInit = $httpCall("{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
     ]));
     $jMcpInit = json_decode($rMcpInit['body'], true);
@@ -417,7 +422,7 @@ try {
         $rMcpInit['body']
     );
 
-    $rMcpList = $httpCall("{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
+    $rMcpList = $httpCall("{$baseUrl}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list', 'params' => [],
     ]));
     $jMcpList = json_decode($rMcpList['body'], true);

@@ -129,7 +129,12 @@ function g402_run_php_isolated(string $phpCode, array $envOverrides = []): strin
 echo "\n=== 2. Ocultacao consistente de Solana quando desabilitada ===\n";
 $acceptsOff = grid402_build_accepts(5000);
 $acceptNetsOff = array_column($acceptsOff, 'network');
-g402_assert(count($acceptNetsOff) === 3 && !in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $acceptNetsOff, true), 'accepts[] com Solana desligada expoe exatamente 3 redes EVM');
+g402_assert(
+    count($acceptNetsOff) === 4 &&
+    count(array_unique($acceptNetsOff)) === 3 &&
+    !in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $acceptNetsOff, true),
+    'accepts[] com Solana desligada expoe 4 ofertas EVM (3 USDC + CAUD Permit2) em 3 redes EVM distintas'
+);
 $pubNetsOff = grid402_public_networks();
 g402_assert(!isset($pubNetsOff['solana']) && count($pubNetsOff) === 5, 'grid402_public_networks() omite Solana e mantem 5 redes EVM');
 $pubSummaryOff = grid402_supported_networks_public_summary();
@@ -141,10 +146,16 @@ $solOnOut = trim(g402_run_php_isolated(
     'define("GRID402_EXEC", true); require ' . var_export($publicDir . '/x402.php', true) . '; echo count(grid402_build_accepts(5000)) . ":" . (isset(grid402_public_networks()["solana"]) ? "1" : "0");',
     ['GRID402_SOLANA_X402_ENABLED' => 'true', 'GRID402_STORAGE_DIR' => $tmpDir]
 ));
-g402_assert($solOnOut === '4:1', 'Com GRID402_SOLANA_X402_ENABLED=true, accepts[] volta a expor 4 redes e public_networks inclui solana (' . $solOnOut . ')');
+g402_assert($solOnOut === '5:1', 'Com GRID402_SOLANA_X402_ENABLED=true, accepts[] volta a expor 5 ofertas (4 EVM + Solana) e public_networks inclui solana (' . $solOnOut . ')');
 
 foreach (['pricing.json', 'openapi.json', 'llms.txt', 'llms-full.txt', '.well-known/ai-agent.json', '.well-known/ai-plugin.json', '.well-known/mcp.json', '.well-known/mcp/server-card.json'] as $manifestRel) {
     $mContent = (string) file_get_contents($publicDir . '/' . $manifestRel);
+    if ($manifestRel === 'llms.txt') {
+        // Em llms.txt, a linha do endpoint /api/v1/ofac documenta triagem AML de enderecos Web3 (incluindo Solana), nao rail de pagamento x402
+        $mLines = preg_split('/\r?\n/', $mContent) ?: [];
+        $filteredLines = array_filter($mLines, static fn(string $line): bool => !str_contains($line, '/api/v1/ofac'));
+        $mContent = implode("\n", $filteredLines);
+    }
     g402_assert(stripos($mContent, 'solana') === false, "Manifesto {$manifestRel} nao anuncia Solana ativa");
 }
 
@@ -185,12 +196,12 @@ $sentPrice = (float) ($capturedMpBodies[2]['body']['items'][0]['unit_price'] ?? 
 g402_assert(!empty($cpMicro['ok']) && $sentPrice === 4.9, 'mp-checkout para tier micro envia unit_price 4.9 BRL');
 unset($GLOBALS['grid402_mp_http_transport']);
 
-echo "\n=== 4. Navbar global (6 links) & paginas HTML SSR (/pass, /dossie-kyb, /, /payment-dashboard) ===\n";
+echo "\n=== 4. Navbar global (7 links) & paginas HTML SSR (/pass, /dossie-kyb, /, /payment-dashboard) ===\n";
 ob_start();
 grid402_render_public_nav(['active' => '/dossie-kyb', 'show_lang' => false]);
 $navHtml = (string) ob_get_clean();
 g402_assert(str_contains($navHtml, 'href="/dossie-kyb"') && str_contains($navHtml, 'aria-current="page"'), 'Navbar publica inclui /dossie-kyb com aria-current="page"');
-g402_assert(preg_match_all('/class="g402-nav-link(?:\s|")/', $navHtml) === 6, 'Navbar publica renderiza exatamente 6 links principais');
+g402_assert(preg_match_all('/class="g402-nav-link(?:\s|")/', $navHtml) === 7 && str_contains($navHtml, 'href="/lote-cnpj"'), 'Navbar publica renderiza exatamente 7 links principais (incluindo /lote-cnpj)');
 
 // Renderiza pass.php sem token MP (sandbox=false) via subprocesso CLI limpo (isolado do .env local)
 $passHtml = g402_run_php_isolated(
