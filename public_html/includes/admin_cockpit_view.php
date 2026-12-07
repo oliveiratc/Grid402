@@ -840,11 +840,12 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         $viewsDisplay = ((int) ($aud['umami_pageviews'] ?? 0) > 0)
                             ? (int) $aud['umami_pageviews']
                             : (int) ($aud['human_page_views'] ?? 0);
+                        $umamiLive = (($aud['umami_status'] ?? 'unavailable') === 'live') || ((int) ($aud['umami_visitors'] ?? 0) > 0);
                         ?>
-                        <div class="kpi-label">Visitantes Web (Umami 24h)</div>
-                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo (int) ($aud['umami_visitors'] ?? 0); ?></div>
+                        <div class="kpi-label" id="trend-kpi-visitors-label"><?php echo $umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)'; ?></div>
+                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo $umamiLive ? (int) ($aud['umami_visitors'] ?? 0) : $viewsDisplay; ?></div>
                         <div class="kpi-sub" id="trend-kpi-visitors-sub">
-                            Variação D-1: <span style="color: <?php echo ($visPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($visPct >= 0.0 ? '+' : '') . number_format($visPct, 1); ?>%</span> · <?php echo $viewsDisplay; ?> views
+                            Variação D-1: <span style="color: <?php echo ($visPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($visPct >= 0.0 ? '+' : '') . number_format($visPct, 1); ?>%</span> · <?php if ($umamiLive): ?><?php echo $viewsDisplay; ?> views<?php else: ?>views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a><?php endif; ?>
                         </div>
                     </div>
 
@@ -888,7 +889,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 } elseif (($aud['umami_status'] ?? 'unavailable') === 'live') {
                                     echo 'Umami conectado (sem UTM no período)';
                                 } else {
-                                    echo 'Umami API não configurada';
+                                    echo 'Tracker web ativo (Hobby) · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Abrir Umami Cloud ↗</a>';
                                 }
                             ?></strong></div>
                         </div>
@@ -2008,14 +2009,20 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     revSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (revPct >= 0 ? '+' : '') + revPct.toFixed(1) + '%</span> · ' + Number(rev.paid_requests || 0) + ' pagas';
                 }
 
-                const visEl = document.getElementById('trend-kpi-visitors');
-                if (visEl) visEl.textContent = String(Number(aud.umami_visitors || 0));
+                const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
                 const visPct = Number(aud.comparison_d1_visitors_pct || 0);
                 const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
+                const visLabelEl = document.getElementById('trend-kpi-visitors-label');
+                if (visLabelEl) visLabelEl.textContent = umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)';
+                const visEl = document.getElementById('trend-kpi-visitors');
+                if (visEl) visEl.textContent = String(umamiLive ? Number(aud.umami_visitors || 0) : viewsDisplay);
                 const visSub = document.getElementById('trend-kpi-visitors-sub');
                 if (visSub) {
                     const clr = visPct >= 0 ? '#10B981' : '#EF4444';
-                    visSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (visPct >= 0 ? '+' : '') + visPct.toFixed(1) + '%</span> · ' + viewsDisplay + ' views';
+                    const suffix = umamiLive
+                        ? (viewsDisplay + ' views')
+                        : 'views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a>';
+                    visSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (visPct >= 0 ? '+' : '') + visPct.toFixed(1) + '%</span> · ' + suffix;
                 }
 
                 const balEl = document.getElementById('trend-kpi-balance');
