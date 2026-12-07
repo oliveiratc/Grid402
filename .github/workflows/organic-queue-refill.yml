@@ -1,0 +1,91 @@
+name: Organic Queue Auto-Refill (Gemini API) - Grid402
+
+on:
+  schedule:
+    # 13:37 UTC = 10:37 BRT todos os domingos (validado pelo cron-doctor)
+    - cron: '37 13 * * 0'
+  workflow_dispatch:
+    inputs:
+      force_refill:
+        description: 'Forçar geração de novo lote de 4 semanas mesmo com >= 4 pendentes'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Simular chamada/guardrails sem alterar queue.json nem abrir PR'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: organic-queue-refill
+  cancel-in-progress: false
+
+jobs:
+  refill-queue:
+    name: Check Pending Queue & Open Refill PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Gemini Queue Refill with Guardrails
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+          INPUT_FORCE: ${{ inputs.force_refill }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          ARGS=()
+          if [ "$INPUT_FORCE" = "true" ]; then
+            ARGS+=("--force")
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          node automation/organic/refill_queue.mjs "${ARGS[@]}"
+
+      - name: Open Pull Request if queue.json changed
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+        run: |
+          if git diff --quiet automation/organic/queue.json; then
+            echo "Nenhuma renovação necessária em automation/organic/queue.json."
+            exit 0
+          fi
+          TODAY=$(date -u +%Y-%m-%d)
+          BRANCH="organic-refill/${TODAY}"
+          git config user.name "grid402-autopilot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add automation/organic/queue.json
+          git commit -m "chore(organic): renova fila orgânica com novo lote de 4 semanas via Gemini API"
+          git push -u origin "${BRANCH}"
+          PR_URL=$(gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "chore(organic): novo lote de 4 semanas na fila orgânica (${TODAY})" \
+            --body "Lote gerado automaticamente via Gemini API e validado pelos guardrails determinísticos em \`automation/organic/lib/guardrails.mjs\`. Revise os textos e faça merge para ativar as próximas 4 semanas.")
+          echo "PR criado: ${PR_URL}"
+          if [ -n "$GRID402_TELEGRAM_BOT_TOKEN" ] && [ -n "$GRID402_TELEGRAM_CHAT_ID" ]; then
+            node -e "
+              import('./automation/organic/lib/telegram.mjs').then(m =>
+                m.sendTelegramMessage('🆕 Grid402 Organic Refill: novo PR de 4 semanas pronto para revisão em 1 clique:\n' + process.env.PR_URL)
+              );
+            " PR_URL="$PR_URL"
+          fi

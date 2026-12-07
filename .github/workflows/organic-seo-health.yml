@@ -1,0 +1,63 @@
+name: Organic SEO/GEO Health & IndexNow - Grid402
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public_html/sitemap.xml'
+      - 'public_html/guides.php'
+      - 'public_html/includes/guides_catalog.php'
+      - 'public_html/seo_landing.php'
+      - 'public_html/llms.txt'
+      - 'public_html/robots.txt'
+  schedule:
+    # 11:23 UTC = 08:23 BRT todas as segundas-feiras (validado pelo cron-doctor)
+    - cron: '23 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: organic-seo-health
+  cancel-in-progress: false
+
+jobs:
+  seo-geo-check:
+    name: IndexNow Ping & Weekly SEO/GEO Health Audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup PHP (for IndexNow ping)
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, simplexml
+
+      - name: Ping IndexNow after SEO/GEO updates
+        if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            sleep 30
+            php scripts/ping_indexnow.php --only-new
+          else
+            php scripts/ping_indexnow.php
+          fi
+
+      - name: Setup Node.js (for SEO/GEO audit)
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Production SEO/GEO Health Audit
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        env:
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+        run: node automation/organic/seo_health.mjs

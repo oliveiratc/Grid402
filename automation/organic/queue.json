@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "campaign": "grid402-organic-90d",
+  "updated_at": "2026-12-07",
+  "items": [
+    {
+      "id": "w01-li-1",
+      "week": 1,
+      "scheduled_for": "2026-12-08",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Pagar R$ 300 a R$ 1.200/mês de franquia mínima para consultar 80 CNPJs por mês não faz sentido técnico nem financeiro.\n\nNo Grid402, criamos o caminho do meio: pay-per-call real sem mensalidade e sem criar conta.\n- Pix de R$ 12 = 400 créditos (200 consultas CNPJ ou 40 Dossiês 360º KYB).\n- Zero-PII (LGPD Art. 1º): trafegamos apenas dados públicos da Pessoa Jurídica.\n- Assinatura criptográfica ECDSA secp256k1 (_oracle_proof) em toda resposta HTTP 200.\n\nComparativo honesto (inclusive quando NÃO usar o Grid402):\nhttps://grid402.online/alternativa-api-cnpj-sem-mensalidade",
+        "article_url": "https://grid402.online/alternativa-api-cnpj-sem-mensalidade",
+        "article_title": "Alternativa de API de CNPJ sem Mensalidade | Grid402"
+      }
+    },
+    {
+      "id": "w01-x-1",
+      "week": 1,
+      "scheduled_for": "2026-12-09",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Grid402 exposes 32 Zero-PII data & compliance APIs + 34 MCP tools with zero monthly lock-in. Now you can grab a $5 USD Stripe Starter Pass (1,000 credits, no crypto wallet) alongside HTTP x402 v2 USDC on Base, Polygon & Arbitrum.",
+          "2/ Every HTTP 200 payload includes ECDSA secp256k1 _oracle_proof (free offline verify) & fail-closed HTTP 503 with zero billing. Try `npx -y grid402-mcp`: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp"
+        ]
+      }
+    },
+    {
+      "id": "w01-li-2",
+      "week": 1,
+      "scheduled_for": "2026-12-10",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Antes de fechar contrato com um fornecedor ou liberar crédito B2B, quantas abas você abre? Receita Federal, Simples Nacional/MEI, CGU CEIS e CGU CNEP.\n\nNo Dossiê 360º KYB do Grid402, tudo sai em 1 clique:\n- Veredito determinístico (APPROVED / FLAGGED / REJECTED) com score 0–100\n- PDF 1.4 oficial autenticado com assinatura ECDSA e QR Code\n- Sem mensalidade: R$ 4,90 no Pix gera 5 dossiês completos\n\nInspecione a amostra real grátis agora: https://grid402.online/dossie-kyb",
+        "article_url": "https://grid402.online/dossie-kyb",
+        "article_title": "Gerador de Dossiê 360º KYB em PDF | Grid402"
+      }
+    },
+    {
+      "id": "w01-fc-1",
+      "week": 1,
+      "scheduled_for": "2026-12-11",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "base",
+        "posts": [
+          "Shipped a full SEO/GEO & MCP upgrade on Grid402: 32 Zero-PII public-data & KYB APIs + 34 MCP tools settled via HTTP x402 v2 USDC on Base/Polygon/Arbitrum or a $5 USD Stripe Starter Pass (no wallet required).",
+          "Inspect agent discovery at https://grid402.online/llms.txt or read our architecture guide: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp"
+        ]
+      }
+    },
+    {
+      "id": "w02-li-1",
+      "week": 2,
+      "scheduled_for": "2026-12-14",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Se você cria fluxos no n8n para clientes B2B, automatize CNPJ + Sanções CGU (CEIS/CNEP) + Simples/MEI em 1 única chamada HTTP.\n\nUse o node comunitário @oliveiratco1/n8n-nodes-grid402 ou HTTP Request GET para /api/v1/dossier com X-Payment: demo (3 testes grátis/dia) ou Starter Pass Pix de R$ 12.\n\nGuia passo a passo com JSON e cURL copiáveis:\nhttps://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n",
+        "article_url": "https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n",
+        "article_title": "Como Consultar CNPJ e Sanções CGU no n8n | Grid402"
+      }
+    },
+    {
+      "id": "w02-devto-1",
+      "week": 2,
+      "scheduled_for": "2026-12-15",
+      "channel": "devto",
+      "lang": "en",
+      "payload": {
+        "title": "How AI Agents Pay for APIs Automatically Using HTTP x402 and MCP",
+        "description": "Architecture guide connecting autonomous AI agents to 34 MCP tools via HTTP 402 micropayments, $5 USD Stripe Session Passes, and ECDSA signed payloads.",
+        "tags": ["ai", "mcp", "webdev", "api"],
+        "canonical_url": "https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
+        "body_markdown": "Autonomous AI agents can reason and execute code, yet they still hit a wall whenever they need live external data: signup forms, CAPTCHAs, and $49/month SaaS lock-in.\n\nIn our full guide on [Grid402](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp), we show how **HTTP 402 (`x402 v2`)** and **Model Context Protocol (MCP)** work together across 32 Zero-PII APIs and 34 MCP tools.\n\n### Three Progressive Auth Modes (No Private Keys in Local JSON)\n1. **Free Sandbox:** `X-Payment: demo` (3 daily calls per IP).\n2. **Stripe USD Starter Pass ($5 / 1,000 credits, 180-day TTL):** sub-15ms bearer token (`GRID402_SESSION_PASS`) with zero crypto wallet needed.\n3. **Gasless HTTP x402 v2 USDC:** settle per call ($0.0050–$0.0500) on Base, Polygon, Arbitrum, Optimism, and Ethereum.\n\n### Verifiable & Fail-Closed\nEvery HTTP 200 payload carries an ECDSA secp256k1 `_oracle_proof` verifiable offline via `POST /api/v1/verify`, and upstream outages return HTTP 503 with zero credit deduction.\n\nRead the complete guide and copy-paste snippets at https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp."
+      }
+    },
+    {
+      "id": "w02-rd-1",
+      "week": 2,
+      "scheduled_for": "2026-12-16",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "mcp",
+        "title": "Architecture notes: Exposing 34 public-data & compliance tools over Streamable HTTP MCP with fail-closed handling and x402/prepaid auth",
+        "body_markdown": "Sharing three design choices from running a remote Streamable HTTP MCP server (`grid402-mcp`, 34 tools covering SEC EDGAR, GLEIF LEI, 5-block OFAC/UN/EU/UK/DFAT sanctions, OSV/CISA KEV CVE audits, SSRF-hardened URL-to-Markdown, and RAM-only email DNS checks):\n\n1. Fail-closed HTTP 503 with zero billing on upstream outages instead of mock fallbacks.\n2. Never force EVM private keys into `claude_desktop_config.json` — support 3 free daily sandbox calls + prepaid bearer token (`GRID402_SESSION_PASS`) alongside x402.\n3. ECDSA secp256k1 `_oracle_proof` signatures on every HTTP 200 response for downstream auditability.\n\nFull write-up: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
+        "note": "Postar manualmente em r/mcp respeitando as regras do subreddit e responder dúvidas técnicas nos comentários."
+      }
+    },
+    {
+      "id": "w02-x-1",
+      "week": 2,
+      "scheduled_for": "2026-12-17",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Paying $19-$83/mo for a URL-to-Markdown subscription just to feed occasional docs into RAG is overkill. Grid402 GET /api/v1/extract is $0.005/page ($5 Stripe Pass = 1,000 pages) with strict SSRF defense & Zero-Retention.",
+          "2/ Honest breakdown (including when Firecrawl/Browserless IS a better fit, like heavy JS SPAs): https://grid402.online/alternativa-firecrawl-url-markdown"
+        ]
+      }
+    },
+    {
+      "id": "w02-li-2",
+      "week": 2,
+      "scheduled_for": "2026-12-18",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Por que adotamos Privacy by Design (Zero-PII / LGPD Art. 1º) nas APIs de CNPJ e Verificação de E-mail do Grid402?\n\nNa API de CNPJ, removemos dados pessoais de sócios na origem e entregamos apenas dados públicos da Pessoa Jurídica + Simples/MEI + sanções federais CGU.\nNa verificação de e-mail (/api/v1/email-verify), todo o check DNS (MX/SPF/DMARC/descartável) roda em RAM volátil sem gravar o endereço em disco.\n\nVeja nossa arquitetura de governança em: https://grid402.online/trust",
+        "article_url": "https://grid402.online/trust",
+        "article_title": "Trust Center e Arquitetura Zero-PII | Grid402"
+      }
+    },
+    {
+      "id": "w03-li-1",
+      "week": 3,
+      "scheduled_for": "2026-12-21",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Precisa auditar uma planilha com 50 a 500 CNPJs sem subir arquivo de clientes para servidor de terceiros?\n\nNo /lote-cnpj do Grid402:\n- O CSV é lido e validado 100% no seu navegador\n- Prévia gratuita dos 3 primeiros CNPJs antes de pagar\n- Exportação CSV UTF-8 pronta para Excel (protegida contra CSV Injection) + PDF assinado por linha\n\nTeste agora: https://grid402.online/lote-cnpj",
+        "article_url": "https://grid402.online/lote-cnpj",
+        "article_title": "Enriquecimento de CNPJ em Lote CSV | Grid402"
+      }
+    },
+    {
+      "id": "w03-x-1",
+      "week": 3,
+      "scheduled_for": "2026-12-22",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Automated Global KYB without enterprise sales cycles: /api/v1/ofac (5-block OFAC/UN/EU/UK/DFAT + Web3 AML), /api/v1/lei (GLEIF), /api/v1/sec-company (SEC EDGAR), /api/v1/abn (ASIC) & Brazil CNPJ/CGU.",
+          "2/ Strictly Zero-PII (GDPR Recital 14), ECDSA signed, $5 Stripe Starter Pass or x402 USDC: https://grid402.online/global-kyb-api"
+        ]
+      }
+    },
+    {
+      "id": "w03-li-2",
+      "week": 3,
+      "scheduled_for": "2026-12-24",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Validar e-mails B2B antes de disparar onboarding ou CRM não precisa exigir cartão internacional em dólar nem armazenar sua base em servidores externos.\n\nNo Grid402:\n- Ferramenta gratuita (5 e-mails/dia) em /verificador-email-b2b\n- API POST /api/v1/email-verify 100% em RAM volátil (Zero-PII), pagando R$ 12 no Pix (400 verificações)\n\nComparativo honesto com validadores tradicionais:\nhttps://grid402.online/alternativa-zerobounce-zero-pii",
+        "article_url": "https://grid402.online/alternativa-zerobounce-zero-pii",
+        "article_title": "Alternativa ao ZeroBounce Zero-PII | Grid402"
+      }
+    },
+    {
+      "id": "w03-fc-1",
+      "week": 3,
+      "scheduled_for": "2026-12-25",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "ai-agents",
+        "posts": [
+          "Why leak raw customer emails to cloud brokers just to check MX/SPF/DMARC and disposable domains? Grid402 POST /api/v1/email-verify runs 100% in volatile RAM and returns only SHA-256 + DNS signals ($0.005/check): https://grid402.online/zero-pii-email-verification-api"
+        ]
+      }
+    },
+    {
+      "id": "w04-li-1",
+      "week": 4,
+      "scheduled_for": "2026-12-28",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Todo fim de ano é a mesma dor em ERPs e sistemas de cobrança: atualizar planilhas manuais de feriados bancários (Carnaval, Sexta-Feira Santa, Corpus Christi, Consciência Negra).\n\nNo Grid402, o cálculo de dias úteis ANBIMA/Febraban é determinístico (1900 a 2100) e responde em <15ms.\n- Calculadora grátis: https://grid402.online/calculadora-dias-uteis-anbima\n- Guia técnico cURL/Python/n8n: https://grid402.online/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api",
+        "article_url": "https://grid402.online/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api",
+        "article_title": "Como Calcular Dias Úteis ANBIMA via API | Grid402"
+      }
+    },
+    {
+      "id": "w04-hashnode-1",
+      "week": 4,
+      "scheduled_for": "2026-12-29",
+      "channel": "hashnode",
+      "lang": "pt-BR",
+      "payload": {
+        "title": "Como Consultar CNPJ e Sanções CGU (CEIS/CNEP) no n8n Sem Mensalidade",
+        "description": "Passo a passo com HTTP Request, node comunitário n8n, Python e cURL para automatizar KYB com pagamento via Pix e conformidade LGPD Zero-PII.",
+        "tags": ["n8n", "automation", "api", "brasil"],
+        "canonical_url": "https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n",
+        "body_markdown": "Automatizar a validação de CNPJ e a checagem de sanções federais (CEIS e CNEP da CGU) no n8n evita cadastro de fornecedores inaptos ou sancionados sem pagar franquias mensais de R$ 300+.\n\n### Como configurar em 3 minutos\n1. Teste grátis no Modo Sandbox usando o cabeçalho `X-Payment: demo` (3 chamadas/dia por IP).\n2. Em produção, gere um Starter Pass Pix de R$ 12 (400 créditos) em `https://grid402.online/pass` e use `X-Payment: pass_g402_...`.\n3. Combine `/api/v1/dossier` com um nó **Switch** avaliando `verdict.status` (`APPROVED`, `FLAGGED`, `REJECTED`).\n\nTodas as respostas seguem LGPD Art. 1º (Zero-PII, sem dados pessoais de sócios) e incluem assinatura criptográfica ECDSA `_oracle_proof`.\n\nLeia o guia completo com exemplos copiáveis em https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n."
+      }
+    },
+    {
+      "id": "w04-rd-1",
+      "week": 4,
+      "scheduled_for": "2026-12-30",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "n8n",
+        "title": "How we built a Zero-PII company compliance & sanctions workflow in n8n without monthly API subscriptions",
+        "body_markdown": "Small automation agencies often struggle to automate B2B vendor compliance (company registry + federal sanctions screening) when a client only runs 50–200 checks/month and can't justify $100–$300/mo API contracts.\n\nWe built a community node (`@oliveiratco1/n8n-nodes-grid402`) and open HTTP Request workflow that validates tax IDs locally before billing, queries official corporate registries + sanctions in one call, routes `APPROVED`/`FLAGGED`/`REJECTED` via Switch, and attaches an ECDSA proof.\n\nGuide with JSON/cURL snippets (testable with `X-Payment: demo`): https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n",
+        "note": "Postar manualmente em r/n8n respeitando as regras da comunidade."
+      }
+    },
+    {
+      "id": "w04-li-2",
+      "week": 4,
+      "scheduled_for": "2026-12-31",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Bastidores de engenharia do Grid402: PHP 8.1+ Zero-DB, 100% SSR sem fontes externas nem cookies de anúncios, 32 APIs M2M, 34 ferramentas MCP e assinatura ECDSA secp256k1 em todas as respostas.\n\nSe você indica o Grid402 para outros devs ou integra em projetos públicos, o programa /growth credita +25 créditos por indicação e +100 créditos para builders:\nhttps://grid402.online/growth",
+        "article_url": "https://grid402.online/growth",
+        "article_title": "Programa de Créditos e Builders /growth | Grid402"
+      }
+    },
+    {
+      "id": "w05-li-1",
+      "week": 5,
+      "scheduled_for": "2027-01-04",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Homologar fornecedores sem checar CEIS e CNEP da CGU expõe empresas a riscos diretos sob a Lei Anticorrupção (12.846/2013).\n\nPublicamos um guia prático de KYB corporativo no Brasil mostrando como estruturar triagem unitária (/dossie-kyb) e em lote CSV (/lote-cnpj) com prova criptográfica ECDSA:\nhttps://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil",
+        "article_url": "https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil",
+        "article_title": "Como Fazer KYB de Fornecedores no Brasil | Grid402"
+      }
+    },
+    {
+      "id": "w05-rd-1",
+      "week": 5,
+      "scheduled_for": "2027-01-06",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "webdev",
+        "title": "Lessons from hardening a stateless URL-to-Markdown endpoint against SSRF for LLM/RAG agents",
+        "body_markdown": "Giving LLM agents a web-fetch tool makes SSRF the #1 security footgun (DNS rebinding, IPv6-mapped IPv4, redirects to 169.254.169.254).\n\nHere is our stateless hardening checklist: block non-HTTP(S) schemes before DNS resolution, validate all resolved A/AAAA records against loopback/RFC1918/link-local on every redirect hop, enforce strict byte caps, and run zero-retention.\n\nWe also published an honest comparison between stateless extractors ($0.005/page) and headless-browser scrapers like Firecrawl: https://grid402.online/alternativa-firecrawl-url-markdown",
+        "note": "Postar manualmente em r/webdev focando na discussão técnica de SSRF."
+      }
+    },
+    {
+      "id": "w05-x-1",
+      "week": 5,
+      "scheduled_for": "2027-01-08",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "How do downstream pipelines prove an AI agent didn't hallucinate an API response? Every Grid402 HTTP 200 payload includes an ECDSA secp256k1 _oracle_proof verifiable offline or via POST /api/v1/verify (free): https://grid402.online/trust"
+        ]
+      }
+    },
+    {
+      "id": "w06-li-1",
+      "week": 6,
+      "scheduled_for": "2027-01-11",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Quanto custa na prática fazer 400 cálculos de dias úteis ANBIMA ou 200 consultas de CNPJ no Grid402? R$ 12 no Pix (Starter Pass válido por 180 dias), com recarga no mesmo token pass_g402_... sem precisar alterar credenciais no n8n ou ERP.\n\nVeja os detalhes em: https://grid402.online/api-dias-uteis-anbima",
+        "article_url": "https://grid402.online/api-dias-uteis-anbima",
+        "article_title": "API de Dias Úteis ANBIMA | Grid402"
+      }
+    },
+    {
+      "id": "w06-fc-1",
+      "week": 6,
+      "scheduled_for": "2027-01-13",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "dev",
+        "posts": [
+          "Building autonomous agents on Base, Polygon, or Arbitrum? Grid402 bundles 32 pay-per-call APIs (OFAC, GLEIF LEI, SEC EDGAR, CVE/OSV, Token Safety, URL-to-Markdown) with 34 MCP tools and fail-closed HTTP 503 protection: https://grid402.online/agents"
+        ]
+      }
+    },
+    {
+      "id": "w06-li-2",
+      "week": 6,
+      "scheduled_for": "2027-01-15",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Agências de automação (n8n/Make): vocês já testaram usar o mesmo token Session Pass com Spend Controls (limite diário de créditos e whitelist de rotas) para proteger workflows de clientes contra loops acidentais?\n\nAlém disso, cada indicação validada em /growth rende +25 créditos e builders ativos recebem +100 créditos:\nhttps://grid402.online/growth",
+        "article_url": "https://grid402.online/growth",
+        "article_title": "Programa /growth para Builders e Agências | Grid402"
+      }
+    },
+    {
+      "id": "w07-li-1",
+      "week": 7,
+      "scheduled_for": "2027-01-18",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "3 APIs que resolvem 80% das automações financeiras e de compliance no Brasil sem mensalidade fixa:\n1. /api/v1/dossier — CNPJ + Simples/MEI + CGU CEIS/CNEP + Veredito\n2. /api/v1/workdays — Dias úteis ANBIMA D+N determinístico\n3. /api/v1/email-verify — Auditoria B2B MX/SPF/DMARC em RAM pura\n\nExplore o hub de guias técnicos: https://grid402.online/guias",
+        "article_url": "https://grid402.online/guias",
+        "article_title": "Hub de Guias Técnicos | Grid402"
+      }
+    },
+    {
+      "id": "w07-x-1",
+      "week": 7,
+      "scheduled_for": "2027-01-20",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Why we built Grid402 with strict Zero-DB PHP SSR, zero tracking cookies, and fail-closed HTTP 503 billing: reliability beats hype when AI agents call your endpoints autonomously.",
+          "2/ Try 34 MCP tools in 15 seconds (`npx -y grid402-mcp`) or grab a $5 USD Stripe Pass (1,000 credits): https://grid402.online/agents"
+        ]
+      }
+    },
+    {
+      "id": "w08-li-1",
+      "week": 8,
+      "scheduled_for": "2027-01-25",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Checklist rápido de LGPD para quem integra APIs de dados corporativos no Brasil:\n- Evite armazenar CPFs de sócios quando dados da Pessoa Jurídica já bastam (LGPD Art. 1º)\n- Guarde trilha de auditoria imutável (timestamp UTC + assinatura ECDSA)\n- Prefira verificação de e-mail RAM-only sem retenção em disco\n\nVeja como aplicamos isso no Grid402: https://grid402.online/api-dossie-kyb",
+        "article_url": "https://grid402.online/api-dossie-kyb",
+        "article_title": "API de Dossiê 360º KYB Zero-PII | Grid402"
+      }
+    },
+    {
+      "id": "w08-devto-1",
+      "week": 8,
+      "scheduled_for": "2027-01-27",
+      "channel": "devto",
+      "lang": "en",
+      "payload": {
+        "title": "Firecrawl Alternative for Static Docs & RAG: SSRF-Safe URL-to-Markdown at $0.005/Page",
+        "description": "An honest technical comparison between lightweight stateless URL-to-Markdown extraction and headless-browser scraping subscriptions.",
+        "tags": ["rag", "llm", "webdev", "security"],
+        "canonical_url": "https://grid402.online/alternativa-firecrawl-url-markdown",
+        "body_markdown": "When building RAG pipelines or MCP tools for AI agents, fetching public documentation pages does not always require spinning up headless Chromium instances or paying $19–$83/month.\n\n### Stateless SSRF-Hardened Extraction\nGrid402 `GET /api/v1/extract` strips scripts, styles, and navigation boilerplate into clean Markdown at **$0.0050/page** ($5 USD Stripe Starter Pass = 1,000 pages, or HTTP x402 USDC), blocking localhost, RFC1918 private IPs, and cloud metadata endpoints (`169.254.169.254`) before billing.\n\n### When You SHOULD Still Use Firecrawl or Browserless\nIf your targets are heavy client-rendered JavaScript SPAs requiring Chromium execution or login sessions, dedicated browser scrapers remain the better choice.\n\nRead the full comparison table and copy-paste snippets at https://grid402.online/alternativa-firecrawl-url-markdown."
+      }
+    },
+    {
+      "id": "w09-li-1",
+      "week": 9,
+      "scheduled_for": "2027-02-01",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "BPOs financeiros e factorings: o Finance Pack do Grid402 entrega 10.000 créditos por R$ 29,90 via Pix (validade de 365 dias) para automatizar cálculos de dias úteis ANBIMA, feriados bancários e indicadores do Banco Central (Selic, CDI, IPCA).\n\nTeste a calculadora gratuita primeiro: https://grid402.online/calculadora-dias-uteis-anbima",
+        "article_url": "https://grid402.online/calculadora-dias-uteis-anbima",
+        "article_title": "Calculadora Gratuita de Dias Úteis ANBIMA | Grid402"
+      }
+    },
+    {
+      "id": "w09-x-1",
+      "week": 9,
+      "scheduled_for": "2027-02-03",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "Need deterministic CVE & package vulnerability audits (OSV.dev + CISA KEV) inside your AI coding agent? Grid402 exposes GET /api/v1/vuln-audit ($0.005/call) and MCP tool `grid402_vuln_audit`: https://grid402.online/catalog"
+        ]
+      }
+    },
+    {
+      "id": "w10-li-1",
+      "week": 10,
+      "scheduled_for": "2027-02-08",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Recarga no mesmo token faz toda a diferença em automações de produção.\n\nNo Grid402, quando o saldo do seu Session Pass fica baixo, a própria resposta HTTP avisa via cabeçalho X-Grid402-Low-Balance e você faz top-up via Pix no mesmo pass_g402_... sem tocar em nenhum nó do n8n.\n\nVeja como integrar: https://grid402.online/api-n8n-cnpj",
+        "article_url": "https://grid402.online/api-n8n-cnpj",
+        "article_title": "API CNPJ e CGU para n8n | Grid402"
+      }
+    },
+    {
+      "id": "w10-rd-1",
+      "week": 10,
+      "scheduled_for": "2027-02-10",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "LocalLLaMA",
+        "title": "Running 34 deterministic external data & compliance tools from local LLM clients via MCP (zero monthly subscription)",
+        "body_markdown": "When pairing local LLMs with MCP clients, external grounding tools (SEC EDGAR filings, GLEIF LEI, OSV/CISA KEV CVE checks, clean URL-to-Markdown) dramatically cut hallucinations.\n\nWe open-sourced the MCP wrapper (`npx -y grid402-mcp`) with 3 free daily sandbox calls and a $5 prepaid pass (no crypto wallet required) or x402 USDC settlement, plus offline ECDSA signature verification so you can audit every tool output.\n\nTechnical walkthrough: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
+        "note": "Postar manualmente em r/LocalLLaMA respeitando regras anti-autopromoção."
+      }
+    },
+    {
+      "id": "w10-fc-1",
+      "week": 10,
+      "scheduled_for": "2027-02-12",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "ai-agents",
+        "posts": [
+          "Batch up to 5 paid M2M lookups in a single HTTP request with POST /api/v1/batch — exact dynamic pricing and automatic partial refunds if any upstream returns 503. Full spec: https://grid402.online/llms.txt"
+        ]
+      }
+    },
+    {
+      "id": "w11-li-1",
+      "week": 11,
+      "scheduled_for": "2027-02-15",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Higienizar base de clientes ou fornecedores antes de migrar ERP não precisa virar projeto de semanas.\n\nNo /lote-cnpj você valida até 500 CNPJs por envio direto no navegador (zero upload do arquivo), vê os 3 primeiros grátis e baixa a planilha enriquecida pronta para Excel:\nhttps://grid402.online/api-lote-cnpj",
+        "article_url": "https://grid402.online/api-lote-cnpj",
+        "article_title": "Consulta de CNPJ em Lote CSV | Grid402"
+      }
+    },
+    {
+      "id": "w11-hashnode-1",
+      "week": 11,
+      "scheduled_for": "2027-02-17",
+      "channel": "hashnode",
+      "lang": "pt-BR",
+      "payload": {
+        "title": "Como Fazer KYB de Fornecedores e Clientes no Brasil com Trilha de Auditoria ECDSA",
+        "description": "Guia prático de diligência cadastral PJ no Brasil combinando Receita Federal, Simples/MEI e sanções CGU (CEIS/CNEP) sem mensalidade.",
+        "tags": ["compliance", "kyb", "api", "brasil"],
+        "canonical_url": "https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil",
+        "body_markdown": "Um processo enxuto de KYB (Know Your Business) no Brasil verifica quatro pontos objetivos antes de homologar um fornecedor: situação cadastral ativa na Receita Federal, regime Simples Nacional/MEI, ausência de punições federais na CGU (CEIS e CNEP) e registro auditável com data UTC.\n\n### Unitário, em Lote CSV ou via API\n- **Dossiê 360º Web (`/dossie-kyb`):** amostra real grátis e PDF 1.4 assinado via ECDSA secp256k1 (a partir de R$ 4,90 no Pix = 5 dossiês).\n- **Lote CSV (`/lote-cnpj`):** até 500 CNPJs processados 100% no navegador sem subir a planilha ao servidor.\n- **API REST (`/api/v1/dossier`):** integração direta em n8n, ERPs e agentes MCP.\n\nLeia o guia completo em https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil."
+      }
+    },
+    {
+      "id": "w12-li-1",
+      "week": 12,
+      "scheduled_for": "2027-02-22",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Fechando o ciclo de 90 dias da campanha orgânica do Grid402: 32 APIs Zero-PII, 34 tools MCP, 4 ferramentas gratuitas, hub /guias SSR e comparativos honestos — tudo rodando sem Ads e sem cookies de rastreamento.\n\nExplore todas as ferramentas e guias técnicos em: https://grid402.online/guias",
+        "article_url": "https://grid402.online/guias",
+        "article_title": "Guias Técnicos e Ferramentas | Grid402"
+      }
+    },
+    {
+      "id": "w12-x-1",
+      "week": 12,
+      "scheduled_for": "2027-02-25",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "90 days building Grid402 organically: 32 Zero-PII APIs, 34 MCP tools, SSR guides, $5 Stripe Starter Pass & multi-chain HTTP x402 USDC. Earn +25 referral or +100 builder credits at https://grid402.online/growth"
+        ]
+      }
+    }
+  ]
+}

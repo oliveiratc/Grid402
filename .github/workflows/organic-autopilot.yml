@@ -1,0 +1,99 @@
+name: Organic Campaign Autopilot - Grid402
+
+on:
+  schedule:
+    # 12:17 UTC = 09:17 BRT (segunda a sexta — validado pelo cron-doctor)
+    - cron: '17 12 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simular publicação sem chamar APIs nem alterar state.json'
+        required: false
+        type: boolean
+        default: false
+      channel:
+        description: 'Filtrar canal específico (ou all)'
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - linkedin
+          - x
+          - farcaster
+          - devto
+          - hashnode
+          - reddit
+      force_date:
+        description: 'Data de referência opcional (YYYY-MM-DD)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: organic-autopilot
+  cancel-in-progress: false
+
+jobs:
+  publish-organic:
+    name: Publish Scheduled Organic Queue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Organic Publisher
+        env:
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          NEYNAR_API_KEY: ${{ secrets.NEYNAR_API_KEY }}
+          NEYNAR_SIGNER_UUID: ${{ secrets.NEYNAR_SIGNER_UUID }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          HASHNODE_TOKEN: ${{ secrets.HASHNODE_TOKEN }}
+          HASHNODE_PUBLICATION_ID: ${{ secrets.HASHNODE_PUBLICATION_ID }}
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_FORCE_DATE: ${{ inputs.force_date }}
+        run: |
+          ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          if [ -n "$INPUT_CHANNEL" ] && [ "$INPUT_CHANNEL" != "all" ]; then
+            ARGS+=("--channel=${INPUT_CHANNEL}")
+          fi
+          if [ -n "$INPUT_FORCE_DATE" ]; then
+            ARGS+=("--date=${INPUT_FORCE_DATE}")
+          fi
+          node automation/organic/publish.mjs "${ARGS[@]}"
+
+      - name: Commit updated state.json
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          if git diff --quiet automation/organic/state.json; then
+            echo "Nenhuma alteração em automation/organic/state.json."
+            exit 0
+          fi
+          git config user.name "grid402-autopilot[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add automation/organic/state.json
+          git commit -m "chore(organic): atualiza state.json do autopilot [skip ci]"
+          git push origin HEAD:main
