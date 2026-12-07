@@ -867,12 +867,24 @@ function showPanel(title, msg, isOk = false) {
 }
 
 function showIssuedPass(data) {
-    if (window.umami) {
-        window.umami.track('purchase_completed', { 
-            tier: data.tier || null,
-            credits: data.credits || null
-        });
-    }
+    try {
+        if (window.grid402TrackPurchase) {
+            window.grid402TrackPurchase({
+                page: 'pass',
+                tier: data.tier || null,
+                credits: data.credits || null,
+                value: data.amount_brl || data.amount_usd || null,
+                currency: data.currency || (data.amount_usd ? 'USD' : 'BRL'),
+                payment_method: data.payment_method || (data.amount_usd ? 'stripe_usd' : 'pix'),
+                transaction_id: data.order_id || data.session_id || ''
+            });
+        } else if (window.umami) {
+            window.umami.track('purchase_completed', {
+                tier: data.tier || null,
+                credits: data.credits || null
+            });
+        }
+    } catch (_) {}
     if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
     stopMpPixCountdown();
     clearPendingMpPix();
@@ -1293,7 +1305,16 @@ async function cancelMpSubAlt(btn) {
 async function startMpPix(tier, btn) {
     if (!ensurePassClickwrapAccepted(null)) return;
     const topupToken = getSelectedTopupToken();
-    if (window.umami) {
+    if (window.grid402Track) {
+        window.grid402Track('pix_checkout_started', {
+            page: 'pass',
+            tier,
+            currency: 'BRL',
+            payment_method: 'pix',
+            topup: topupToken !== ''
+        });
+        if (topupToken !== '') window.grid402Track('pass_topup_start', { page: 'pass', tier, method: 'pix' });
+    } else if (window.umami) {
         window.umami.track('checkout_pix_start', { tier, topup: topupToken !== '' });
         if (topupToken !== '') window.umami.track('pass_topup_start', { tier, method: 'pix' });
     }
@@ -1457,8 +1478,14 @@ function copyText(inputId, btn) {
     if (!el || !el.value) return;
     const isPt = isPtPassUi();
     const markCopied = () => {
-        if (inputId === 'mp-pix-code' && window.umami) {
-            try { window.umami.track('pix_code_copied', { page: 'pass' }); } catch (_) {}
+        if (inputId === 'mp-pix-code') {
+            try {
+                if (window.grid402Track) {
+                    window.grid402Track('pix_code_copied', { page: 'pass' });
+                } else if (window.umami) {
+                    window.umami.track('pix_code_copied', { page: 'pass' });
+                }
+            } catch (_) {}
         }
         const old = btn.textContent;
         btn.textContent = inputId === 'mp-pix-code'

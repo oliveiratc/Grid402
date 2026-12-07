@@ -1,52 +1,80 @@
 #!/usr/bin/env node
 /**
- * Grid402 // Bazaar Batch Seeder (Multi-Chain x402 v2: Polygon/Arbitrum -> PayAI Bazaar; Base -> CDP)
+ * Grid402 // Bazaar Batch Seeder (Multi-Chain x402 v2: Polygon/Arbitrum/Solana -> PayAI Bazaar; Base -> CDP)
  *
  * Descobre os endpoints pagos de `/.well-known/x402.json`, verifica quais ja estao
- * indexados no PayAI Bazaar e executa 1 liquidacao EIP-3009 real por rota faltante
+ * indexados no PayAI Bazaar (EVM e Solana) e executa 1 liquidacao gasless x402 v2
+ * real por rota faltante (EIP-3009 em EVM ou SPL USDC TransferChecked em Solana)
  * para popular o catalogo publico.
  *
  * Importante: em producao, Base (eip155:8453) roteia para Coinbase CDP; para atualizar
- * o PayAI Bazaar use `--network=polygon` (padrao) ou `--network=arbitrum`.
+ * o PayAI Bazaar use `--network=solana`, `--network=polygon` (padrao) ou `--network=arbitrum`.
  *
  * Seguranca:
  * - Por padrao roda em `--dry-run` (nao gasta nada). Passe `--execute` para assinar.
- * - A chave privada vem APENAS de `process.env.GRID402_BUYER_PRIVATE_KEY` em memoria.
+ * - A chave privada vem APENAS de `process.env.GRID402_SOLANA_PRIVATE_KEY` (Solana) ou
+ *   `process.env.GRID402_BUYER_PRIVATE_KEY` (EVM/Solana) em memoria.
  * - Pula `/api/v1/pass` (2.0000 USDC) por padrao; inclua `--include-pass` se desejar.
  *
  * Uso:
- *   node scripts/bazaar_seed.mjs --network=polygon
+ *   node scripts/bazaar_seed.mjs --network=solana
  *   node scripts/bazaar_seed.mjs --network=polygon --only=abn,batch,token-safety
+ *   $env:GRID402_SOLANA_PRIVATE_KEY='SUA_CHAVE_BASE58'; node scripts/bazaar_seed.mjs --network=solana --execute
  *   $env:GRID402_BUYER_PRIVATE_KEY='0x...'; node scripts/bazaar_seed.mjs --network=polygon --execute
  */
 
+import crypto from 'node:crypto';
 import { ethers } from 'ethers';
 import readline from 'node:readline/promises';
+import {
+  parseSolanaKeypair,
+  buildSolanaX402PaymentPayload,
+  callSolanaRpc,
+  GRID402_SOLANA_RECIPIENT_WALLET,
+  USDC_MINT_SOLANA,
+  PAYAI_SOLANA_FEE_PAYER,
+} from '../mcp/x402_payer.mjs';
 
 const BASE_URL = (process.env.GRID402_BASE_URL || 'https://grid402.online').replace(/\/+$/, '');
 const PAY_TO = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
-const DISCOVERY_URL = `https://facilitator.payai.network/discovery/resources?payTo=${PAY_TO}`;
+const PAY_TO_SOLANA = GRID402_SOLANA_RECIPIENT_WALLET;
+const DISCOVERY_URL_EVM = `https://facilitator.payai.network/discovery/resources?limit=100&payTo=${encodeURIComponent(PAY_TO)}`;
+const DISCOVERY_URL_SOLANA = `https://facilitator.payai.network/discovery/resources?limit=100&payTo=${encodeURIComponent(PAY_TO_SOLANA)}`;
 const NETWORK_CONFIGS = {
   polygon: {
     label: 'Polygon Mainnet',
+    kind: 'evm',
     caip2: 'eip155:137',
     chainId: 137,
     rpc: 'https://polygon-bor-rpc.publicnode.com',
     usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
+    payTo: PAY_TO,
   },
   arbitrum: {
     label: 'Arbitrum One',
+    kind: 'evm',
     caip2: 'eip155:42161',
     chainId: 42161,
     rpc: 'https://arb1.arbitrum.io/rpc',
     usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    payTo: PAY_TO,
   },
   base: {
     label: 'Base Mainnet',
+    kind: 'evm',
     caip2: 'eip155:8453',
     chainId: 8453,
     rpc: 'https://mainnet.base.org',
     usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+    payTo: PAY_TO,
+  },
+  solana: {
+    label: 'Solana Mainnet',
+    kind: 'svm',
+    caip2: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    rpc: process.env.GRID402_SOLANA_RPC_URL || null,
+    usdc: USDC_MINT_SOLANA,
+    payTo: PAY_TO_SOLANA,
   },
 };
 
@@ -99,7 +127,7 @@ function parseFlags(argv) {
   if (netArg) {
     const netVal = netArg.slice('--network='.length).trim().toLowerCase();
     if (!NETWORK_CONFIGS[netVal]) {
-      throw new Error(`Rede invalida em --network=${netVal}. Use: polygon, arbitrum ou base.`);
+      throw new Error(`Rede invalida em --network=${netVal}. Use: polygon, arbitrum, base ou solana.`);
     }
     flags.network = netVal;
   }
@@ -199,16 +227,54 @@ async function signTransferAuthorization(wallet, accept, slug, challenge, netCfg
   return Buffer.from(JSON.stringify(envelope)).toString('base64');
 }
 
+async function fetchBazaarStatus() {
+  const [{ json: evmDisc }, { json: solDisc }] = await Promise.all([
+    fetchJson(DISCOVERY_URL_EVM),
+    fetchJson(DISCOVERY_URL_SOLANA),
+  ]);
+  const extractUrls = (disc) => new Set(
+    (disc.items || disc.resources || []).map((it) => String(it.resource || '').replace(/\/+$/, '')).filter(Boolean)
+  );
+  const evmUrls = extractUrls(evmDisc);
+  const solanaUrls = extractUrls(solDisc);
+  const allUrls = new Set([...evmUrls, ...solanaUrls]);
+  return { evmUrls, solanaUrls, allUrls };
+}
+
+async function resolveSolanaTokenAccount(ownerPubkey, mint, rpcUrl) {
+  const accountsRes = await callSolanaRpc(
+    'getTokenAccountsByOwner',
+    [ownerPubkey, { mint }, { encoding: 'jsonParsed' }],
+    rpcUrl
+  );
+  const entries = Array.isArray(accountsRes?.value) ? accountsRes.value : [];
+  if (entries.length === 0) {
+    return null;
+  }
+  let best = null;
+  for (const entry of entries) {
+    const pubkey = entry?.pubkey;
+    const rawAmt = BigInt(entry?.account?.data?.parsed?.info?.tokenAmount?.amount || '0');
+    if (!pubkey) continue;
+    if (!best || rawAmt > best.balanceRaw) {
+      best = { pubkey, balanceRaw: rawAmt };
+    }
+  }
+  return best;
+}
+
 async function main() {
   const flags = parseFlags(process.argv.slice(2));
   const netCfg = NETWORK_CONFIGS[flags.network];
-  const [{ json: manifest }, { json: discovery }] = await Promise.all([
+  const [{ json: manifest }, bazaarBefore] = await Promise.all([
     fetchJson(`${BASE_URL}/.well-known/x402.json`),
-    fetchJson(DISCOVERY_URL),
+    fetchBazaarStatus(),
   ]);
 
-  const indexedUrls = new Set((discovery.items || []).map((it) => String(it.resource || '').replace(/\/+$/, '')));
-  console.log(`PayAI Bazaar atual: ${indexedUrls.size} item(ns) para ${PAY_TO} | Rede alvo: ${netCfg.label} (${netCfg.caip2})`);
+  const indexedUrls = bazaarBefore.allUrls;
+  console.log(
+    `PayAI Bazaar atual: ${indexedUrls.size} unico(s) (EVM: ${bazaarBefore.evmUrls.size} | Solana: ${bazaarBefore.solanaUrls.size}) | Rede alvo: ${netCfg.label} (${netCfg.caip2})`
+  );
 
   const candidates = [];
   for (const entry of manifest.resources || []) {
@@ -263,69 +329,173 @@ async function main() {
   }
 
   const totalUsdc = (Number(totalRaw) / 1e6).toFixed(4);
-  console.log(`\nTotal estimado para ${ready.length} rota(s) em ${netCfg.label}: ${totalUsdc} USDC (100% retorna para ${PAY_TO})`);
+  console.log(`\nTotal estimado para ${ready.length} rota(s) em ${netCfg.label}: ${totalUsdc} USDC (100% retorna para ${netCfg.payTo})`);
 
   if (!flags.execute) {
     console.log(`\nModo --dry-run ativo. Para executar pagamentos reais em ${netCfg.label}:`);
-    console.log(`  $env:GRID402_BUYER_PRIVATE_KEY='0xSUA_CHAVE'; node scripts/bazaar_seed.mjs --network=${flags.network} --execute`);
+    if (netCfg.kind === 'svm') {
+      console.log(`  $env:GRID402_SOLANA_PRIVATE_KEY='SUA_CHAVE_BASE58'; node scripts/bazaar_seed.mjs --network=${flags.network} --execute`);
+    } else {
+      console.log(`  $env:GRID402_BUYER_PRIVATE_KEY='0xSUA_CHAVE'; node scripts/bazaar_seed.mjs --network=${flags.network} --execute`);
+    }
     return;
   }
 
-  let pk = (process.env.GRID402_BUYER_PRIVATE_KEY || '').trim();
-  if (!pk || (!pk.startsWith('0x') && pk.length !== 64) || (pk.startsWith('0x') && pk.length !== 66)) {
-    if (process.stdin.isTTY) {
+  let okCount = 0;
+
+  if (netCfg.kind === 'svm') {
+    let pk = (process.env.GRID402_SOLANA_PRIVATE_KEY || process.env.GRID402_BUYER_PRIVATE_KEY || '').trim();
+    if (!pk && process.stdin.isTTY) {
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
       try {
-        const answer = await rl.question('\nCole a chave privada da carteira compradora (0x...): ');
+        const answer = await rl.question('\nCole a chave privada Solana (Base58 ou JSON array): ');
         pk = answer.trim();
       } finally {
         rl.close();
       }
     }
-  }
-
-  if (!pk.startsWith('0x') && pk.length === 64) {
-    pk = '0x' + pk;
-  }
-
-  if (!pk.startsWith('0x') || pk.length !== 66) {
-    console.error('\nERRO: chave privada invalida (deve conter 64 caracteres hexadecimais).');
-    process.exit(1);
-  }
-
-  const wallet = new ethers.Wallet(pk);
-  const balanceRaw = await readUsdcBalanceRaw(wallet.address, netCfg);
-  console.log(`\nCarteira pagadora: ${wallet.address} | Saldo ${netCfg.label} USDC: ${(Number(balanceRaw) / 1e6).toFixed(6)}`);
-  if (balanceRaw < totalRaw) {
-    console.error(`ERRO: saldo insuficiente (${(Number(balanceRaw) / 1e6).toFixed(6)} < ${totalUsdc} USDC).`);
-    process.exit(1);
-  }
-
-  let okCount = 0;
-  for (const item of ready) {
-    const proof = await signTransferAuthorization(wallet, item.accept, item.slug, item.decoded, netCfg);
-    const postBody = POST_BODIES[item.slug] ? JSON.stringify(POST_BODIES[item.slug]) : null;
-    const reqHeaders = {
-      Accept: 'application/json',
-      'PAYMENT-SIGNATURE': proof,
-    };
-    if (postBody) {
-      reqHeaders['Content-Type'] = 'application/json';
+    if (!pk) {
+      console.error('\nERRO: informe GRID402_SOLANA_PRIVATE_KEY (ou GRID402_BUYER_PRIVATE_KEY) com a chave Solana em Base58 ou JSON array.');
+      process.exit(1);
     }
-    const fetchOpts = postBody ? { method: 'POST', headers: reqHeaders, body: postBody } : { headers: reqHeaders };
-    const res = await fetch(item.url, fetchOpts);
-    const text = await res.text();
-    if (res.status === 200) {
-      okCount++;
-      console.log(`  [OK]   ${item.slug.padEnd(16)} HTTP 200 (${(Number(item.rawAmt) / 1e6).toFixed(4)} USDC)`);
-    } else {
-      console.log(`  [FAIL] ${item.slug.padEnd(16)} HTTP ${res.status}: ${text.slice(0, 180)}`);
+
+    const keypair = parseSolanaKeypair(pk);
+    const senderAta = await resolveSolanaTokenAccount(keypair.publicKeyBase58, netCfg.usdc, netCfg.rpc);
+    if (!senderAta) {
+      console.error(`\nERRO: conta SPL USDC nao encontrada na carteira Solana ${keypair.publicKeyBase58}.`);
+      process.exit(1);
     }
-    await new Promise((r) => setTimeout(r, 800));
+
+    const isSelfTransfer = keypair.publicKeyBase58 === netCfg.payTo;
+    const recipientAta = isSelfTransfer
+      ? senderAta
+      : await resolveSolanaTokenAccount(netCfg.payTo, netCfg.usdc, netCfg.rpc);
+    if (!recipientAta) {
+      console.error(`\nERRO: conta SPL USDC (ATA) de destino nao encontrada para ${netCfg.payTo}.`);
+      process.exit(1);
+    }
+
+    const maxItemRaw = ready.reduce((max, item) => (item.rawAmt > max ? item.rawAmt : max), 0n);
+    const minRequiredRaw = isSelfTransfer ? maxItemRaw : totalRaw;
+    const selfNote = isSelfTransfer
+      ? ' (auto-transferencia: 100% do USDC permanece na propria carteira; gas patrocinado pelo PayAI)'
+      : '';
+    console.log(
+      `\nCarteira pagadora Solana: ${keypair.publicKeyBase58} | ATA: ${senderAta.pubkey} | Saldo SPL USDC: ${(Number(senderAta.balanceRaw) / 1e6).toFixed(6)}${selfNote}`
+    );
+    if (senderAta.balanceRaw < minRequiredRaw) {
+      console.error(
+        `ERRO: saldo insuficiente (${(Number(senderAta.balanceRaw) / 1e6).toFixed(6)} < ${(Number(minRequiredRaw) / 1e6).toFixed(4)} USDC).`
+      );
+      process.exit(1);
+    }
+
+    for (const item of ready) {
+      const bhRes = await callSolanaRpc('getLatestBlockhash', [{ commitment: 'confirmed' }], netCfg.rpc);
+      const recentBlockhash = bhRes?.value?.blockhash;
+      if (!recentBlockhash) {
+        console.log(`  [FAIL] ${item.slug.padEnd(16)} nao foi possivel obter recentBlockhash da Solana Mainnet`);
+        continue;
+      }
+
+      const built = buildSolanaX402PaymentPayload({
+        privateKey: pk,
+        sourceTokenAccount: senderAta.pubkey,
+        destinationTokenAccount: recipientAta.pubkey,
+        recentBlockhash,
+        rawUnits: item.rawAmt,
+        recipient: item.accept.payTo,
+        mint: item.accept.asset,
+        feePayer: item.accept.extra?.feePayer || PAYAI_SOLANA_FEE_PAYER,
+        computeUnitLimit: 20000 + crypto.randomInt(1, 5000),
+        computeUnitPrice: 1n,
+        accepted: item.accept,
+        resource: {
+          ...(item.decoded.resource || {}),
+          url: `${BASE_URL}/api/v1/${item.slug}`,
+        },
+        extensions: item.decoded.extensions && typeof item.decoded.extensions === 'object'
+          ? item.decoded.extensions
+          : null,
+      });
+
+      const postBody = POST_BODIES[item.slug] ? JSON.stringify(POST_BODIES[item.slug]) : null;
+      const reqHeaders = {
+        Accept: 'application/json',
+        'PAYMENT-SIGNATURE': built.payloadBase64,
+      };
+      if (postBody) {
+        reqHeaders['Content-Type'] = 'application/json';
+      }
+      const fetchOpts = postBody ? { method: 'POST', headers: reqHeaders, body: postBody } : { headers: reqHeaders };
+      const res = await fetch(item.url, fetchOpts);
+      const text = await res.text();
+      if (res.status === 200) {
+        okCount++;
+        console.log(`  [OK]   ${item.slug.padEnd(16)} HTTP 200 (${(Number(item.rawAmt) / 1e6).toFixed(4)} USDC | Solana)`);
+      } else {
+        console.log(`  [FAIL] ${item.slug.padEnd(16)} HTTP ${res.status}: ${text.slice(0, 200)}`);
+      }
+      await new Promise((r) => setTimeout(r, 800));
+    }
+  } else {
+    let pk = (process.env.GRID402_BUYER_PRIVATE_KEY || '').trim();
+    if (!pk || (!pk.startsWith('0x') && pk.length !== 64) || (pk.startsWith('0x') && pk.length !== 66)) {
+      if (process.stdin.isTTY) {
+        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+        try {
+          const answer = await rl.question('\nCole a chave privada da carteira compradora (0x...): ');
+          pk = answer.trim();
+        } finally {
+          rl.close();
+        }
+      }
+    }
+
+    if (!pk.startsWith('0x') && pk.length === 64) {
+      pk = '0x' + pk;
+    }
+
+    if (!pk.startsWith('0x') || pk.length !== 66) {
+      console.error('\nERRO: chave privada invalida (deve conter 64 caracteres hexadecimais).');
+      process.exit(1);
+    }
+
+    const wallet = new ethers.Wallet(pk);
+    const balanceRaw = await readUsdcBalanceRaw(wallet.address, netCfg);
+    console.log(`\nCarteira pagadora: ${wallet.address} | Saldo ${netCfg.label} USDC: ${(Number(balanceRaw) / 1e6).toFixed(6)}`);
+    if (balanceRaw < totalRaw) {
+      console.error(`ERRO: saldo insuficiente (${(Number(balanceRaw) / 1e6).toFixed(6)} < ${totalUsdc} USDC).`);
+      process.exit(1);
+    }
+
+    for (const item of ready) {
+      const proof = await signTransferAuthorization(wallet, item.accept, item.slug, item.decoded, netCfg);
+      const postBody = POST_BODIES[item.slug] ? JSON.stringify(POST_BODIES[item.slug]) : null;
+      const reqHeaders = {
+        Accept: 'application/json',
+        'PAYMENT-SIGNATURE': proof,
+      };
+      if (postBody) {
+        reqHeaders['Content-Type'] = 'application/json';
+      }
+      const fetchOpts = postBody ? { method: 'POST', headers: reqHeaders, body: postBody } : { headers: reqHeaders };
+      const res = await fetch(item.url, fetchOpts);
+      const text = await res.text();
+      if (res.status === 200) {
+        okCount++;
+        console.log(`  [OK]   ${item.slug.padEnd(16)} HTTP 200 (${(Number(item.rawAmt) / 1e6).toFixed(4)} USDC)`);
+      } else {
+        console.log(`  [FAIL] ${item.slug.padEnd(16)} HTTP ${res.status}: ${text.slice(0, 180)}`);
+      }
+      await new Promise((r) => setTimeout(r, 800));
+    }
   }
 
-  const { json: after } = await fetchJson(DISCOVERY_URL);
-  console.log(`\nConcluido: ${okCount}/${ready.length} liquidados. PayAI Bazaar agora lista ${after.pagination?.total ?? (after.items || []).length} item(ns).`);
+  const bazaarAfter = await fetchBazaarStatus();
+  console.log(
+    `\nConcluido: ${okCount}/${ready.length} liquidados. PayAI Bazaar agora lista ${bazaarAfter.allUrls.size} unico(s) (EVM: ${bazaarAfter.evmUrls.size} | Solana: ${bazaarAfter.solanaUrls.size}).`
+  );
 }
 
 main().catch((err) => {

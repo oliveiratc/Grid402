@@ -148,7 +148,37 @@ async function runTests() {
   assert.strictEqual(solX402.payload.network, 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp');
   assert.strictEqual(solX402.payload.accepted.asset, USDC_MINT_SOLANA);
   assert.strictEqual(solX402.payload.accepted.payTo, GRID402_SOLANA_RECIPIENT_WALLET);
-  assert.ok(Buffer.from(solX402.payload.payload.transaction, 'base64').length > 150, 'Transação Solana SPL USDC assinada deve ter > 150 bytes');
+  const solTxBuf = Buffer.from(solX402.payload.payload.transaction, 'base64');
+  assert.ok(solTxBuf.length > 150, 'Transação Solana SPL USDC assinada deve ter > 150 bytes');
+  assert.strictEqual(solTxBuf[1 + 2 * 64], 0x80, 'Transação gasless Solana x402 v2 deve usar formato Versioned v0 (0x80)');
+
+  // 4.2b Auto-transferência (source === dest) + propagação de resource/extensions/accepted
+  const customAccepted = {
+    scheme: 'exact',
+    network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
+    amount: '10000',
+    asset: USDC_MINT_SOLANA,
+    payTo: GRID402_SOLANA_RECIPIENT_WALLET,
+    maxTimeoutSeconds: 300,
+    extra: { feePayer: 'CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww' },
+  };
+  const customResource = { url: 'https://grid402.online/api/v1/abn', description: 'ABN lookup' };
+  const customExtensions = { bazaar: { info: { input: { type: 'http', method: 'GET' } } } };
+  const solSelfX402 = buildSolanaX402PaymentPayload({
+    privateKey: solSeedB58,
+    sourceTokenAccount: dummyAtaDest,
+    destinationTokenAccount: dummyAtaDest,
+    recentBlockhash: dummyBlockhash,
+    rawUnits: 10000n,
+    accepted: customAccepted,
+    resource: customResource,
+    extensions: customExtensions,
+  });
+  const solSelfTxBuf = Buffer.from(solSelfX402.payload.payload.transaction, 'base64');
+  assert.strictEqual(solSelfTxBuf[1 + 2 * 64], 0x80, 'Auto-transferência gasless Solana deve gerar transação v0 válida');
+  assert.deepStrictEqual(solSelfX402.payload.accepted, customAccepted, 'Campo accepted customizado deve ser preservado');
+  assert.deepStrictEqual(solSelfX402.payload.resource, customResource, 'Campo resource deve ser propagado para o Bazaar');
+  assert.deepStrictEqual(solSelfX402.payload.extensions, customExtensions, 'Campo extensions deve ser propagado para o Bazaar');
 
   // 4.3 Teste de assinatura Gasless EIP-3009 (Base, Polygon e Arbitrum) ATIVO POR PADRÃO via settleX402Payment
   const testEvmKey = '0x' + crypto.randomBytes(32).toString('hex');

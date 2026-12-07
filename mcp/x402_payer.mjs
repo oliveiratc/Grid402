@@ -30,6 +30,7 @@ export const GRID402_RECIPIENT_WALLET = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63
 export const GRID402_SOLANA_RECIPIENT_WALLET = 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C';
 export const PAYAI_SOLANA_FEE_PAYER = 'CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww';
 export const SOLANA_SPL_TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+export const SOLANA_COMPUTE_BUDGET_PROGRAM_ID = 'ComputeBudget111111111111111111111111111111';
 export const REQUIRED_RAW_UNITS = 5000n; // 0.0050 USDC (6 casas decimais)
 export const DEFAULT_MAX_TX_USDC = 0.10; // Teto de segurança por transação ($0.10)
 export const DEFAULT_MAX_SESSION_USDC = 1.00; // Teto de segurança por sessão ($1.00)
@@ -325,7 +326,13 @@ function encodeCompactU16(value) {
 }
 
 /**
- * Constrói e assina uma transação Solana Legacy de transferência SPL USDC (`TransferChecked`, opcode 12).
+ * Constrói e assina uma transação Solana de transferência SPL USDC (`TransferChecked`, opcode 12)
+ * acompanhada das instruções `ComputeBudget` (`SetComputeUnitLimit` + `SetComputeUnitPrice`)
+ * exigidas pelo especificação `@x402/svm` do facilitador PayAI.
+ *
+ * Quando `feePayer` é diferente da carteira pagadora, gera Versioned Transaction v0 parcialmente assinada;
+ * caso contrário gera Legacy Transaction (compatível com `sendTransaction` direto sem flags extras).
+ * Suporta auto-transferência (`sourceTokenAccount === destinationTokenAccount`) deduplicando `accountKeys`.
  *
  * @param {object} params
  * @param {string} params.privateKey Chave privada Solana (Base58 ou JSON array)
@@ -334,7 +341,9 @@ function encodeCompactU16(value) {
  * @param {string} params.recentBlockhash Blockhash recente da Solana Mainnet (Base58)
  * @param {bigint|number|string} [params.rawUnits] Quantidade bruta em 6 decimais (padrão 5000 = 0.0050 USDC)
  * @param {string} [params.mint] Mint SPL USDC (padrão EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v)
- * @param {string|null} [params.feePayer] Se informado e diferente da carteira pagadora, gera transação parcialmente assinada para o facilitador PayAI
+ * @param {string|null} [params.feePayer] Se informado e diferente da carteira pagadora, gera transação v0 parcialmente assinada para o facilitador PayAI
+ * @param {number} [params.computeUnitLimit] Limite de Compute Units (padrão 20000)
+ * @param {bigint|number|string} [params.computeUnitPrice] Preço em microlamports por CU (padrão 1n)
  */
 export function buildSolanaSplTransferTransaction({
   privateKey,
@@ -344,12 +353,15 @@ export function buildSolanaSplTransferTransaction({
   rawUnits = REQUIRED_RAW_UNITS,
   mint = USDC_MINT_SOLANA,
   feePayer = null,
+  computeUnitLimit = 20000,
+  computeUnitPrice = 1n,
 }) {
   const keypair = parseSolanaKeypair(privateKey);
   const ownerBytes = keypair.publicKeyBytes;
   const sourceBytes = decodeBase58(sourceTokenAccount);
   const destBytes = decodeBase58(destinationTokenAccount);
   const mintBytes = decodeBase58(mint);
+  const cbProgBytes = decodeBase58(SOLANA_COMPUTE_BUDGET_PROGRAM_ID);
   const tokenProgBytes = decodeBase58(SOLANA_SPL_TOKEN_PROGRAM_ID);
   const blockhashBytes = decodeBase58(recentBlockhash);
 
@@ -364,51 +376,90 @@ export function buildSolanaSplTransferTransaction({
     }
   }
 
-  // Instruction data: TransferChecked (opcode 12) + uint64LE(amount) + uint8(decimals = 6)
-  const ixData = Buffer.alloc(10);
-  ixData.writeUInt8(12, 0);
-  ixData.writeBigUInt64LE(BigInt(rawUnits), 1);
-  ixData.writeUInt8(6, 9);
+  // ix[0]: ComputeBudget::SetComputeUnitLimit (opcode 2 + uint32LE units)
+  const ix0Data = Buffer.alloc(5);
+  ix0Data.writeUInt8(2, 0);
+  ix0Data.writeUInt32LE(Number(computeUnitLimit) >>> 0, 1);
+
+  // ix[1]: ComputeBudget::SetComputeUnitPrice (opcode 3 + uint64LE microlamports)
+  const ix1Data = Buffer.alloc(9);
+  ix1Data.writeUInt8(3, 0);
+  ix1Data.writeBigUInt64LE(BigInt(computeUnitPrice), 1);
+
+  // ix[2]: SPL Token TransferChecked (opcode 12 + uint64LE amount + uint8 decimals = 6)
+  const ix2Data = Buffer.alloc(10);
+  ix2Data.writeUInt8(12, 0);
+  ix2Data.writeBigUInt64LE(BigInt(rawUnits), 1);
+  ix2Data.writeUInt8(6, 9);
 
   const hasSeparateFeePayer = Boolean(
     feePayer && feePayer.trim() !== '' && feePayer.trim() !== keypair.publicKeyBase58
   );
+  const sameAta = sourceBytes.equals(destBytes);
 
   let header;
   let accountKeys;
-  let programIdIndex;
-  let accountIndices;
+  let cbProgIndex;
+  let tokenProgIndex;
+  let transferAccounts;
 
   if (hasSeparateFeePayer) {
     const feePayerBytes = decodeBase58(feePayer);
     if (feePayerBytes.length !== 32) {
       throw new Error('feePayer Solana inválido.');
     }
-    // 2 signers (0: feePayer writable, 1: owner readonly), 2 unsigned writable (2: source, 3: dest), 2 unsigned readonly (4: mint, 5: tokenProgram)
-    header = Buffer.from([2, 1, 2]);
-    accountKeys = [feePayerBytes, ownerBytes, sourceBytes, destBytes, mintBytes, tokenProgBytes];
-    programIdIndex = 5;
-    accountIndices = Buffer.from([2, 4, 3, 1]);
+    if (sameAta) {
+      // 2 signers (0: feePayer writable, 1: owner readonly), 1 unsigned writable (2: source=dest), 3 unsigned readonly (3: mint, 4: computeBudget, 5: tokenProgram)
+      header = Buffer.from([2, 1, 3]);
+      accountKeys = [feePayerBytes, ownerBytes, sourceBytes, mintBytes, cbProgBytes, tokenProgBytes];
+      cbProgIndex = 4;
+      tokenProgIndex = 5;
+      transferAccounts = Buffer.from([2, 3, 2, 1]);
+    } else {
+      // 2 signers (0: feePayer writable, 1: owner readonly), 2 unsigned writable (2: source, 3: dest), 3 unsigned readonly (4: mint, 5: computeBudget, 6: tokenProgram)
+      header = Buffer.from([2, 1, 3]);
+      accountKeys = [feePayerBytes, ownerBytes, sourceBytes, destBytes, mintBytes, cbProgBytes, tokenProgBytes];
+      cbProgIndex = 5;
+      tokenProgIndex = 6;
+      transferAccounts = Buffer.from([2, 4, 3, 1]);
+    }
+  } else if (sameAta) {
+    // 1 signer (0: owner writable), 1 unsigned writable (1: source=dest), 3 unsigned readonly (2: mint, 3: computeBudget, 4: tokenProgram)
+    header = Buffer.from([1, 0, 3]);
+    accountKeys = [ownerBytes, sourceBytes, mintBytes, cbProgBytes, tokenProgBytes];
+    cbProgIndex = 3;
+    tokenProgIndex = 4;
+    transferAccounts = Buffer.from([1, 2, 1, 0]);
   } else {
-    // 1 signer (0: owner writable), 2 unsigned writable (1: source, 2: dest), 2 unsigned readonly (3: mint, 4: tokenProgram)
-    header = Buffer.from([1, 0, 2]);
-    accountKeys = [ownerBytes, sourceBytes, destBytes, mintBytes, tokenProgBytes];
-    programIdIndex = 4;
-    accountIndices = Buffer.from([1, 3, 2, 0]);
+    // 1 signer (0: owner writable), 2 unsigned writable (1: source, 2: dest), 3 unsigned readonly (3: mint, 4: computeBudget, 5: tokenProgram)
+    header = Buffer.from([1, 0, 3]);
+    accountKeys = [ownerBytes, sourceBytes, destBytes, mintBytes, cbProgBytes, tokenProgBytes];
+    cbProgIndex = 4;
+    tokenProgIndex = 5;
+    transferAccounts = Buffer.from([1, 3, 2, 0]);
   }
 
-  const messageBytes = Buffer.concat([
+  const encodeIx = (progIndex, accountsBuf, dataBuf) => Buffer.concat([
+    Buffer.from([progIndex]),
+    encodeCompactU16(accountsBuf.length),
+    accountsBuf,
+    encodeCompactU16(dataBuf.length),
+    dataBuf,
+  ]);
+
+  const messageParts = [
+    ...(hasSeparateFeePayer ? [Buffer.from([0x80])] : []), // Versioned v0 prefix para @x402/svm
     header,
     encodeCompactU16(accountKeys.length),
     ...accountKeys,
     blockhashBytes,
-    encodeCompactU16(1), // 1 instrução
-    Buffer.from([programIdIndex]),
-    encodeCompactU16(accountIndices.length),
-    accountIndices,
-    encodeCompactU16(ixData.length),
-    ixData,
-  ]);
+    encodeCompactU16(3), // 3 instruções: SetComputeUnitLimit, SetComputeUnitPrice, TransferChecked
+    encodeIx(cbProgIndex, Buffer.alloc(0), ix0Data),
+    encodeIx(cbProgIndex, Buffer.alloc(0), ix1Data),
+    encodeIx(tokenProgIndex, transferAccounts, ix2Data),
+    ...(hasSeparateFeePayer ? [encodeCompactU16(0)] : []), // 0 address table lookups (v0)
+  ];
+  const messageBytes = Buffer.concat(messageParts);
 
   const ownerSig = crypto.sign(null, messageBytes, keypair.privateKeyObject);
   const signatures = hasSeparateFeePayer
@@ -441,7 +492,16 @@ export function buildSolanaX402PaymentPayload({
   recipient = GRID402_SOLANA_RECIPIENT_WALLET,
   mint = USDC_MINT_SOLANA,
   feePayer = PAYAI_SOLANA_FEE_PAYER,
+  computeUnitLimit = undefined,
+  computeUnitPrice = 1n,
+  accepted = null,
+  resource = null,
+  extensions = null,
 }) {
+  const resolvedCuLimit = computeUnitLimit !== undefined && computeUnitLimit !== null
+    ? computeUnitLimit
+    : (20000 + crypto.randomInt(1, 5000));
+
   const built = buildSolanaSplTransferTransaction({
     privateKey,
     sourceTokenAccount,
@@ -450,13 +510,13 @@ export function buildSolanaX402PaymentPayload({
     rawUnits,
     mint,
     feePayer,
+    computeUnitLimit: resolvedCuLimit,
+    computeUnitPrice,
   });
 
-  const payloadObj = {
-    x402Version: 2,
-    scheme: 'exact',
-    network: SUPPORTED_X402_NETWORKS.solana.caip2,
-    accepted: {
+  const resolvedAccepted = accepted && typeof accepted === 'object'
+    ? accepted
+    : {
       scheme: 'exact',
       network: SUPPORTED_X402_NETWORKS.solana.caip2,
       amount: String(BigInt(rawUnits)),
@@ -464,10 +524,18 @@ export function buildSolanaX402PaymentPayload({
       payTo: recipient,
       maxTimeoutSeconds: 300,
       extra: { feePayer },
-    },
+    };
+
+  const payloadObj = {
+    x402Version: 2,
+    scheme: 'exact',
+    network: SUPPORTED_X402_NETWORKS.solana.caip2,
+    ...(resource && typeof resource === 'object' ? { resource } : {}),
+    accepted: resolvedAccepted,
     payload: {
       transaction: built.transactionBase64,
     },
+    ...(extensions && typeof extensions === 'object' ? { extensions } : {}),
   };
 
   return {

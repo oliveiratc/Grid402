@@ -1559,3 +1559,45 @@ function grid402_read_locked_json($fp, array $default = []): array {
     $decoded = @json_decode($raw, true);
     return is_array($decoded) ? $decoded : $default;
 }
+
+/**
+ * Retorna a configuracao validada de rastreamento de midia paga (GTM / GA4 / Google Ads)
+ * com leitura dinamica de variaveis de ambiente (Consent Mode v2 opt-in).
+ *
+ * @return array{enabled:bool,gtm_id:string,ga4_id:string,ads_id:string,ads_purchase_label:string}
+ */
+function grid402_get_ads_tracking_config(): array {
+    $readEnv = static function (string $key): string {
+        $v = getenv($key);
+        if ($v !== false && trim((string) $v) !== '') {
+            return trim((string) $v);
+        }
+        if (isset($_ENV[$key]) && trim((string) $_ENV[$key]) !== '') {
+            return trim((string) $_ENV[$key]);
+        }
+        if (defined($key) && trim((string) constant($key)) !== '') {
+            return trim((string) constant($key));
+        }
+        return '';
+    };
+
+    $rawGtm = $readEnv('GRID402_GTM_ID');
+    $gtmId = preg_match('/^GTM-[A-Z0-9]{4,16}$/i', $rawGtm) === 1 ? strtoupper($rawGtm) : '';
+
+    $rawGa4 = $readEnv('GRID402_GA4_ID');
+    $ga4Id = preg_match('/^G-[A-Z0-9]{4,20}$/i', $rawGa4) === 1 ? strtoupper($rawGa4) : '';
+
+    $rawAds = $readEnv('GRID402_GOOGLE_ADS_ID');
+    $adsId = preg_match('/^AW-[0-9]{6,16}$/i', $rawAds) === 1 ? strtoupper($rawAds) : '';
+
+    $rawLabel = $readEnv('GRID402_GOOGLE_ADS_PURCHASE_LABEL');
+    $adsPurchaseLabel = preg_match('/^[A-Za-z0-9_-]{4,40}$/', $rawLabel) === 1 ? $rawLabel : '';
+
+    return [
+        'enabled' => ($gtmId !== '' || $ga4Id !== '' || $adsId !== ''),
+        'gtm_id' => $gtmId,
+        'ga4_id' => $ga4Id,
+        'ads_id' => $adsId,
+        'ads_purchase_label' => $adsPurchaseLabel,
+    ];
+}

@@ -18,7 +18,7 @@ if (!defined('GRID402_EXEC')) {
  * Retorna a matriz de suboperadores e finalidades para /privacy e /dpa.
  */
 function grid402_legal_subprocessors(): array {
-    return [
+    $subs = [
         [
             'name' => 'Hostinger / Provedor de Hospedagem VPS/Web',
             'role' => 'Infraestrutura Web, PHP, armazenamento local criptografado e TLS',
@@ -62,6 +62,19 @@ function grid402_legal_subprocessors(): array {
             'safeguard' => 'Segregacao obrigatoria Zero-PII + criptografia AES-256-GCM',
         ],
     ];
+
+    $adsCfg = function_exists('grid402_get_ads_tracking_config') ? grid402_get_ads_tracking_config() : ['enabled' => false];
+    if (!empty($adsCfg['enabled'])) {
+        $subs[] = [
+            'name' => 'Google Analytics 4 / Google Ads (Google LLC — Opt-in Consent Mode v2)',
+            'role' => 'Medicao opcional de campanhas e conversoes de checkout (sem envio de CNPJ, e-mail ou token)',
+            'region' => 'EUA / Global',
+            'data_scope' => 'Eventos agregados de funil e ID de transacao anonimo mediante consentimento previo',
+            'safeguard' => 'Google Consent Mode v2 (denied por padrao) + DPA Google / SCCs',
+        ];
+    }
+
+    return $subs;
 }
 
 /**
@@ -200,12 +213,18 @@ function grid402_build_legal_page(string $slug): array {
     }
 
     if ($slug === 'cookies') {
+        $adsCfg = function_exists('grid402_get_ads_tracking_config') ? grid402_get_ads_tracking_config() : ['enabled' => false];
+        $adsEnabled = !empty($adsCfg['enabled']);
         $cookiesTable = [
             ['name' => 'g402_pass_token', 'type' => 'Cookie Funcional / Estritamente Necessário (HttpOnly, SameSite=Lax)', 'ttl' => '30 dias', 'purpose' => 'Autenticação de sessão do Session Pass no /payment-dashboard sem expor o token na URL (?token=).'],
             ['name' => 'g402_lang / grid402_lang', 'type' => 'Armazenamento Local Funcional (localStorage)', 'ttl' => 'Persistente no navegador', 'purpose' => 'Lembrar o idioma escolhido (PT-BR / EN).'],
             ['name' => 'grid402_active_pass_token', 'type' => 'Armazenamento Local Funcional (localStorage)', 'ttl' => 'Sessão / Browser', 'purpose' => 'Compartilhar token Session Pass selecionado entre playground, /pass e /dossie-kyb.'],
             ['name' => 'Umami Analytics (Cookieless)', 'type' => 'Telemetria Agregada sem Cookies', 'ttl' => 'Sem cookies persistentes', 'purpose' => 'Contagem anônima de pageviews sem gravar cookies de rastreamento nem identificadores como CNPJ ou order_id.'],
         ];
+        if ($adsEnabled) {
+            $cookiesTable[] = ['name' => 'grid402_ads_consent_v1', 'type' => 'Armazenamento Local Funcional (localStorage)', 'ttl' => 'Persistente no navegador', 'purpose' => 'Registrar sua escolha de consentimento (granted/denied) para o Google Consent Mode v2.'];
+            $cookiesTable[] = ['name' => '_ga / _ga_* / _gcl_aw', 'type' => 'Cookies Opcionais de Medição e Conversão (Google Opt-in)', 'ttl' => '90 dias a 2 anos', 'purpose' => 'Ativados apenas mediante consentimento explícito para medir desempenho de campanhas Google Ads e GA4 sem coletar CNPJ, e-mail ou token.'];
+        }
         $rowsHtml = '';
         foreach ($cookiesTable as $c) {
             $rowsHtml .= '<tr><td><code>' . htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8') . '</code></td>'
@@ -213,8 +232,14 @@ function grid402_build_legal_page(string $slug): array {
                 . '<td>' . htmlspecialchars($c['ttl'], ENT_QUOTES, 'UTF-8') . '</td>'
                 . '<td>' . htmlspecialchars($c['purpose'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
         }
+        $introCookies = $adsEnabled
+            ? '<p>O Grid402 utiliza mecanismos <strong>estritamente necessários</strong> ao funcionamento do Session Pass e, opcionalmente, medição de campanhas Google Ads/GA4 sob <strong>Google Consent Mode v2</strong> (<code>denied</code> por padrão, ativada apenas após seu consentimento explícito — LGPD Art. 7º, I / ePrivacy Art. 5(3)).</p>'
+            : '<p>O Grid402 utiliza exclusivamente mecanismos <strong>estritamente necessários</strong> ao funcionamento da autenticação de Session Pass e preferências de interface, sem cookies publicitários ou de rastreamento entre sites ativos neste ambiente (ePrivacy Directive Art. 5(3) / LGPD Art. 7º). Tags opcionais de medição via Google Consent Mode v2 permanecem desativadas e, quando habilitadas, exigem consentimento explícito prévio.</p>';
+        $manageCookiesExtra = $adsEnabled
+            ? '<p><button type="button" onclick="if(window.grid402OpenConsentSettings){window.grid402OpenConsentSettings();}" style="padding:.55rem 1rem;border-radius:8px;border:1px solid #1E2C4F;background:#0052FF;color:#F8FAFC;font-weight:700;cursor:pointer;">Gerenciar preferências de cookies</button></p>'
+            : '';
         $html = $identityBoxHtml . '<div data-i18n-html="inst.cookies.body">'
-            . '<p>O Grid402 utiliza exclusivamente mecanismos <strong>estritamente necessários</strong> ao funcionamento da autenticação de Session Pass e preferências de interface, sem cookies publicitários ou de rastreamento entre sites (ePrivacy Directive Art. 5(3) / LGPD Art. 7º).</p>'
+            . $introCookies
             . '<h2>1. Inventário de Cookies e Armazenamento Local</h2>'
             . '<div style="overflow-x:auto;"><table><thead><tr><th>Identificador</th><th>Natureza</th><th>Duração</th><th>Finalidade Estrita</th></tr></thead><tbody>'
             . $rowsHtml
@@ -222,6 +247,7 @@ function grid402_build_legal_page(string $slug): array {
             . '<h2>2. Fontes e Chamadas Externas</h2>'
             . '<p>Não carregamos fontes externas (Google Fonts removido — utilizamos tipografia nativa do sistema) e lookups externos de GeoIP permanecem desabilitados por padrão.</p>'
             . '<h2>3. Como Gerenciar ou Remover</h2>'
+            . $manageCookiesExtra
             . '<p>Você pode limpar cookies e <code>localStorage</code> diretamente nas configurações do seu navegador a qualquer momento. Para dúvidas, contate <a href="mailto:' . $safeDpoEmail . '">' . $safeDpoEmail . '</a>.</p>'
             . '</div>';
 
@@ -234,7 +260,9 @@ function grid402_build_legal_page(string $slug): array {
                 'document' => 'Cookies Policy',
                 'version' => '2026-12',
                 'updated_at' => $updatedAt,
-                'tracking_or_ads_cookies' => false,
+                'tracking_or_ads_cookies' => $adsEnabled,
+                'consent_mode_v2' => $adsEnabled,
+                'consent_mode_v2_ready' => true,
                 'external_google_fonts' => false,
                 'items' => $cookiesTable,
             ],
