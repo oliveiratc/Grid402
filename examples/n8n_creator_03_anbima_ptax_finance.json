@@ -1,0 +1,178 @@
+{
+  "name": "Brazilian Banking Workdays (ANBIMA D+N) & Official BCB PTAX / Selic Financial Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Grid402 // Calendário Bancário ANBIMA (D+N) + PTAX / Selic / CDI\n\n- **Custo diário:** 4 créditos (`1` cr `/workdays` + `3` cr `/market-snapshot`) = ~R$ 0,12/dia no Starter Pass.\n- **Teste grátis:** use `demo` em `pass_token` (3 req/dia por IP).\n- **Calculadora visual ANBIMA:** https://grid402.online/calculadora-dias-uteis-anbima\n- **Pacote Financeiro / Pix instantâneo:** https://grid402.online/pass?tier=finance_pack&method=pix",
+        "height": 240,
+        "width": 470,
+        "color": 6
+      },
+      "id": "g402-sticky-finance",
+      "name": "Sticky Note — Financeiro ANBIMA + BCB",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "g402-schedule-finance",
+      "name": "Schedule Trigger (08h30 Dias Úteis)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "days-offset",
+              "name": "days",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "pass-token",
+              "name": "pass_token",
+              "value": "pass_g402_SEU_TOKEN_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "g402-set-finance",
+      "name": "Configurar Prazo D+N e Token",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://grid402.online/api/v1/workdays?start_date={{ $now.toFormat('yyyy-MM-dd') }}&days={{ $json.days }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $json.pass_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "g402-http-workdays",
+      "name": "1. Grid402 Dias Úteis ANBIMA (D+5)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://grid402.online/api/v1/market-snapshot",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Configurar Prazo D+N e Token').item.json.pass_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "g402-http-market-snapshot",
+      "name": "2. Grid402 BCB PTAX + Selic + CDI + IPCA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (08h30 Dias Úteis)": {
+      "main": [
+        [
+          {
+            "node": "Configurar Prazo D+N e Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Prazo D+N e Token": {
+      "main": [
+        [
+          {
+            "node": "1. Grid402 Dias Úteis ANBIMA (D+5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Grid402 Dias Úteis ANBIMA (D+5)": {
+      "main": [
+        [
+          {
+            "node": "2. Grid402 BCB PTAX + Selic + CDI + IPCA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "Grid402"
+    },
+    {
+      "name": "Finance"
+    },
+    {
+      "name": "ANBIMA"
+    }
+  ]
+}

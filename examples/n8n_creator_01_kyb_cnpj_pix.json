@@ -1,0 +1,330 @@
+{
+  "name": "Automated Brazilian KYB & Supplier Due Diligence (CNPJ + CGU Sanctions + AI Verdict)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Grid402 // Dossiê 360º KYB (CNPJ + Simples + Sanções CGU)\n\n- **Teste grátis:** use `demo` em `pass_token` (3 req/dia por IP).\n- **Produção (Pix sem mensalidade):**\n  - Micro Pass **R$ 4,90** = 50 créditos (`5` dossiês completos)\n  - Starter Pass **R$ 12,00** = 400 créditos (`40` dossiês = R$ 0,30 cada)\n  - Gerar token Pix na hora: https://grid402.online/pass?tier=starter&method=pix\n- **Versão visual PDF para equipe comercial/compliance:** https://grid402.online/dossie-kyb",
+        "height": 260,
+        "width": 460,
+        "color": 4
+      },
+      "id": "g402-sticky-kyb",
+      "name": "Sticky Note — Setup & Pix Pass",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grid402-kyb-triage",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "g402-webhook-kyb",
+      "name": "Webhook (Novo Fornecedor CNPJ)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cnpj-input",
+              "name": "cnpj",
+              "value": "={{ ($json.body && $json.body.cnpj) ? $json.body.cnpj : '00000000000191' }}",
+              "type": "string"
+            },
+            {
+              "id": "pass-token",
+              "name": "pass_token",
+              "value": "pass_g402_SEU_TOKEN_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "g402-set-kyb",
+      "name": "Configurar CNPJ e Token Grid402",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        360
+      ],
+      "notes": "Use 'demo' para testar 3x/dia ou cole seu pass_g402_... de https://grid402.online/pass?tier=starter&method=pix"
+    },
+    {
+      "parameters": {
+        "url": "=https://grid402.online/api/v1/dossier?cnpj={{ $json.cnpj }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $json.pass_token }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "=kyb-{{ $json.cnpj }}-{{ $now.toFormat('yyyyMMdd') }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "g402-http-dossier",
+      "name": "Grid402 Dossiê 360º KYB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict ? $json.verdict.decision : '' }}",
+                    "rightValue": "APPROVED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "APPROVED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict ? $json.verdict.decision : '' }}",
+                    "rightValue": "FLAGGED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "FLAGGED"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.verdict ? $json.verdict.decision : '' }}",
+                    "rightValue": "REJECTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REJECTED"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "g402-switch-verdict",
+      "name": "Rotear por Veredito KYB",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        920,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-approved",
+              "name": "workflow_action",
+              "value": "APROVAR_NO_CRM",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "g402-branch-approved",
+      "name": "Aprovado — Liberar Cadastro",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1180,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-flagged",
+              "name": "workflow_action",
+              "value": "REVISAO_MANUAL_COMPLIANCE",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "g402-branch-flagged",
+      "name": "Atenção — Revisão Compliance",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1180,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-rejected",
+              "name": "workflow_action",
+              "value": "BLOQUEAR_E_ANEXAR_ORACLE_PROOF",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "g402-branch-rejected",
+      "name": "Rejeitado — Bloquear com Prova ECDSA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1180,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Novo Fornecedor CNPJ)": {
+      "main": [
+        [
+          {
+            "node": "Configurar CNPJ e Token Grid402",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar CNPJ e Token Grid402": {
+      "main": [
+        [
+          {
+            "node": "Grid402 Dossiê 360º KYB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grid402 Dossiê 360º KYB": {
+      "main": [
+        [
+          {
+            "node": "Rotear por Veredito KYB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rotear por Veredito KYB": {
+      "main": [
+        [
+          {
+            "node": "Aprovado — Liberar Cadastro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Atenção — Revisão Compliance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejeitado — Bloquear com Prova ECDSA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "Grid402"
+    },
+    {
+      "name": "KYB"
+    },
+    {
+      "name": "CNPJ"
+    }
+  ]
+}

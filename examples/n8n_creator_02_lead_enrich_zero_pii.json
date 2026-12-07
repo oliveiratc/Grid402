@@ -1,0 +1,261 @@
+{
+  "name": "AI Lead Qualification: Zero-PII Email Deliverability Audit + Website Markdown Extractor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Grid402 // Qualificação de Leads B2B (Zero-PII + URL to Markdown)\n\n- **Custo total por lead qualificado:** apenas **2 créditos** (`0.0100 USDC` ou **R$ 0,06** no Starter Pass Pix R$ 12 = 200 leads completos).\n- **Teste grátis:** troque `pass_token` por `demo` (3 req/dia por IP).\n- **Comprar 400 créditos via Pix (R$ 12) ou Cartão USD ($5):** https://grid402.online/pass?tier=starter&method=pix\n- **Zero-PII:** o e-mail é enviado via `POST` JSON (nunca exposto em query string) e não é persistido em disco.",
+        "height": 250,
+        "width": 490,
+        "color": 5
+      },
+      "id": "g402-sticky-leads",
+      "name": "Sticky Note — Setup & Custo por Lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "grid402-lead-qualify",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "g402-webhook-lead",
+      "name": "Webhook (Novo Lead B2B)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-email",
+              "name": "email",
+              "value": "={{ ($json.body && $json.body.email) ? $json.body.email : 'contato@example.com' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-site",
+              "name": "website_url",
+              "value": "={{ ($json.body && $json.body.website_url) ? $json.body.website_url : 'https://example.com' }}",
+              "type": "string"
+            },
+            {
+              "id": "pass-token",
+              "name": "pass_token",
+              "value": "pass_g402_SEU_TOKEN_AQUI",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "g402-set-lead",
+      "name": "Normalizar Lead e Token Grid402",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://grid402.online/api/v1/email-verify",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $json.pass_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ email: $json.email }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "g402-http-email-verify",
+      "name": "1. Grid402 Email Verify (Zero-PII)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.verdict }}",
+              "rightValue": "VALID",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "g402-if-valid-email",
+      "name": "E-mail Corporativo Válido?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        920,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://grid402.online/api/v1/extract?url={{ encodeURIComponent($('Normalizar Lead e Token Grid402').item.json.website_url) }}&max_chars=8000",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Payment",
+              "value": "={{ $('Normalizar Lead e Token Grid402').item.json.pass_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "g402-http-extract",
+      "name": "2. Grid402 URL to Markdown (RAG/IA)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "discard-reason",
+              "name": "lead_status",
+              "value": "DESCARTADO_EMAIL_INVALIDO_OU_DESCARTAVEL",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "g402-discard-lead",
+      "name": "Descartar Lead antes da IA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1180,
+        460
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Novo Lead B2B)": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Lead e Token Grid402",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Lead e Token Grid402": {
+      "main": [
+        [
+          {
+            "node": "1. Grid402 Email Verify (Zero-PII)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Grid402 Email Verify (Zero-PII)": {
+      "main": [
+        [
+          {
+            "node": "E-mail Corporativo Válido?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-mail Corporativo Válido?": {
+      "main": [
+        [
+          {
+            "node": "2. Grid402 URL to Markdown (RAG/IA)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Descartar Lead antes da IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "Grid402"
+    },
+    {
+      "name": "AI"
+    },
+    {
+      "name": "Lead Enrichment"
+    }
+  ]
+}
