@@ -20,6 +20,7 @@
 <p align="center">
   <a href="https://glama.ai/mcp/servers/oliveiratc/Grid402"><img src="https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg" alt="oliveiratc/Grid402 MCP server"></a>
   <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402"><img src="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg" alt="Grid402 MCP connector"></a>
+  <a href="https://x402brasil.com.br/pt/ecossistema"><img src="https://x402brasil.com.br/api/badge/grid402-api.svg" alt="Grid402 Gateway de Créditos Verificado x402 Brasil" height="28"></a>
 </p>
 
 <p align="center">
