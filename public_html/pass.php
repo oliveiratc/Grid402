@@ -99,6 +99,15 @@ $preferBrlFirst = !$isUsdExplicit && (
         .g402-clickwrap-box { position:sticky; top:8px; z-index:30; backdrop-filter:blur(10px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
         .g402-clickwrap-box.clickwrap-ok { border-color:rgba(16,185,129,.7) !important; background:rgba(6,78,59,.45) !important; }
         .g402-clickwrap-box.clickwrap-warn { border-color:#F59E0B !important; box-shadow:0 0 0 3px rgba(245,158,11,.25); background:rgba(120,53,15,.48) !important; }
+        .pix-meta-bar { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; padding:.5rem .75rem; border-radius:8px; background:rgba(6,11,25,.75); border:1px solid var(--border); margin-bottom:.75rem; font-size:.82rem; }
+        .pix-live-status { display:inline-flex; align-items:center; gap:.45rem; color:#CBD5E1; }
+        .pix-live-dot { width:8px; height:8px; border-radius:999px; background:#10B981; box-shadow:0 0 0 0 rgba(16,185,129,.7); animation:g402Pulse 1.6s infinite; flex-shrink:0; }
+        @keyframes g402Pulse { 0% { box-shadow:0 0 0 0 rgba(16,185,129,.65); } 70% { box-shadow:0 0 0 7px rgba(16,185,129,0); } 100% { box-shadow:0 0 0 0 rgba(16,185,129,0); } }
+        .pix-countdown { font-family:'JetBrains Mono',monospace; font-weight:700; color:#6EE7B7; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.35); padding:.18rem .55rem; border-radius:999px; }
+        .pix-countdown.warn { color:#FCD34D; background:rgba(245,158,11,.14); border-color:rgba(245,158,11,.45); }
+        .pix-actions-row { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin:.55rem 0 .65rem; }
+        .pix-steps { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.65rem; font-size:.78rem; color:#94A3B8; }
+        .pix-steps span { background:rgba(15,23,42,.7); border:1px solid rgba(148,163,184,.2); border-radius:999px; padding:.22rem .6rem; }
         a { color:var(--cyan); }
     </style>
 </head>
@@ -186,12 +195,25 @@ $preferBrlFirst = !$isUsdExplicit && (
         <div id="mp-pix-area" class="pix-layout" style="display:none;">
             <div class="qr-box"><img id="mp-qr-img" src="" alt="Pix QR Code for Grid402 Session Pass payment" /></div>
             <div class="pix-info">
+                <div id="mp-pix-meta-bar" class="pix-meta-bar">
+                    <span class="pix-live-status"><span class="pix-live-dot" aria-hidden="true"></span><span id="mp-pix-live-text">Verificando pagamento automaticamente a cada 2s</span></span>
+                    <span id="mp-pix-countdown" class="pix-countdown">Expira em 30:00</span>
+                </div>
                 <div style="font-size:.88rem;color:var(--muted);" data-i18n="pass.pix.code_label">Pix Copy and Paste Code:</div>
                 <div class="copy-row">
                     <input type="text" id="mp-pix-code" class="input" readonly aria-label="Pix Copy and Paste Code" />
-                    <button type="button" class="btn btn-pix" style="width:auto;padding:.68rem 1rem;" onclick="copyText('mp-pix-code', this)" data-i18n="pass.pix.copy_btn">Copy Pix</button>
+                    <button type="button" id="btn-mp-copy-pix" class="btn btn-pix" style="width:auto;min-width:155px;padding:.72rem 1.15rem;" onclick="copyText('mp-pix-code', this)" data-i18n="pass.pix.copy_btn">Copy Pix</button>
+                </div>
+                <div class="pix-actions-row">
+                    <button type="button" id="btn-mp-verify-now" class="btn btn-outline" style="width:auto;padding:.55rem .95rem;font-size:.84rem;" onclick="verifyMpPixNow(this)">🔄 Já paguei — Verificar agora</button>
+                    <span id="mp-verify-feedback" style="font-size:.82rem;color:var(--muted);"></span>
                 </div>
                 <div style="font-size:.82rem;color:var(--muted);" data-i18n-html="pass.pix.instructions">After paying in your bank app, your <code>pass_g402_...</code> token will appear here automatically in a few seconds. Do not close this tab.</div>
+                <div class="pix-steps" aria-label="Pix payment steps">
+                    <span>1. Copie ou escaneie o QR</span>
+                    <span>2. Pague no app do banco</span>
+                    <span>3. Token liberado aqui na hora</span>
+                </div>
                 <div id="mp-sandbox-actions" style="display:none;margin-top:.85rem;">
                     <button type="button" id="btn-mp-sandbox-approve" class="btn btn-card" style="width:auto;" onclick="approveSandboxOrder()" data-i18n="pass.pix.sandbox_approve">Simulate Pix Approval (Sandbox)</button>
                 </div>
@@ -509,7 +531,63 @@ let selectedWeb3Usdc = 2;
 let mpCurrentOrderId = null;
 let mpCurrentSubId = null;
 let mpPollTimer = null;
+let mpPixCountdownTimer = null;
 let lastIssuedPassToken = '';
+const MP_PENDING_PIX_KEY = 'g402_pending_mp_pix';
+
+function isPtPassUi() {
+    return (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
+}
+
+function stopMpPixCountdown() {
+    if (mpPixCountdownTimer) {
+        clearInterval(mpPixCountdownTimer);
+        mpPixCountdownTimer = null;
+    }
+}
+
+function clearPendingMpPix() {
+    try { sessionStorage.removeItem(MP_PENDING_PIX_KEY); } catch (_) {}
+}
+
+function startMpPixCountdown(expiresAtIso) {
+    stopMpPixCountdown();
+    const el = document.getElementById('mp-pix-countdown');
+    const liveEl = document.getElementById('mp-pix-live-text');
+    if (!el) return;
+    let expMs = expiresAtIso ? Date.parse(expiresAtIso) : NaN;
+    if (!Number.isFinite(expMs) || expMs <= Date.now()) {
+        expMs = Date.now() + 30 * 60 * 1000;
+    }
+    const tick = () => {
+        const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        const isPt = isPtPassUi();
+        if (remSec <= 0) {
+            stopMpPixCountdown();
+            if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+            clearPendingMpPix();
+            el.classList.add('warn');
+            el.textContent = isPt ? 'QR expirado — gere um novo' : 'QR expired — generate a new one';
+            if (liveEl) liveEl.textContent = isPt ? 'Tempo esgotado. Clique no pacote para gerar novo Pix.' : 'Expired. Click a package to generate a new Pix.';
+            showPanel(
+                isPt ? 'QR Code Pix expirado' : 'Pix QR Code expired',
+                isPt ? 'O prazo deste código Pix terminou. Clique novamente no pacote desejado para gerar um novo QR Code.' : 'This Pix code expired. Click your package again to generate a fresh QR Code.'
+            );
+            return;
+        }
+        el.classList.toggle('warn', remSec <= 300);
+        el.textContent = (isPt ? 'Expira em ' : 'Expires in ') + mm + ':' + ss;
+        if (liveEl) {
+            liveEl.textContent = isPt
+                ? 'Verificando pagamento automaticamente a cada 2s'
+                : 'Auto-checking payment every 2s';
+        }
+    };
+    tick();
+    mpPixCountdownTimer = setInterval(tick, 1000);
+}
 
 function getSelectedTopupToken() {
     const rad = document.getElementById('mode-topup-pass');
@@ -796,6 +874,8 @@ function showIssuedPass(data) {
         });
     }
     if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+    stopMpPixCountdown();
+    clearPendingMpPix();
     lastIssuedPassToken = data.pass_token || '';
     const stripePendingEl = document.getElementById('stripe-pending-actions');
     if (stripePendingEl) stripePendingEl.style.display = 'none';
@@ -930,11 +1010,43 @@ async function pollOrderStatus(orderId, paymentId = null) {
             return true;
         } else if (data.status === 'rejected' || data.status === 'cancelled' || data.status === 'expired') {
             if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
-            showPanel('Payment not completed', 'Status: ' + data.status + '. Please generate a new payment if needed.');
+            stopMpPixCountdown();
+            clearPendingMpPix();
+            const isPt = isPtPassUi();
+            showPanel(
+                isPt ? 'Pagamento não concluído' : 'Payment not completed',
+                isPt ? ('Status: ' + data.status + '. Gere um novo QR Code se precisar.') : ('Status: ' + data.status + '. Please generate a new payment if needed.')
+            );
             return true;
         }
     } catch (_) {}
     return false;
+}
+
+async function verifyMpPixNow(btn) {
+    if (!mpCurrentOrderId) return;
+    const fb = document.getElementById('mp-verify-feedback');
+    const isPt = isPtPassUi();
+    const orig = btn ? btn.textContent : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = isPt ? 'Verificando...' : 'Checking...';
+    }
+    if (fb) fb.textContent = '';
+    try {
+        const done = await pollOrderStatus(mpCurrentOrderId);
+        if (!done && fb) {
+            fb.style.color = '#FCD34D';
+            fb.textContent = isPt
+                ? 'Ainda aguardando confirmação do banco (normal levar 2–5s).'
+                : 'Still waiting for bank confirmation (usually takes 2–5s).';
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = orig;
+        }
+    }
 }
 
 function startPolling(orderId) {
@@ -1188,9 +1300,12 @@ async function startMpPix(tier, btn) {
     const emailInput = document.getElementById('mp-email');
     const email = emailInput ? emailInput.value.trim() : '';
     const orig = btn.textContent;
+    const isPt = isPtPassUi();
     btn.disabled = true;
-    btn.textContent = 'Generating Pix...';
+    btn.textContent = isPt ? 'Gerando Pix...' : 'Generating Pix...';
     document.getElementById('mp-success-area').style.display = 'none';
+    const vFb = document.getElementById('mp-verify-feedback');
+    if (vFb) vFb.textContent = '';
     try {
         const res = await fetch('/api/v1/pass/mp-pix', {
             method: 'POST',
@@ -1199,19 +1314,30 @@ async function startMpPix(tier, btn) {
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-            throw new Error(data.message || 'Unable to generate Pix charge.');
+            throw new Error(data.message || (isPt ? 'Não foi possível gerar a cobrança Pix.' : 'Unable to generate Pix charge.'));
         }
         mpCurrentOrderId = data.order_id;
-        showPanel(`Pix ${data.label} — R$ ${Number(data.amount_brl).toFixed(2).replace('.', ',')}`, 'Scan the QR Code or copy the Pix code below.');
+        showPanel(
+            `Pix ${data.label} — R$ ${Number(data.amount_brl).toFixed(2).replace('.', ',')}`,
+            isPt ? 'Escaneie o QR Code ou copie o código Pix Copia e Cola abaixo.' : 'Scan the QR Code or copy the Pix code below.'
+        );
         document.getElementById('mp-pix-area').style.display = 'flex';
         const mime = data.qr_mime || 'image/png';
         document.getElementById('mp-qr-img').src = data.qr_code_base64 ? `data:${mime};base64,${data.qr_code_base64}` : '';
         document.getElementById('mp-pix-code').value = data.qr_code || '';
         document.getElementById('mp-sandbox-actions').style.display = data.sandbox ? 'block' : 'none';
+        startMpPixCountdown(data.expires_at);
+        try {
+            sessionStorage.setItem(MP_PENDING_PIX_KEY, JSON.stringify({
+                order_id: data.order_id,
+                expires_at: data.expires_at || '',
+                ts: Date.now()
+            }));
+        } catch (_) {}
         startPolling(data.order_id);
         document.getElementById('mp-status-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {
-        showPanel('Unable to generate Pix', e.message || String(e));
+        showPanel(isPt ? 'Não foi possível gerar o Pix' : 'Unable to generate Pix', e.message || String(e));
         document.getElementById('mp-pix-area').style.display = 'none';
     } finally {
         btn.disabled = false;
@@ -1328,11 +1454,33 @@ async function approveSandboxSubscription() {
 
 function copyText(inputId, btn) {
     const el = document.getElementById(inputId);
-    navigator.clipboard.writeText(el.value).then(() => {
+    if (!el || !el.value) return;
+    const isPt = isPtPassUi();
+    const markCopied = () => {
+        if (inputId === 'mp-pix-code' && window.umami) {
+            try { window.umami.track('pix_code_copied', { page: 'pass' }); } catch (_) {}
+        }
         const old = btn.textContent;
-        btn.textContent = 'Copied!';
-        setTimeout(() => btn.textContent = old, 1800);
-    });
+        btn.textContent = inputId === 'mp-pix-code'
+            ? (isPt ? '✓ Copiado! Cole no app do banco' : '✓ Copied! Open bank app')
+            : (isPt ? '✓ Copiado!' : 'Copied!');
+        setTimeout(() => { btn.textContent = old; }, 2200);
+    };
+    const fallbackCopy = () => {
+        try {
+            el.focus();
+            el.select();
+            el.setSelectionRange(0, el.value.length);
+            if (document.execCommand('copy')) {
+                markCopied();
+            }
+        } catch (_) {}
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(el.value).then(markCopied).catch(fallbackCopy);
+    } else {
+        fallbackCopy();
+    }
 }
 
 function copyElementText(elementId, btn) {
@@ -1810,6 +1958,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
     initFromQuery();
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && mpCurrentOrderId && mpPollTimer) {
+            pollOrderStatus(mpCurrentOrderId);
+        }
+    });
+    if (!qParams.get('order_id')) {
+        try {
+            const rawPending = sessionStorage.getItem(MP_PENDING_PIX_KEY);
+            if (rawPending) {
+                const saved = JSON.parse(rawPending);
+                if (saved && saved.order_id && (Date.now() - Number(saved.ts || 0)) < 35 * 60 * 1000) {
+                    mpCurrentOrderId = saved.order_id;
+                    pollOrderStatus(saved.order_id);
+                } else {
+                    clearPendingMpPix();
+                }
+            }
+        } catch (_) {}
+    }
 });
 </script>
 </body>

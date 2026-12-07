@@ -213,6 +213,13 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             color: #E2E8F0;
         }
         .sub-plan-pill strong { color: var(--cyan); font-family: 'Space Grotesk', system-ui, sans-serif; }
+        .pix-meta-strip { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; padding: .48rem .72rem; border-radius: 8px; background: rgba(6, 11, 25, .72); border: 1px solid var(--border); margin-bottom: .75rem; font-size: .8rem; color: #CBD5E1; }
+        .pix-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #10B981; margin-right: .4rem; animation: kybPulse 1.6s infinite; vertical-align: middle; }
+        @keyframes kybPulse { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.65); } 70% { box-shadow: 0 0 0 7px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+        .pix-countdown-pill { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: .78rem; color: #6EE7B7; background: rgba(16, 185, 129, .14); border: 1px solid rgba(16, 185, 129, .38); padding: .18rem .58rem; border-radius: 999px; }
+        .pix-countdown-pill.warn { color: #FCD34D; background: rgba(245, 158, 11, .16); border-color: rgba(245, 158, 11, .45); }
+        .pix-steps-mini { display: flex; gap: .45rem; flex-wrap: wrap; margin-top: .65rem; font-size: .76rem; color: var(--muted); }
+        .pix-steps-mini span { background: rgba(15, 23, 42, .72); border: 1px solid rgba(148, 163, 184, .2); border-radius: 999px; padding: .2rem .55rem; }
         .sub-cta-card a:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
         /* Folha de estilo dedicada para exportação PDF via navegador (@media print) */
@@ -344,20 +351,34 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             <button type="button" id="btn-gen-pix" class="btn btn-pix" style="width:100%;" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>⚡ Gerar QR Code Pix (Starter — R$ 12,00 = 40 Dossiês)</button>
 
             <div id="pix-panel" class="pix-panel" aria-live="polite">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.75rem;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem;">
                     <strong id="pix-status-title" style="color:var(--cyan);">Escaneie o QR Code no app do seu banco</strong>
-                    <span id="pix-status-badge" style="font-size:.78rem;padding:.2rem .6rem;border-radius:999px;background:rgba(245,158,11,.15);color:#FCD34D;border:1px solid rgba(245,158,11,.4);">Aguardando Pix...</span>
+                    <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;">
+                        <span id="kyb-pix-countdown" class="pix-countdown-pill">Expira em 30:00</span>
+                        <span id="pix-status-badge" style="font-size:.78rem;padding:.2rem .6rem;border-radius:999px;background:rgba(245,158,11,.15);color:#FCD34D;border:1px solid rgba(245,158,11,.4);">Aguardando Pix...</span>
+                    </div>
+                </div>
+                <div class="pix-meta-strip">
+                    <span><span class="pix-live-dot" aria-hidden="true"></span>Verificando confirmação automaticamente a cada 2s</span>
+                    <span style="color:#94A3B8;">Liberação imediata na mesma tela</span>
                 </div>
                 <div id="pix-qr-content" class="pix-flex">
                     <div class="qr-frame"><img id="pix-qr-img" src="" alt="QR Code Pix para Starter Pass Grid402" /></div>
                     <div style="flex:1;min-width:220px;">
                         <label for="pix-code">Pix Copia e Cola</label>
-                        <input type="text" id="pix-code" class="input" readonly style="font-size:.8rem;margin-bottom:.5rem;" />
+                        <input type="text" id="pix-code" class="input" readonly style="font-size:.8rem;margin-bottom:.55rem;" />
                         <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
-                            <button type="button" id="btn-copy-pix" class="btn btn-outline" style="padding:.55rem .9rem;font-size:.85rem;">📋 Copiar Código Pix</button>
+                            <button type="button" id="btn-copy-pix" class="btn btn-pix" style="flex:1;min-width:210px;padding:.65rem 1rem;font-size:.9rem;">📋 Copiar Código Pix (Copia e Cola)</button>
+                            <button type="button" id="btn-verify-pix-now" class="btn btn-outline" style="padding:.62rem .9rem;font-size:.85rem;">🔄 Já paguei — Verificar agora</button>
                             <button type="button" id="btn-sandbox-approve" class="btn btn-primary" style="display:none;padding:.55rem .9rem;font-size:.85rem;">Aprovar Sandbox</button>
                         </div>
-                        <p style="font-size:.8rem;color:var(--muted);margin:.65rem 0 0;">
+                        <div id="kyb-verify-feedback" style="font-size:.8rem;color:var(--muted);margin-top:.4rem;"></div>
+                        <div class="pix-steps-mini">
+                            <span>1. Copie ou escaneie</span>
+                            <span>2. Pague no app do banco</span>
+                            <span>3. Dossiê 360º abre automaticamente</span>
+                        </div>
+                        <p style="font-size:.8rem;color:var(--muted);margin:.55rem 0 0;">
                             Assim que o Pix for confirmado, seu token <code>pass_g402_...</code> é salvo automaticamente e o Dossiê completo aparece abaixo.
                         </p>
                     </div>
@@ -810,6 +831,53 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         $('report-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    let kybCountdownTimer = null;
+    const KYB_PENDING_PIX_KEY = 'g402_pending_kyb_pix';
+
+    function stopKybPixCountdown() {
+        if (kybCountdownTimer) {
+            clearInterval(kybCountdownTimer);
+            kybCountdownTimer = null;
+        }
+    }
+
+    function clearPendingKybPix() {
+        try { sessionStorage.removeItem(KYB_PENDING_PIX_KEY); } catch (_) {}
+    }
+
+    function startKybPixCountdown(expiresAtIso) {
+        stopKybPixCountdown();
+        const el = $('kyb-pix-countdown');
+        if (!el) return;
+        let expMs = expiresAtIso ? Date.parse(expiresAtIso) : NaN;
+        if (!Number.isFinite(expMs) || expMs <= Date.now()) {
+            expMs = Date.now() + 30 * 60 * 1000;
+        }
+        const tick = () => {
+            const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+            const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+            const ss = String(remSec % 60).padStart(2, '0');
+            if (remSec <= 0) {
+                stopKybPixCountdown();
+                if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+                clearPendingKybPix();
+                el.classList.add('warn');
+                el.textContent = 'Expirado';
+                if ($('pix-status-badge')) {
+                    $('pix-status-badge').textContent = 'Pix expirado — gere um novo QR';
+                    $('pix-status-badge').style.color = '#FCA5A5';
+                    $('pix-status-badge').style.borderColor = 'rgba(239,68,68,.5)';
+                }
+                showAlert('O QR Code Pix expirou. Clique em "Gerar QR Code Pix" acima para emitir um novo código.');
+                return;
+            }
+            el.classList.toggle('warn', remSec <= 300);
+            el.textContent = 'Expira em ' + mm + ':' + ss;
+        };
+        tick();
+        kybCountdownTimer = setInterval(tick, 1000);
+    }
+
     async function generatePixSelected() {
         const consentCb = $('kyb-clickwrap-consent');
         const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
@@ -864,11 +932,22 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 $('pix-qr-img').src = 'data:' + mime + ';base64,' + data.qr_code_base64;
             }
             $('pix-code').value = data.qr_code || '';
+            if ($('kyb-verify-feedback')) $('kyb-verify-feedback').textContent = '';
             if (data.sandbox) {
                 $('btn-sandbox-approve').style.display = 'inline-flex';
             }
+            startKybPixCountdown(data.expires_at);
+            try {
+                sessionStorage.setItem(KYB_PENDING_PIX_KEY, JSON.stringify({
+                    order_id: data.order_id,
+                    expires_at: data.expires_at || '',
+                    tier: selectedPixTier,
+                    ts: Date.now()
+                }));
+            } catch (_) {}
             if (pollInterval) clearInterval(pollInterval);
-            pollInterval = setInterval(checkPixStatus, 2000);
+            pollInterval = setInterval(() => checkPixStatus(false), 2000);
+            $('pix-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
         } catch (_) {
             showAlert('Erro de rede ao criar cobrança Pix. Tente novamente.');
         } finally {
@@ -877,14 +956,17 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         }
     }
 
-    async function checkPixStatus() {
+    async function checkPixStatus(manual = false) {
         if (!currentOrderId) return;
+        const fb = $('kyb-verify-feedback');
         try {
             const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(currentOrderId));
             const data = await res.json();
             if (data.status === 'approved' && data.pass_token) {
-                clearInterval(pollInterval);
-                pollInterval = null;
+                if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+                stopKybPixCountdown();
+                clearPendingKybPix();
+                if (fb) fb.textContent = '';
                 try {
                     if (window.umami) {
                         window.umami.track('purchase_completed', {
@@ -920,6 +1002,19 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 } else if ($('btn-run-with-pass')) {
                     $('btn-run-with-pass').focus();
                 }
+            } else if (data.status === 'expired' || data.status === 'rejected' || data.status === 'cancelled') {
+                if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+                stopKybPixCountdown();
+                clearPendingKybPix();
+                if ($('pix-status-badge')) {
+                    $('pix-status-badge').textContent = 'Pix ' + data.status;
+                    $('pix-status-badge').style.color = '#FCA5A5';
+                    $('pix-status-badge').style.borderColor = 'rgba(239,68,68,.5)';
+                }
+                showAlert('Esta cobrança Pix não foi concluída (' + data.status + '). Gere um novo QR Code acima.');
+            } else if (manual && fb) {
+                fb.style.color = '#FCD34D';
+                fb.textContent = 'Ainda aguardando confirmação do banco (normal levar 2–5s).';
             }
         } catch (_) {}
     }
@@ -1003,14 +1098,44 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     });
 
     $('btn-copy-pix').addEventListener('click', async () => {
-        const code = $('pix-code').value;
+        const input = $('pix-code');
+        const code = input ? input.value : '';
         if (!code) return;
+        const btn = $('btn-copy-pix');
+        const markCopied = () => {
+            try { if (window.umami) window.umami.track('pix_code_copied', { page: 'dossie_kyb', tier: selectedPixTier }); } catch (_) {}
+            btn.textContent = '✓ Código Pix copiado! Abra o app do banco';
+            setTimeout(() => { btn.textContent = '📋 Copiar Código Pix (Copia e Cola)'; }, 2400);
+        };
         try {
-            await navigator.clipboard.writeText(code);
-            $('btn-copy-pix').textContent = '✓ Copiado!';
-            setTimeout(() => { $('btn-copy-pix').textContent = '📋 Copiar Código Pix'; }, 2000);
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(code);
+                markCopied();
+                return;
+            }
+        } catch (_) {}
+        try {
+            input.focus();
+            input.select();
+            input.setSelectionRange(0, code.length);
+            if (document.execCommand('copy')) markCopied();
         } catch (_) {}
     });
+
+    if ($('btn-verify-pix-now')) {
+        $('btn-verify-pix-now').addEventListener('click', async () => {
+            const btn = $('btn-verify-pix-now');
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = 'Verificando...';
+            try {
+                await checkPixStatus(true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        });
+    }
 
     $('btn-sandbox-approve').addEventListener('click', async () => {
         if (!currentOrderId) return;
@@ -1085,6 +1210,23 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         $('cnpj-input').value = formatCnpj(d);
         if (d.length === 14) loadPreview(d);
     }
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && currentOrderId && pollInterval) {
+            checkPixStatus(false);
+        }
+    });
+    try {
+        const rawPending = sessionStorage.getItem(KYB_PENDING_PIX_KEY);
+        if (rawPending) {
+            const savedPending = JSON.parse(rawPending);
+            if (savedPending && savedPending.order_id && (Date.now() - Number(savedPending.ts || 0)) < 35 * 60 * 1000) {
+                currentOrderId = savedPending.order_id;
+                checkPixStatus(false);
+            } else {
+                clearPendingKybPix();
+            }
+        }
+    } catch (_) {}
 })();
 </script>
 </body>

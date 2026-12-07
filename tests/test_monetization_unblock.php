@@ -188,21 +188,30 @@ try {
     echo "\n=== [4] CRO & Conformidade em /pass e /dossie-kyb ===\n";
     $rPassPix = mu_http('GET', "{$baseUrl}/pass?tier=starter&method=pix");
     mu_assert(
-        '/pass?tier=starter&method=pix prioriza #brl-packages-section via order:-1 mantendo #stripe-usd-section e clickwrap sticky desmarcado',
+        '/pass?tier=starter&method=pix prioriza #brl-packages-section via order:-1 mantendo #stripe-usd-section, clickwrap sticky desmarcado e CRO do modal Pix',
         $rPassPix['code'] === 200
         && str_contains($rPassPix['body'], 'id="brl-packages-section" aria-label="BRL Packages (Mercado Pago Pix and Card)" style="order:-1;"')
         && str_contains($rPassPix['body'], 'id="stripe-usd-section"')
         && str_contains($rPassPix['body'], 'id="pass-clickwrap-consent"')
+        && str_contains($rPassPix['body'], 'id="mp-pix-countdown"')
+        && str_contains($rPassPix['body'], 'id="btn-mp-verify-now"')
+        && str_contains($rPassPix['body'], 'g402_pending_mp_pix')
+        && str_contains($rPassPix['body'], 'visibilitychange')
         && !str_contains($rPassPix['body'], 'id="pass-clickwrap-consent" name="legal_consent" value="1" required style="width:16px;height:16px;margin-top:.18rem;accent-color:#10B981;flex-shrink:0;" checked'),
         'code=' . $rPassPix['code'] . ', len=' . strlen($rPassPix['body'])
     );
 
     $rDossie = mu_http('GET', "{$baseUrl}/dossie-kyb");
     mu_assert(
-        '/dossie-kyb mantem clickwrap desmarcado e adiciona destaque visual de conversao',
+        '/dossie-kyb mantem clickwrap desmarcado e adiciona destaque visual + timer e recuperacao mobile no Pix',
         $rDossie['code'] === 200
         && str_contains($rDossie['body'], 'id="kyb-clickwrap-consent"')
         && str_contains($rDossie['body'], 'clickwrap-warn')
+        && str_contains($rDossie['body'], 'id="kyb-pix-countdown"')
+        && str_contains($rDossie['body'], 'id="btn-verify-pix-now"')
+        && str_contains($rDossie['body'], 'id="btn-copy-pix" class="btn btn-pix"')
+        && str_contains($rDossie['body'], 'g402_pending_kyb_pix')
+        && str_contains($rDossie['body'], 'visibilitychange')
         && !str_contains($rDossie['body'], 'id="kyb-clickwrap-consent" name="legal_consent" value="1" required style="width:16px;height:16px;margin-top:.18rem;accent-color:#10B981;flex-shrink:0;" checked')
     );
 } finally {
