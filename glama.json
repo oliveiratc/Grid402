@@ -4,6 +4,6 @@
     "oliveiratc"
   ],
   "name": "grid402-mcp",
-  "description": "Grid402 MCP Server: 25 on-chain oracle tools and 23 micropayment APIs (Dossier 360 KYB, CNPJ, GLEIF LEI, OFAC, Forex, Crypto, CEP, DNS, SSL, ASN) with Multi-Chain USDC (5 EVM + Solana) via x402 protocol.",
+  "description": "Grid402 MCP Server: 34 verifiable oracle tools and 32 APIs (5-block OFAC/DFAT Sanctions, GLEIF LEI, US SEC EDGAR, OSV+CISA KEV Vuln Audit, KYB 360 Dossier, AU ABN/ACN, Email Verify) via x402 v2 or Stripe USD ($5 Card/Apple Pay) Session Pass.",
   "type": "mcp_server"
 }

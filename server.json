@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.oliveiratc/grid402",
-  "title": "Grid402 — Brazil Public Data & Network Oracle",
-  "description": "34 MCP tools: AU ABN/ACN, SEC EDGAR, Vuln Audit (OSV+CISA KEV), Chain Telemetry, Token Safety, Prediction Markets, Batch, Extract, Email Verify, KYB 360, LEI and 5-block OFAC/DFAT via x402.",
+  "title": "Grid402 — Global KYB, Sanctions, SEC EDGAR & M2M Oracle",
+  "description": "34 MCP tools: 5-block OFAC/DFAT, US SEC EDGAR, GLEIF LEI, KYB 360, AU ABN, Vuln Audit (OSV+KEV), Token Safety, Email Verify. Pay via x402 v2 or Stripe USD ($5).",
   "version": "2.3.0",
   "websiteUrl": "https://grid402.online",
   "icons": [

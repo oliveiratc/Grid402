@@ -5,7 +5,7 @@ startCommand:
     properties:
       sessionPass:
         type: string
-        description: Token pre-pago Session Pass (pass_g402_...) adquirido via Pix, Cartao ou Multi-Chain USDC para execucao sub-15ms.
+        description: Prepaid Session Pass token (pass_g402_...) purchased via Stripe USD ($5 Card/Apple Pay), Pix BRL, or Multi-Chain USDC for sub-15ms calls.
       privateKey:
         type: string
         description: Chave privada EVM (0x...) ou Solana (Base58) com saldo em USDC para auto-liquidacao x402 de consultas.

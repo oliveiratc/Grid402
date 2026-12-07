@@ -130,14 +130,22 @@ function bazaar_watch_http_get(string $url, int $timeoutSec = 15): ?string {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 6,
         CURLOPT_TIMEOUT => $timeoutSec,
         CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+        CURLOPT_USERAGENT => 'Grid402-BazaarWatch/1.1',
         CURLOPT_HTTPHEADER => ['Accept: application/json'],
     ]);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
     curl_close($ch);
-    return ($code >= 200 && $code < 300) ? (string) $body : null;
+    if ($code >= 200 && $code < 300) {
+        return (string) $body;
+    }
+    bazaar_watch_log("http_get_diag: code={$code} err=" . ($err !== '' ? $err : 'none'));
+    return null;
 }
 
 function bazaar_watch_send_telegram(string $text): bool {
@@ -153,7 +161,9 @@ function bazaar_watch_send_telegram(string $text): bool {
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT => 10,
+        CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
         CURLOPT_POSTFIELDS => http_build_query([
             'chat_id' => $chat,
             'text' => $text,
