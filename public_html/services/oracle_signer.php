@@ -149,6 +149,9 @@ function grid402_extract_settlement_binding(array $validation, ?string $fallback
                 'mainnet' => 'ethereum',
                 'eip155:1' => 'ethereum',
                 '1' => 'ethereum',
+                'incentiv' => 'incentiv',
+                'eip155:24101' => 'incentiv',
+                '24101' => 'incentiv',
                 'sol' => 'solana',
             ];
             $slug = $slugMap[$netLower] ?? '';
@@ -173,6 +176,7 @@ function grid402_extract_settlement_binding(array $validation, ?string $fallback
             'polygon' => 'eip155:137',
             'optimism' => 'eip155:10',
             'ethereum' => 'eip155:1',
+            'incentiv' => 'eip155:24101',
             'solana' => 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp',
         ];
         $caip2 = $caip2Map[$slug] ?? '';

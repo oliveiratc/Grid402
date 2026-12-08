@@ -875,6 +875,19 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
         ],
     ];
 
+    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) restrita ao /api/v1/lei
+    if (strtolower(trim((string) $serviceName)) === 'lei') {
+        $accepts[] = [
+            'scheme' => 'incentiv-eoa-tx',
+            'network' => 'eip155:24101',
+            'asset' => '0x16e43840d8D79896A389a3De85aB0B0210C05685',
+            'amount' => $amountStr,
+            'payTo' => GRID402_WALLET_ADDRESS,
+            'maxTimeoutSeconds' => 300,
+            'extra' => (object) [],
+        ];
+    }
+
     return $accepts;
 }
 

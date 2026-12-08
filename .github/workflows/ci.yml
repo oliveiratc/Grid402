@@ -47,6 +47,7 @@ jobs:
         run: |
           php tests/test_x402_exact_parsing.php
           php tests/test_x402_exact_settlement.php
+          php tests/test_incentiv_x402_lei.php
           php tests/test_settlement_binding_proof.php
           php tests/test_facilitator_public.php
 

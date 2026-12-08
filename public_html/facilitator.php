@@ -173,6 +173,15 @@ function grid402_exact_supported_networks(): array {
         'payTo' => GRID402_WALLET_ADDRESS,
         'extra' => ['name' => 'USD Coin', 'version' => '2'],
     ];
+    $incentivSpec = [
+        'kind' => 'evm',
+        'scheme' => 'incentiv-eoa-tx',
+        'v1' => 'incentiv',
+        'v2' => 'eip155:24101',
+        'asset' => '0x16e43840d8D79896A389a3De85aB0B0210C05685',
+        'payTo' => GRID402_WALLET_ADDRESS,
+        'extra' => [],
+    ];
     $networks = [
         'eip155:8453' => $baseSpec,
         'base' => $baseSpec,
@@ -180,6 +189,8 @@ function grid402_exact_supported_networks(): array {
         'polygon' => $polygonSpec,
         'eip155:42161' => $arbitrumSpec,
         'arbitrum' => $arbitrumSpec,
+        'eip155:24101' => $incentivSpec,
+        'incentiv' => $incentivSpec,
     ];
 
     // V-05: so anuncia/aceita Solana x402 gasless quando habilitado via GRID402_SOLANA_X402_ENABLED=true
@@ -392,8 +403,38 @@ function grid402_decode_x402_payload(string $proof): array {
 
     $accepted = is_array($raw['accepted'] ?? null) ? $raw['accepted'] : [];
     $scheme = (string) ($accepted['scheme'] ?? $raw['scheme'] ?? 'exact');
+    $schemeLower = strtolower(trim($scheme));
     $networkRaw = $accepted['network'] ?? $raw['network'] ?? null;
     $networkLower = is_string($networkRaw) ? strtolower(trim($networkRaw)) : '';
+
+    // Caminho Incentiv EOA Tx (`scheme: incentiv-eoa-tx`, rede `eip155:24101`, payload.signedTransaction ou payload.transaction)
+    if ($schemeLower === 'incentiv-eoa-tx' || $networkLower === 'eip155:24101' || $networkLower === 'incentiv') {
+        $signedTx = $inner['signedTransaction'] ?? $inner['transaction'] ?? null;
+        if (!is_string($signedTx) || trim($signedTx) === '') {
+            return ['ok' => false, 'error' => 'Payload x402 Incentiv sem "payload.signedTransaction" (ou "payload.transaction") valido.'];
+        }
+        $signedTxTrim = trim($signedTx);
+        $assetInc = isset($accepted['asset']) && is_string($accepted['asset']) ? trim($accepted['asset']) : null;
+        $payToInc = isset($accepted['payTo']) && is_string($accepted['payTo']) ? strtolower(trim($accepted['payTo'])) : null;
+        $amountIncRaw = $accepted['amount'] ?? $raw['amount'] ?? null;
+        $amountInc = (is_string($amountIncRaw) || is_int($amountIncRaw)) ? grid402_normalize_uint_string($amountIncRaw) : null;
+
+        return [
+            'ok' => true,
+            'kind' => 'evm',
+            'auth_type' => 'incentiv_eoa_tx',
+            'version' => $version,
+            'raw' => $raw,
+            'scheme' => $schemeLower,
+            'network' => $networkLower,
+            'network_raw' => is_string($networkRaw) ? trim($networkRaw) : 'eip155:24101',
+            'asset' => $assetInc,
+            'payTo' => $payToInc,
+            'amount' => $amountInc,
+            'signed_transaction' => $signedTxTrim,
+            'authorization' => null,
+        ];
+    }
 
     // Caminho Solana SVM (`payload.transaction` em base64)
     $isSolanaNetwork = ($networkLower === 'solana' || str_starts_with($networkLower, 'solana:'));
@@ -607,12 +648,16 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
         'category' => $category,
     ];
 
-    if ($decoded['scheme'] !== 'exact') {
-        return $fail('Esquema de pagamento nao suportado. O Grid402 aceita apenas o esquema "exact".');
+    $netKey = strtolower((string) ($decoded['network'] ?? ''));
+    $isIncentivNet = ($netKey === 'eip155:24101' || $netKey === 'incentiv');
+    $expectedScheme = $isIncentivNet ? 'incentiv-eoa-tx' : 'exact';
+    if ($decoded['scheme'] !== $expectedScheme) {
+        return $fail($isIncentivNet
+            ? 'Esquema de pagamento nao suportado para Incentiv. Use "incentiv-eoa-tx".'
+            : 'Esquema de pagamento nao suportado. O Grid402 aceita apenas o esquema "exact".');
     }
 
     $supported = grid402_exact_supported_networks();
-    $netKey = strtolower((string) ($decoded['network'] ?? ''));
     if (!isset($supported[$netKey])) {
         if (($netKey === 'solana' || str_starts_with($netKey, 'solana:')) && !grid402_is_solana_x402_enabled()) {
             return $fail('Pagamentos x402 gasless na Solana estao temporariamente desabilitados (aguardando inicializacao da ATA SPL USDC). Use Base (eip155:8453), Polygon (eip155:137) ou Arbitrum (eip155:42161).');
@@ -640,6 +685,19 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
         }
         if ($decoded['amount'] !== null && (!preg_match('/^\d{1,18}$/', (string) $decoded['amount']) || (int) $decoded['amount'] < $requiredRawUnits)) {
             return $fail('Valor insuficiente. Minimo exigido: ' . $requiredRawUnits . ' unidades de USDC (6 casas decimais).');
+        }
+        return ['valid' => true, 'network_spec' => $netSpec];
+    }
+
+    if (($decoded['auth_type'] ?? '') === 'incentiv_eoa_tx') {
+        if ($decoded['asset'] !== null && strtolower((string) $decoded['asset']) !== strtolower((string) $netSpec['asset'])) {
+            return $fail('Ativo de pagamento incorreto para Incentiv. Use USDC: ' . $netSpec['asset'] . '.');
+        }
+        if ($decoded['payTo'] !== null && strtolower((string) $decoded['payTo']) !== strtolower((string) $netSpec['payTo'])) {
+            return $fail('Destinatario incorreto para Incentiv. Use ' . $netSpec['payTo'] . '.');
+        }
+        if ($decoded['amount'] !== null && (!preg_match('/^\d{1,18}$/', (string) $decoded['amount']) || (int) $decoded['amount'] < $requiredRawUnits)) {
+            return $fail('Valor insuficiente para Incentiv. Minimo exigido: ' . $requiredRawUnits . ' unidades de USDC (6 casas decimais).');
         }
         return ['valid' => true, 'network_spec' => $netSpec];
     }
@@ -945,6 +1003,20 @@ function grid402_facilitator_auth_mode(?array $profile = null): string {
  * @return array<int, array<string, string>>
  */
 function grid402_resolve_facilitator_candidates(string $networkV2): array {
+    $net = strtolower(trim($networkV2));
+    if ($net === 'eip155:24101' || $net === 'incentiv') {
+        $incentivUrl = function_exists('grid402_env')
+            ? rtrim((string) grid402_env('GRID402_INCENTIV_FACILITATOR_URL', 'https://x402.incentiv.io'), '/')
+            : 'https://x402.incentiv.io';
+        return [[
+            'name' => 'incentiv',
+            'base_url' => $incentivUrl,
+            'verify_path' => '/verify',
+            'settle_path' => '/settle',
+            'auth_mode' => 'public',
+        ]];
+    }
+
     $routingOverride = $GLOBALS['grid402_facilitator_routing_override'] ?? null;
     $routing = is_string($routingOverride) && in_array($routingOverride, ['auto', 'single'], true)
         ? $routingOverride
@@ -1154,8 +1226,8 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
         && is_array($clientAccepted)
         && (strtolower(trim((string) ($clientAccepted['asset'] ?? ''))) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed');
 
-    $extra = $isCaudPolygon ? [] : (is_array($netSpec['extra'] ?? null) ? $netSpec['extra'] : []);
-    if (($netSpec['kind'] ?? 'evm') === 'evm') {
+    $extra = ($isCaudPolygon || $authType === 'incentiv_eoa_tx') ? [] : (is_array($netSpec['extra'] ?? null) ? $netSpec['extra'] : []);
+    if (($netSpec['kind'] ?? 'evm') === 'evm' && $authType !== 'incentiv_eoa_tx') {
         if ($isCaudPolygon) {
             $extra['assetTransferMethod'] = 'permit2';
             if (is_array($acceptedExtra)) {
@@ -1208,11 +1280,11 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
     }
 
     $base = [
-        'scheme' => 'exact',
+        'scheme' => ($authType === 'incentiv_eoa_tx') ? 'incentiv-eoa-tx' : 'exact',
         'payTo' => $reqPayTo,
         'maxTimeoutSeconds' => $reqTimeout,
         'asset' => $reqAsset,
-        'extra' => $extra,
+        'extra' => ($authType === 'incentiv_eoa_tx' && empty($extra)) ? (object) [] : $extra,
     ];
     if ($version === 1) {
         $absResource = trim($resourceUrl);
@@ -1373,7 +1445,35 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
     $netSpec = $local['network_spec'];
     $isSvm = (($decoded['kind'] ?? 'evm') === 'svm');
     $authType = (string) ($decoded['auth_type'] ?? ($isSvm ? 'svm' : 'eip3009'));
-    if ($isSvm) {
+
+    $serviceSlug = null;
+    if (is_string($resourceUrl) && $resourceUrl !== '') {
+        if (preg_match('#/api/v1/([a-z0-9-]+)#i', $resourceUrl, $m)) {
+            $serviceSlug = strtolower($m[1]);
+        } else {
+            $qStr = (string) parse_url($resourceUrl, PHP_URL_QUERY);
+            if ($qStr !== '') {
+                parse_str($qStr, $qParams);
+                if (!empty($qParams['api']) && is_string($qParams['api']) && preg_match('/^[a-z0-9-]+$/i', trim($qParams['api']))) {
+                    $serviceSlug = strtolower(trim($qParams['api']));
+                }
+            }
+        }
+    }
+
+    if ($authType === 'incentiv_eoa_tx') {
+        if ($serviceSlug !== 'lei') {
+            return [
+                'valid' => false,
+                'code' => 402,
+                'category' => 'payment_rejected',
+                'reason' => 'O esquema incentiv-eoa-tx (eip155:24101) esta habilitado exclusivamente para o endpoint /api/v1/lei.',
+            ];
+        }
+        $nonceKey = 'incentiv:' . hash('sha256', strtolower((string) ($decoded['signed_transaction'] ?? '')));
+        $payerAddress = '';
+        $rawPaidUnits = $requiredRawUnits;
+    } elseif ($isSvm) {
         $nonceKey = 'solana:' . hash('sha256', (string) ($decoded['transaction'] ?? ''));
         $payerAddress = '';
         // Proteção contra inflação: no SVM, o valor liquidado é derivado exclusivamente do montante requerido e validado
@@ -1401,20 +1501,6 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
 
     $paymentPayload = $decoded['raw'];
     if ($decoded['version'] === 2) {
-        $serviceSlug = null;
-        if (is_string($resourceUrl) && $resourceUrl !== '') {
-            if (preg_match('#/api/v1/([a-z0-9-]+)#i', $resourceUrl, $m)) {
-                $serviceSlug = strtolower($m[1]);
-            } else {
-                $qStr = (string) parse_url($resourceUrl, PHP_URL_QUERY);
-                if ($qStr !== '') {
-                    parse_str($qStr, $qParams);
-                    if (!empty($qParams['api']) && is_string($qParams['api']) && preg_match('/^[a-z0-9-]+$/i', trim($qParams['api']))) {
-                        $serviceSlug = strtolower(trim($qParams['api']));
-                    }
-                }
-            }
-        }
         $priceDisplay = number_format($requiredRawUnits / 1e6, 4, '.', '');
         grid402_normalize_v2_discovery_payload($paymentPayload, $serviceSlug, $priceDisplay, (string) $resourceUrl);
     }
@@ -1635,9 +1721,11 @@ function grid402_settle_exact_payment(array $verified): array {
     }
     $settledNet = (string) ($settle['data']['network'] ?? $netV2);
     // V-10: normaliza rede (v1 legado como 'polygon'/'arbitrum'/'solana' e v2 CAIP-2) antes de gravar em used_txs.json
-    $settledSlug = grid402_normalize_network_slug($settledNet)
-        ?? grid402_normalize_network_slug($netV2)
-        ?? 'base';
+    $settledSlug = (strtolower(trim($settledNet)) === 'eip155:24101' || strtolower(trim($netV2)) === 'eip155:24101')
+        ? 'incentiv'
+        : (grid402_normalize_network_slug($settledNet)
+            ?? grid402_normalize_network_slug($netV2)
+            ?? 'base');
     $txLockKey = match ($settledSlug) {
         'base' => strtolower($settlementTx),
         'solana' => 'solana:' . $settlementTx,
