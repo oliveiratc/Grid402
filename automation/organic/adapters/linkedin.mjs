@@ -44,7 +44,7 @@ export async function publish(item, { env, endpoints, dryRun }) {
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      'Linkedin-Version': '202501',
+      'Linkedin-Version': String(env?.LINKEDIN_VERSION || '202611').trim(),
       'X-Restli-Protocol-Version': '2.0.0',
     },
     body: JSON.stringify(body),
