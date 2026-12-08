@@ -1,16 +1,16 @@
 {
   "version": 1,
-  "updated_at": "2026-12-08T12:27:49.155Z",
+  "updated_at": "2026-12-08T12:38:02.425Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
       "channel": "linkedin",
       "scheduled_for": "2026-12-08",
-      "status": "auth_error",
-      "external_id": null,
-      "external_url": null,
-      "error": "LinkedIn HTTP 403: {\"message\":\"\",\"status\":403}",
-      "updated_at": "2026-12-08T12:27:49.155Z"
+      "status": "published",
+      "external_id": "urn:li:share:7536046431044902912",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7536046431044902912",
+      "error": null,
+      "updated_at": "2026-12-08T12:38:02.425Z"
     }
   }
 }
