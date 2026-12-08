@@ -61,7 +61,7 @@ X-Payment-Network: eip155:8453
 Existem 4 formas de liquidacao suportadas pelo Grid402:
 
 1. **Protocolo x402 v2 Oficial Multi-Chain Gasless via PayAI (Recomendado para Agentes M2M):**
-   - Aceita `exact` em `accepts[]`: Base (`eip155:8453`), Polygon (`eip155:137`) e Arbitrum (`eip155:42161`) via EIP-3009.
+   - Aceita `exact` em `accepts[]`: Base (`eip155:8453`), Polygon (`eip155:137`) e Arbitrum (`eip155:42161`) via EIP-3009 (e `incentiv-eoa-tx` na Incentiv Mainnet `eip155:24101` em `/api/v1/lei`).
    - Reenvie a requisicao com o cabecalho `PAYMENT-SIGNATURE: <payload_base64>` (ou `X-Payment: <payload_base64>`).
    - O Grid402 valida e liquida via PayAI Facilitator e devolve HTTP 200 com o recibo de liquidacao no cabecalho `PAYMENT-RESPONSE`.
    - Modo Sandbox gratuito para desenvolvimento em rotas de dados: `X-Payment: demo` (limite de 3 requisicoes por dia por IP; nao permitido em `/api/v1/pass`).

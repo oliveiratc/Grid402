@@ -1058,6 +1058,15 @@
                         "name": "Cloud AUD",
                         "decimals": 8
                     }
+                },
+                {
+                    "scheme": "incentiv-eoa-tx",
+                    "network": "eip155:24101",
+                    "asset": "0x16e43840d8D79896A389a3De85aB0B0210C05685",
+                    "amount": "10000",
+                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
+                    "maxTimeoutSeconds": 300,
+                    "extra": {}
                 }
             ]
         },
