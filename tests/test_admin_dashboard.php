@@ -448,7 +448,25 @@ try {
     assert(isset($statsJson['operational_health']['services_up'], $statsJson['operational_health']['services_total'], $statsJson['operational_health']['uptime_30d_pct']), 'API deve conter operational_health consolidado');
     assert(isset($statsJson['alerts']) && is_array($statsJson['alerts']), 'API deve conter lista de alerts');
     assert(isset($statsJson['alerts_summary']['high'], $statsJson['alerts_summary']['medium'], $statsJson['alerts_summary']['low']), 'API deve conter alerts_summary');
-    echo "     ✓ Snapshot JSON em tempo real com saldos on-chain, ARPU, SLA, gráfico 14D e top consumidores validado!\n";
+    assert(stripos($authStats['headers'], 'Cache-Control: no-cache, no-store, must-revalidate') !== false, 'API stats deve enviar Cache-Control no-store');
+    assert(stripos($authStats['headers'], 'X-LiteSpeed-Cache-Control: no-cache') !== false, 'API stats deve enviar X-LiteSpeed-Cache-Control: no-cache');
+
+    // 4.4.1. Validar atualização em tempo real entre duas chamadas consecutivas a /admin?api=stats
+    $beforeTotalReqs = (int) ($statsJson['total_requests'] ?? 0);
+    $beforePageViews = (int) ($statsJson['total_page_views'] ?? 0);
+    $beforeTodayPageViews = (int) ($statsJson['today_page_views'] ?? 0);
+    grid402_record_telemetry('forex', 200, false, null, '203.0.113.55', 0.0, 'free');
+    grid402_record_page_visit('/pass', '203.0.113.55', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0', 'text/html');
+    $authStatsAfter = curl_admin("http://127.0.0.1:{$port}/admin?api=stats&_t=" . time(), [
+        CURLOPT_COOKIEFILE => $cookieFile,
+    ]);
+    assert($authStatsAfter['code'] === 200, 'Segunda chamada /admin?api=stats deve retornar HTTP 200');
+    $statsAfterJson = json_decode($authStatsAfter['body'], true);
+    assert(($statsAfterJson['status'] ?? '') === 'success', 'Segunda chamada /admin?api=stats deve retornar status=success');
+    assert((int) ($statsAfterJson['total_requests'] ?? 0) === $beforeTotalReqs + 1, 'total_requests deve refletir imediatamente nova telemetria em tempo real');
+    assert((int) ($statsAfterJson['total_page_views'] ?? 0) === $beforePageViews + 1, 'total_page_views deve refletir imediatamente nova visita humana em tempo real');
+    assert((int) ($statsAfterJson['today_page_views'] ?? 0) === $beforeTodayPageViews + 1, 'today_page_views deve refletir imediatamente nova visita humana hoje');
+    echo "     ✓ Snapshot JSON em tempo real com saldos on-chain, ARPU, SLA, gráfico 14D, headers anti-cache e atualização live validado!\n";
 
     // 4.5. Testar exportação de CSV autenticado
     echo "  -> Testando exportação de relatório financeiro CSV...\n";
@@ -501,6 +519,10 @@ try {
     assert(str_contains($dashResp['body'], 'role="tablist"') && str_contains($dashResp['body'], 'id="tab-resumo"') && str_contains($dashResp['body'], 'id="tab-audiencia"') && str_contains($dashResp['body'], 'id="tab-receita"') && str_contains($dashResp['body'], 'id="tab-saude"') && str_contains($dashResp['body'], 'id="tab-eventos"'), 'Dashboard deve conter as 5 abas UX com role=tablist');
     assert(str_contains($dashResp['body'], 'chart.umd.min.js') && str_contains($dashResp['body'], 'chart-14d-canvas') && str_contains($dashResp['body'], 'chart-14d-fallback') && str_contains($dashResp['body'], 'daily-history-14d-tbody'), 'Dashboard deve conter Chart.js v4 com fallback e tabela 14 dias');
     assert(str_contains($dashResp['body'], 'settings-drawer') && str_contains($dashResp['body'], 'alerts-container') && str_contains($dashResp['body'], 'paid-vs-total-services-tbody'), 'Dashboard deve conter drawer de configuracoes, alertas e ranking de servicos pagos reais');
+    assert(str_contains($dashResp['body'], '/assets/js/admin_cockpit.js') && str_contains($dashResp['body'], 'GRID402_ADMIN_INIT') && str_contains($dashResp['body'], 'funnel-channel-x402-bar'), 'Dashboard deve carregar asset JS do cockpit e conter IDs do funil em tempo real');
+    $cockpitJsResp = curl_admin("http://127.0.0.1:{$port}/assets/js/admin_cockpit.js");
+    assert($cockpitJsResp['code'] === 200, 'Asset /assets/js/admin_cockpit.js deve responder HTTP 200');
+    assert(str_contains($cockpitJsResp['body'], 'renderBillingFunnel') && str_contains($cockpitJsResp['body'], 'setLiveStatusBadge') && str_contains($cockpitJsResp['body'], 'isFetchingLiveStats') && str_contains($cockpitJsResp['body'], 'visibilitychange'), 'Asset JS do cockpit deve conter motor de polling em tempo real, atualizacao do funil BRL/USD e recuperacao visibilitychange');
     assert(preg_match_all('/<h1\b/i', $dashResp['body']) === 1, 'Dashboard autenticado deve conter exatamente um unico h1 semantico');
 
     preg_match('/name="csrf-token"\s+content="([a-f0-9]{64})"/', $dashResp['body'], $authCsrfMatches);

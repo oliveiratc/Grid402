@@ -146,13 +146,13 @@ function grid402_admin_format_brt_utc(string $isoUtc, bool $timeOnly = false): a
  * Consulta os saldos on-chain em USDC (Base, Polygon, Arbitrum e Solana + status ATA USDC)
  * e ETH (Base) da carteira oficial com cache de 60s em GRID402_PRIVATE_DIR.
  */
-function grid402_get_oracle_wallet_balances(): array {
+function grid402_get_oracle_wallet_balances(bool $forceRefresh = false): array {
     $privateDir = defined('GRID402_PRIVATE_DIR') ? rtrim((string) GRID402_PRIVATE_DIR, '/\\') : (__DIR__ . '/private_data');
     $cacheFile = $privateDir . '/wallet_balance_cache.json';
     $now = time();
     $cacheTtl = 60; // 60 segundos de cache
 
-    if (file_exists($cacheFile)) {
+    if (!$forceRefresh && file_exists($cacheFile)) {
         $cacheRaw = @file_get_contents($cacheFile);
         $cached = $cacheRaw ? @json_decode($cacheRaw, true) : null;
         if (is_array($cached) && isset($cached['cached_at']) && ($now - (int)$cached['cached_at']) < $cacheTtl) {
@@ -199,63 +199,137 @@ function grid402_get_oracle_wallet_balances(): array {
         $solanaRpcUrls = array_values(array_unique($solanaRpcUrls));
     }
 
-    // Helper interno para executar chamadas JSON-RPC em qualquer lista de endpoints com fallback
-    $execRpc = static function (array $urls, string $method, array $params, int $timeoutSec = 3): mixed {
-        $payload = json_encode([
-            'jsonrpc' => '2.0',
-            'id' => 1,
-            'method' => $method,
-            'params' => $params,
-        ]);
+    // Helper interno para executar lote JSON-RPC em paralelo via curl_multi (reduz latencia cold de ~12s para ~1s)
+    $execRpcBatch = static function (array $jobs, int $timeoutSec = 2): array {
+        $results = [];
+        foreach ($jobs as $k => $_job) {
+            $results[$k] = null;
+        }
+        if (empty($jobs)) {
+            return $results;
+        }
 
-        foreach ($urls as $url) {
-            $ch = curl_init($url);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $payload,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_TIMEOUT => $timeoutSec,
-                CURLOPT_CONNECTTIMEOUT => min(2, $timeoutSec),
-                CURLOPT_USERAGENT => 'Grid402-Admin-Probe/2.1',
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-            ]);
-
-            $response = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode === 200 && is_string($response)) {
-                $json = @json_decode($response, true);
-                if (is_array($json) && array_key_exists('result', $json) && !isset($json['error'])) {
-                    return $json['result'];
+        $runRound = static function (array $roundJobs) use ($timeoutSec): array {
+            $roundOut = [];
+            if (!function_exists('curl_multi_init')) {
+                foreach ($roundJobs as $k => $item) {
+                    $ch = curl_init($item['url']);
+                    curl_setopt_array($ch, [
+                        CURLOPT_POST => true,
+                        CURLOPT_POSTFIELDS => $item['payload'],
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_TIMEOUT => $timeoutSec,
+                        CURLOPT_CONNECTTIMEOUT => min(2, $timeoutSec),
+                        CURLOPT_USERAGENT => 'Grid402-Admin-Probe/2.1',
+                        CURLOPT_SSL_VERIFYPEER => true,
+                        CURLOPT_SSL_VERIFYHOST => 2,
+                    ]);
+                    $response = curl_exec($ch);
+                    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                    curl_close($ch);
+                    if ($httpCode === 200 && is_string($response)) {
+                        $json = @json_decode($response, true);
+                        if (is_array($json) && array_key_exists('result', $json) && !isset($json['error'])) {
+                            $roundOut[$k] = $json['result'];
+                        }
+                    }
                 }
+                return $roundOut;
+            }
+
+            $mh = curl_multi_init();
+            $handles = [];
+            foreach ($roundJobs as $k => $item) {
+                $ch = curl_init($item['url']);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => $item['payload'],
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_TIMEOUT_MS => 1800,
+                    CURLOPT_CONNECTTIMEOUT_MS => 1000,
+                    CURLOPT_USERAGENT => 'Grid402-Admin-Probe/2.1',
+                    CURLOPT_SSL_VERIFYPEER => true,
+                    CURLOPT_SSL_VERIFYHOST => 2,
+                ]);
+                curl_multi_add_handle($mh, $ch);
+                $handles[$k] = $ch;
+            }
+
+            $running = null;
+            do {
+                $status = curl_multi_exec($mh, $running);
+                if ($running && $status === CURLM_OK) {
+                    curl_multi_select($mh, 0.2);
+                }
+            } while ($running && $status === CURLM_OK);
+
+            foreach ($handles as $k => $ch) {
+                $response = curl_multi_getcontent($ch);
+                $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_multi_remove_handle($mh, $ch);
+                curl_close($ch);
+                if ($httpCode === 200 && is_string($response)) {
+                    $json = @json_decode($response, true);
+                    if (is_array($json) && array_key_exists('result', $json) && !isset($json['error'])) {
+                        $roundOut[$k] = $json['result'];
+                    }
+                }
+            }
+            curl_multi_close($mh);
+            return $roundOut;
+        };
+
+        $maxUrls = 0;
+        $payloads = [];
+        foreach ($jobs as $k => $job) {
+            $maxUrls = max($maxUrls, count($job['urls']));
+            $payloads[$k] = json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => $job['method'],
+                'params' => $job['params'],
+            ]);
+        }
+
+        // Rodada 0 = RPC primario em paralelo; ate 1 rodada de fallback para jobs que falharam
+        $maxAttempts = min(2, $maxUrls);
+        for ($attempt = 0; $attempt < $maxAttempts; $attempt++) {
+            $roundJobs = [];
+            foreach ($jobs as $k => $job) {
+                if ($results[$k] !== null) {
+                    continue;
+                }
+                if (isset($job['urls'][$attempt])) {
+                    $roundJobs[$k] = [
+                        'url' => $job['urls'][$attempt],
+                        'payload' => $payloads[$k],
+                    ];
+                }
+            }
+            if (empty($roundJobs)) {
+                break;
+            }
+            $roundRes = $runRound($roundJobs);
+            foreach ($roundRes as $k => $val) {
+                $results[$k] = $val;
             }
         }
 
-        return null;
+        return $results;
     };
 
     $cleanAddr = str_starts_with(strtolower($oracleAddress), '0x') ? substr($oracleAddress, 2) : $oracleAddress;
     $erc20BalanceCallData = '0x70a08231' . str_pad($cleanAddr, 64, '0', STR_PAD_LEFT);
 
-    $queryEvmUsdc = static function (array $rpcs, array $contracts) use ($execRpc, $erc20BalanceCallData): array {
-        $sumUsdc = 0.0;
-        $ok = false;
-        foreach ($contracts as $contractAddr) {
-            $res = $execRpc($rpcs, 'eth_call', [
-                ['to' => $contractAddr, 'data' => $erc20BalanceCallData],
-                'latest',
-            ], 2);
-            if (is_string($res) && str_starts_with($res, '0x')) {
-                $hexVal = ltrim(substr($res, 2), '0');
-                $rawInt = ($hexVal === '') ? 0 : hexdec($hexVal);
-                $sumUsdc += ($rawInt / 1000000.0);
-                $ok = true;
-            }
+    $parseEvmHexUsdc = static function (mixed $res): ?float {
+        if (is_string($res) && str_starts_with($res, '0x')) {
+            $hexVal = ltrim(substr($res, 2), '0');
+            $rawInt = ($hexVal === '') ? 0 : hexdec($hexVal);
+            return $rawInt / 1000000.0;
         }
-        return ['usdc' => round($sumUsdc, 4), 'ok' => $ok];
+        return null;
     };
 
     $usdcBalance = 0.0;
@@ -272,14 +346,64 @@ function grid402_get_oracle_wallet_balances(): array {
     $solanaRpcOk = false;
 
     try {
-        // 1. Base Mainnet: USDC + ETH
-        $baseUsdcRes = $queryEvmUsdc($baseRpcUrls, [$usdcContract]);
-        if ($baseUsdcRes['ok']) {
-            $usdcBalance = $baseUsdcRes['usdc'];
-            $baseRpcOk = true;
+        $rpcJobs = [
+            'base_usdc' => [
+                'urls' => $baseRpcUrls,
+                'method' => 'eth_call',
+                'params' => [['to' => $usdcContract, 'data' => $erc20BalanceCallData], 'latest'],
+            ],
+            'base_eth' => [
+                'urls' => $baseRpcUrls,
+                'method' => 'eth_getBalance',
+                'params' => [$oracleAddress, 'latest'],
+            ],
+            'poly_usdc_native' => [
+                'urls' => $polygonRpcUrls,
+                'method' => 'eth_call',
+                'params' => [['to' => '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', 'data' => $erc20BalanceCallData], 'latest'],
+            ],
+            'poly_usdc_e' => [
+                'urls' => $polygonRpcUrls,
+                'method' => 'eth_call',
+                'params' => [['to' => '0x2791bca1f2de4661ed88a30c99a7a9449aa84174', 'data' => $erc20BalanceCallData], 'latest'],
+            ],
+            'arb_usdc_native' => [
+                'urls' => $arbitrumRpcUrls,
+                'method' => 'eth_call',
+                'params' => [['to' => '0xaf88d065e77c8cc2239327c5edb3a432268e5831', 'data' => $erc20BalanceCallData], 'latest'],
+            ],
+            'arb_usdc_e' => [
+                'urls' => $arbitrumRpcUrls,
+                'method' => 'eth_call',
+                'params' => [['to' => '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8', 'data' => $erc20BalanceCallData], 'latest'],
+            ],
+        ];
+        if ($solAddress !== '' && $solUsdcMint !== '') {
+            $rpcJobs['sol_tokens'] = [
+                'urls' => $solanaRpcUrls,
+                'method' => 'getTokenAccountsByOwner',
+                'params' => [
+                    $solAddress,
+                    ['mint' => $solUsdcMint],
+                    ['encoding' => 'jsonParsed'],
+                ],
+            ];
+            $rpcJobs['sol_balance'] = [
+                'urls' => $solanaRpcUrls,
+                'method' => 'getBalance',
+                'params' => [$solAddress],
+            ];
         }
 
-        $resEth = $execRpc($baseRpcUrls, 'eth_getBalance', [$oracleAddress, 'latest'], 2);
+        $rpcOut = $execRpcBatch($rpcJobs, 2);
+
+        // 1. Base Mainnet: USDC + ETH
+        $baseUsdcVal = $parseEvmHexUsdc($rpcOut['base_usdc'] ?? null);
+        if ($baseUsdcVal !== null) {
+            $usdcBalance = round($baseUsdcVal, 4);
+            $baseRpcOk = true;
+        }
+        $resEth = $rpcOut['base_eth'] ?? null;
         if (is_string($resEth) && str_starts_with($resEth, '0x')) {
             $hexEth = ltrim(substr($resEth, 2), '0');
             $rawEth = ($hexEth === '') ? 0 : hexdec($hexEth);
@@ -288,28 +412,30 @@ function grid402_get_oracle_wallet_balances(): array {
         }
 
         // 2. Polygon PoS: USDC Native + USDC.e
-        $polyRes = $queryEvmUsdc($polygonRpcUrls, [
-            '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
-            '0x2791bca1f2de4661ed88a30c99a7a9449aa84174',
-        ]);
-        $polygonUsdc = $polyRes['usdc'];
-        $polygonRpcOk = $polyRes['ok'];
+        $polySum = 0.0;
+        foreach (['poly_usdc_native', 'poly_usdc_e'] as $pk) {
+            $pv = $parseEvmHexUsdc($rpcOut[$pk] ?? null);
+            if ($pv !== null) {
+                $polySum += $pv;
+                $polygonRpcOk = true;
+            }
+        }
+        $polygonUsdc = round($polySum, 4);
 
         // 3. Arbitrum One: USDC Native + USDC.e
-        $arbRes = $queryEvmUsdc($arbitrumRpcUrls, [
-            '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
-            '0xff970a61a04b1ca14834a43f5de4533ebddb5cc8',
-        ]);
-        $arbitrumUsdc = $arbRes['usdc'];
-        $arbitrumRpcOk = $arbRes['ok'];
+        $arbSum = 0.0;
+        foreach (['arb_usdc_native', 'arb_usdc_e'] as $ak) {
+            $av = $parseEvmHexUsdc($rpcOut[$ak] ?? null);
+            if ($av !== null) {
+                $arbSum += $av;
+                $arbitrumRpcOk = true;
+            }
+        }
+        $arbitrumUsdc = round($arbSum, 4);
 
         // 4. Solana Mainnet: SPL USDC (ATA status + balance) + SOL balance
         if ($solAddress !== '' && $solUsdcMint !== '') {
-            $solTokens = $execRpc($solanaRpcUrls, 'getTokenAccountsByOwner', [
-                $solAddress,
-                ['mint' => $solUsdcMint],
-                ['encoding' => 'jsonParsed'],
-            ], 2);
+            $solTokens = $rpcOut['sol_tokens'] ?? null;
             if (is_array($solTokens) && isset($solTokens['value']) && is_array($solTokens['value'])) {
                 $solanaRpcOk = true;
                 $solanaAtaCount = count($solTokens['value']);
@@ -328,7 +454,7 @@ function grid402_get_oracle_wallet_balances(): array {
                 $solanaUsdc = round($sumSolUsdc, 4);
             }
 
-            $solBal = $execRpc($solanaRpcUrls, 'getBalance', [$solAddress], 2);
+            $solBal = $rpcOut['sol_balance'] ?? null;
             if (is_array($solBal) && isset($solBal['value']) && is_numeric($solBal['value'])) {
                 $solanaSol = round(((float) $solBal['value']) / 1e9, 6);
                 $solanaRpcOk = true;
@@ -676,10 +802,8 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
     $passShareText = (string) ($fmt['session_pass_share'] ?? (number_format($passSharePct, 1, ',', '.') . '%'));
     $passRevUsdcText = (string) ($fmt['session_pass_revenue_usdc'] ?? ('US$ ' . number_format((float) ($pass['revenue_usdc'] ?? 0.0), 4, ',', '.')));
 
-    $emptyNotice = '';
-    if ($ordersCreated === 0 && $subsTotal === 0 && $stripeOrdersTotal === 0 && $stripeSubsTotal === 0 && $stripeActiveSubs === 0) {
-        $emptyNotice = '<div class="panel-subtitle" style="margin: -0.35rem 0 0.9rem;">Nenhuma ordem ou assinatura real registrada até o momento (registros sandbox são excluídos automaticamente).</div>';
-    }
+    $isEmptyFunnel = ($ordersCreated === 0 && $subsTotal === 0 && $stripeOrdersTotal === 0 && $stripeSubsTotal === 0 && $stripeActiveSubs === 0);
+    $emptyNotice = '<div id="funnel-empty-notice" class="panel-subtitle" style="margin: -0.35rem 0 0.9rem;' . ($isEmptyFunnel ? '' : ' display: none;') . '">Nenhuma ordem ou assinatura real registrada até o momento (registros sandbox são excluídos automaticamente).</div>';
 
     $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
 
@@ -725,7 +849,7 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         : '<span style="color:var(--muted);font-size:0.78rem;">sem ordens registradas</span>';
     $brlCroBreakdownHtml = '<div id="funnel-brl-cro-breakdown" style="margin-top:0.75rem;padding:0.65rem 0.85rem;border-radius:8px;background:rgba(6,11,25,0.55);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;font-size:0.8rem;">'
         . '<div><span style="color:var(--muted);">Últimos 7 dias (pós-CRO):</span> <strong id="funnel-recent-7d" style="color:#E2E8F0;">' . $e($r7Text) . '</strong></div>'
-        . '<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;"><span style="color:var(--muted);">Por origem:</span> ' . $sourcesHtml . '</div>'
+        . '<div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;"><span style="color:var(--muted);">Por origem:</span> <span id="funnel-orders-by-source" style="display:inline-flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">' . $sourcesHtml . '</span></div>'
         . '</div>';
 
     return '<section id="billing-funnel-mrr-panel" class="panel" aria-labelledby="billing-funnel-title">'
@@ -738,7 +862,7 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Pix / Checkout Gerados</div>'
         . '<div class="kpi-value" id="funnel-orders-created">' . number_format($ordersCreated, 0, ',', '.') . '</div>'
-        . '<div class="kpi-sub">' . $pendingSubHtml . '</div>'
+        . '<div class="kpi-sub" id="funnel-pending-sub">' . $pendingSubHtml . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Pix / Checkout Aprovados</div>'
@@ -749,12 +873,12 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Taxa de Conversão</div>'
         . '<div class="kpi-value" id="funnel-conversion-rate" style="color: #00F0FF;">' . $e($convText) . '</div>'
-        . '<div class="kpi-sub">' . number_format($ordersApproved, 0, ',', '.') . ' / ' . number_format($ordersCreated, 0, ',', '.') . ' ordens aprovadas</div>'
+        . '<div class="kpi-sub" id="funnel-conversion-sub">' . number_format($ordersApproved, 0, ',', '.') . ' / ' . number_format($ordersCreated, 0, ',', '.') . ' ordens aprovadas</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Assinaturas Ativas</div>'
         . '<div class="kpi-value" id="funnel-subs-active">' . number_format($subsActive, 0, ',', '.') . '</div>'
-        . '<div class="kpi-sub">Total registradas: ' . number_format($subsTotal, 0, ',', '.') . '</div>'
+        . '<div class="kpi-sub" id="funnel-subs-total">Total registradas: ' . number_format($subsTotal, 0, ',', '.') . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">MRR (BRL)</div>'
@@ -772,17 +896,17 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Checkouts USD</div>'
         . '<div class="kpi-value" id="funnel-usd-orders-total">' . number_format($stripeOrdersTotal, 0, ',', '.') . '</div>'
-        . '<div class="kpi-sub">' . $stripePendingSubHtml . '</div>'
+        . '<div class="kpi-sub" id="funnel-usd-pending-sub">' . $stripePendingSubHtml . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Aprovados / Conversão USD</div>'
         . '<div class="kpi-value" id="funnel-usd-conversion-rate" style="color: #00F0FF;">' . $e($stripeConvText) . '</div>'
-        . '<div class="kpi-sub"><strong id="funnel-usd-orders-approved">' . number_format($stripeOrdersApproved, 0, ',', '.') . '</strong> (' . number_format($stripeOrdersApproved, 0, ',', '.') . ' / ' . number_format($stripeOrdersTotal, 0, ',', '.') . ') · Receita: <strong id="funnel-usd-revenue">' . $e($stripeRevUsdText) . '</strong></div>'
+        . '<div class="kpi-sub" id="funnel-usd-approved-sub"><strong id="funnel-usd-orders-approved">' . number_format($stripeOrdersApproved, 0, ',', '.') . '</strong> (' . number_format($stripeOrdersApproved, 0, ',', '.') . ' / ' . number_format($stripeOrdersTotal, 0, ',', '.') . ') · Receita: <strong id="funnel-usd-revenue">' . $e($stripeRevUsdText) . '</strong></div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">Assinaturas USD Ativas</div>'
         . '<div class="kpi-value" id="funnel-usd-subs-active">' . number_format($stripeActiveSubs, 0, ',', '.') . '</div>'
-        . '<div class="kpi-sub">Total registradas: ' . number_format($stripeSubsTotal, 0, ',', '.') . '</div>'
+        . '<div class="kpi-sub" id="funnel-usd-subs-total">Total registradas: ' . number_format($stripeSubsTotal, 0, ',', '.') . '</div>'
         . '</div>'
         . '<div class="kpi-card">'
         . '<div class="kpi-title">MRR (USD)</div>'
@@ -798,13 +922,13 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . '</div>'
         . '<div class="bar-row">'
         . '<span class="bar-label wide">x402 (On-Chain / Avulso)</span>'
-        . '<div class="bar-track"><div class="bar-fill" style="width: ' . min(100, max(0, (int) round($x402SharePct))) . '%; background: linear-gradient(90deg, #0052FF, #00F0FF);"></div></div>'
-        . '<span class="bar-count" style="width: auto; min-width: 190px;">' . number_format($x402Calls, 0, ',', '.') . ' (' . $e($x402ShareText) . ') · ' . $e($x402RevUsdcText) . '</span>'
+        . '<div class="bar-track"><div id="funnel-channel-x402-bar" class="bar-fill" style="width: ' . min(100, max(0, (int) round($x402SharePct))) . '%; background: linear-gradient(90deg, #0052FF, #00F0FF);"></div></div>'
+        . '<span id="funnel-channel-x402-count" class="bar-count" style="width: auto; min-width: 190px;">' . number_format($x402Calls, 0, ',', '.') . ' (' . $e($x402ShareText) . ') · ' . $e($x402RevUsdcText) . '</span>'
         . '</div>'
         . '<div class="bar-row" style="margin-bottom: 0;">'
         . '<span class="bar-label wide">Session Pass (Créditos/BRL)</span>'
-        . '<div class="bar-track"><div class="bar-fill" style="width: ' . min(100, max(0, (int) round($passSharePct))) . '%; background: linear-gradient(90deg, #059669, #10B981);"></div></div>'
-        . '<span class="bar-count" style="width: auto; min-width: 190px;">' . number_format($passVolume, 0, ',', '.') . ' (' . $e($passShareText) . ') · ' . $e($approvedRevBrlText) . ' / ' . $e($stripeRevUsdText) . ' / ' . $e($passRevUsdcText) . '</span>'
+        . '<div class="bar-track"><div id="funnel-channel-pass-bar" class="bar-fill" style="width: ' . min(100, max(0, (int) round($passSharePct))) . '%; background: linear-gradient(90deg, #059669, #10B981);"></div></div>'
+        . '<span id="funnel-channel-pass-count" class="bar-count" style="width: auto; min-width: 190px;">' . number_format($passVolume, 0, ',', '.') . ' (' . $e($passShareText) . ') · ' . $e($approvedRevBrlText) . ' / ' . $e($stripeRevUsdText) . ' / ' . $e($passRevUsdcText) . '</span>'
         . '</div>'
         . '</div>'
         . '</section>';
@@ -2166,6 +2290,9 @@ if ($apiParam === 'export_csv') {
         echo json_encode(['error' => 'Unauthorized', 'message' => 'Sessão administrativa expirada ou inválida.'], JSON_PRETTY_PRINT);
         exit;
     }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
 
     $metrics = grid402_get_metrics();
     $forex = grid402_service_forex();
@@ -2233,6 +2360,9 @@ if ($apiParam === 'export_csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
 
     // UTF-8 BOM para abertura correta no Microsoft Excel
     echo "\xEF\xBB\xBF";
@@ -2290,9 +2420,15 @@ if ($apiParam === 'growth') {
         echo json_encode(['error' => 'Unauthorized', 'message' => 'Sessão administrativa expirada ou inválida.'], JSON_PRETTY_PRINT);
         exit;
     }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
 
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
     echo json_encode(grid402_growth_admin_payload(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -2330,11 +2466,16 @@ if ($apiParam === 'stats') {
         echo json_encode(['error' => 'Unauthorized', 'message' => 'Sessão administrativa expirada ou inválida.'], JSON_PRETTY_PRINT);
         exit;
     }
+    // Libera o lock exclusivo do arquivo de sessão antes de ler métricas/upstreams
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
 
+    $forceRefresh = (($_GET['refresh'] ?? '') === '1');
     $metrics = grid402_get_metrics();
-    $forex = grid402_service_forex();
+    $forex = grid402_service_forex(false);
     $usdRate = (float)($forex['rates']['USD']['bid'] ?? 5.50);
-    $wallet = grid402_get_oracle_wallet_balances();
+    $wallet = grid402_get_oracle_wallet_balances($forceRefresh);
     $oracleConfigured = defined('GRID402_ORACLE_PRIVATE_KEY') && !empty(GRID402_ORACLE_PRIVATE_KEY);
     $analytics = grid402_compute_admin_analytics($metrics, $usdRate);
     $runtimeStatus = grid402_admin_runtime_status();
@@ -2342,9 +2483,8 @@ if ($apiParam === 'stats') {
     $todayVsYesterday = grid402_admin_today_vs_yesterday($metrics, $growthMetrics, $usdRate);
     $operationalHealth = grid402_admin_operational_health($metrics, $analytics, $runtimeStatus, $wallet);
     $alertsBundle = grid402_admin_evaluate_alerts($metrics, $analytics, $operationalHealth, $wallet);
-    $forceRefreshX402 = (($_GET['refresh'] ?? '') === '1');
     $x402scanStats = function_exists('grid402_get_x402scan_stats')
-        ? grid402_get_x402scan_stats($forceRefreshX402)
+        ? grid402_get_x402scan_stats($forceRefresh)
         : null;
     try {
         grid402_dispatch_high_severity_alerts($alertsBundle['alerts'], 3600);
@@ -2354,6 +2494,9 @@ if ($apiParam === 'stats') {
 
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
 
     $revenueUsdc = (float)($metrics['total_revenue_usdc'] ?? 0.0);
     $today = grid402_metrics_today();
@@ -2698,6 +2841,15 @@ if (!$isLoggedIn) {
 $currentAuthRaw = @file_get_contents($authFile);
 $currentAuthData = $currentAuthRaw ? (@json_decode($currentAuthRaw, true) ?: []) : [];
 $currentAdminUser = (string)($_SESSION['admin_user'] ?? ($currentAuthData['username'] ?? 'admin'));
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+if (!headers_sent()) {
+    header('Cache-Control: no-cache, no-store, must-revalidate');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+    header('X-LiteSpeed-Cache-Control: no-cache');
+}
 $twoFactorEnabled = array_key_exists('two_factor_telegram', $currentAuthData) ? (bool)$currentAuthData['two_factor_telegram'] : true;
 $twoFactorActive = grid402_is_telegram_2fa_required($currentAuthData);
 
@@ -2780,5 +2932,9 @@ if ($billingFunnelHtml !== '' && str_contains($cockpitHtml, $injectAnchor)) {
     if ($pos !== false) {
         $cockpitHtml = substr_replace($cockpitHtml, $billingFunnelHtml . "\n</section>", $pos, strlen('</section>'));
     }
+}
+$cockpitHtml = (string) preg_replace('/^[ \t]+/m', '', $cockpitHtml);
+if (!headers_sent() && !ini_get('zlib.output_compression')) {
+    header('Content-Length: ' . strlen($cockpitHtml));
 }
 echo $cockpitHtml;

@@ -30,6 +30,9 @@ if (!defined('GRID402_X402SCAN_SERVER_URL')) {
 if (!defined('GRID402_X402SCAN_CACHE_TTL_SEC')) {
     define('GRID402_X402SCAN_CACHE_TTL_SEC', 300);
 }
+if (!defined('GRID402_X402SCAN_FAILURE_BACKOFF_SEC')) {
+    define('GRID402_X402SCAN_FAILURE_BACKOFF_SEC', 60);
+}
 
 /**
  * Executa HTTP GET para a API pública tRPC do x402scan.
@@ -142,14 +145,32 @@ function grid402_get_x402scan_stats(bool $forceRefresh = false): array {
     }
 
     $existingCache = null;
+    $backoffSec = defined('GRID402_X402SCAN_FAILURE_BACKOFF_SEC')
+        ? max(5, (int) GRID402_X402SCAN_FAILURE_BACKOFF_SEC)
+        : 60;
     if (file_exists($cacheFile)) {
         $rawCache = @file_get_contents($cacheFile);
         $decodedCache = is_string($rawCache) ? @json_decode($rawCache, true) : null;
         if (is_array($decodedCache) && is_array($decodedCache['windows'] ?? null)) {
-            $existingCache = $decodedCache;
-            if (!$forceRefresh && isset($decodedCache['cached_at']) && (time() - (int) $decodedCache['cached_at']) < $ttl) {
-                $decodedCache['status'] = 'cached';
-                $decodedCache['stale'] = false;
+            $hasCachedData = isset($decodedCache['cached_at']) && $decodedCache['cached_at'] !== null;
+            if ($hasCachedData) {
+                $existingCache = $decodedCache;
+                if (!$forceRefresh && (time() - (int) $decodedCache['cached_at']) < $ttl) {
+                    $decodedCache['status'] = 'cached';
+                    $decodedCache['stale'] = false;
+                    return $decodedCache;
+                }
+            }
+            if (!$forceRefresh && isset($decodedCache['failed_at']) && $decodedCache['failed_at'] !== null
+                && (time() - (int) $decodedCache['failed_at']) < $backoffSec
+            ) {
+                if ($hasCachedData) {
+                    $decodedCache['status'] = 'stale_cache';
+                    $decodedCache['stale'] = true;
+                } else {
+                    $decodedCache['status'] = 'unavailable';
+                    $decodedCache['stale'] = false;
+                }
                 return $decodedCache;
             }
         }
@@ -165,7 +186,84 @@ function grid402_get_x402scan_stats(bool $forceRefresh = false): array {
 
     $trpcBase = 'https://www.x402scan.com/api/trpc/';
     $originInput = rawurlencode((string) json_encode(['json' => $originId], JSON_UNESCAPED_SLASHES));
-    $originResp = grid402_x402scan_http_get($trpcBase . 'public.origins.get?input=' . $originInput, 4);
+    $requestUrls = [
+        'origin' => $trpcBase . 'public.origins.get?input=' . $originInput,
+    ];
+    foreach (['d1' => 1, 'd7' => 7, 'd30' => 30] as $winKey => $days) {
+        $statsPayload = [
+            'json' => [
+                'recipients' => ['include' => $recipients],
+                'timeframe' => $days,
+            ],
+        ];
+        $statsInput = rawurlencode((string) json_encode($statsPayload, JSON_UNESCAPED_SLASHES));
+        $requestUrls[$winKey] = $trpcBase . 'public.stats.overall?input=' . $statsInput;
+    }
+
+    $responses = [];
+    $hasOverride = is_callable($GLOBALS['grid402_x402scan_http_override'] ?? null);
+    if (!$hasOverride && function_exists('curl_multi_init')) {
+        $mh = curl_multi_init();
+        $handles = [];
+        foreach ($requestUrls as $reqKey => $reqUrl) {
+            $ch = curl_init($reqUrl);
+            if ($ch === false) {
+                $responses[$reqKey] = ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'CurlInitFailed'];
+                continue;
+            }
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT_MS => 1500,
+                CURLOPT_TIMEOUT => 3,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 2,
+                CURLOPT_ENCODING => '',
+                CURLOPT_HTTPHEADER => [
+                    'Accept: application/json',
+                    'User-Agent: Grid402-Admin/1.0 (+https://grid402.online)',
+                ],
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ]);
+            curl_multi_add_handle($mh, $ch);
+            $handles[$reqKey] = $ch;
+        }
+        $running = null;
+        do {
+            $st = curl_multi_exec($mh, $running);
+            if ($running && $st === CURLM_OK) {
+                curl_multi_select($mh, 0.2);
+            }
+        } while ($running && $st === CURLM_OK);
+
+        foreach ($handles as $reqKey => $ch) {
+            $raw = curl_multi_getcontent($ch);
+            $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err = curl_error($ch);
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+            if ($status !== 200 || !is_string($raw) || $raw === '') {
+                $responses[$reqKey] = [
+                    'ok' => false,
+                    'status' => $status,
+                    'data' => null,
+                    'error' => $err !== '' ? $err : ('HTTP ' . $status),
+                ];
+            } else {
+                $decoded = @json_decode($raw, true);
+                $responses[$reqKey] = is_array($decoded)
+                    ? ['ok' => true, 'status' => 200, 'data' => $decoded, 'error' => null]
+                    : ['ok' => false, 'status' => $status, 'data' => null, 'error' => 'InvalidJSON'];
+            }
+        }
+        curl_multi_close($mh);
+    } else {
+        foreach ($requestUrls as $reqKey => $reqUrl) {
+            $responses[$reqKey] = grid402_x402scan_http_get($reqUrl, 4);
+        }
+    }
+
+    $originResp = $responses['origin'] ?? ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'MissingResponse'];
 
     $originNode = null;
     $originOk = false;
@@ -192,15 +290,8 @@ function grid402_get_x402scan_stats(bool $forceRefresh = false): array {
         $errors[] = 'origins.get: ' . (string) ($originResp['error'] ?? 'error');
     }
 
-    foreach (['d1' => 1, 'd7' => 7, 'd30' => 30] as $winKey => $days) {
-        $statsPayload = [
-            'json' => [
-                'recipients' => ['include' => $recipients],
-                'timeframe' => $days,
-            ],
-        ];
-        $statsInput = rawurlencode((string) json_encode($statsPayload, JSON_UNESCAPED_SLASHES));
-        $statsResp = grid402_x402scan_http_get($trpcBase . 'public.stats.overall?input=' . $statsInput, 4);
+    foreach (['d1', 'd7', 'd30'] as $winKey) {
+        $statsResp = $responses[$winKey] ?? ['ok' => false, 'status' => 0, 'data' => null, 'error' => 'MissingResponse'];
         $parsedWin = grid402_x402scan_parse_window($statsResp);
         if (is_array($parsedWin)) {
             $windows[$winKey] = $parsedWin;
@@ -248,14 +339,19 @@ function grid402_get_x402scan_stats(bool $forceRefresh = false): array {
     if (is_array($existingCache)) {
         $existingCache['status'] = 'stale_cache';
         $existingCache['stale'] = true;
+        $existingCache['failed_at'] = time();
         $existingCache['error'] = !empty($errors) ? implode('; ', $errors) : 'x402scan upstream unavailable';
+        if (!$hasOverride && function_exists('grid402_atomic_write')) {
+            grid402_atomic_write($cacheFile, $existingCache);
+        }
         return $existingCache;
     }
 
-    return [
+    $unavailablePayload = [
         'status' => 'unavailable',
         'stale' => false,
         'cached_at' => null,
+        'failed_at' => time(),
         'cache_ttl_sec' => $ttl,
         'server_url' => $serverUrl,
         'wallets' => [
@@ -271,4 +367,8 @@ function grid402_get_x402scan_stats(bool $forceRefresh = false): array {
         'windows' => $windows,
         'error' => !empty($errors) ? implode('; ', $errors) : 'x402scan upstream unavailable',
     ];
+    if (!$hasOverride && function_exists('grid402_atomic_write')) {
+        grid402_atomic_write($cacheFile, $unavailablePayload);
+    }
+    return $unavailablePayload;
 }
