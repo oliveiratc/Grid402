@@ -22,7 +22,7 @@
 ## Flagship Compliance and KYB Suite (Top Production Endpoints)
 
 Most adopted endpoints by US and global AI agents for automated onboarding, AML/sanctions screening, and corporate risk verification:
-- `GET /api/v1/ofac` (`0.0200` USDC): 5-block global sanctions (US OFAC SDN, UN, EU FSFi, UK OFSI, AU DFAT) + Web3 EVM/Solana/BTC/Tron AML
+- `GET /api/v1/ofac` (`0.0200` USDC): 5-block global sanctions (US OFAC SDN, UN, EU FSFi, UK OFSI, AU DFAT) + Web3 EVM/SVM/BTC/Tron AML
 - `GET /api/v1/lei` (`0.0100` USDC): GLEIF ISO 17442 global corporate identity across 200+ jurisdictions
 - `GET /api/v1/sec-company` (`0.0100` USDC): US SEC EDGAR company profile, 10-K/10-Q/8-K filings, and bounded XBRL facts
 - `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
