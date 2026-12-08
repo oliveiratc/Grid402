@@ -1,5 +1,16 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T00:00:00Z",
-  "items": {}
+  "updated_at": "2026-12-08T12:23:28.192Z",
+  "items": {
+    "w01-li-1": {
+      "id": "w01-li-1",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-08",
+      "status": "failed",
+      "external_id": null,
+      "external_url": null,
+      "error": "LinkedIn HTTP 426: {\"status\":426,\"code\":\"NONEXISTENT_VERSION\",\"message\":\"Requested version 20250101 is not active\"}",
+      "updated_at": "2026-12-08T12:23:28.192Z"
+    }
+  }
 }
