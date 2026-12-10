@@ -1,7 +1,7 @@
 {
   "version": 1,
   "campaign": "grid402-organic-90d",
-  "updated_at": "2026-12-07",
+  "updated_at": "2026-12-10",
   "items": [
     {
       "id": "w01-li-1",
@@ -23,7 +23,7 @@
       "lang": "en",
       "payload": {
         "posts": [
-          "1/ Grid402 exposes 32 Zero-PII data & compliance APIs + 34 MCP tools with zero monthly lock-in. Now you can grab a $5 USD Stripe Starter Pass (1,000 credits, no crypto wallet) alongside HTTP x402 v2 USDC on Base, Polygon & Arbitrum.",
+          "1/ Grid402 exposes 35 Zero-PII data & compliance APIs + 37 MCP tools with zero monthly lock-in. Now you can grab a $5 USD Stripe Starter Pass (1,000 credits, no crypto wallet) alongside HTTP x402 v2 USDC on Base, Polygon & Arbitrum.",
           "2/ Every HTTP 200 payload includes ECDSA secp256k1 _oracle_proof (free offline verify) & fail-closed HTTP 503 with zero billing. Try `npx -y grid402-mcp`: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp"
         ]
       }
@@ -49,7 +49,7 @@
       "payload": {
         "channel_id": "base",
         "posts": [
-          "Shipped a full SEO/GEO & MCP upgrade on Grid402: 32 Zero-PII public-data & KYB APIs + 34 MCP tools settled via HTTP x402 v2 USDC on Base/Polygon/Arbitrum or a $5 USD Stripe Starter Pass (no wallet required).",
+          "Shipped a full SEO/GEO & MCP upgrade on Grid402: 35 Zero-PII public-data & KYB APIs + 37 MCP tools settled via HTTP x402 v2 USDC on Base/Polygon/Arbitrum or a $5 USD Stripe Starter Pass (no wallet required).",
           "Inspect agent discovery at https://grid402.online/llms.txt or read our architecture guide: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp"
         ]
       }
@@ -74,10 +74,15 @@
       "lang": "en",
       "payload": {
         "title": "How AI Agents Pay for APIs Automatically Using HTTP x402 and MCP",
-        "description": "Architecture guide connecting autonomous AI agents to 34 MCP tools via HTTP 402 micropayments, $5 USD Stripe Session Passes, and ECDSA signed payloads.",
-        "tags": ["ai", "mcp", "webdev", "api"],
+        "description": "Architecture guide connecting autonomous AI agents to 37 MCP tools via HTTP 402 micropayments, $5 USD Stripe Session Passes, and ECDSA signed payloads.",
+        "tags": [
+          "ai",
+          "mcp",
+          "webdev",
+          "api"
+        ],
         "canonical_url": "https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
-        "body_markdown": "Autonomous AI agents can reason and execute code, yet they still hit a wall whenever they need live external data: signup forms, CAPTCHAs, and $49/month SaaS lock-in.\n\nIn our full guide on [Grid402](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp), we show how **HTTP 402 (`x402 v2`)** and **Model Context Protocol (MCP)** work together across 32 Zero-PII APIs and 34 MCP tools.\n\n### Three Progressive Auth Modes (No Private Keys in Local JSON)\n1. **Free Sandbox:** `X-Payment: demo` (3 daily calls per IP).\n2. **Stripe USD Starter Pass ($5 / 1,000 credits, 180-day TTL):** sub-15ms bearer token (`GRID402_SESSION_PASS`) with zero crypto wallet needed.\n3. **Gasless HTTP x402 v2 USDC:** settle per call ($0.0050–$0.0500) on Base, Polygon, Arbitrum, Optimism, and Ethereum.\n\n### Verifiable & Fail-Closed\nEvery HTTP 200 payload carries an ECDSA secp256k1 `_oracle_proof` verifiable offline via `POST /api/v1/verify`, and upstream outages return HTTP 503 with zero credit deduction.\n\nRead the complete guide and copy-paste snippets at https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp."
+        "body_markdown": "Autonomous AI agents can reason and execute code, yet they still hit a wall whenever they need live external data: signup forms, CAPTCHAs, and $49/month SaaS lock-in.\n\nIn our full guide on [Grid402](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp), we show how **HTTP 402 (`x402 v2`)** and **Model Context Protocol (MCP)** work together across 35 Zero-PII APIs and 37 MCP tools.\n\n### Three Progressive Auth Modes (No Private Keys in Local JSON)\n1. **Free Sandbox:** `X-Payment: demo` (3 daily calls per IP).\n2. **Stripe USD Starter Pass ($5 / 1,000 credits, 180-day TTL):** sub-15ms bearer token (`GRID402_SESSION_PASS`) with zero crypto wallet needed.\n3. **Gasless HTTP x402 v2 USDC:** settle per call ($0.0050–$0.0500) on Base, Polygon, Arbitrum, Optimism, and Ethereum.\n\n### Verifiable & Fail-Closed\nEvery HTTP 200 payload carries an ECDSA secp256k1 `_oracle_proof` verifiable offline via `POST /api/v1/verify`, and upstream outages return HTTP 503 with zero credit deduction.\n\nRead the complete guide and copy-paste snippets at https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp."
       }
     },
     {
@@ -89,7 +94,7 @@
       "payload": {
         "subreddit": "mcp",
         "title": "Architecture notes: Exposing 34 public-data & compliance tools over Streamable HTTP MCP with fail-closed handling and x402/prepaid auth",
-        "body_markdown": "Sharing three design choices from running a remote Streamable HTTP MCP server (`grid402-mcp`, 34 tools covering SEC EDGAR, GLEIF LEI, 5-block OFAC/UN/EU/UK/DFAT sanctions, OSV/CISA KEV CVE audits, SSRF-hardened URL-to-Markdown, and RAM-only email DNS checks):\n\n1. Fail-closed HTTP 503 with zero billing on upstream outages instead of mock fallbacks.\n2. Never force EVM private keys into `claude_desktop_config.json` — support 3 free daily sandbox calls + prepaid bearer token (`GRID402_SESSION_PASS`) alongside x402.\n3. ECDSA secp256k1 `_oracle_proof` signatures on every HTTP 200 response for downstream auditability.\n\nFull write-up: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
+        "body_markdown": "Sharing three design choices from running a remote Streamable HTTP MCP server (`grid402-mcp`, 37 tools covering SEC EDGAR, GLEIF LEI, 5-block OFAC/UN/EU/UK/DFAT sanctions, OSV/CISA KEV CVE audits, SSRF-hardened URL-to-Markdown, and RAM-only email DNS checks):\n\n1. Fail-closed HTTP 503 with zero billing on upstream outages instead of mock fallbacks.\n2. Never force EVM private keys into `claude_desktop_config.json` — support 3 free daily sandbox calls + prepaid bearer token (`GRID402_SESSION_PASS`) alongside x402.\n3. ECDSA secp256k1 `_oracle_proof` signatures on every HTTP 200 response for downstream auditability.\n\nFull write-up: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
         "note": "Postar manualmente em r/mcp respeitando as regras do subreddit e responder dúvidas técnicas nos comentários."
       }
     },
@@ -189,7 +194,12 @@
       "payload": {
         "title": "Como Consultar CNPJ e Sanções CGU (CEIS/CNEP) no n8n Sem Mensalidade",
         "description": "Passo a passo com HTTP Request, node comunitário n8n, Python e cURL para automatizar KYB com pagamento via Pix e conformidade LGPD Zero-PII.",
-        "tags": ["n8n", "automation", "api", "brasil"],
+        "tags": [
+          "n8n",
+          "automation",
+          "api",
+          "brasil"
+        ],
         "canonical_url": "https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n",
         "body_markdown": "Automatizar a validação de CNPJ e a checagem de sanções federais (CEIS e CNEP da CGU) no n8n evita cadastro de fornecedores inaptos ou sancionados sem pagar franquias mensais de R$ 300+.\n\n### Como configurar em 3 minutos\n1. Teste grátis no Modo Sandbox usando o cabeçalho `X-Payment: demo` (3 chamadas/dia por IP).\n2. Em produção, gere um Starter Pass Pix de R$ 12 (400 créditos) em `https://grid402.online/pass` e use `X-Payment: pass_g402_...`.\n3. Combine `/api/v1/dossier` com um nó **Switch** avaliando `verdict.status` (`APPROVED`, `FLAGGED`, `REJECTED`).\n\nTodas as respostas seguem LGPD Art. 1º (Zero-PII, sem dados pessoais de sócios) e incluem assinatura criptográfica ECDSA `_oracle_proof`.\n\nLeia o guia completo com exemplos copiáveis em https://grid402.online/guias/como-consultar-cnpj-e-cgu-no-n8n."
       }
@@ -214,7 +224,7 @@
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
-        "text": "Bastidores de engenharia do Grid402: PHP 8.1+ Zero-DB, 100% SSR sem fontes externas nem cookies de anúncios, 32 APIs M2M, 34 ferramentas MCP e assinatura ECDSA secp256k1 em todas as respostas.\n\nSe você indica o Grid402 para outros devs ou integra em projetos públicos, o programa /growth credita +25 créditos por indicação e +100 créditos para builders:\nhttps://grid402.online/growth",
+        "text": "Bastidores de engenharia do Grid402: PHP 8.1+ Zero-DB, 100% SSR sem fontes externas nem cookies de anúncios, 35 APIs M2M, 34 ferramentas MCP e assinatura ECDSA secp256k1 em todas as respostas.\n\nSe você indica o Grid402 para outros devs ou integra em projetos públicos, o programa /growth credita +25 créditos por indicação e +100 créditos para builders:\nhttps://grid402.online/growth",
         "article_url": "https://grid402.online/growth",
         "article_title": "Programa de Créditos e Builders /growth | Grid402"
       }
@@ -277,7 +287,7 @@
       "payload": {
         "channel_id": "dev",
         "posts": [
-          "Building autonomous agents on Base, Polygon, or Arbitrum? Grid402 bundles 32 pay-per-call APIs (OFAC, GLEIF LEI, SEC EDGAR, CVE/OSV, Token Safety, URL-to-Markdown) with 34 MCP tools and fail-closed HTTP 503 protection: https://grid402.online/agents"
+          "Building autonomous agents on Base, Polygon, or Arbitrum? Grid402 bundles 32 pay-per-call APIs (OFAC, GLEIF LEI, SEC EDGAR, CVE/OSV, Token Safety, URL-to-Markdown) with 37 MCP tools and fail-closed HTTP 503 protection: https://grid402.online/agents"
         ]
       }
     },
@@ -314,7 +324,7 @@
       "payload": {
         "posts": [
           "1/ Why we built Grid402 with strict Zero-DB PHP SSR, zero tracking cookies, and fail-closed HTTP 503 billing: reliability beats hype when AI agents call your endpoints autonomously.",
-          "2/ Try 34 MCP tools in 15 seconds (`npx -y grid402-mcp`) or grab a $5 USD Stripe Pass (1,000 credits): https://grid402.online/agents"
+          "2/ Try 37 MCP tools in 15 seconds (`npx -y grid402-mcp`) or grab a $5 USD Stripe Pass (1,000 credits): https://grid402.online/agents"
         ]
       }
     },
@@ -339,7 +349,12 @@
       "payload": {
         "title": "Firecrawl Alternative for Static Docs & RAG: SSRF-Safe URL-to-Markdown at $0.005/Page",
         "description": "An honest technical comparison between lightweight stateless URL-to-Markdown extraction and headless-browser scraping subscriptions.",
-        "tags": ["rag", "llm", "webdev", "security"],
+        "tags": [
+          "rag",
+          "llm",
+          "webdev",
+          "security"
+        ],
         "canonical_url": "https://grid402.online/alternativa-firecrawl-url-markdown",
         "body_markdown": "When building RAG pipelines or MCP tools for AI agents, fetching public documentation pages does not always require spinning up headless Chromium instances or paying $19–$83/month.\n\n### Stateless SSRF-Hardened Extraction\nGrid402 `GET /api/v1/extract` strips scripts, styles, and navigation boilerplate into clean Markdown at **$0.0050/page** ($5 USD Stripe Starter Pass = 1,000 pages, or HTTP x402 USDC), blocking localhost, RFC1918 private IPs, and cloud metadata endpoints (`169.254.169.254`) before billing.\n\n### When You SHOULD Still Use Firecrawl or Browserless\nIf your targets are heavy client-rendered JavaScript SPAs requiring Chromium execution or login sessions, dedicated browser scrapers remain the better choice.\n\nRead the full comparison table and copy-paste snippets at https://grid402.online/alternativa-firecrawl-url-markdown."
       }
@@ -427,7 +442,12 @@
       "payload": {
         "title": "Como Fazer KYB de Fornecedores e Clientes no Brasil com Trilha de Auditoria ECDSA",
         "description": "Guia prático de diligência cadastral PJ no Brasil combinando Receita Federal, Simples/MEI e sanções CGU (CEIS/CNEP) sem mensalidade.",
-        "tags": ["compliance", "kyb", "api", "brasil"],
+        "tags": [
+          "compliance",
+          "kyb",
+          "api",
+          "brasil"
+        ],
         "canonical_url": "https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil",
         "body_markdown": "Um processo enxuto de KYB (Know Your Business) no Brasil verifica quatro pontos objetivos antes de homologar um fornecedor: situação cadastral ativa na Receita Federal, regime Simples Nacional/MEI, ausência de punições federais na CGU (CEIS e CNEP) e registro auditável com data UTC.\n\n### Unitário, em Lote CSV ou via API\n- **Dossiê 360º Web (`/dossie-kyb`):** amostra real grátis e PDF 1.4 assinado via ECDSA secp256k1 (a partir de R$ 4,90 no Pix = 5 dossiês).\n- **Lote CSV (`/lote-cnpj`):** até 500 CNPJs processados 100% no navegador sem subir a planilha ao servidor.\n- **API REST (`/api/v1/dossier`):** integração direta em n8n, ERPs e agentes MCP.\n\nLeia o guia completo em https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil."
       }
@@ -439,7 +459,7 @@
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
-        "text": "Fechando o ciclo de 90 dias da campanha orgânica do Grid402: 32 APIs Zero-PII, 34 tools MCP, 4 ferramentas gratuitas, hub /guias SSR e comparativos honestos — tudo rodando sem Ads e sem cookies de rastreamento.\n\nExplore todas as ferramentas e guias técnicos em: https://grid402.online/guias",
+        "text": "Fechando o ciclo de 90 dias da campanha orgânica do Grid402: 35 APIs Zero-PII, 37 tools MCP, 4 ferramentas gratuitas, hub /guias SSR e comparativos honestos — tudo rodando sem Ads e sem cookies de rastreamento.\n\nExplore todas as ferramentas e guias técnicos em: https://grid402.online/guias",
         "article_url": "https://grid402.online/guias",
         "article_title": "Guias Técnicos e Ferramentas | Grid402"
       }
@@ -452,8 +472,78 @@
       "lang": "en",
       "payload": {
         "posts": [
-          "90 days building Grid402 organically: 32 Zero-PII APIs, 34 MCP tools, SSR guides, $5 Stripe Starter Pass & multi-chain HTTP x402 USDC. Earn +25 referral or +100 builder credits at https://grid402.online/growth"
+          "90 days building Grid402 organically: 35 Zero-PII APIs, 37 MCP tools, SSR guides, $5 Stripe Starter Pass & multi-chain HTTP x402 USDC. Earn +25 referral or +100 builder credits at https://grid402.online/growth"
         ]
+      }
+    },
+    {
+      "id": "bcb-sgs-li-launch",
+      "week": 1,
+      "scheduled_for": "2026-12-10",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "O Banco Central anunciou o fim do Web Service SOAP do SGS (FachadaWSSGS.wsdl) para 15/01/2027 e o lançamento da nova API OData em 15/12/2026.\n\nPara quem precisa migrar rápido ou conectar agentes de IA a dados macro do Brasil, acabamos de lançar 3 novos endpoints no Grid402 (1 crédito = 0.0050 USDC cada):\n- GET /api/v1/bcb-sgs — qualquer série do SGS (últimos 120 pontos ou janela de 5 anos)\n- GET /api/v1/inflation-br — IPCA, INPC, IGP-M e IGP-DI com acumulado 12m\n- GET /api/v1/macro-br — IBC-Br, TR, Reservas Internacionais, Juros e Inadimplência SFN\n\nO Grid402 já chega a 35 APIs e 37 ferramentas MCP, com cache atômico, fallback REST automático, fail-closed HTTP 503 sem cobrança e assinatura ECDSA (_oracle_proof).\n\nE em 15/12/2026, assim que o BCB publicar o Swagger oficial (odata-docs), ativaremos o Driver Primário OData mantendo fallback automático.\n\nExplore o catálogo completo:\nhttps://grid402.online/catalog",
+        "article_url": "https://grid402.online/catalog",
+        "article_title": "Grid402 Catalogo — 35 APIs e Novos Endpoints BCB SGS"
+      }
+    },
+    {
+      "id": "bcb-sgs-x-launch",
+      "week": 1,
+      "scheduled_for": "2026-12-10",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Brazil Central Bank (BCB) is retiring its legacy SGS SOAP API on Jan 15, 2027 and launching OData on Dec 15, 2026. Grid402 now ships 35 APIs + 37 MCP tools with 3 new BCB SGS endpoints at 0.0050 USDC (1 credit).",
+          "2/ Live now: /api/v1/bcb-sgs (any SGS series), /api/v1/inflation-br (IPCA/INPC/IGP-M/IGP-DI), and /api/v1/macro-br (IBC-Br/TR/Reserves/Credit). Primary OData driver activates Dec 15 with automatic REST fallback + ECDSA _oracle_proof: https://grid402.online/catalog"
+        ]
+      }
+    },
+    {
+      "id": "bcb-sgs-fc-launch",
+      "week": 1,
+      "scheduled_for": "2026-12-11",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "base",
+        "posts": [
+          "Grid402 just expanded to 35 APIs & 37 MCP tools ahead of Brazil Central Bank (BCB) SGS OData launch (Dec 15) and SOAP sunset (Jan 15, 2027).",
+          "New at 0.0050 USDC: /bcb-sgs, /inflation-br & /macro-br with ECDSA _oracle_proof + Dec 15 OData driver ready. Try via x402 or  Stripe Pass: https://grid402.online/catalog"
+        ]
+      }
+    },
+    {
+      "id": "bcb-sgs-devto-migration",
+      "week": 1,
+      "scheduled_for": "2026-12-12",
+      "channel": "devto",
+      "lang": "en",
+      "payload": {
+        "title": "Migrating from BCB SGS SOAP to REST, OData, and MCP Before Jan 15, 2027",
+        "description": "How Grid402 bridges the Banco Central do Brasil SGS modernization with 3 new endpoints (/bcb-sgs, /inflation-br, /macro-br), 37 MCP tools, and ECDSA oracle proofs.",
+        "tags": [
+          "api",
+          "fintech",
+          "ai",
+          "mcp"
+        ],
+        "canonical_url": "https://grid402.online/catalog",
+        "body_markdown": "On December 9, 2026, the Central Bank of Brazil (BCB) announced Communiqué 46,468: the legacy SGS SOAP web service (FachadaWSSGS.wsdl) will be permanently retired on **January 15, 2027**, replaced by a new **OData API** launching **December 15, 2026**.\n\nTo give developers, ERPs, and autonomous AI agents an immediate migration path, **Grid402** now offers **35 verifiable APIs** and **37 MCP tools**, including 3 dedicated BCB SGS endpoints priced at **0.0050 USDC (1 credit)** per call:\n\n1. GET /api/v1/bcb-sgs?series=432&last=12 — Query any SGS time-series (up to 120 points or a 5-year date window) with atomic disk caching.\n2. GET /api/v1/inflation-br — Curated inflation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly variation and compounded 12-month accumulation.\n3. GET /api/v1/macro-br — Macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency).\n\n### Ready for Dec 15 OData Rollout\nUnder the hood, Grid402 uses an Adapter Pattern (\bcb_sgs_client.php): our **Primary OData Driver** is ready to activate as soon as BCB publishes odata-docs on **December 15, 2026**, backed by automatic REST fallback, fail-closed HTTP 503 with zero billing on outages, and ECDSA secp256k1 _oracle_proof signatures.\n\nExplore all 35 endpoints at https://grid402.online/catalog."
+      }
+    },
+    {
+      "id": "bcb-sgs-li-odata-day",
+      "week": 2,
+      "scheduled_for": "2026-12-15",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Hoje (15/12/2026) entra no ar a nova plataforma do Sistema de Séries Temporais (SGS) do Banco Central com API OData — e começa a contagem regressiva de 30 dias até o desligamento definitivo do SOAP (FachadaWSSGS.wsdl) em 15/01/2027.\n\nNo Grid402, nossa arquitetura já foi preparada com Adapter Pattern (Driver Primário OData + Fallback REST automático) nos endpoints:\n- /api/v1/bcb-sgs\n- /api/v1/inflation-br\n- /api/v1/macro-br\n- /api/v1/indicators (100% retrocompatível)\n\nTudo disponível via HTTP x402, Session Pass (Pix a partir de R$ 12 ou Cartão USD), RapidAPI e 37 ferramentas MCP.\n\nTeste em segundos no catálogo oficial:\nhttps://grid402.online/catalog",
+        "article_url": "https://grid402.online/catalog",
+        "article_title": "Virada BCB SGS OData + Migração SOAP sem Atrito | Grid402"
       }
     }
   ]
