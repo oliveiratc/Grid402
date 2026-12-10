@@ -1439,6 +1439,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
 
     $local = grid402_validate_exact_requirements($decoded, $requiredRawUnits, $now);
     if (!$local['valid']) {
+        $local['auth_type'] = (string) ($decoded['auth_type'] ?? '');
         return $local;
     }
 
@@ -1495,6 +1496,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
             'valid' => false,
             'code' => 403,
             'category' => 'replay',
+            'auth_type' => $authType,
             'reason' => 'Replay attack detectado: esta autorizacao (payer e nonce) ja foi utilizada.',
         ];
     }
@@ -1535,10 +1537,12 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
         'paymentPayload' => $paymentPayload,
         'paymentRequirements' => $paymentRequirements,
     ];
-    $unavailable = static fn(string $reason = 'Servico de liquidacao temporariamente indisponivel. Tente novamente em instantes.'): array => [
+    $unavailable = static fn(string $facilitatorName = 'default', string $reason = 'Servico de liquidacao temporariamente indisponivel. Tente novamente em instantes.'): array => [
         'valid' => false,
         'code' => 503,
         'category' => 'facilitator_unavailable',
+        'facilitator' => $facilitatorName,
+        'auth_type' => $authType,
         'reason' => $reason,
         'retry_after' => 30,
     ];
@@ -1575,7 +1579,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
 
     if (!is_array($verify) || !empty($verify['unavailable'])) {
         grid402_release_nonce($nonceKey);
-        return $unavailable();
+        return $unavailable((string) ($chosenProfile['name'] ?? 'default'));
     }
     if (!$verify['ok'] || empty($verify['data']['isValid'])) {
         grid402_release_nonce($nonceKey);
@@ -1586,6 +1590,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
             'category' => 'payment_rejected',
             'reason' => 'O facilitador rejeitou a autorizacao: ' . substr($why, 0, 200),
             'facilitator' => (string) ($chosenProfile['name'] ?? 'default'),
+            'auth_type' => $authType,
         ];
     }
 
@@ -1611,6 +1616,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
             'payer' => $payerAddress,
             'network' => $netSpec['v2'],
             'facilitator' => (string) ($chosenProfile['name'] ?? 'default'),
+            'auth_type' => $authType,
             'reason' => 'Autorizacao verificada pelo facilitador (modo verify_only: nao liquidada, nao faturada).',
             'code' => 200,
         ];
@@ -1625,6 +1631,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
         'raw_amount' => $rawPaidUnits,
         'network' => $netSpec['v2'],
         'facilitator' => (string) ($chosenProfile['name'] ?? 'default'),
+        'auth_type' => $authType,
         'needs_settle' => true,
         '_settle_ctx' => [
             'nonce_key' => $nonceKey,
@@ -1634,6 +1641,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
             'payer' => $payerAddress,
             'raw_amount' => $rawPaidUnits,
             'facilitator' => $chosenProfile,
+            'auth_type' => $authType,
         ],
         'reason' => 'Autorizacao x402 verificada; aguardando liquidacao.',
         'code' => 200,
@@ -1661,6 +1669,7 @@ function grid402_settle_exact_payment(array $verified): array {
         ? (string) $chosenProfile['settle_path']
         : GRID402_FACILITATOR_SETTLE_PATH;
     $facilitatorName = is_array($chosenProfile) ? (string) ($chosenProfile['name'] ?? 'default') : 'default';
+    $authType = (string) ($ctx['auth_type'] ?? '');
 
     // 2) Liquidacao (sem retentativa e sem fallback para nunca liquidar duas vezes)
     $settle = grid402_facilitator_call($settlePath, $requestBody, GRID402_FACILITATOR_SETTLE_TIMEOUT, $chosenProfile);
@@ -1673,6 +1682,7 @@ function grid402_settle_exact_payment(array $verified): array {
             'code' => 503,
             'category' => 'facilitator_unavailable',
             'facilitator' => $facilitatorName,
+            'auth_type' => $authType,
             'reason' => 'Liquidacao sem confirmacao do facilitador. Nao reenvie esta autorizacao; aguarde e consulte o saldo antes de tentar novamente.',
             'retry_after' => 30,
         ];
@@ -1687,6 +1697,7 @@ function grid402_settle_exact_payment(array $verified): array {
             'code' => 402,
             'category' => 'payment_rejected',
             'facilitator' => $facilitatorName,
+            'auth_type' => $authType,
             'reason' => 'O facilitador nao concluiu a liquidacao: ' . substr($why, 0, 200),
         ];
     }
@@ -1707,6 +1718,7 @@ function grid402_settle_exact_payment(array $verified): array {
             'code' => 503,
             'category' => 'facilitator_unavailable',
             'facilitator' => $facilitatorName,
+            'auth_type' => $authType,
             'reason' => 'O facilitador retornou sucesso sem hash de transacao (transaction vazio). Aguarde antes de tentar novamente.',
             'retry_after' => 30,
         ];
@@ -1740,6 +1752,7 @@ function grid402_settle_exact_payment(array $verified): array {
         'sandbox' => false,
         'source' => 'facilitator',
         'facilitator' => $facilitatorName,
+        'auth_type' => $authType,
         'payer' => $payerAddress,
         'settlement_tx' => $settlementTx,
         'lock_key' => $txLockKey,

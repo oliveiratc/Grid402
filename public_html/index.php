@@ -2283,15 +2283,23 @@ if ($isValidApiAction) {
         $isSandboxRateLimited = ($statusCode === 429 && (!empty($valResult['sandbox']) || ($valResult['category'] ?? '') === 'sandbox_rate_limited'));
         $includeChallenge = ($statusCode === 402 || $statusCode === 400 || $isSandboxRateLimited);
         $failureCategory = (string) ($valResult['category'] ?? ($isSandboxRateLimited ? 'sandbox_rate_limited' : 'payment_rejected'));
-        $proofDiagEarly = function_exists('grid402_summarize_rejected_proof_shape')
-            ? (string) grid402_summarize_rejected_proof_shape($paymentProofSourceHeader, $paymentProof)
+        $proofDiag = function_exists('grid402_summarize_rejected_proof_shape')
+            ? grid402_summarize_rejected_proof_shape(
+                $paymentProofSourceHeader,
+                $paymentProof,
+                null,
+                [
+                    'facilitator' => (string) ($valResult['facilitator'] ?? ''),
+                    'auth_type' => (string) ($valResult['auth_type'] ?? ''),
+                ]
+            )
             : '';
         $reqUaEarly = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
         if (
             !$isSandboxRateLimited
             && in_array($statusCode, [400, 402, 403], true)
             && function_exists('grid402_is_synthetic_probe_failure')
-            && grid402_is_synthetic_probe_failure((string) ($valResult['reason'] ?? ''), $proofDiagEarly, $reqUaEarly)
+            && grid402_is_synthetic_probe_failure((string) ($valResult['reason'] ?? ''), $proofDiag, $reqUaEarly)
         ) {
             $failureCategory = 'compliance_probe';
         }
@@ -2419,15 +2427,13 @@ if ($isValidApiAction) {
         $logPaySource = $proofIsPayload
             ? 'facilitator'
             : (str_starts_with(strtolower($paymentProof), 'pass_g402_') ? 'pass' : ((strtolower($paymentProof) === 'demo' || strtolower($paymentProof) === 'sandbox') ? 'sandbox' : 'unknown'));
-        $proofDiag = function_exists('grid402_summarize_rejected_proof_shape')
-            ? grid402_summarize_rejected_proof_shape($paymentProofSourceHeader, $paymentProof)
-            : null;
+        $proofDiagOut = $proofDiag !== '' ? $proofDiag : null;
         grid402_log_request([
             'service' => $serviceLabel,
             'status' => $statusCode,
             'payment_source' => $logPaySource,
             'error' => $errCodeLabel . ': ' . (string) ($valResult['reason'] ?? ''),
-            'proof_diag' => $proofDiag,
+            'proof_diag' => $proofDiagOut,
         ]);
         if (!$isSandboxRateLimited && function_exists('grid402_record_payment_failure')) {
             grid402_record_payment_failure([
@@ -2436,7 +2442,7 @@ if ($isValidApiAction) {
                 'payment_source' => $logPaySource,
                 'failure_category' => $failureCategory,
                 'error' => $errCodeLabel . ': ' . (string) ($valResult['reason'] ?? ''),
-                'proof_diag' => $proofDiag,
+                'proof_diag' => $proofDiagOut,
             ]);
         }
         echo json_encode($errPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

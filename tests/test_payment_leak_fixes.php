@@ -97,13 +97,41 @@ $secretTx = '0x' . str_repeat('ab', 32);
 $secretWallet = '0x1234567890abcdef1234567890abcdef12345678';
 $diagAddr = grid402_summarize_rejected_proof_shape('x-payment', $secretWallet, 'curl/8.4.0');
 $diagPass = grid402_summarize_rejected_proof_shape('x-session-pass', $secretPass, 'python-httpx/0.27.0');
-$diagJson = grid402_summarize_rejected_proof_shape('payment-signature', $b64Normal, 'node-fetch/3.0');
+$diagJson = grid402_summarize_rejected_proof_shape('payment-signature', $b64Normal, 'node-fetch/3.0', ['facilitator' => 'cdp']);
 $diagJwt = grid402_summarize_rejected_proof_shape('authorization_bearer', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.sigpart123', 'MyAgent/1.0');
+$permit2Payload = base64_encode((string) json_encode([
+    'x402Version' => 2,
+    'accepted' => ['scheme' => 'exact', 'network' => 'eip155:137'],
+    'payload' => [
+        'signature' => '0x' . str_repeat('cd', 350),
+        'permit2Authorization' => [
+            'from' => '0x1234567890abcdef1234567890abcdef12345678',
+            'spender' => '0x000000000022D473030F116dDEE9F6B43aC78BA3',
+            'permitted' => ['token' => '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', 'amount' => '5000'],
+            'witness' => ['to' => GRID402_WALLET_ADDRESS, 'validAfter' => '0'],
+            'nonce' => '123',
+            'deadline' => (string) (time() + 300),
+        ],
+    ],
+]));
+$diagPermit2 = grid402_summarize_rejected_proof_shape('payment-signature', $permit2Payload, 'CustomBot/2.1', ['facilitator' => 'payai']);
 
 t_assert('proof_diag classifica evm_address_40hex sem vazar o endereco', str_contains($diagAddr, 'evm_address_40hex') && !str_contains($diagAddr, $secretWallet) && str_contains($diagAddr, 'curl/8.4.0'), $diagAddr);
 t_assert('proof_diag classifica pass_token sem vazar o token', str_contains($diagPass, 'pass_token') && !str_contains($diagPass, 'secretid1234') && !str_contains($diagPass, 'abcdef987654'), $diagPass);
-t_assert('proof_diag classifica x402_json com keys e rede sem vazar signature/from', str_contains($diagJson, 'x402_json[keys=') && str_contains($diagJson, 'net=eip155:8453') && !str_contains($diagJson, str_repeat('11', 16)), $diagJson);
+t_assert('proof_diag classifica x402_json com keys, rede, auth=eip3009, sig_len, fac=cdp e ua preservado sem vazar signature/from', str_contains($diagJson, 'x402_json[keys=') && str_contains($diagJson, 'net=eip155:8453') && str_contains($diagJson, 'auth=eip3009') && str_contains($diagJson, 'sig_len=132') && str_contains($diagJson, 'fac=cdp') && str_contains($diagJson, 'ua=node-fetch/3.0') && !str_contains($diagJson, str_repeat('11', 16)), $diagJson);
+t_assert('proof_diag classifica permit2 com sig_len=702 (ERC-6492) e fac=payai sem vazar signature', str_contains($diagPermit2, 'auth=permit2') && str_contains($diagPermit2, 'sig_len=702') && str_contains($diagPermit2, 'fac=payai') && !str_contains($diagPermit2, str_repeat('cd', 10)), $diagPermit2);
 t_assert('proof_diag classifica jwt_3parts', str_contains($diagJwt, 'jwt_3parts'), $diagJwt);
+
+// Rejeicao simulada do facilitador deve propagar facilitator + auth_type
+$rejSigPayload = t_payload(['auth' => ['value' => '5000', 'nonce' => '0x' . str_repeat('ef', 32)], 'accepted' => ['amount' => '5000']]);
+$GLOBALS['grid402_facilitator_transport'] = static fn(): array => [
+    'status' => 200,
+    'body' => (string) json_encode(['isValid' => false, 'invalidReason' => 'invalid_exact_evm_payload_signature']),
+    'error' => null,
+];
+$rejSig = grid402_verify_exact_payment($rejSigPayload, 5000, 'https://grid402.online/api/v1/workdays');
+unset($GLOBALS['grid402_facilitator_transport']);
+t_assert('verify_exact_payment rejeitado propaga facilitator e auth_type para proof_diag', empty($rejSig['valid']) && ($rejSig['auth_type'] ?? '') === 'eip3009' && !empty($rejSig['facilitator']) && str_contains((string) ($rejSig['reason'] ?? ''), 'invalid_exact_evm_payload_signature'), json_encode($rejSig));
 
 grid402_log_request([
     'service' => 'asn',

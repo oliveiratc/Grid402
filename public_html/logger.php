@@ -124,7 +124,7 @@ function grid402_sanitize_log_text(?string $value, int $maxLen = 180): ?string {
  * Resume estritamente o formato estrutural de uma prova rejeitada (Zero-PII e Zero-Secret)
  * para diagnostico de vazamento no /admin sem expor tokens, hashes, enderecos ou assinaturas.
  */
-function grid402_summarize_rejected_proof_shape(string $headerSource, string $rawProof, ?string $userAgent = null): string {
+function grid402_summarize_rejected_proof_shape(string $headerSource, string $rawProof, ?string $userAgent = null, array $extraContext = []): string {
     $hdrClean = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($headerSource))) ?? '';
     if ($hdrClean === '') {
         $hdrClean = 'none';
@@ -177,6 +177,32 @@ function grid402_summarize_rejected_proof_shape(string $headerSource, string $ra
                     $metaParts[] = 'net=' . substr($safeNet, 0, 32);
                 }
             }
+            $innerObj = is_array($decodedObj['payload'] ?? null) ? $decodedObj['payload'] : null;
+            $authDiag = '';
+            if (is_array($innerObj)) {
+                if (isset($innerObj['permit2Authorization']) && is_array($innerObj['permit2Authorization'])) {
+                    $authDiag = 'permit2';
+                } elseif (isset($innerObj['authorization']) && is_array($innerObj['authorization'])) {
+                    $authDiag = 'eip3009';
+                } elseif (isset($innerObj['signedTransaction'])) {
+                    $authDiag = 'incentiv_eoa_tx';
+                } elseif (isset($innerObj['transaction'])) {
+                    $authDiag = 'svm';
+                }
+            }
+            if ($authDiag === '' && !empty($extraContext['auth_type']) && is_string($extraContext['auth_type'])) {
+                $authDiag = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim($extraContext['auth_type']))) ?? '';
+            }
+            if ($authDiag !== '') {
+                $metaParts[] = 'auth=' . substr($authDiag, 0, 24);
+            }
+            if (is_array($innerObj)) {
+                if (isset($innerObj['signature']) && is_string($innerObj['signature'])) {
+                    $metaParts[] = 'sig_len=' . strlen(trim($innerObj['signature']));
+                } elseif (isset($innerObj['authorization']) || isset($innerObj['permit2Authorization'])) {
+                    $metaParts[] = 'sig_len=0';
+                }
+            }
             $keysStr = implode(',', $safeKeys);
             $extraMeta = !empty($metaParts) ? (';' . implode(';', $metaParts)) : '';
             $shape = "x402_json[keys={$keysStr}{$extraMeta}](len={$len})";
@@ -197,7 +223,15 @@ function grid402_summarize_rejected_proof_shape(string $headerSource, string $ra
         $uaToken = $uaMatch[1];
     }
 
-    return grid402_sanitize_log_text("hdr={$hdrClean} | shape={$shape} | ua={$uaToken}", 180) ?? "hdr={$hdrClean}";
+    $facPart = '';
+    if (!empty($extraContext['facilitator']) && is_string($extraContext['facilitator'])) {
+        $safeFac = preg_replace('/[^a-zA-Z0-9_-]/', '', strtolower(trim($extraContext['facilitator']))) ?? '';
+        if ($safeFac !== '') {
+            $facPart = ' | fac=' . substr($safeFac, 0, 24);
+        }
+    }
+
+    return grid402_sanitize_log_text("hdr={$hdrClean} | shape={$shape}{$facPart} | ua={$uaToken}", 280) ?? "hdr={$hdrClean}";
 }
 
 /**
@@ -272,7 +306,7 @@ function grid402_log_request(array $event): bool {
         $entry['country_code'] = $logCountry;
     }
     if (!empty($event['proof_diag']) && is_string($event['proof_diag'])) {
-        $sanitizedDiag = grid402_sanitize_log_text($event['proof_diag'], 180);
+        $sanitizedDiag = grid402_sanitize_log_text($event['proof_diag'], 280);
         if ($sanitizedDiag !== null) {
             $entry['proof_diag'] = $sanitizedDiag;
         }
@@ -572,7 +606,7 @@ function grid402_record_payment_failure(array $event): bool {
     if ($sanitizedError === '') {
         return false;
     }
-    $proofDiagSanitized = grid402_sanitize_log_text(isset($event['proof_diag']) ? (string) $event['proof_diag'] : null, 180) ?? '';
+    $proofDiagSanitized = grid402_sanitize_log_text(isset($event['proof_diag']) ? (string) $event['proof_diag'] : null, 280) ?? '';
     $explicitOrigin = strtolower(trim((string) ($event['failure_origin'] ?? '')));
     $initialOrigin = ($explicitOrigin === 'compliance_probe' || grid402_is_synthetic_probe_failure($sanitizedError, $proofDiagSanitized))
         ? 'compliance_probe'
@@ -679,7 +713,7 @@ function grid402_read_recent_payment_failures(int $limit = 25): array {
                         'failure_category' => (string) ($entry['failure_category'] ?? ''),
                         'failure_origin' => (string) ($entry['failure_origin'] ?? ''),
                         'error' => grid402_sanitize_log_text($err, 200) ?? '',
-                        'proof_diag' => grid402_sanitize_log_text(isset($entry['proof_diag']) ? (string) $entry['proof_diag'] : null, 180) ?? '',
+                        'proof_diag' => grid402_sanitize_log_text(isset($entry['proof_diag']) ? (string) $entry['proof_diag'] : null, 280) ?? '',
                         'ip_hmac' => (string) ($entry['ip_hmac'] ?? ''),
                     ];
                     if (count($failures) >= $limit) {
@@ -760,7 +794,7 @@ function grid402_read_recent_payment_failures(int $limit = 25): array {
                 'status' => $status,
                 'payment_source' => (string) ($entry['payment_source'] ?? 'unknown'),
                 'error' => grid402_sanitize_log_text($err, 200) ?? '',
-                'proof_diag' => grid402_sanitize_log_text(isset($entry['proof_diag']) ? (string) $entry['proof_diag'] : null, 180) ?? '',
+                'proof_diag' => grid402_sanitize_log_text(isset($entry['proof_diag']) ? (string) $entry['proof_diag'] : null, 280) ?? '',
                 'ip_hmac' => (string) ($entry['ip_hmac'] ?? ''),
             ];
             if (count($failures) >= $limit) {
