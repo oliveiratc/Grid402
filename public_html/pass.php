@@ -911,7 +911,7 @@ function showIssuedPass(data) {
         data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
         data.topup_applied
             ? 'Credits added directly to your existing Session Pass with zero key changes.'
-            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 32 APIs and 34 MCP tools.' : 'Your Session Pass is active and ready to use.'),
+            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 35 APIs and 37 MCP tools.' : 'Your Session Pass is active and ready to use.'),
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas

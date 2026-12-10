@@ -1,9 +1,9 @@
 <?php
 /**
- * Grid402 - CLI Diagnostic Tool (Produção /status 25/25 UP + Handshake HTTP 402 Real)
+ * Grid402 - CLI Diagnostic Tool (Produção /status 35/35 UP + Handshake HTTP 402 Real)
  *
  * Verifica ao vivo a saúde do hub Grid402 em produção (`https://grid402.online`):
- *  1. GET /status — valida HTTP 200, JSON operacional, 25/25 serviços UP, preços preenchidos
+ *  1. GET /status — valida HTTP 200, JSON operacional, 35/35 serviços UP, preços preenchidos
  *     e ausência de vazamento de cotações ao vivo (V-14).
  *  2. Handshake HTTP 402 real (cURL Multi paralelo) nos endpoints pagos de produção, validando:
  *     - HTTP 402 estrito (paywall ativo, sem vazamento HTTP 200 nem 5xx);
@@ -42,7 +42,7 @@ echo "\033[1;36m================================================================
 echo "Alvo: {$baseUrl} | Carteira canônica: {$expectedWallet}\n\n";
 
 // =========================================================================
-// 1. Auditoria de /status (25/25 UP, price_usdc completo, sem vazamento V-14)
+// 1. Auditoria de /status (35/35 UP, price_usdc completo, sem vazamento V-14)
 // =========================================================================
 echo "\033[1;34m[1/2] Verificando {$baseUrl}/status ...\033[0m\n";
 $statusStart = microtime(true);

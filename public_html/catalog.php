@@ -117,6 +117,7 @@ ksort($services);
                 elseif ($id === 'domain-audit') $example .= '?domain=base.org';
                 elseif ($id === 'lei') $example .= '?lei=5493006MHB84DD0ZWV18';
                 elseif ($id === 'abn') $example .= '?abn=53004085616';
+                elseif ($id === 'bcb-sgs') $example .= '?series=432&last=12';
                 elseif ($id === 'ofac') $example .= '?target=0x8589427373d6d84e98730d7795d8f6f8731fda16';
                 elseif ($id === 'notarize') $example .= '?content=Grid402-M2M-Audit';
                 elseif ($id === 'holidays') $example .= '?year=2026';

@@ -220,6 +220,64 @@ export const MCP_TOOLS_DEFINITIONS = [
     },
   },
   {
+    name: 'grid402_bcb_sgs',
+    description: 'Query any Banco Central do Brasil SGS time-series by numeric code (last 1..120 points or 5-year YYYY-MM-DD range) via OData/REST (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        series: {
+          type: 'integer',
+          description: 'Positive integer BCB SGS series code (e.g. 432 for Selic Meta, 189 for IGP-M).',
+        },
+        last: {
+          type: 'integer',
+          description: 'Optional last N points (1 to 120, default 12).',
+        },
+        start: {
+          type: 'string',
+          description: 'Optional start date (YYYY-MM-DD). Must be paired with end (max 5 years).',
+        },
+        end: {
+          type: 'string',
+          description: 'Optional end date (YYYY-MM-DD). Must be paired with start.',
+        },
+        payment_tx_hash: {
+          type: 'string',
+          description: 'Optional payment proof: Multi-Chain USDC tx hash, x402 base64 payload, Session Pass token (pass_g402_...), or "demo" for Sandbox.',
+        },
+      },
+      required: ['series'],
+    },
+  },
+  {
+    name: 'grid402_inflation_br',
+    description: 'Curated Brazilian inflation and contract indexation bundle: IPCA, INPC, IGP-M and IGP-DI monthly and 12m compounded rates (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        payment_tx_hash: {
+          type: 'string',
+          description: 'Optional payment proof: Multi-Chain USDC tx hash, x402 base64 payload, Session Pass token (pass_g402_...), or "demo" for Sandbox.',
+        },
+      },
+      required: [],
+    },
+  },
+  {
+    name: 'grid402_macro_br',
+    description: 'Curated Brazilian macro and credit bundle: IBC-Br, TR, International Reserves, Average Credit Rate and SFN Delinquency (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        payment_tx_hash: {
+          type: 'string',
+          description: 'Optional payment proof: Multi-Chain USDC tx hash, x402 base64 payload, Session Pass token (pass_g402_...), or "demo" for Sandbox.',
+        },
+      },
+      required: [],
+    },
+  },
+  {
     name: 'grid402_holidays',
     description: 'Get official Brazil national and ANBIMA/Febraban banking holidays calendar for any year including movable holidays (0.0050 USDC / 1 credit).',
     inputSchema: {
@@ -827,6 +885,19 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
       break;
     case 'indicators':
       path = '/api/v1/indicators';
+      break;
+    case 'bcb-sgs':
+      path = '/api/v1/bcb-sgs';
+      if (params.series !== undefined && params.series !== null) queryParams.set('series', String(params.series));
+      if (params.last !== undefined && params.last !== null) queryParams.set('last', String(params.last));
+      if (params.start) queryParams.set('start', params.start);
+      if (params.end) queryParams.set('end', params.end);
+      break;
+    case 'inflation-br':
+      path = '/api/v1/inflation-br';
+      break;
+    case 'macro-br':
+      path = '/api/v1/macro-br';
       break;
     case 'holidays':
       path = '/api/v1/holidays';

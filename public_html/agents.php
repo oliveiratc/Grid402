@@ -449,10 +449,10 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
     <div class="container">
 
         <section class="hero">
-            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 32 Services</div>
+            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 35 Services</div>
             <h1 data-i18n="agents.hero.title">Global Data and M2M Utility Infrastructure for AI Agents</h1>
             <p class="lead" data-i18n-html="agents.hero.lead">
-                Grid402 empowers autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 32 global and Brazilian public-domain endpoints via <strong>gasless HTTP x402 (Base, Polygon, Arbitrum, Solana)</strong> or a <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments with <strong>ECDSA cryptographic proof</strong>.
+                Grid402 empowers autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 35 global and Brazilian public-domain endpoints via <strong>gasless HTTP x402 (Base, Polygon, Arbitrum, Solana)</strong> or a <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments with <strong>ECDSA cryptographic proof</strong>.
             </p>
         </section>
 
@@ -482,7 +482,7 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
 
         <!-- 1. Model Context Protocol (MCP) -->
         <h2 class="section-title" data-i18n="agents.s1.title">1. Model Context Protocol (MCP) Integration</h2>
-        <p class="section-sub" data-i18n="agents.s1.sub">Add all 34 MCP tools (32 endpoints + summary + pass balance) to Claude Desktop or Cursor with 1 click.</p>
+        <p class="section-sub" data-i18n="agents.s1.sub">Add all 37 MCP tools (35 endpoints + summary + pass balance) to Claude Desktop or Cursor with 1 click.</p>
         <p style="margin:-0.5rem 0 1.25rem; font-size:0.9rem; color:#CBD5E1;">
             ⚡ Prefer testing in the browser first? <a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color:#A78BFA; font-weight:700; text-decoration:underline;">Try Grid402 MCP live on Poncho (1 click) ↗</a>
         </p>
@@ -581,7 +581,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
         </div>
 
         <!-- Tabela de Endpoints -->
-        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 32 Global Endpoints and Fees</h2>
+        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 35 Global Endpoints and Fees</h2>
         <p class="section-sub" data-i18n="agents.table.sub">Per-call pricing in USDC across 3 gasless PayAI x402 EVM chains (Base, Polygon, Arbitrum) or in Session Pass credits.</p>
 
         <div class="table-wrap">
@@ -658,6 +658,24 @@ curl -X POST "https://grid402.online/api/v1/verify" \
                 <tr>
                     <td><span class="endpoint-name">/api/v1/forex</span></td>
                     <td data-i18n="svc.forex.desc">Official PTAX FX Rates (USD, EUR, GBP to BRL) with explicit timestamps</td>
+                    <td><span class="tag-price">0.0050 USDC (1 cr)</span></td>
+                    <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
+                </tr>
+                <tr>
+                    <td><span class="endpoint-name">/api/v1/bcb-sgs</span></td>
+                    <td>Generic BCB SGS time-series lookup by series code (OData / REST)</td>
+                    <td><span class="tag-price">0.0050 USDC (1 cr)</span></td>
+                    <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
+                </tr>
+                <tr>
+                    <td><span class="endpoint-name">/api/v1/inflation-br</span></td>
+                    <td>Curated Brazilian inflation bundle (IPCA, INPC, IGP-M, IGP-DI)</td>
+                    <td><span class="tag-price">0.0050 USDC (1 cr)</span></td>
+                    <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
+                </tr>
+                <tr>
+                    <td><span class="endpoint-name">/api/v1/macro-br</span></td>
+                    <td>Curated Brazilian macro and credit bundle (IBC-Br, TR, Reserves, Credit)</td>
                     <td><span class="tag-price">0.0050 USDC (1 cr)</span></td>
                     <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
                 </tr>

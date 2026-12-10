@@ -23,8 +23,9 @@ assert(is_array($freeData), "summary_free.json deve ser JSON válido");
 assert($freeData['protocol'] === 'x402', "Protocolo deve ser x402");
 assert($freeData['chain_id'] === 8453, "Chain ID deve ser 8453");
 assert($freeData['status'] === 'OPERATIONAL', "Status deve ser OPERATIONAL");
-assert(count($freeData['services']) === 32, "Deve conter 32 serviços catalogados");
+assert(count($freeData['services']) === 35, "Deve conter 35 serviços catalogados");
 assert(isset($freeData['services']['abn']), "Deve conter servico abn catalogado");
+assert(isset($freeData['services']['bcb-sgs'], $freeData['services']['inflation-br'], $freeData['services']['macro-br']), "Deve conter servicos BCB SGS catalogados");
 assert(isset($freeData['services']['dossier']), "Deve conter serviço dossier catalogado");
 assert(isset($freeData['services']['token-safety'], $freeData['services']['prediction-markets'], $freeData['services']['batch']), "Deve conter servicos da Fase 2 catalogados");
 assert(isset($freeData['services']['sec-company'], $freeData['services']['vuln-audit'], $freeData['services']['chain-telemetry']), "Deve conter servicos da Fase 3A catalogados");
@@ -45,7 +46,7 @@ foreach ($freeData['services'] as $svcId => $svcMeta) {
     );
     $withPrice++;
 }
-assert($withPrice === 32, "Todos os 32 serviços devem ter price_usdc populado (encontrado: {$withPrice})");
+assert($withPrice === 35, "Todos os 35 serviços devem ter price_usdc populado (encontrado: {$withPrice})");
 assert(($freeData['services']['lei']['price_usdc'] ?? '') === '0.0100', "V-22: lei deve ter price_usdc igual a 0.0100");
 
 echo "✓ Testes do coletor concluídos com 100% de sucesso!\n";

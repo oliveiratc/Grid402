@@ -2,8 +2,8 @@
   "schema_version": "v1",
   "name_for_model": "grid402_brazil_data",
   "name_for_human": "Grid402 Brasil Data e Oraculo",
-  "description_for_model": "Hub de 32 microservicos de dados publicos verificaveis e utilitarios de rede (ABN/ACN Australia, SEC EDGAR, Vuln Audit OSV+CISA KEV, Multi-Chain Telemetry, Token Safety, Prediction Markets, Batch, Extrator Web-to-Markdown, Auditor de E-mail Zero-PII, Dossie 360 KYB com veredito deterministico APPROVED/FLAGGED/REJECTED, CNPJ Receita Federal, Simples/MEI, CGU CEIS/CNEP, GLEIF LEI, OFAC/DFAT AML, Selic/CDI/IPCA, PTAX, ANBIMA, DNS/SSL/ASN e Notarizacao) sob o protocolo HTTP x402 v2 gasless via PayAI (Base, Polygon, Arbitrum) com assinatura criptografica ECDSA secp256k1 (_oracle_proof) e suporte a Session Pass.",
-  "description_for_human": "Hub de 32 APIs verificaveis, Dossie 360 KYB e 34 ferramentas MCP para agentes de IA sob protocolo HTTP 402 com liquidacao Multi-Chain EVM USDC (Base, Polygon, Arbitrum, Optimism, Ethereum), Cartao USD (Stripe/RapidAPI) e Pix.",
+  "description_for_model": "Hub de 35 microservicos de dados publicos verificaveis e utilitarios de rede (ABN/ACN Australia, SEC EDGAR, Vuln Audit OSV+CISA KEV, Multi-Chain Telemetry, Token Safety, Prediction Markets, Batch, Extrator Web-to-Markdown, Auditor de E-mail Zero-PII, Dossie 360 KYB com veredito deterministico APPROVED/FLAGGED/REJECTED, CNPJ Receita Federal, Simples/MEI, CGU CEIS/CNEP, GLEIF LEI, OFAC/DFAT AML, Selic/CDI/IPCA, PTAX, ANBIMA, DNS/SSL/ASN e Notarizacao) sob o protocolo HTTP x402 v2 gasless via PayAI (Base, Polygon, Arbitrum) com assinatura criptografica ECDSA secp256k1 (_oracle_proof) e suporte a Session Pass.",
+  "description_for_human": "Hub de 35 APIs verificaveis, Dossie 360 KYB e 37 ferramentas MCP para agentes de IA sob protocolo HTTP 402 com liquidacao Multi-Chain EVM USDC (Base, Polygon, Arbitrum, Optimism, Ethereum), Cartao USD (Stripe/RapidAPI) e Pix.",
   "auth": {
     "type": "none"
   },

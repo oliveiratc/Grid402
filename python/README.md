@@ -1,6 +1,6 @@
 # Grid402 - SDK Python Oficial (v2.7.0)
 
-Biblioteca Python oficial para consumo dos **31 servicos** do ecossistema **Grid402** e liquidacao autonoma de micropagamentos sob o protocolo HTTP x402 (Base, Polygon, Arbitrum e Solana) ou Session Pass pre-pago.
+Biblioteca Python oficial para consumo dos **35 servicos** do ecossistema **Grid402** e liquidacao autonoma de micropagamentos sob o protocolo HTTP x402 (Base, Polygon, Arbitrum e Solana) ou Session Pass pre-pago.
 
 Projetada especificamente para agentes autonomos de inteligencia artificial, frameworks como Coinbase AgentKit, LangChain, CrewAI e desenvolvedores que buscam APIs abertas sem contas, cadastros ou cartoes de credito.
 
@@ -8,7 +8,7 @@ Projetada especificamente para agentes autonomos de inteligencia artificial, fra
 
 ## Recursos Principais
 
-- **Ecossistema Grid402 (31 Servicos):** Suporte direto aos metodos tipados (`token_safety`, `prediction_markets`, `sec_company`, `vuln_audit`, `chain_telemetry`, `batch`, `email_verify` via `POST` Zero-PII, `extract`, `dossier`, `ofac`, `lei`, `notarize`, `global_markets`, `cnpj`, `cep`, `forex`, `crypto`, `dns`, `ssl`, `asn`, `indicators`, `holidays`, `workdays`, `sanctions`, `simples`, `compliance`, `domain_audit`, `kyb_audit`, `market_snapshot`, `pass` e `summary`) com liquidacao HTTP x402 (`0.0050` a `0.0500 USDC` ou via Session Pass `1 credito = 0.0050 USDC`).
+- **Ecossistema Grid402 (35 Servicos):** Suporte direto aos metodos tipados (`token_safety`, `prediction_markets`, `sec_company`, `vuln_audit`, `chain_telemetry`, `batch`, `email_verify` via `POST` Zero-PII, `extract`, `dossier`, `ofac`, `lei`, `notarize`, `global_markets`, `cnpj`, `cep`, `forex`, `crypto`, `dns`, `ssl`, `asn`, `indicators`, `holidays`, `workdays`, `sanctions`, `simples`, `compliance`, `domain_audit`, `kyb_audit`, `market_snapshot`, `pass` e `summary`) com liquidacao HTTP x402 (`0.0050` a `0.0500 USDC` ou via Session Pass `1 credito = 0.0050 USDC`).
 - **Privacy by Design (Zero-PII):** `email_verify(email)` envia `POST /api/v1/email-verify` com corpo JSON `{"email": email}` exclusivamente em RAM, sem expor o e-mail em URLs ou query strings.
 - **Gestao Segura de Carteiras:** Nunca armazene chaves privadas no codigo; utilize carteiras dedicadas de agente com limite de saldo (Spend Controls) ou `X-Payment: pass_g402_...` (via `session_pass` ou env `GRID402_SESSION_PASS`).
 - **Zero Cadastro e Zero Friccao:** Sem necessidade de chaves de API estaticas ou contratos mensais.
@@ -168,13 +168,13 @@ else:
 
 ---
 
-## Catalogo Completo de Ferramentas (31 Servicos)
+## Catalogo Completo de Ferramentas (35 Servicos)
 
 `1 credito = 0.0050 USDC` (`5.000 raw units` na Base Mainnet).
 
 | Metodo (`Grid402Client` / `Grid402ActionProvider`) | Rota da API | Descricao | Preco Base (USDC) |
 |---|---|---|---|
-| `get_summary()` | `GET /status` | Resumo operacional consolidado, latencias e 31 servicos ativos | Gratuito |
+| `get_summary()` | `GET /status` | Resumo operacional consolidado, latencias e 35 servicos ativos | Gratuito |
 | `batch(items)` / `query_batch(items)` | `POST /api/v1/batch` | Execucao em lote de 1 a 5 servicos em uma chamada com estorno parcial | Soma dinamica |
 | `token_safety(chain, address)` | `GET /api/v1/token-safety` | Score de seguranca e liquidez DEX multi-chain (GoPlus + DexScreener) | 0.0150 (3 cr) |
 | `prediction_markets(query?, limit?)` | `GET /api/v1/prediction-markets` | Probabilidades normalizadas (0-100%) na Polymarket Gamma e Kalshi v2 | 0.0100 (2 cr) |

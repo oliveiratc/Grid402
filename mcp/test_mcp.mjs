@@ -23,8 +23,8 @@ async function runTests() {
   console.log('=== Testando Servidor MCP Grid402 ===\n');
 
   // 1. Validação de Schemas das Ferramentas
-  console.log('[1/7] Validando registro e schemas das 34 ferramentas MCP...');
-  assert.strictEqual(MCP_TOOLS_DEFINITIONS.length, 34, 'Deve conter exatamente 34 ferramentas registradas');
+  console.log('[1/7] Validando registro e schemas das 37 ferramentas MCP...');
+  assert.strictEqual(MCP_TOOLS_DEFINITIONS.length, 37, 'Deve conter exatamente 37 ferramentas registradas');
 
   const toolNames = MCP_TOOLS_DEFINITIONS.map(t => t.name);
   const expectedTools = [
@@ -41,6 +41,9 @@ async function runTests() {
     'grid402_cep',
     'grid402_cnpj',
     'grid402_indicators',
+    'grid402_bcb_sgs',
+    'grid402_inflation_br',
+    'grid402_macro_br',
     'grid402_holidays',
     'grid402_workdays',
     'grid402_sanctions',
@@ -71,7 +74,7 @@ async function runTests() {
     const def = MCP_TOOLS_DEFINITIONS.find(t => t.name === paidTool);
     assert.ok(def?.inputSchema?.properties?.payment_tx_hash, `Ferramenta ${paidTool} deve expor payment_tx_hash no inputSchema`);
   }
-  console.log('  ✓ Todas as 34 ferramentas MCP validadas com sucesso!');
+  console.log('  ✓ Todas as 37 ferramentas MCP validadas com sucesso!');
 
   // 2. Teste de Consulta Gratuita (summary)
   console.log('\n[2/5] Testando consulta à ferramenta gratuita grid402_summary...');
@@ -314,8 +317,8 @@ async function runTests() {
   assert.ok(typeof rpcResult.init?.result?.instructions === 'string' && rpcResult.init.result.instructions.includes('GRID402_SESSION_PASS'), 'Handshake initialize deve retornar instructions com orientacoes de Session Pass e sandbox');
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
-  assert.strictEqual(rpcResult.list?.result?.tools?.length, 34, 'tools/list via stdio deve expor exatamente 34 ferramentas');
-  console.log('  ✓ Handshake stdio retornou version=2.3.0, instructions nativas e 34 ferramentas!');
+  assert.strictEqual(rpcResult.list?.result?.tools?.length, 37, 'tools/list via stdio deve expor exatamente 37 ferramentas');
+  console.log('  ✓ Handshake stdio retornou version=2.3.0, instructions nativas e 37 ferramentas!');
 
   console.log('\n=== Todos os testes do MCP Server Grid402 foram APROVADOS com 100% de sucesso! ===');
 }

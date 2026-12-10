@@ -653,15 +653,15 @@ try {
     );
 
     // -------------------------------------------------------------------------
-    // [5] Paridade Ecossistema (31 servicos, 30 x402, MCP v2.2.0 33 tools)
+    // [5] Paridade Ecossistema (35 servicos, 34 x402, MCP v2.3.0 37 tools)
     // -------------------------------------------------------------------------
-    echo "\n[5/5] Paridade de ecossistema (31 servicos, MCP v2.2.0 33 tools, 30 x402 resources):\n";
+    echo "\n[5/5] Paridade de ecossistema (35 servicos, MCP v2.3.0 37 tools, 34 x402 resources):\n";
 
     $rMcpInit = $httpReq('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
     ]));
-    t_assert('Hosted MCP /mcp retorna serverInfo.version = 2.2.0',
-        $rMcpInit['code'] === 200 && ($rMcpInit['json']['result']['serverInfo']['version'] ?? '') === '2.2.0'
+    t_assert('Hosted MCP /mcp retorna serverInfo.version = 2.3.0',
+        $rMcpInit['code'] === 200 && ($rMcpInit['json']['result']['serverInfo']['version'] ?? '') === '2.3.0'
     );
 
     $rMcpTools = $httpReq('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode([
@@ -669,8 +669,8 @@ try {
     ]));
     $toolsList = $rMcpTools['json']['result']['tools'] ?? [];
     $toolNames = array_column($toolsList, 'name');
-    t_assert('Hosted MCP tools/list expoe 33 ferramentas incluindo sec_company, vuln_audit e chain_telemetry',
-        count($toolsList) === 33
+    t_assert('Hosted MCP tools/list expoe 37 ferramentas incluindo sec_company, vuln_audit e chain_telemetry',
+        count($toolsList) === 37
         && in_array('grid402_sec_company', $toolNames, true)
         && in_array('grid402_vuln_audit', $toolNames, true)
         && in_array('grid402_chain_telemetry', $toolNames, true)
@@ -679,19 +679,19 @@ try {
     $rX402Manifest = $httpReq('GET', "{$base}/.well-known/x402.json");
     $xResources = $rX402Manifest['json']['resources'] ?? [];
     $xResUrls = array_column($xResources, 'resource');
-    t_assert('/.well-known/x402.json lista 30 endpoints pagos incluindo sec-company, vuln-audit e chain-telemetry',
-        count($xResources) === 30
+    t_assert('/.well-known/x402.json lista 34 endpoints pagos incluindo sec-company, vuln-audit e chain-telemetry',
+        count($xResources) === 34
         && in_array('https://grid402.online/api/v1/sec-company', $xResUrls, true)
         && in_array('https://grid402.online/api/v1/vuln-audit', $xResUrls, true)
         && in_array('https://grid402.online/api/v1/chain-telemetry', $xResUrls, true)
     );
 
     $llmsContent = (string) @file_get_contents(__DIR__ . '/../public_html/llms.txt');
-    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 31 servicos / 33 tools',
+    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 35 servicos / 37 tools',
         !str_contains($llmsContent, '&')
         && stripos($llmsContent, 'solana') === false
-        && str_contains($llmsContent, '31 Services')
-        && str_contains($llmsContent, '33 tools')
+        && str_contains($llmsContent, '35 Services')
+        && str_contains($llmsContent, '37 tools')
     );
 } finally {
     if ($server !== null) {

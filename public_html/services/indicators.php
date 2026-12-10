@@ -11,6 +11,7 @@ if (!defined('GRID402_EXEC')) {
     define('GRID402_EXEC', true);
 }
 require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/bcb_sgs_client.php';
 
 /**
  * Executa HTTP GET com suporte a transporte mockado para testes offline.
@@ -18,64 +19,29 @@ require_once __DIR__ . '/../config.php';
  * @return array{ok:bool,status:int,body:string,error:?string}
  */
 function grid402_indicators_http_get(string $url, int $timeoutSec = 4): array {
-    $transport = $GLOBALS['grid402_indicators_http_transport'] ?? null;
-    if (is_callable($transport)) {
-        return $transport($url, $timeoutSec);
-    }
-
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT => $timeoutSec,
-        CURLOPT_CONNECTTIMEOUT => 2,
-        CURLOPT_USERAGENT => 'Grid402-OpenData/2.0 (+https://grid402.online)',
-        CURLOPT_SSL_VERIFYPEER => defined('GRID402_SSL_VERIFY') ? (bool) GRID402_SSL_VERIFY : true,
-        CURLOPT_SSL_VERIFYHOST => (defined('GRID402_SSL_VERIFY') && !GRID402_SSL_VERIFY) ? 0 : 2,
-        CURLOPT_HTTPHEADER => ['Accept: application/json'],
-    ]);
-    $raw = curl_exec($ch);
-    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
-    curl_close($ch);
-
-    return [
-        'ok' => ($httpCode === 200 && is_string($raw) && $raw !== ''),
-        'status' => $httpCode,
-        'body' => is_string($raw) ? $raw : '',
-        'error' => $err !== '' ? $err : ($httpCode !== 200 ? "HTTP {$httpCode}" : null),
-    ];
+    return grid402_bcb_sgs_http_get($url, $timeoutSec);
 }
 
 /**
- * Busca serie historica oficial no BCB SGS (bcdata.sgs.<serie>).
+ * Busca serie historica oficial no BCB SGS via cliente unificado (OData + fallback REST).
  *
  * @return array<int, array{data:string,valor:float}>|null
  */
 function grid402_indicators_fetch_bcb_sgs_series(int $seriesId, int $lastCount = 1): ?array {
     $count = max(1, min(12, $lastCount));
-    $url = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{$seriesId}/dados/ultimos/{$count}?formato=json";
-    $resp = grid402_indicators_http_get($url, 4);
-    if (empty($resp['ok'])) {
-        return null;
-    }
-
-    $decoded = @json_decode((string) $resp['body'], true);
-    if (!is_array($decoded) || empty($decoded)) {
+    $res = grid402_bcb_sgs_fetch_series($seriesId, [
+        'mode' => 'last',
+        'last' => $count,
+    ]);
+    if (empty($res['ok']) || empty($res['points'])) {
         return null;
     }
 
     $points = [];
-    foreach ($decoded as $row) {
-        if (!is_array($row) || !isset($row['valor'])) {
-            continue;
-        }
-        $valStr = str_replace(',', '.', trim((string) $row['valor']));
-        if (!is_numeric($valStr)) {
-            continue;
-        }
+    foreach ($res['points'] as $pt) {
         $points[] = [
-            'data' => (string) ($row['data'] ?? ''),
-            'valor' => (float) $valStr,
+            'data' => (string) ($pt['raw_date'] ?? $pt['date'] ?? ''),
+            'valor' => (float) $pt['value'],
         ];
     }
 

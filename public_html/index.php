@@ -29,6 +29,9 @@ require_once __DIR__ . '/services/asn.php';
 require_once __DIR__ . '/services/cep.php';
 require_once __DIR__ . '/services/cnpj.php';
 require_once __DIR__ . '/services/indicators.php';
+require_once __DIR__ . '/services/bcb_sgs.php';
+require_once __DIR__ . '/services/inflation_br.php';
+require_once __DIR__ . '/services/macro_br.php';
 require_once __DIR__ . '/services/holidays.php';
 require_once __DIR__ . '/services/workdays.php';
 require_once __DIR__ . '/services/compliance.php';
@@ -1110,7 +1113,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -1139,6 +1142,9 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/api/v1/cep',
                 '/api/v1/cnpj',
                 '/api/v1/indicators',
+                '/api/v1/bcb-sgs',
+                '/api/v1/inflation-br',
+                '/api/v1/macro-br',
                 '/api/v1/holidays',
                 '/api/v1/workdays',
                 '/api/v1/sanctions',
@@ -1400,6 +1406,12 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
             return grid402_service_cnpj((string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'));
         case 'indicators':
             return grid402_service_indicators();
+        case 'bcb-sgs':
+            return grid402_service_bcb_sgs($params);
+        case 'inflation-br':
+            return grid402_service_inflation_br();
+        case 'macro-br':
+            return grid402_service_macro_br();
         case 'holidays':
             return grid402_service_holidays(isset($params['year']) ? (int) $params['year'] : null);
         case 'workdays':
@@ -1855,6 +1867,23 @@ if ($isValidApiAction) {
                 exit;
             }
         }
+    } elseif ($apiParam === 'bcb-sgs') {
+        $hasSgsExplicitQuery = array_key_exists('series', $_GET) || array_key_exists('last', $_GET) || array_key_exists('start', $_GET) || array_key_exists('end', $_GET);
+        $hasIncomingPayHeader = !empty($_SERVER['HTTP_X_PAYMENT']) || !empty($_SERVER['HTTP_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_X_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_PAYMENT']) || !empty($_SERVER['HTTP_X_SESSION_PASS']) || !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_SERVER['HTTP_X_RAPIDAPI_PROXY_SECRET']);
+        if ($hasSgsExplicitQuery || $hasIncomingPayHeader) {
+            $sgsCheck = grid402_bcb_sgs_validate_params($_GET);
+            if (!$sgsCheck['ok']) {
+                http_response_code((int) ($sgsCheck['code'] ?? 400));
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => $sgsCheck['error'],
+                    'message' => $sgsCheck['message'],
+                    'code' => (int) ($sgsCheck['code'] ?? 400),
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
     } elseif ($apiParam === 'abn') {
         $hasAbnExplicitQuery = array_key_exists('abn', $_GET) || array_key_exists('acn', $_GET);
         $hasIncomingPayHeader = !empty($_SERVER['HTTP_X_PAYMENT']) || !empty($_SERVER['HTTP_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_X_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_PAYMENT']) || !empty($_SERVER['HTTP_X_SESSION_PASS']) || !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_SERVER['HTTP_X_RAPIDAPI_PROXY_SECRET']);
@@ -2057,6 +2086,21 @@ if ($isValidApiAction) {
             $lockedFields = $teaser['locked_fields'] ?? [];
             unset($teaser['locked_fields']);
             $previewData = $teaser;
+        } elseif ($apiParam === 'bcb-sgs') {
+            $teaser = grid402_teaser_bcb_sgs();
+            $lockedFields = $teaser['locked_fields'] ?? [];
+            unset($teaser['locked_fields']);
+            $previewData = $teaser;
+        } elseif ($apiParam === 'inflation-br') {
+            $teaser = grid402_teaser_inflation_br();
+            $lockedFields = $teaser['locked_fields'] ?? [];
+            unset($teaser['locked_fields']);
+            $previewData = $teaser;
+        } elseif ($apiParam === 'macro-br') {
+            $teaser = grid402_teaser_macro_br();
+            $lockedFields = $teaser['locked_fields'] ?? [];
+            unset($teaser['locked_fields']);
+            $previewData = $teaser;
         } elseif ($apiParam === 'holidays') {
             $yearInput = isset($_GET['year']) ? (int) $_GET['year'] : null;
             $teaser = grid402_teaser_holidays($yearInput);
@@ -2135,7 +2179,24 @@ if ($isValidApiAction) {
             $teaser = grid402_service_prediction_markets_preview($pmQInput, $pmSourceInput, $pmStatusInput, $pmLimitInput);
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
-        } elseif ($apiParam === 'abn') {
+        } elseif ($apiParam === 'bcb-sgs') {
+        $hasSgsExplicitQuery = array_key_exists('series', $_GET) || array_key_exists('last', $_GET) || array_key_exists('start', $_GET) || array_key_exists('end', $_GET);
+        $hasIncomingPayHeader = !empty($_SERVER['HTTP_X_PAYMENT']) || !empty($_SERVER['HTTP_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_X_PAYMENT_SIGNATURE']) || !empty($_SERVER['HTTP_PAYMENT']) || !empty($_SERVER['HTTP_X_SESSION_PASS']) || !empty($_SERVER['HTTP_AUTHORIZATION']) || !empty($_SERVER['HTTP_X_RAPIDAPI_PROXY_SECRET']);
+        if ($hasSgsExplicitQuery || $hasIncomingPayHeader) {
+            $sgsCheck = grid402_bcb_sgs_validate_params($_GET);
+            if (!$sgsCheck['ok']) {
+                http_response_code((int) ($sgsCheck['code'] ?? 400));
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => $sgsCheck['error'],
+                    'message' => $sgsCheck['message'],
+                    'code' => (int) ($sgsCheck['code'] ?? 400),
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'abn') {
             $previewData = grid402_preview_abn(
                 (string) ($_GET['abn'] ?? ''),
                 (string) ($_GET['acn'] ?? '')
@@ -2692,6 +2753,15 @@ if ($isValidApiAction) {
             break;
         case 'indicators':
             $result = grid402_service_indicators();
+            break;
+        case 'bcb-sgs':
+            $result = grid402_service_bcb_sgs($_GET);
+            break;
+        case 'inflation-br':
+            $result = grid402_service_inflation_br();
+            break;
+        case 'macro-br':
+            $result = grid402_service_macro_br();
             break;
         case 'holidays':
             $yearParam = isset($_GET['year']) ? (int) $_GET['year'] : null;
@@ -4666,12 +4736,12 @@ grid402_log_public_visit('/');
         <section class="hero">
             <div class="hero-tag" data-i18n="hero.tag">Global Microservices and M2M Oracle Hub for Autonomous AI Agents</div>
             <h1 data-i18n="hero.title">Grid402: Global Open-Data and Network Utilities Infrastructure for AI Agents</h1>
-            <p data-i18n="hero.desc">Access 32 global and regional endpoints: Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana — or Prepaid Session Pass via Pix from R$ 4.90 / RapidAPI USD (&lt;15ms).</p>
+            <p data-i18n="hero.desc">Access 35 global and regional endpoints: BCB SGS OData/REST Time-Series (/bcb-sgs), Brazil Inflation (/inflation-br), Macro (/macro-br), Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana — or Prepaid Session Pass via Pix from R$ 4.90 / RapidAPI USD (&lt;15ms).</p>
             <div class="cta-group">
                 <a href="/pass?tier=starter&amp;method=pix" class="btn btn-primary" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #04120D; font-weight: 800; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 créditos)</a>
                 <a href="/dossie-kyb" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); font-weight: 800; box-shadow: 0 4px 15px rgba(0, 82, 255, 0.4);" data-i18n="hero.btn.dossier">📄 Gerar Dossiê KYB</a>
                 <a href="#playground" class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); font-weight: 700;" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
-                <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 32 Endpoints →</a>
+                <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
                 <a href="/agents" class="btn btn-outline" data-i18n="hero.btn.agents">🤖 AI Agents Hub</a>
             </div>
             <p style="margin-top: .7rem; font-size: .82rem; color: var(--text-muted);" data-i18n-html="hero.subnote">
@@ -8174,7 +8244,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Purpose and "AS-IS" Provision</h3>
                 <p><strong>Grid402</strong> is a global open-data microservices and M2M network utility gateway for autonomous AI agents and developers, provided strictly "AS-IS".</p>
                 <h3>2. Open Data Legal Basis and Public Domain Rights</h3>
-                <p>All 32 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>All 35 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. x402 Micropayments and Session Passes</h3>
                 <p>USDC micropayments and Session Passes settled across supported chains (Base, Arbitrum, Polygon, Optimism, Ethereum, and Solana SPL) compensate strictly for computational processing and ECDSA cryptographic attestation, with immediate on-chain finality.</p>
                 <h3>4. Copyright and All Rights Reserved</h3>

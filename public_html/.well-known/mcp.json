@@ -2,7 +2,7 @@
   "$schema": "https://modelcontextprotocol.io/schemas/mcp.json",
   "name": "grid402-mcp",
   "version": "2.3.0",
-  "description": "Official Grid402 MCP Server - Verifiable Data and HTTP x402 Payment Layer for Autonomous AI Agents across Base, Polygon, Arbitrum, Optimism and Ethereum (34 tools with ECDSA secp256k1 Oracle Proof).",
+  "description": "Official Grid402 MCP Server - Verifiable Data and HTTP x402 Payment Layer for Autonomous AI Agents across Base, Polygon, Arbitrum, Optimism and Ethereum (37 tools with ECDSA secp256k1 Oracle Proof).",
   "instructions": "Use free tools first (grid402_summary, grid402_pass_balance, grid402_verify). Prefer composite bundles (grid402_batch, grid402_get_dossier_360, grid402_domain_audit, grid402_kyb_audit, grid402_market_snapshot) and global utilities (grid402_sec_company, grid402_vuln_audit, grid402_chain_telemetry, grid402_token_safety, grid402_prediction_markets, grid402_extract, grid402_email_verify) to minimize cost and roundtrips. All tools are Fail-Closed (HTTP 503 with zero billing on upstream outages, zero synthetic fallbacks), POST /api/v1/email-verify runs strictly in RAM with zero PII retention, and machine-readable compliance and provenance metadata is at https://grid402.online/.well-known/trust.json. Set GRID402_SANDBOX=true (X-Payment: demo, 3 req/day/IP, max 2 items on grid402_batch) for testing, GRID402_SESSION_PASS (from https://grid402.online/pass) for sub-15ms prepaid calls, or gasless x402 exact settlement via PayAI on Base, Polygon or Arbitrum.",
   "homepage": "https://grid402.online",
   "repository": "https://github.com/oliveiratc/Grid402",
@@ -202,6 +202,44 @@
       "description": "Queries official Brazilian Central Bank and IBGE indicators: Selic target/daily, CDI and IPCA inflation (0.0050 USDC / 1 credit).",
       "cost_usdc": "0.0050",
       "endpoint": "https://grid402.online/api/v1/indicators",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "grid402_bcb_sgs",
+      "description": "Query any Banco Central do Brasil SGS time-series by numeric code (last 1..120 points or 5-year YYYY-MM-DD range) via OData/REST (0.0050 USDC / 1 credit).",
+      "cost_usdc": "0.0050",
+      "endpoint": "https://grid402.online/api/v1/bcb-sgs",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "series": { "type": "integer", "description": "Positive integer BCB SGS series code (e.g. 432)." },
+          "last": { "type": "integer", "description": "Optional last N points (1 to 120, default 12)." },
+          "start": { "type": "string", "description": "Optional start date (YYYY-MM-DD)." },
+          "end": { "type": "string", "description": "Optional end date (YYYY-MM-DD)." }
+        },
+        "required": ["series"]
+      }
+    },
+    {
+      "name": "grid402_inflation_br",
+      "description": "Curated Brazilian inflation and contract indexation bundle: IPCA, INPC, IGP-M and IGP-DI monthly and 12m compounded rates (0.0050 USDC / 1 credit).",
+      "cost_usdc": "0.0050",
+      "endpoint": "https://grid402.online/api/v1/inflation-br",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "grid402_macro_br",
+      "description": "Curated Brazilian macro and credit bundle: IBC-Br, TR, International Reserves, Average Credit Rate and SFN Delinquency (0.0050 USDC / 1 credit).",
+      "cost_usdc": "0.0050",
+      "endpoint": "https://grid402.online/api/v1/macro-br",
       "inputSchema": {
         "type": "object",
         "properties": {},

@@ -658,6 +658,13 @@ define('GRID402_FILE_SANDBOX_RATES', (string) grid402_env('GRID402_FILE_SANDBOX_
 define('GRID402_FILE_REQUEST_LOGS', (string) grid402_env('GRID402_FILE_REQUEST_LOGS', GRID402_PRIVATE_DIR . '/requests.jsonl'));
 define('GRID402_FILE_PAYMENT_FAILURES', (string) grid402_env('GRID402_FILE_PAYMENT_FAILURES', GRID402_PRIVATE_DIR . '/payment_failures.json'));
 define('GRID402_FILE_INDICATORS', GRID402_PRIVATE_DIR . '/indicators_cache.json');
+define('GRID402_FILE_INFLATION_BR', GRID402_PRIVATE_DIR . '/inflation_br_cache.json');
+define('GRID402_FILE_MACRO_BR', GRID402_PRIVATE_DIR . '/macro_br_cache.json');
+define('GRID402_DIR_SGS_CACHE', GRID402_PRIVATE_DIR . '/sgs_cache');
+define('GRID402_BCB_SGS_ODATA_ENABLED', (string) grid402_env('GRID402_BCB_SGS_ODATA_ENABLED', 'false'));
+define('GRID402_BCB_SGS_ODATA_BASE_URL', (string) grid402_env('GRID402_BCB_SGS_ODATA_BASE_URL', 'https://www3.bcb.gov.br/sgspub/rest/odata'));
+define('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', (string) grid402_env('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', '/serie/{series}/dados'));
+define('GRID402_BCB_SGS_CACHE_MAX_FILES', max(10, (int) grid402_env('GRID402_BCB_SGS_CACHE_MAX_FILES', '500')));
 define('GRID402_FILE_HOLIDAYS', GRID402_PRIVATE_DIR . '/holidays_cache.json');
 define('GRID402_FILE_WORKDAYS', GRID402_PRIVATE_DIR . '/workdays_cache.json');
 define('GRID402_FILE_LEI', GRID402_PRIVATE_DIR . '/lei_cache.json');
@@ -904,6 +911,42 @@ function grid402_get_utility_services(): array {
             'upstream_source' => 'Banco Central do Brasil (SGS Séries 432, 1178, 4389, 433) e IBGE',
             'source_category' => 'official_open_data',
             'cache_ttl_sec' => 3600,
+        ],
+        'bcb-sgs' => [
+            'id' => 'bcb-sgs',
+            'name' => 'BCB SGS Time-Series',
+            'description' => 'Generic time-series lookup for any Banco Central do Brasil SGS code (last up to 120 points or 5-year date range) via OData/REST',
+            'endpoint' => '/api/v1/bcb-sgs',
+            'category' => 'Market',
+            'type' => 'cached',
+            'price_usdc' => '0.0050',
+            'upstream_source' => 'Banco Central do Brasil (SGS OData / REST API)',
+            'source_category' => 'official_open_data',
+            'cache_ttl_sec' => 3600,
+        ],
+        'inflation-br' => [
+            'id' => 'inflation-br',
+            'name' => 'Brazil Inflation Bundle',
+            'description' => 'Curated Brazilian inflation and contract indexation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly and 12m compounded rates',
+            'endpoint' => '/api/v1/inflation-br',
+            'category' => 'Market',
+            'type' => 'cached',
+            'price_usdc' => '0.0050',
+            'upstream_source' => 'Banco Central do Brasil (SGS Séries 433, 188, 189, 190) / IBGE / FGV',
+            'source_category' => 'official_open_data',
+            'cache_ttl_sec' => 21600,
+        ],
+        'macro-br' => [
+            'id' => 'macro-br',
+            'name' => 'Brazil Macro and Credit',
+            'description' => 'Curated Brazilian macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency)',
+            'endpoint' => '/api/v1/macro-br',
+            'category' => 'Market',
+            'type' => 'cached',
+            'price_usdc' => '0.0050',
+            'upstream_source' => 'Banco Central do Brasil (SGS Séries 24363, 226, 13621, 20714, 21082)',
+            'source_category' => 'official_open_data',
+            'cache_ttl_sec' => 21600,
         ],
         'holidays' => [
             'id' => 'holidays',

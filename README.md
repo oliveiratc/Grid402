@@ -81,7 +81,7 @@ Example signed response (truncated):
 }
 ```
 
-### Add All 34 Tools to Claude, Cursor, or Windsurf
+### Add All 37 Tools to Claude, Cursor, or Windsurf
 
 #### Option 1: Remote MCP HTTP (Zero Install — Recommended)
 
@@ -137,7 +137,7 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock sub-15ms c
 | **B2B Lead + KYB 360 Enrichment (Email Verify + Dossier + Extract)** | n8n (1-click JSON import) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **CNPJ Compliance 360 + CEP Automation** | n8n (no-code workflow) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **CNPJ Compliance + Pix Session Pass** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **Claude Desktop / Cursor MCP (34 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **Claude Desktop / Cursor MCP (37 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **LangChain and CrewAI Tools** | Python (`@tool` wrappers) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit Auto-Pay** | TypeScript and Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **ElizaOS Autonomous Character Plugin** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -177,7 +177,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 
 ---
 
-## API Catalog (32 Paid and Utility Services)
+## API Catalog (35 Paid and Utility Services)
 
 `1 credit = 0.0050 USDC` (`5,000 raw units` on Base Mainnet).
 
@@ -205,6 +205,9 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 | **Global Markets and ECB FX** | `GET /api/v1/global-markets` | `0.0050` (1 cr) | US/EU/UK/BR exchange status and 30+ ECB FX rates |
 | **Crypto Spot Prices** | `GET /api/v1/crypto` | `0.0050` (1 cr) | Live spot prices and 24h change for BTC, ETH, SOL, USDC and BASE |
 | **BCB / IBGE Macro Indicators** | `GET /api/v1/indicators` | `0.0050` (1 cr) | Official Selic, CDI and 12-month IPCA rates |
+| **BCB SGS Time-Series** | `GET /api/v1/bcb-sgs?series=432` | `0.0050` (1 cr) | Any Banco Central SGS time-series (last 1..120 pts or 5y range) |
+| **Brazil Inflation Bundle** | `GET /api/v1/inflation-br` | `0.0050` (1 cr) | IPCA, INPC, IGP-M and IGP-DI monthly and 12m compounded rates |
+| **Brazil Macro and Credit** | `GET /api/v1/macro-br` | `0.0050` (1 cr) | IBC-Br, TR, International Reserves, Credit Rate and SFN Delinquency |
 | **National Holidays (BR)** | `GET /api/v1/holidays?year=...` | `0.0050` (1 cr) | National and ANBIMA/Febraban banking holiday calendar |
 | **ANBIMA Business Days** | `GET /api/v1/workdays` | `0.0050` (1 cr) | Banking workday counting and D+N maturity projection |
 | **Brazil Postal Code (CEP)** | `GET /api/v1/cep?code=...` | `0.0050` (1 cr) | Street, neighborhood, city, state and official IBGE municipality code |
@@ -347,7 +350,7 @@ See [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Smithery.ai 1-click MCP manifest
-├── mcp/                     # Official MCP server package (grid402-mcp, 34 tools)
+├── mcp/                     # Official MCP server package (grid402-mcp, 37 tools)
 ├── sdk/                     # Official JavaScript/TypeScript SDK (npm: grid402)
 ├── python/                  # Official Python SDK (PyPI: grid402)
 ├── integrations/            # Coinbase CDP AgentKit and ElizaOS plugins

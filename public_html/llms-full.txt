@@ -184,6 +184,21 @@ Resposta de verificacao:
 - Tarifa: 0.0050 USDC
 - Descricao: Taxa Selic (meta e acumulada), CDI diario e anualizado, IPCA acumulado de 12 meses e variacao mensal.
 
+### 9B. Series Temporais BCB SGS (OData/REST)
+- Rota: `GET /api/v1/bcb-sgs?series={codigo}` (aceita tambem `last` de 1 a 120, ou `start` e `end` em YYYY-MM-DD)
+- Tarifa: 0.0050 USDC
+- Descricao: Consulta qualquer serie numerica do Sistema Gerenciador de Series Temporais (SGS) do Banco Central com cache atomico e prova ECDSA.
+
+### 9C. Bundle de Inflacao e Reajustes Brasil
+- Rota: `GET /api/v1/inflation-br`
+- Tarifa: 0.0050 USDC
+- Descricao: Agrega IPCA (433), INPC (188), IGP-M (189) e IGP-DI (190) com variacao mensal e acumulado composto de 12 meses.
+
+### 9D. Bundle Macro e Credito Brasil
+- Rota: `GET /api/v1/macro-br`
+- Tarifa: 0.0050 USDC
+- Descricao: Agrega IBC-Br (24363), Taxa Referencial TR (226), Reservas Internacionais (13621), Taxa Media de Juros (20714) e Inadimplencia SFN (21082).
+
 ### 10. Calendario de Feriados Oficiais
 - Rota: `GET /api/v1/holidays?year={ano}`
 - Tarifa: 0.0050 USDC

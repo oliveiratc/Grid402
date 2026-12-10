@@ -1,6 +1,6 @@
 # Grid402 (HTTP x402 v2 M2M Oracle)
 
-> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 34 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
+> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 37 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
 
 ## Payment Options and Free Trials
 
@@ -15,7 +15,7 @@
     - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
     - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
     - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
-- **MCP Hosted Endpoint (`/mcp`)**: 34 MCP JSON-RPC 2.0 tools emitting immediate `@x402/mcp` challenges (`_meta["x402/error"]` and `PAYMENT-REQUIRED` header) on unpaid paid calls, with explicit free sandbox testing via `payment_tx_hash="demo"` or `X-Payment: demo` (3 req/day per IP).
+- **MCP Hosted Endpoint (`/mcp`)**: 37 MCP JSON-RPC 2.0 tools emitting immediate `@x402/mcp` challenges (`_meta["x402/error"]` and `PAYMENT-REQUIRED` header) on unpaid paid calls, with explicit free sandbox testing via `payment_tx_hash="demo"` or `X-Payment: demo` (3 req/day per IP).
 - **RapidAPI Hub (USD)**: Available via RapidAPI Hub billed in USD (`X-RapidAPI-Proxy-Secret` bridge; `/api/v1/dossier` enforces a 15 req/day safety cap on RapidAPI).
 - **Sandbox / Demo Header**: Use `X-Payment: demo` (strictly rate-limited per IP; max 2 items in `/api/v1/batch`; cannot issue Session Passes).
 
@@ -28,7 +28,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
 - `POST /api/v1/email-verify` (`0.0050` USDC): RAM-only Zero-PII B2B email deliverability audit (MX/SPF/DMARC/disposable)
 
-## Core API Catalog (32 Services)
+## Core API Catalog (35 Services)
 
 - [KYB Dossier 360](https://grid402.online/dossie-kyb): Interactive Web KYB report, JSON export, and paid API `GET /api/v1/dossier?cnpj=00000000000191` (`0.0500` USDC)
 - [Compliance Risk](https://grid402.online/api/v1/compliance?cnpj=00000000000191): `GET /api/v1/compliance` — Combined sanctions, PEP, and RFB score (`0.0300` USDC)
@@ -48,6 +48,9 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [ASN / IP Network](https://grid402.online/api/v1/asn?ip=1.1.1.1): `GET /api/v1/asn` — BGP ASN, ISP, and IP intelligence (`0.0050` USDC)
 - [CEP Postal Lookup](https://grid402.online/api/v1/cep?cep=01310100): `GET /api/v1/cep` — Brazilian postal code address lookup (`0.0050` USDC)
 - [BCB Economic Indicators](https://grid402.online/api/v1/indicators): `GET /api/v1/indicators` — Selic, CDI, IPCA, and IGP-M macro rates (`0.0050` USDC)
+- [BCB SGS Time-Series](https://grid402.online/api/v1/bcb-sgs): `GET /api/v1/bcb-sgs?series=432` — Any Banco Central SGS time-series via OData/REST (`0.0050` USDC)
+- [Brazil Inflation Bundle](https://grid402.online/api/v1/inflation-br): `GET /api/v1/inflation-br` — IPCA, INPC, IGP-M, IGP-DI monthly and 12m compounded rates (`0.0050` USDC)
+- [Brazil Macro and Credit](https://grid402.online/api/v1/macro-br): `GET /api/v1/macro-br` — IBC-Br, TR, International Reserves, Credit Rate, SFN Delinquency (`0.0050` USDC)
 - [Banking Holidays](https://grid402.online/api/v1/holidays?year=2026): `GET /api/v1/holidays` — Brazilian national and banking calendar (`0.0050` USDC)
 - [Banking Workdays](https://grid402.online/api/v1/workdays?date=2026-11-26): `GET /api/v1/workdays` — Business day calculator for settlement (`0.0050` USDC)
 - [Hash Notarization](https://grid402.online/api/v1/notarize?hash=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855): `GET /api/v1/notarize` — Signed oracle timestamp attestation (`0.0050` USDC)
@@ -75,7 +78,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [Trust and Governance Manifest](https://grid402.online/.well-known/trust.json): Machine-readable Privacy by Design, Fail-Closed SLA, and upstream provenance guarantees
 - [Trust Center (Human)](https://grid402.online/trust): Security, ECDSA Oracle Proof, compliance architecture, and version changelog
 - [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, Session Pass, and x402 payment header examples
-- [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 34 tools
+- [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 37 tools
 - [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract
 - [AI Agent Manifest](https://grid402.online/.well-known/ai-agent.json): Full capabilities and payment discovery manifest
 - [A2A Agent Card](https://grid402.online/.well-known/agent-card.json): Agent-to-Agent discovery card
@@ -87,7 +90,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 ## Technical Guides and Comparisons
 
 - [Technical Guides Hub](https://grid402.online/guias): Server-rendered developer guides covering n8n automation, corporate KYB, ANBIMA workdays, and autonomous agent payments
-- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 34 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
+- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 37 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
 - [Firecrawl Alternative Comparison](https://grid402.online/alternativa-firecrawl-url-markdown): Honest comparison of SSRF-hardened stateless URL-to-Markdown extraction ($0.005/page) versus headless-browser subscriptions
 - [No-Subscription Brazil CNPJ API Comparison](https://grid402.online/alternativa-api-cnpj-sem-mensalidade): Comparison of pay-per-call Pix Zero-PII CNPJ lookup versus monthly enterprise contracts
 - [Zero-PII Email Verification Comparison](https://grid402.online/alternativa-zerobounce-zero-pii): Comparison of RAM-only DNS email verification (MX, SPF, DMARC) versus traditional cloud validators

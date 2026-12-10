@@ -351,7 +351,7 @@ $pages = [
             'Recarga (top-up) no mesmo token pass_g402_... via /pass?topup=SEU_TOKEN sem precisar editar credenciais nos workflows do n8n.',
             'Sinalização proativa de saldo baixo via cabeçalhos HTTP (X-Grid402-Low-Balance e X-Grid402-Credits-Remaining) para disparar alertas automáticos.',
             'Suporte a Spend Controls por token (limite diário de créditos e whitelist de endpoints) para proteger fluxos contra loops acidentais.',
-            'Funciona em 32 endpoints com a mesma credencial: CNPJ, CGU, Simples, CEP, Dias Úteis ANBIMA, Verificação de E-mail e URL-to-Markdown.',
+            'Funciona em 35 endpoints com a mesma credencial: CNPJ, CGU, Simples, CEP, Dias Úteis ANBIMA, Verificação de E-mail e URL-to-Markdown.',
         ],
         'faq' => [
             [
@@ -442,7 +442,7 @@ $pages = [
             ['Entry Pricing', '$5.00 USD Stripe Pass (1,000 pages) or $0.005/page x402', '$19 to $83+/mo recurring plans', 'Server cost + maintenance hours'],
             ['SSRF Hardening', 'Built-in (blocks RFC1918, loopback, 169.254.169.254)', 'Managed cloud infrastructure', 'You must engineer & audit'],
             ['Data Retention', 'Strict Zero-Retention stateless extraction', 'Job logs / dashboard history', 'Depends on your stack'],
-            ['Agent Payments', 'Native HTTP x402 v2 + MCP (34 tools) + Stripe $5', 'API key + monthly card billing', 'N/A'],
+            ['Agent Payments', 'Native HTTP x402 v2 + MCP (37 tools) + Stripe $5', 'API key + monthly card billing', 'N/A'],
             ['Heavy JS SPAs', 'Not designed for client-only JS rendering', 'Full headless browser rendering', 'Full headless browser rendering'],
             ['Audit Proof', 'ECDSA secp256k1 _oracle_proof per response', 'Standard JSON response', 'None by default'],
         ],
@@ -497,7 +497,7 @@ $pages = [
             ['Verificações Técnicas', 'RFC 5322 + MX + SPF + DMARC + Descartável + Role-based', 'Sintaxe + MX + SMTP ping + catch-all', 'Apenas formato da string'],
             ['Pagamento no Brasil', 'Pix BRL (R$ 12 = 400 checks) ou Stripe $5 (1.000 checks)', 'Cartão internacional em USD + IOF', 'Grátis'],
             ['Risco de Bloqueio SMTP', 'Zero (auditoria puramente DNS sem SMTP probe)', 'Depende de reputação de IPs SMTP', 'Zero'],
-            ['Automação n8n / MCP', 'REST POST JSON + n8n + 34 tools MCP', 'REST API dedicada', 'Código manual'],
+            ['Automação n8n / MCP', 'REST POST JSON + n8n + 37 tools MCP', 'REST API dedicada', 'Código manual'],
         ],
         'not_for' => [
             'Você precisa de handshake SMTP ativo (mailbox ping) para verificar se uma caixa individual específica (ex.: joao.silva@empresa.com) existe dentro de um servidor que aceita conexões SMTP — o Grid402 foca em auditoria técnica de domínio (MX/SPF/DMARC/descartável) sem disparar probes SMTP.',
@@ -660,7 +660,7 @@ $jsonLd = [
         <?php if ($isEn): ?>
         <a class="btn btn-pix" href="/pass?lang=en&amp;tier=starter_usd"<?php echo $isComparison ? ' data-g402-organic-event="organic_comparison_cta_click" data-g402-organic-context="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>>💳 Buy $5 USD Starter Pass (1,000 credits · Stripe)</a>
         <a class="btn btn-primary" href="<?php echo htmlspecialchars($rapidApiUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">RapidAPI Hub ($9.90/mo)</a>
-        <a class="btn btn-outline" href="/catalog">Explore all 32 endpoints →</a>
+        <a class="btn btn-outline" href="/catalog">Explore all 35 endpoints →</a>
         <?php else:
             $pHref = (string) ($page['primary_cta_href'] ?? '/pass?tier=starter&method=pix');
             $pLabel = (string) ($page['primary_cta_label'] ?? '⚡ Comprar 400 Créditos via Pix (R$ 12)');
@@ -669,7 +669,7 @@ $jsonLd = [
         ?>
         <a class="btn btn-pix" href="<?php echo htmlspecialchars($pHref, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isComparison ? ' data-g402-organic-event="organic_comparison_cta_click" data-g402-organic-context="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>><?php echo htmlspecialchars($pLabel, ENT_QUOTES, 'UTF-8'); ?></a>
         <a class="btn btn-primary" href="<?php echo htmlspecialchars($sHref, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($sLabel, ENT_QUOTES, 'UTF-8'); ?></a>
-        <a class="btn btn-outline" href="/catalog">Ver todos os 32 endpoints →</a>
+        <a class="btn btn-outline" href="/catalog">Ver todos os 35 endpoints →</a>
         <?php endif; ?>
     </div>
 
@@ -806,7 +806,7 @@ $jsonLd = [
         </div>
         <?php else: ?>
         <h2 style="margin-top:0;">Comece em menos de 30 segundos sem criar conta</h2>
-        <p style="margin-bottom:1rem;">Gere seu Starter Pass via Pix por R$ 12 (400 créditos) e use em todos os 32 endpoints da plataforma, no Lote CSV ou no Gerador de Dossiê KYB em PDF.</p>
+        <p style="margin-bottom:1rem;">Gere seu Starter Pass via Pix por R$ 12 (400 créditos) e use em todos os 35 endpoints da plataforma, no Lote CSV ou no Gerador de Dossiê KYB em PDF.</p>
         <div class="cta-row" style="justify-content:center;margin-bottom:0;">
             <a class="btn btn-pix" href="/pass?tier=starter&amp;method=pix">⚡ Gerar Pix R$ 12 Agora</a>
             <a class="btn btn-primary" href="/dossie-kyb">📄 Abrir Gerador de Dossiê KYB</a>

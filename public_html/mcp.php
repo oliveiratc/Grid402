@@ -32,6 +32,9 @@ require_once __DIR__ . '/services/asn.php';
 require_once __DIR__ . '/services/cep.php';
 require_once __DIR__ . '/services/cnpj.php';
 require_once __DIR__ . '/services/indicators.php';
+require_once __DIR__ . '/services/bcb_sgs.php';
+require_once __DIR__ . '/services/inflation_br.php';
+require_once __DIR__ . '/services/macro_br.php';
 require_once __DIR__ . '/services/holidays.php';
 require_once __DIR__ . '/services/workdays.php';
 require_once __DIR__ . '/services/compliance.php';
@@ -149,7 +152,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (34 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) when unpaid; pay via x402 v2 USDC (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix BRL / Web3 USDC at https://grid402.online/pass), RapidAPI USD, or explicit sandbox payment_tx_hash="demo" (3 req/day per IP).',
+            'instructions' => 'Grid402 hosted MCP (37 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) when unpaid; pay via x402 v2 USDC (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix BRL / Web3 USDC at https://grid402.online/pass), RapidAPI USD, or explicit sandbox payment_tx_hash="demo" (3 req/day per IP).',
         ]);
         break;
 
@@ -277,6 +280,9 @@ function mcp_tools_definitions(): array {
         ['name' => 'grid402_cep', 'description' => 'Brazilian CEP postal lookup: street, neighborhood, city, state and IBGE code (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['code' => ['type' => 'string', 'description' => '8-digit Brazilian CEP postal code (e.g. 01310100).'], 'payment_tx_hash' => $payProp], 'required' => ['code']], 'annotations' => $roAnn],
         ['name' => 'grid402_cnpj', 'description' => 'Brazilian Receita Federal CNPJ lookup: registration status, legal name, CNAE and address (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number (e.g. 00000000000191).'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
         ['name' => 'grid402_indicators', 'description' => 'Official BCB/IBGE macro indicators: Selic target/daily, CDI and IPCA 12m (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
+        ['name' => 'grid402_bcb_sgs', 'description' => 'Query any Banco Central do Brasil SGS time-series by numeric code (last 1..120 points or 5-year YYYY-MM-DD range) via OData/REST (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['series' => ['type' => 'integer', 'description' => 'Positive integer BCB SGS series code (e.g. 432 for Selic Meta, 189 for IGP-M).'], 'last' => ['type' => 'integer', 'description' => 'Optional last N points (1 to 120, default 12).'], 'start' => ['type' => 'string', 'description' => 'Optional start date (YYYY-MM-DD). Must be paired with end (max 5 years).'], 'end' => ['type' => 'string', 'description' => 'Optional end date (YYYY-MM-DD). Must be paired with start.'], 'payment_tx_hash' => $payProp], 'required' => ['series']], 'annotations' => $roAnn],
+        ['name' => 'grid402_inflation_br', 'description' => 'Curated Brazilian inflation and contract indexation bundle: IPCA, INPC, IGP-M and IGP-DI monthly and 12m compounded rates (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
+        ['name' => 'grid402_macro_br', 'description' => 'Curated Brazilian macro and credit bundle: IBC-Br, TR, International Reserves, Average Credit Rate and SFN Delinquency (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_holidays', 'description' => 'ANBIMA Brazilian banking holidays calendar for a given year (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['year' => ['type' => 'integer', 'description' => '4-digit target calendar year (e.g. 2026).'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $localRoAnn],
         ['name' => 'grid402_workdays', 'description' => 'ANBIMA banking business-day count and D+N projection between dates (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['start_date' => ['type' => 'string', 'description' => 'Start date in YYYY-MM-DD format.'], 'end_date' => ['type' => 'string', 'description' => 'Optional end date in YYYY-MM-DD format.'], 'days' => ['type' => 'integer', 'description' => 'Optional number of business days to add to start_date.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $localRoAnn],
         ['name' => 'grid402_sanctions', 'description' => 'Brazilian CGU CEIS/CNEP administrative sanctions lookup by CNPJ (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number to check against CEIS/CNEP.'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
@@ -531,6 +537,9 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_cep' => ['cep', 'code', 5000],
         'grid402_cnpj' => ['cnpj', 'cnpj', 10000],
         'grid402_indicators' => ['indicators', null, 5000],
+        'grid402_bcb_sgs' => ['bcb-sgs', 'series', 5000],
+        'grid402_inflation_br' => ['inflation-br', null, 5000],
+        'grid402_macro_br' => ['macro-br', null, 5000],
         'grid402_holidays' => ['holidays', 'year', 5000],
         'grid402_workdays' => ['workdays', null, 5000],
         'grid402_sanctions' => ['sanctions', 'cnpj', 10000],
@@ -589,6 +598,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         $cleanLeiArg = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', trim((string)$arguments['lei'])));
         if (strlen($cleanLeiArg) !== 20) {
             mcp_error($responseId, -32602, 'InvalidArguments', ['error' => 'InvalidLEI', 'message' => 'O codigo LEI deve conter exatamente 20 caracteres alfanumericos (ISO 17442).']);
+        }
+    }
+    if ($service === 'bcb-sgs') {
+        $sgsCheck = grid402_bcb_sgs_validate_params($arguments);
+        if (empty($sgsCheck['ok'])) {
+            mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $sgsCheck['error'] ?? 'InvalidParameter', 'message' => $sgsCheck['message'] ?? 'Invalid BCB SGS parameters.']);
         }
     }
     if ($service === 'extract' && !empty($arguments['url'])) {
@@ -905,6 +920,9 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'cep' => grid402_service_cep((string)$arguments['code']),
         'cnpj' => grid402_service_cnpj((string)$arguments['cnpj']),
         'indicators' => grid402_service_indicators(),
+        'bcb-sgs' => grid402_service_bcb_sgs($arguments),
+        'inflation-br' => grid402_service_inflation_br(),
+        'macro-br' => grid402_service_macro_br(),
         'holidays' => grid402_service_holidays(isset($arguments['year']) ? (int)$arguments['year'] : null),
         'workdays' => grid402_service_workdays($arguments),
         'sanctions' => grid402_service_sanctions((string)$arguments['cnpj'], false, $isSandbox),
@@ -975,6 +993,9 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'cep' => grid402_service_cep((string)($subParams['code'] ?? $subParams['cep'] ?? '01310100')),
                     'cnpj' => grid402_service_cnpj((string)($subParams['cnpj'] ?? $subParams['code'] ?? '00000000000191')),
                     'indicators' => grid402_service_indicators(),
+                    'bcb-sgs' => grid402_service_bcb_sgs($subParams),
+                    'inflation-br' => grid402_service_inflation_br(),
+                    'macro-br' => grid402_service_macro_br(),
                     'holidays' => grid402_service_holidays(isset($subParams['year']) ? (int)$subParams['year'] : null),
                     'workdays' => grid402_service_workdays($subParams),
                     'sanctions' => grid402_service_sanctions((string)($subParams['cnpj'] ?? $subParams['code'] ?? '00000000000191'), false, $subSandbox),

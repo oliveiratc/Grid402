@@ -176,7 +176,7 @@
     {
       "id": "markets_fx_crypto_and_calendar",
       "name": "markets_fx_crypto_and_calendar",
-      "description": "GET /api/v1/market-snapshot, /api/v1/forex, /api/v1/crypto, /api/v1/indicators, /api/v1/holidays, /api/v1/workdays and /api/v1/global-markets. PTAX FX, 30+ ECB FX rates, spot crypto, Selic/CDI/IPCA and global settlement calendars.",
+      "description": "GET /api/v1/market-snapshot, /api/v1/forex, /api/v1/crypto, /api/v1/indicators, /api/v1/bcb-sgs, /api/v1/inflation-br, /api/v1/macro-br, /api/v1/holidays, /api/v1/workdays and /api/v1/global-markets. PTAX FX, 30+ ECB FX rates, spot crypto, Selic/CDI/IPCA and global settlement calendars.",
       "tags": ["forex", "crypto", "macro", "ecb", "anbima"],
       "examples": [
         "GET https://grid402.online/api/v1/market-snapshot",

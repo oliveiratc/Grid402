@@ -30,13 +30,13 @@ const GRID402_I18N = {
         // Hero
         'hero.tag': 'Hub Global de Micro-Serviços e Oráculo M2M para Agentes de IA',
         'hero.title': 'Grid402: Infraestrutura Global de Dados Públicos e Utilitários M2M para Agentes de IA',
-        'hero.desc': 'Acesse 32 endpoints globais e brasileiros: ABN/ACN Austrália ASIC (/abn), SEC EDGAR Corporativo (/sec-company), Auditoria de Vulnerabilidades OSV + CISA KEV (/vuln-audit), Telemetria Multi-Chain (/chain-telemetry), Token Safety (/token-safety), Mercados de Previsão (/prediction-markets), Orquestrador em Lote (POST /batch), Extrator Web para Markdown (/extract), Auditor de E-mail Zero-PII (/email-verify), Dossiê 360º KYB, GLEIF LEI em 200+ países, sanções oficiais em 5 blocos (OFAC/ONU/UE/UK/AU DFAT), notarização ECDSA, DNS/SSL/BGP, câmbio ECB/PTAX, Compliance 360, CEP e CNPJ em milissegundos sem API keys. Liquidação gasless via Coinbase CDP / PayAI x402 (Base, Polygon USDC + CAUD, Arbitrum e Solana), Cartão USD (RapidAPI) ou Session Pass via Pix a partir de R$ 4,90 (<15ms).',
+        'hero.desc': 'Acesse 35 endpoints globais e brasileiros: ABN/ACN Austrália ASIC (/abn), SEC EDGAR Corporativo (/sec-company), Auditoria de Vulnerabilidades OSV + CISA KEV (/vuln-audit), Telemetria Multi-Chain (/chain-telemetry), Token Safety (/token-safety), Mercados de Previsão (/prediction-markets), Orquestrador em Lote (POST /batch), Extrator Web para Markdown (/extract), Auditor de E-mail Zero-PII (/email-verify), Dossiê 360º KYB, GLEIF LEI em 200+ países, sanções oficiais em 5 blocos (OFAC/ONU/UE/UK/AU DFAT), notarização ECDSA, DNS/SSL/BGP, câmbio ECB/PTAX, Compliance 360, CEP e CNPJ em milissegundos sem API keys. Liquidação gasless via Coinbase CDP / PayAI x402 (Base, Polygon USDC + CAUD, Arbitrum e Solana), Cartão USD (RapidAPI) ou Session Pass via Pix a partir de R$ 4,90 (<15ms).',
         'hero.btn.pix': '⚡ Pix R$ 12 (400 créditos)',
         'hero.btn.dossier': '📄 Gerar Dossiê KYB',
         'hero.btn.topup': '💎 Abastecer Saldo Web3 (Base)',
         'hero.btn.agents': '🤖 Central de Agentes IA',
         'hero.btn.playground': '⚡ Testar Sandbox (3/dia)',
-        'hero.btn.catalog': 'Preços e 32 Endpoints →',
+        'hero.btn.catalog': 'Preços e 35 Endpoints →',
         'hero.subnote': 'Sem cartão, sem API key, sem cadastro. Sandbox: <strong>3 consultas por dia por IP</strong>. Produção: x402 gasless (Base, Polygon, Arbitrum e Solana), Stripe (Cartão USD) ou Pix (a partir de R$ 4,90).',
         'hero.btn.console': 'Console e SDKs',
         'hero.btn.llms': 'Documentação llms.txt',
@@ -340,7 +340,7 @@ const GRID402_I18N = {
 
 client = Grid402Client()
 
-# 1. Resumo gratuito do hub (31 serviços globais e regionais)
+# 1. Resumo gratuito do hub (35 serviços globais e regionais)
 summary = client.get_summary()
 print("Serviços operantes:", summary["status"])
 
@@ -361,7 +361,7 @@ const ssl = await client.getSsl('base.org');
 console.log('Expira em dias:', ssl.certificate.days_remaining);
 
 // 3. Modo Sandbox ('X-Payment': 'demo') ou Session Pass ('X-Payment': 'pass_g402_...')`,
-        'console.curl.code': `# 1. Resumo gratuito dos 31 micro-serviços
+        'console.curl.code': `# 1. Resumo gratuito dos 35 micro-serviços
 curl -i https://grid402.online/status
 
 # 2. Desafio HTTP 402 com Amostra Preliminar Gratuita (GLEIF LEI ou CNPJ)
@@ -448,7 +448,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         // Pagina /agents
         'agents.brand.sub': 'Central Global de Agentes IA e MCP',
         'agents.nav.home': 'Início',
-        'agents.hero.badge': 'x402 Global Autonomous Agent Hub • 32 Serviços',
+        'agents.hero.badge': 'x402 Global Autonomous Agent Hub • 35 Serviços',
         'agents.hero.title': 'Infraestrutura Global de Dados e Utilitários M2M para Agentes de IA',
         'agents.hero.lead': 'O Grid402 permite que agentes autônomos de IA (Claude, Cursor, LangChain, CrewAI e Coinbase AgentKit) consultem 32 endpoints globais e brasileiros de domínio público via <strong>HTTP 402</strong> ou <strong>Session Pass pré-pago (&lt;15ms)</strong>, liquidando micropagamentos em USDC Multi-Chain EVM (Base, Polygon e Arbitrum), CAUD (Polygon Permit2) e Solana com <strong>prova criptográfica ECDSA</strong>.',
         'agents.f1.title': 'Zero Cadastro Humano',
@@ -458,12 +458,12 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'agents.f3.title': 'x402 Session Pass (<15ms)',
         'agents.f3.desc': 'Compre 400 a 6.000 créditos (1 crédito = 0.0050 USDC) em uma única transação USDC Multi-Chain e execute chamadas M2M de alta frequência em menos de 15ms sem aguardar blocos.',
         'agents.s1.title': '1. Integração com Model Context Protocol (MCP)',
-        'agents.s1.sub': 'Adicione todas as 34 ferramentas MCP (32 serviços globais e brasileiros + resumo + saldo) ao Claude Desktop ou Cursor com 1 clique.',
+        'agents.s1.sub': 'Adicione todas as 37 ferramentas MCP (35 serviços globais e brasileiros + resumo + saldo) ao Claude Desktop ou Cursor com 1 clique.',
         'agents.s2.title': '2. Código Python para Agentes Autônomos',
         'agents.s2.sub': 'Consumo direto tratando o desafio HTTP 402 ou usando Session Pass (pass_g402_...).',
         'agents.s3.title': '3. Teste Rápido no Terminal (cURL)',
         'agents.s3.sub': 'Inspecione desafios x402, emita um Session Pass ou valide provas criptográficas diretamente no terminal.',
-        'agents.table.title': 'Catálogo dos 32 Endpoints Globais e Tarifas',
+        'agents.table.title': 'Catálogo dos 35 Endpoints Globais e Tarifas',
         'agents.table.sub': 'Valores por chamada em USDC Multi-Chain (5 redes EVM) ou em créditos de Session Pass.',
         'agents.th.service': 'Serviço / Fonte Pública',
         'agents.th.price': 'Tarifa (USDC / Pass)',
@@ -505,7 +505,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'catalog.title': 'Catálogo de Serviços e Preços',
         'catalog.subtitle': 'Serviços, preços, limites e exemplos em uma única página. Consulta paga via <code>POST</code>/<code>GET</code> com <code>X-Payment</code>.',
         'catalog.sub': 'Fonte única da verdade para preços, consumo em créditos de Session Pass, exemplos de chamada e formato de resposta. Cotação de referência exibida: <strong>1 USDC ≈ R$ {rate}</strong>.',
-        'catalog.pill.active': '32 endpoints ativos',
+        'catalog.pill.active': '35 endpoints ativos',
         'catalog.pill.price': 'USDC 0.0050 padrão',
         'catalog.pill.sandbox': 'Sandbox grátis: 3 consultas/dia por IP',
         'catalog.pill.unit': 'Unidade base: <strong>1 crédito = 0.0050 USDC</strong> (≈ R$ {brl})',
@@ -519,7 +519,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'catalog.limits.c3.desc': 'Para testes: <code>X-Payment: demo</code> (3 req/dia por IP). Em produção, envie <code>Idempotency-Key</code> para retentativas sem cobrança duplicada (TTL 300s).',
         'catalog.limits.c4.title': 'Rate limit e Spend Controls',
         'catalog.limits.c4.desc': 'Timeout: 2800 ms. Consulte saldo grátis em <code>GET /api/v1/pass/balance</code> e configure teto diário (<code>daily_credit_limit</code>) e whitelist de rotas.',
-        'catalog.table.title': 'Endpoints, preço, proveniência, status (32/32 UP) e exemplo',
+        'catalog.table.title': 'Endpoints, preço, proveniência, status (35/35 UP) e exemplo',
         'catalog.search.placeholder': 'Filtrar por endpoint, nome, fonte oficial ou categoria…',
         'catalog.th.service': 'Serviço &amp; Fonte Oficial',
         'catalog.th.category': 'Categoria',
@@ -617,7 +617,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.badge': 'Transparência Operacional e Criptográfica',
         'trust.title': 'Trust Center, Governança &amp; Proveniência',
         'trust.subtitle': 'Transparência institucional, disponibilidade histórica verificável (30 dias), matriz de fontes públicas oficiais, limites de escopo e política de segurança do oráculo M2M <strong>Grid402</strong> (<code>grid402.online</code>).',
-        'trust.sub': 'Verificação pública da identidade criptográfica do oráculo, disponibilidade em tempo real dos 25 micro-serviços, fontes oficiais de dados e garantias de privacidade Zero-DB.',
+        'trust.sub': 'Verificação pública da identidade criptográfica do oráculo, disponibilidade em tempo real dos 35 micro-serviços, fontes oficiais de dados e garantias de privacidade Zero-DB.',
         'trust.kpi1': 'Uptime Histórico (30 dias) · Meta Best-Effort: 99,5%',
         'trust.kpi2': 'Serviços Operacionais (UP) no Snapshot Atual',
         'trust.kpi3': 'Taxa de Sucesso Sem Erros 5xx',
@@ -642,7 +642,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.s1.verify': 'Endpoint Gratuito de Verificação',
         'trust.s1.pubkey': 'Chave Pública Secp256k1 Configurada',
         'trust.s2.title': '2. Série Histórica de Disponibilidade (Últimos 30 Dias)',
-        'trust.s2.desc': 'Monitoramento contínuo dos 25 micro-serviços.',
+        'trust.s2.desc': 'Monitoramento contínuo dos 35 micro-serviços.',
         'trust.s2.ago': '30 dias atrás',
         'trust.s2.avg': 'Média 30d:',
         'trust.s2.today': 'Hoje',
@@ -658,7 +658,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.s3.th2': 'O que o Grid402 Entrega (Oráculo Público M2M)',
         'trust.s3.th3': 'O que Exige Bureau de Crédito Privado (Fora do Escopo)',
         'trust.s3.tbody': '<tr><td><strong>Fontes de Dados</strong></td><td>Registros governamentais abertos (Receita Federal CNPJ/Simples, CGU CEIS/CNEP, BCB PTAX/SGS, IBGE, GLEIF LEI CC0, US Treasury OFAC SDN, BCE, DNS/TLS/BGP).</td><td>Bancos de dados privados de inadimplência comercial, protestos cartorários privados, cheques sem fundo e histórico bancário fechado (ex.: Serasa, SPC, Boa Vista, Quod).</td></tr><tr><td><strong>Garantia e Prova</strong></td><td>Normalização determinística em JSON + bloco de proveniência <code>_meta</code> + assinatura criptográfica <strong>ECDSA secp256k1</strong> (<code>_oracle_proof</code>) auditável offline.</td><td>Score de crédito proprietário fechado sem assinatura criptográfica pública de oráculo.</td></tr><tr><td><strong>Privacidade (LGPD/GDPR)</strong></td><td>Arquitetura estritamente <strong>Zero-PII</strong>: processa exclusivamente Pessoas Jurídicas e fatos macroeconômicos/rede, filtrando CPFs e sócios na origem.</td><td>Consultas a CPF de pessoas naturais, renda presumida de indivíduos e histórico de consumo pessoal.</td></tr><tr><td><strong>Modelo Comercial</strong></td><td>Zero cadastro, zero mensalidade. Liquidação por requisição via HTTP 402 (<code>0.0050 a 0.0500 USDC</code> em 6 redes) ou Session Pass pré-pago (<code>1 crédito = 0.0050 USDC</code>).</td><td>Contratos anuais com franquia mínima mensal, homologação cadastral manual e faturamento pós-pago.</td></tr>',
-        'trust.s4.title': '4. Matriz de Proveniência e Freshness (TTL) dos 31 Serviços',
+        'trust.s4.title': '4. Matriz de Proveniência e Freshness (TTL) dos 35 Serviços',
         'trust.s4.desc': 'Cada resposta HTTP 200 paga ou de sandbox inclui o objeto <code>_meta</code> assinado junto ao <code>_oracle_proof</code>, atestando a fonte upstream exata e a política de cache:',
         'trust.s4.th1': 'Endpoint',
         'trust.s4.th2': 'Serviço',
@@ -834,7 +834,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
             </ul>
         `,
         'inst.terms.body': `
-            <p>Estes Termos de Uso regulam o acesso ao hub de APIs e utilitários M2M/web <strong>Grid402</strong> (31 serviços de dados públicos, indicadores oficiais, utilitários de rede e verificação criptográfica).</p>
+            <p>Estes Termos de Uso regulam o acesso ao hub de APIs e utilitários M2M/web <strong>Grid402</strong> (35 serviços de dados públicos, indicadores oficiais, utilitários de rede e verificação criptográfica).</p>
             <h2>1. Objeto e Fornecimento "AS-IS"</h2>
             <p>O Grid402 consolida e assina criptograficamente dados obtidos de fontes governamentais abertas (<code>official_open_data</code>) e feeds técnicos de terceiros (<code>third_party_api</code>). Os resultados são informativos, baseados em <strong>regras determinísticas explícitas</strong> ("Pronto para IA") e <strong>não constituem</strong> decisão automatizada vinculante, assessoria jurídica, consultoria financeira ou emissão de crédito.</p>
             <h2>2. Escopo das Fontes e Licenças Upstream</h2>
@@ -900,13 +900,13 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         // Hero
         'hero.tag': 'Global Microservices and M2M Oracle Hub for Autonomous AI Agents',
         'hero.title': 'Grid402: Global Open-Data and Network Utilities Infrastructure for AI Agents',
-        'hero.desc': 'Access 32 global and regional endpoints: Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch Execution (POST /batch), 100% transient Web-to-Markdown (/extract), Zero-PII Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI across 200+ countries, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana, RapidAPI USD Card, or Prepaid Session Pass via Pix from R$ 4.90 (<15ms).',
+        'hero.desc': 'Access 35 global and regional endpoints: Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch Execution (POST /batch), 100% transient Web-to-Markdown (/extract), Zero-PII Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI across 200+ countries, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana, RapidAPI USD Card, or Prepaid Session Pass via Pix from R$ 4.90 (<15ms).',
         'hero.btn.pix': '⚡ Pix R$ 12 (400 credits)',
         'hero.btn.dossier': '📄 KYB Dossier PDF',
         'hero.btn.topup': '💎 Web3 Top-Up (Base)',
         'hero.btn.agents': '🤖 AI Agents Hub',
         'hero.btn.playground': '⚡ Test Sandbox (3/day)',
-        'hero.btn.catalog': 'Pricing and 32 Endpoints →',
+        'hero.btn.catalog': 'Pricing and 35 Endpoints →',
         'hero.subnote': 'No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: gasless x402 (Base, Polygon, Arbitrum, Solana), Stripe (USD Card) or Pix (from R$ 4.90).',
         'hero.btn.console': 'Console and SDKs',
         'hero.btn.llms': 'llms.txt Documentation',
@@ -1210,7 +1210,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
 
 client = Grid402Client()
 
-# 1. Free hub status summary (31 global and regional services)
+# 1. Free hub status summary (35 global and regional services)
 summary = client.get_summary()
 print("Operational status:", summary["status"])
 
@@ -1318,7 +1318,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         // /agents Page
         'agents.brand.sub': 'Global AI Agents and MCP Hub',
         'agents.nav.home': 'Home',
-        'agents.hero.badge': 'x402 Global Autonomous Agent Hub • 31 Services',
+        'agents.hero.badge': 'x402 Global Autonomous Agent Hub • 35 Services',
         'agents.hero.title': 'Global Open-Data and M2M Utility Infrastructure for AI Agents',
         'agents.hero.lead': 'Grid402 enables autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 31 global and regional public-domain endpoints via <strong>HTTP 402</strong> or <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments across EVM chains (gasless on Base, Polygon, Arbitrum) and Solana SPL USDC with <strong>ECDSA cryptographic proofs</strong>.',
         'agents.f1.title': 'Zero Human Signup',
@@ -1375,7 +1375,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'catalog.title': 'Complete Service Catalog',
         'catalog.subtitle': 'Services, prices, limits, and examples on a single page. Paid queries via <code>POST</code>/<code>GET</code> with <code>X-Payment</code>.',
         'catalog.sub': 'Single source of truth for pricing, Session Pass credit consumption, request examples, and response format. Reference exchange rate shown: <strong>1 USDC ≈ R$ {rate}</strong>.',
-        'catalog.pill.active': '32 active endpoints',
+        'catalog.pill.active': '35 active endpoints',
         'catalog.pill.price': '0.0050 USDC standard',
         'catalog.pill.sandbox': 'Free Sandbox: 3 queries/day per IP',
         'catalog.pill.unit': 'Base unit: <strong>1 credit = 0.0050 USDC</strong> (≈ R$ {brl})',
@@ -1389,7 +1389,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'catalog.limits.c3.desc': 'For testing: <code>X-Payment: demo</code> (3 req/day per IP). In production, send <code>Idempotency-Key</code> for retries without duplicate billing (300s TTL).',
         'catalog.limits.c4.title': 'Rate limit and Spend Controls',
         'catalog.limits.c4.desc': 'Timeout: 2800 ms. Check balance for free at <code>GET /api/v1/pass/balance</code> and configure daily cap (<code>daily_credit_limit</code>) and route whitelist.',
-        'catalog.table.title': 'Endpoints, price, provenance, status (32/32 UP) and example',
+        'catalog.table.title': 'Endpoints, price, provenance, status (35/35 UP) and example',
         'catalog.search.placeholder': 'Filter by endpoint, name, official source, or category…',
         'catalog.th.service': 'Service &amp; Official Source',
         'catalog.th.category': 'Category',
@@ -1487,7 +1487,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.badge': 'Operational and Cryptographic Transparency',
         'trust.title': 'Trust Center, Governance &amp; Provenance',
         'trust.subtitle': 'Institutional transparency, verifiable historical availability (30 days), matrix of official public sources, scope boundaries, and security policy of the <strong>Grid402</strong> M2M oracle (<code>grid402.online</code>).',
-        'trust.sub': 'Public verification of the oracle cryptographic identity, real-time availability of all 25 microservices, official upstream data sources, and Zero-DB privacy guarantees.',
+        'trust.sub': 'Public verification of the oracle cryptographic identity, real-time availability of all 35 microservices, official upstream data sources, and Zero-DB privacy guarantees.',
         'trust.kpi1': 'Historical Uptime (30 days) · Best-Effort Target: 99.5%',
         'trust.kpi2': 'Operational Services (UP) in Current Snapshot',
         'trust.kpi3': 'Success Rate Without 5xx Errors',
@@ -1512,7 +1512,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.s1.verify': 'Free Verification Endpoint',
         'trust.s1.pubkey': 'Configured secp256k1 Public Key',
         'trust.s2.title': '2. Availability History (Last 30 Days)',
-        'trust.s2.desc': 'Continuous monitoring of all 25 microservices.',
+        'trust.s2.desc': 'Continuous monitoring of all 35 microservices.',
         'trust.s2.ago': '30 days ago',
         'trust.s2.avg': '30d Average:',
         'trust.s2.today': 'Today',
@@ -1528,7 +1528,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'trust.s3.th2': 'What Grid402 Delivers (Public M2M Oracle)',
         'trust.s3.th3': 'What Requires a Private Credit Bureau (Out of Scope)',
         'trust.s3.tbody': '<tr><td><strong>Data Sources</strong></td><td>Open government registries (Receita Federal CNPJ/Simples, CGU CEIS/CNEP, BCB PTAX/SGS, IBGE, GLEIF LEI CC0, US Treasury OFAC SDN, ECB, DNS/TLS/BGP).</td><td>Private commercial default databases, private notary protests, bounced checks, and closed banking history (e.g., Serasa, SPC, Boa Vista, Quod).</td></tr><tr><td><strong>Guarantee and Proof</strong></td><td>Deterministic JSON normalization + <code>_meta</code> provenance block + offline-auditable <strong>ECDSA secp256k1</strong> cryptographic signature (<code>_oracle_proof</code>).</td><td>Closed proprietary credit score without public cryptographic oracle signature.</td></tr><tr><td><strong>Privacy (LGPD/GDPR)</strong></td><td>Strictly <strong>Zero-PII</strong> architecture: processes exclusively Legal Entities and macroeconomic/network facts, filtering individual tax IDs at the source.</td><td>Queries on natural person tax IDs (CPF), presumed individual income, and personal consumer history.</td></tr><tr><td><strong>Commercial Model</strong></td><td>Zero sign-up, zero monthly fee. Per-request settlement via HTTP 402 (<code>0.0050 to 0.0500 USDC</code> across 6 chains) or prepaid Session Pass (<code>1 credit = 0.0050 USDC</code>).</td><td>Annual contracts with minimum monthly commitment, manual onboarding approval, and postpaid billing.</td></tr>',
-        'trust.s4.title': '4. Provenance and Freshness (TTL) Matrix of All 31 Services',
+        'trust.s4.title': '4. Provenance and Freshness (TTL) Matrix of All 35 Services',
         'trust.s4.desc': 'Every paid or sandbox HTTP 200 response includes the <code>_meta</code> object signed alongside <code>_oracle_proof</code>, attesting the exact upstream source and cache policy:',
         'trust.s4.th1': 'Endpoint',
         'trust.s4.th2': 'Service',

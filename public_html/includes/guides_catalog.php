@@ -290,7 +290,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                 'slug' => 'how-ai-agents-pay-for-apis-with-x402-and-mcp',
                 'lang' => 'en',
                 'category' => 'AI Agents & x402',
-                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (34 Tools) · Stripe $5 USD',
+                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (37 Tools) · Stripe $5 USD',
                 'title' => 'How AI Agents Pay for APIs Automatically with HTTP x402 and MCP | Grid402',
                 'description' => 'Complete architecture guide showing how autonomous AI agents discover, authenticate, and pay per call for 32 public-data and compliance APIs using HTTP x402 v2, MCP, and $5 USD Stripe Session Passes.',
                 'h1' => 'How AI Agents Pay for APIs Automatically Using HTTP x402 and MCP',
@@ -304,7 +304,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'heading' => 'Why do traditional SaaS API keys break autonomous AI agent workflows?',
                         'citability_block' => 'Traditional SaaS APIs were designed for human developers who create accounts, pass CAPTCHAs, bind corporate credit cards, and accept recurring $29 to $500 monthly subscriptions before sending a single request. Autonomous AI agents running inside Claude Desktop, Cursor, LangChain, CrewAI, or ElizaOS cannot complete manual onboarding flows and rarely justify a dedicated monthly subscription just to run ten sanctions checks or fifty URL-to-Markdown conversions. The HTTP 402 Payment Required status code — standardized in the x402 v2 protocol — turns API access into a stateless, machine-readable transaction. When an agent calls a Grid402 endpoint without payment, the server responds with exact pricing ($0.0050 to $0.0500), supported settlement chains (Base, Polygon, Arbitrum, Optimism, and Ethereum), free sandbox instructions (X-Payment: demo), and a prepaid Session Pass option so agents and human developers can upgrade in seconds.',
                         'bullets' => [
-                            'Eliminates unused SaaS seat waste across 32 specialized data, compliance, and network utilities.',
+                            'Eliminates unused SaaS seat waste across 35 specialized data, compliance, and network utilities.',
                             'Every HTTP 200 payload carries an ECDSA secp256k1 cryptographic signature (_oracle_proof) verifiable offline.',
                             'Strict fail-closed behavior: upstream outages return HTTP 503 with zero credit deduction and zero synthetic mock data.',
                         ],
@@ -362,7 +362,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'a' => 'Grid402 is strictly fail-closed: it returns HTTP 503 with zero USDC or Session Pass credit deduction and never fabricates mock responses.',
                     ],
                     [
-                        'q' => 'Where can AI agents inspect all 32 services and schemas automatically?',
+                        'q' => 'Where can AI agents inspect all 35 services and schemas automatically?',
                         'a' => 'Agents can read https://grid402.online/llms.txt, https://grid402.online/openapi.json, https://grid402.online/.well-known/mcp.json, and https://grid402.online/.well-known/trust.json.',
                     ],
                 ],

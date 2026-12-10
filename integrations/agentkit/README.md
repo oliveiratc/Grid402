@@ -6,7 +6,7 @@ Com este provedor, qualquer agente de IA (LangChain, CrewAI, AutoGen ou ElizaOS)
 
 ---
 
-## 1. Ferramentas Disponibilizadas (31 Servicos)
+## 1. Ferramentas Disponibilizadas (35 Servicos)
 
 | Acao / Ferramenta | Descricao | Tarifa x402 (Base) |
 |---|---|---|

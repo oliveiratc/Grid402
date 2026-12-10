@@ -129,6 +129,33 @@
       "notes": "Official Banco Central and IBGE macroeconomic rates."
     },
     {
+      "id": "bcb-sgs",
+      "name": "BCB SGS Time-Series",
+      "price": 0.005,
+      "credits": 1,
+      "unit": "call",
+      "endpoint": "https://grid402.online/api/v1/bcb-sgs",
+      "notes": "Generic time-series lookup for any Banco Central do Brasil SGS code (last up to 120 points or 5-year range) via OData/REST."
+    },
+    {
+      "id": "inflation-br",
+      "name": "Brazil Inflation Bundle",
+      "price": 0.005,
+      "credits": 1,
+      "unit": "call",
+      "endpoint": "https://grid402.online/api/v1/inflation-br",
+      "notes": "Curated Brazilian inflation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly and 12m compounded rates."
+    },
+    {
+      "id": "macro-br",
+      "name": "Brazil Macro and Credit",
+      "price": 0.005,
+      "credits": 1,
+      "unit": "call",
+      "endpoint": "https://grid402.online/api/v1/macro-br",
+      "notes": "Curated Brazilian macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency)."
+    },
+    {
       "id": "holidays",
       "name": "Banking Holidays Calendar",
       "price": 0.005,

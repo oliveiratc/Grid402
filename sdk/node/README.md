@@ -8,7 +8,7 @@ Projetada para agentes autônomos de IA, Coinbase AgentKit, LangChain.js, ElizaO
 
 ## Recursos Principais
 
-- **Paridade Global (31 Serviços do Catálogo Grid402):** Segurança de tokens multi-chain (`tokenSafety`), mercados de previsão (`predictionMarkets`), SEC EDGAR (`secCompany`), auditoria de vulnerabilidades OSV + CISA KEV (`vulnAudit`), telemetria multi-chain (`chainTelemetry`), execução em lote (`batch`), verificação de e-mail Zero-PII via `POST` (`emailVerify`), extração Web-to-Markdown (`extract`), KYB 360 (`getDossier360`), OFAC/ONU/EU/UK/AU AML (`getOfac`), GLEIF LEI (`getLei`), Receita Federal (`getCnpj`), ANBIMA, Forex, Cripto, DNS, SSL, ASN e utilitários gratuitos de Session Pass e Proof of Data.
+- **Paridade Global (35 Serviços do Catálogo Grid402):** Segurança de tokens multi-chain (`tokenSafety`), mercados de previsão (`predictionMarkets`), SEC EDGAR (`secCompany`), auditoria de vulnerabilidades OSV + CISA KEV (`vulnAudit`), telemetria multi-chain (`chainTelemetry`), execução em lote (`batch`), verificação de e-mail Zero-PII via `POST` (`emailVerify`), extração Web-to-Markdown (`extract`), KYB 360 (`getDossier360`), OFAC/ONU/EU/UK/AU AML (`getOfac`), GLEIF LEI (`getLei`), Receita Federal (`getCnpj`), ANBIMA, Forex, Cripto, DNS, SSL, ASN e utilitários gratuitos de Session Pass e Proof of Data.
 - **Zero-PII por Padrão:** `emailVerify()` envia `POST /api/v1/email-verify` com corpo JSON `{"email": "..."}` — nunca expõe o e-mail em query string.
 - **Suporte Híbrido ESM e CJS:** Compatível nativamente com `import` (`grid402.mjs`) e `require` (`grid402.cjs`).
 - **Modo Sandbox Gratuito e Session Pass:** Teste sem custos com `sandbox: true` ou execute em `<15ms` com `sessionPass` (`GRID402_SESSION_PASS`).
@@ -137,7 +137,7 @@ if (verificacao.valid) {
 
 ---
 
-## Catálogo Completo de Ferramentas (31 Serviços)
+## Catálogo Completo de Ferramentas (35 Serviços)
 
 | Método SDK | Endpoint | Descrição | Preço Base (USDC) |
 |---|---|---|---|

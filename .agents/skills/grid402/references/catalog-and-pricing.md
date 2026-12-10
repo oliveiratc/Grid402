@@ -1,4 +1,4 @@
-# Catálogo Oficial dos 25 Micro-Serviços, Preços, Fontes Upstream e 27 Ferramentas MCP
+# Catálogo Oficial dos 35 Micro-Serviços, Preços, Fontes Upstream e 37 Ferramentas MCP
 
 Unidade de Crédito Session Pass: **`1 crédito = 0.0050 USDC` (`5.000 raw units`)**
 
@@ -16,7 +16,10 @@ Unidade de Crédito Session Pass: **`1 crédito = 0.0050 USDC` (`5.000 raw units
 | 9 | `market-snapshot` | `GET /api/v1/market-snapshot` | `grid402_market_snapshot` | `0.0150` | 3 | Banco Central do Brasil (SGS/PTAX) + IBGE + ANBIMA + Crypto Spot | 60s |
 | 10 | `cep` | `GET /api/v1/cep?code=...` | `grid402_cep` | `0.0050` | 1 | BrasilAPI / ViaCEP / Diretório Nacional de Endereços + IBGE | 86400s (24h) |
 | 11 | `cnpj` | `GET /api/v1/cnpj?cnpj=...` | `grid402_cnpj` | `0.0100` | 2 | Receita Federal do Brasil (Base Pública CNPJ via BrasilAPI/ReceitaWS) | 21600s (6h) |
-| 12 | `indicators` | `GET /api/v1/indicators` | `grid402_indicators` | `0.0050` | 1 | Banco Central do Brasil (SGS Séries 432, 11, 12) + IBGE SIDRA (IPCA) | 3600s (1h) |
+| 12 | `indicators` | `GET /api/v1/indicators` | `grid402_indicators` | `0.0050` | 1 | Banco Central do Brasil (SGS Séries 432, 1178, 4389, 433) e IBGE | 3600s (1h) |
+| 13 | `bcb-sgs` | `GET /api/v1/bcb-sgs` | `grid402_bcb_sgs` | `0.0050` | 1 | Banco Central do Brasil (SGS OData / REST API) | 3600s (1h) |
+| 14 | `inflation-br` | `GET /api/v1/inflation-br` | `grid402_inflation_br` | `0.0050` | 1 | Banco Central do Brasil (SGS Séries 433, 188, 189, 190) / IBGE / FGV | 21600s (6h) |
+| 15 | `macro-br` | `GET /api/v1/macro-br` | `grid402_macro_br` | `0.0050` | 1 | Banco Central do Brasil (SGS Séries 24363, 226, 13621, 20714, 21082) | 21600s (6h) |
 | 13 | `holidays` | `GET /api/v1/holidays?year=...` | `grid402_holidays` | `0.0050` | 1 | Calendário Oficial ANBIMA / Febraban + Algoritmo Astronômico de Meeus | 86400s (24h) |
 | 14 | `workdays` | `GET /api/v1/workdays` | `grid402_workdays` | `0.0050` | 1 | Motor Determinístico ANBIMA / Febraban (Convenção D+0 Bancária) | 3600s (1h) |
 | 15 | `sanctions` | `GET /api/v1/sanctions?cnpj=...` | `grid402_sanctions` | `0.0100` | 2 | Controladoria-Geral da União (CGU - Portal da Transparência CEIS/CNEP) | 21600s (6h) |
@@ -28,6 +31,13 @@ Unidade de Crédito Session Pass: **`1 crédito = 0.0050 USDC` (`5.000 raw units
 | 21 | `global-markets` | `GET /api/v1/global-markets` | `grid402_global_markets` | `0.0050` | 1 | European Central Bank (ECB EuroFXRef) + NYSE/TARGET2/LSE/B3 Calendars | 3600s (1h) |
 | 22 | `extract` | `GET /api/v1/extract?url=...` | `grid402_extract` | `0.0050` | 1 | Grid402 SSRF-Hardened Web-to-Markdown Engine (RFC 1918/3986 Guard) | 300s (5m) |
 | 23 | `email-verify` | `GET /api/v1/email-verify?email=...` | `grid402_email_verify` | `0.0050` | 1 | Authoritative DNS MX / SPF (RFC 7208) / DMARC (RFC 7489) + Disposable Guard | 300s (5m) |
+| 24 | `abn` | `GET /api/v1/abn?abn=...` | `grid402_abn` | `0.0100` | 2 | Australian ASIC Company Dataset (data.gov.au, CC BY 3.0 AU) | 86400s (24h) |
+| 25 | `token-safety` | `GET /api/v1/token-safety?address=...` | `grid402_token_safety` | `0.0150` | 3 | GoPlus Security + DexScreener (Base, ETH, Polygon, Arbitrum, Solana) | 300s (5m) |
+| 26 | `prediction-markets` | `GET /api/v1/prediction-markets` | `grid402_prediction_markets` | `0.0100` | 2 | Polymarket Gamma + Kalshi Public Markets | 300s (5m) |
+| 27 | `sec-company` | `GET /api/v1/sec-company?ticker=...` | `grid402_sec_company` | `0.0100` | 2 | US SEC EDGAR Company Facts e Filings | 3600s (1h) |
+| 28 | `vuln-audit` | `GET /api/v1/vuln-audit?id=...` | `grid402_vuln_audit` | `0.0050` | 1 | OSV.dev + CISA Known Exploited Vulnerabilities (KEV) | 3600s (1h) |
+| 29 | `chain-telemetry` | `GET /api/v1/chain-telemetry?chain=...` | `grid402_chain_telemetry` | `0.0050` | 1 | Public EVM/Solana RPCs + DeFiLlama TVL | 60s (1m) |
+| 30 | `batch` | `POST /api/v1/batch` | `grid402_batch` | Dinâmico | 1-5 itens | Multi-Service Execution Engine (1-5 calls) | 0s (Real-time) |
 | 24 | `pass` | `GET /api/v1/pass` | `grid402_pass` | `2 / 5 / 20` | 400 / 1k / 6k | Grid402 Prepaid Session Engine (Multi-Chain USDC / Pix / Card) | 0s (Real-time) |
 | 25 | `verify` | `POST /api/v1/verify` | `grid402_verify` | Gratuito | 0 | Grid402 Deterministic ECDSA secp256k1 Verifier | 0s (Stateless) |
 | - | `pass-balance` | `GET /api/v1/pass/balance` | `grid402_pass_balance` | Gratuito | 0 | Grid402 Prepaid Session Engine (Spend Controls & Balance Telemetry) | 0s (Real-time) |

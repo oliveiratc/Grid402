@@ -3,17 +3,17 @@
 [![oliveiratc/Grid402 MCP server](https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg)](https://glama.ai/mcp/servers/oliveiratc/Grid402)
 [![Grid402 MCP connector](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 
-Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 32 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (34 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) e CAUD (Permit2 na Polygon).
+Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 35 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (34 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) e CAUD (Permit2 na Polygon).
 
 Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **Coinbase AgentKit** e qualquer orquestrador compatível com a especificação MCP da Anthropic.
 
 ---
 
-## 🛠️ Ferramentas Disponíveis (34 Tools)
+## 🛠️ Ferramentas Disponíveis (37 Tools)
 
 | Ferramenta | Descrição | Modalidade | Custo |
 |---|---|---|---|
-| `grid402_summary` | Resumo consolidado de saúde dos 32 serviços | Direto | Gratuito |
+| `grid402_summary` | Resumo consolidado de saúde dos 35 serviços | Direto | Gratuito |
 | `grid402_forex` | Cotações em tempo real de USD, EUR e GBP para BRL | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_crypto` | Preços spot de BTC, ETH, SOL, USDC e BASE | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_dns` | Resolução autoritativa de DNS (A, AAAA, MX, TXT, NS, CNAME) | On-Demand | 0.0050 USDC (1 cr) |
