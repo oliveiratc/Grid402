@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-10T03:15:09.296Z",
+  "updated_at": "2026-12-11T05:57:32.640Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -20,7 +20,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-10T03:15:08.685Z"
+      "updated_at": "2026-12-11T05:57:32.074Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -31,6 +31,46 @@
       "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7536629551913676800",
       "error": null,
       "updated_at": "2026-12-10T03:15:09.296Z"
+    },
+    "w01-fc-1": {
+      "id": "w01-fc-1",
+      "channel": "farcaster",
+      "scheduled_for": "2026-12-11",
+      "status": "skipped_missing_secret",
+      "external_id": null,
+      "external_url": null,
+      "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
+      "updated_at": "2026-12-11T05:57:32.074Z"
+    },
+    "bcb-sgs-li-launch": {
+      "id": "bcb-sgs-li-launch",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-10",
+      "status": "published",
+      "external_id": "urn:li:share:7537032806372356096",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7537032806372356096",
+      "error": null,
+      "updated_at": "2026-12-11T05:57:32.640Z"
+    },
+    "bcb-sgs-x-launch": {
+      "id": "bcb-sgs-x-launch",
+      "channel": "x",
+      "scheduled_for": "2026-12-10",
+      "status": "skipped_missing_secret",
+      "external_id": null,
+      "external_url": null,
+      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
+      "updated_at": "2026-12-11T05:57:32.640Z"
+    },
+    "bcb-sgs-fc-launch": {
+      "id": "bcb-sgs-fc-launch",
+      "channel": "farcaster",
+      "scheduled_for": "2026-12-11",
+      "status": "skipped_missing_secret",
+      "external_id": null,
+      "external_url": null,
+      "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
+      "updated_at": "2026-12-11T05:57:32.640Z"
     }
   }
 }
