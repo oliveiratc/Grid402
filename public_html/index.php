@@ -378,6 +378,7 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
           },
           "sameAs": [
             "https://github.com/oliveiratc/Grid402",
+            "https://www.youtube.com/@Grid402",
             "https://www.npmjs.com/package/grid402",
             "https://www.npmjs.com/package/grid402-mcp",
             "https://pypi.org/project/grid402/",
@@ -478,6 +479,7 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
                 <a href="/cookies" data-i18n="nav.cookies">Cookies</a>
                 <a href="/dpa" data-i18n="nav.dpa">DPA</a>
                 <a href="/llms.txt">llms.txt</a>
+                <a href="https://www.youtube.com/@Grid402" target="_blank" rel="noopener noreferrer">YouTube</a>
                 <a href="mailto:contato@grid402.online">contato@grid402.online</a>
             </div>
             <div data-i18n="inst.footer.copy">© <?php echo date('Y'); ?> Grid402 Network Intelligence. All rights reserved.</div>
@@ -3369,6 +3371,7 @@ grid402_log_public_visit('/');
           },
           "sameAs": [
             "https://github.com/oliveiratc/Grid402",
+            "https://www.youtube.com/@Grid402",
             "https://www.npmjs.com/package/grid402",
             "https://www.npmjs.com/package/grid402-mcp",
             "https://pypi.org/project/grid402/",
@@ -5840,6 +5843,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <a href="/.well-known/mcp.json" target="_blank">MCP Manifest</a>
                 <a href="/openapi.json" target="_blank">OpenAPI 3.1</a>
                 <a href="/.well-known/mcp/server-card.json" target="_blank">MCP Server Card</a>
+                <a href="https://www.youtube.com/@Grid402" target="_blank" rel="noopener noreferrer">YouTube</a>
                 <a href="mailto:contato@grid402.online">contato@grid402.online</a>
                 <a href="tel:+5511958325848">+55 11 95832-5848</a>
             </div>
