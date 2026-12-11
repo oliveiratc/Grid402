@@ -5344,7 +5344,7 @@ grid402_log_public_visit('/');
 
             <div class="tabs-header">
                 <button class="tab-btn active" onclick="switchTab('console')" data-i18n="console.tab.interactive">⚡ Interactive Console</button>
-                <button class="tab-btn" onclick="switchTab('smithery')" data-i18n="console.tab.smithery">📦 Smithery MCP (1-Click)</button>
+                <button class="tab-btn" onclick="switchTab('smithery')">⚡ Remote MCP (Zero Install)</button>
                 <button class="tab-btn" onclick="switchTab('agentkit')" data-i18n="console.tab.agentkit">🪙 Coinbase AgentKit (M2M)</button>
                 <button class="tab-btn" onclick="switchTab('python')" data-i18n="console.tab.python">🐍 Python SDK</button>
                 <button class="tab-btn" onclick="switchTab('node')" data-i18n="console.tab.node">🟢 Node.js SDK</button>
@@ -5429,32 +5429,41 @@ grid402_log_public_visit('/');
                 <pre id="console-output" class="code-block" data-i18n="console.output.placeholder">// API response will appear here...</pre>
             </form>
 
-            <!-- Tab Smithery MCP -->
+            <!-- Tab Remote MCP (Zero Install) -->
             <div id="tab-smithery" class="tab-content">
                 <div style="background: rgba(30, 41, 59, 0.6); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem;">
                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 0.75rem;">
-                        <span style="font-weight: 700; color: #fff; font-size: 1.05rem;" data-i18n="console.smithery.title">📦 1-Click Installation via Smithery.ai</span>
-                        <span class="card-category">Claude Desktop • Cursor • MCP Stdout</span>
+                        <span style="font-weight: 700; color: #fff; font-size: 1.05rem;">⚡ Remote MCP (Zero Install — Streamable HTTP)</span>
+                        <span class="card-category">Claude • Cursor • Windsurf • TryPoncho</span>
                     </div>
-                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; line-height: 1.5;" data-i18n="console.smithery.desc">
-                        Grid402 is cataloged in the Smithery.ai global registry. You can instantly register the tool server in Claude Desktop or Cursor without manually editing configuration files.
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; line-height: 1.5;">
+                        Connect directly to the hosted Grid402 MCP endpoint (37 tools, 1 free daily trial per IP + x402 v2 / Session Pass) without installing Node.js packages.
                     </p>
                     
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-size: 0.8rem; color: var(--accent); margin-bottom: 0.35rem; font-weight: 600;" data-i18n="console.smithery.cmd_claude">Install Command for Claude Desktop:</div>
-                        <pre class="code-block" style="margin-bottom: 0.75rem;">npx -y @smithery/cli install grid402-mcp --client claude</pre>
+                        <div style="font-size: 0.8rem; color: var(--accent); margin-bottom: 0.35rem; font-weight: 600;">Remote MCP Config (Claude / Cursor / Windsurf):</div>
+                        <pre class="code-block" style="margin-bottom: 0.75rem;">{
+  "mcpServers": {
+    "grid402": {
+      "url": "https://grid402.online/mcp",
+      "headers": {
+        "Authorization": "Bearer pass_g402_YOUR_TOKEN"
+      }
+    }
+  }
+}</pre>
                     </div>
 
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-size: 0.8rem; color: var(--accent); margin-bottom: 0.35rem; font-weight: 600;" data-i18n="console.smithery.cmd_cursor">Install Command for Cursor:</div>
-                        <pre class="code-block" style="margin-bottom: 0.75rem;">npx -y @smithery/cli install grid402-mcp --client cursor</pre>
+                        <div style="font-size: 0.8rem; color: var(--accent); margin-bottom: 0.35rem; font-weight: 600;">Local stdio alternative (npx):</div>
+                        <pre class="code-block" style="margin-bottom: 0.75rem;">GRID402_SESSION_PASS=pass_g402_YOUR_TOKEN npx -y grid402-mcp@latest</pre>
                     </div>
 
-                    <div style="background: rgba(0, 0, 0, 0.3); border-radius: 6px; padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);" data-i18n-html="console.smithery.params">
-                        <strong style="color: #fff;">💡 Supported Parameters in smithery.yaml:</strong>
+                    <div style="background: rgba(0, 0, 0, 0.3); border-radius: 6px; padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">
+                        <strong style="color: #fff;">💡 Try in browser or get a Session Pass:</strong>
                         <ul style="margin: 0.5rem 0 0 1.2rem; padding: 0;">
-                            <li><code>sandbox: true</code> — Enables free Sandbox Mode (3 queries per day per IP) for testing without a wallet.</li>
-                            <li><code>privateKey: 0x...</code> — Optional EVM private key for auto-settlement in USDC on Base (0.0050 to 0.0500 USDC per call).</li>
+                            <li><a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Try live on Poncho (1-click MCP) →</a></li>
+                            <li><a href="/pass" style="color: var(--accent);">Get a Session Pass ($5 Stripe USD / R$ 4.90 Pix / USDC) →</a></li>
                         </ul>
                     </div>
                 </div>

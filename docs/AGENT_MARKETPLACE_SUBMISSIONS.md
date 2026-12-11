@@ -1,6 +1,6 @@
 # Guia de Submissão em Marketplaces de Agentes de IA e Diretórios MCP
 
-Este guia contém todas as informações, descrições, metadados e tags atualizados para o **Grid402 v3.8 / MCP v2.2.0** (31 serviços, 30 recursos x402 pagos, 33 MCP tools), prontos para copiar e colar no cadastro nos principais diretórios mundiais de agentes de IA e servidores MCP.
+Este guia contém todas as informações, descrições, metadados e tags atualizados para o **Grid402 / MCP v2.3.1** (35 serviços, 37 MCP tools), prontos para copiar e colar no cadastro nos principais diretórios mundiais de agentes de IA e servidores MCP.
 
 ---
 
@@ -26,17 +26,18 @@ Este guia contém todas as informações, descrições, metadados e tags atualiz
 
 ### Glama.ai (`glama.ai`)
 - **Status:** Healthy (`glama.ai/mcp/connectors/io.github.oliveiratc/grid402`)
-- **Tools Count:** 33 tools
-- **Registry:** npm (`grid402-mcp@2.2.0`)
+- **Tools Count:** 37 tools
+- **Registry:** npm (`grid402-mcp@2.3.1`)
+- **Remote MCP (Zero Install):** `https://grid402.online/mcp`
 - **Claude Desktop Configuration:**
 ```json
 {
   "mcpServers": {
     "grid402": {
       "command": "npx",
-      "args": ["-y", "grid402-mcp@2.2.0"],
+      "args": ["-y", "grid402-mcp@latest"],
       "env": {
-        "GRID402_BASE_URL": "https://grid402.online"
+        "GRID402_ENDPOINT": "https://grid402.online"
       }
     }
   }

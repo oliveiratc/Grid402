@@ -487,6 +487,20 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
             ⚡ Prefer testing in the browser first? <a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color:#A78BFA; font-weight:700; text-decoration:underline;">Try Grid402 MCP live on Poncho (1 click) ↗</a>
         </p>
 
+        <div class="code-box" style="margin-bottom: 1rem;">
+            <button class="copy-btn" onclick="copySnippet('code-mcp-remote', this)">Copy Remote MCP</button>
+            <pre id="code-mcp-remote">{
+  "mcpServers": {
+    "grid402": {
+      "url": "https://grid402.online/mcp",
+      "headers": {
+        "Authorization": "Bearer pass_g402_YOUR_TOKEN"
+      }
+    }
+  }
+}</pre>
+        </div>
+
         <div class="code-box">
             <button class="copy-btn" onclick="copySnippet('code-mcp', this)" data-i18n="agents.btn.copy_json">Copy JSON</button>
             <pre id="code-mcp">{

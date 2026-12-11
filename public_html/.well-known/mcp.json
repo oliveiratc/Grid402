@@ -27,7 +27,7 @@
   "tools": [
     {
       "name": "grid402_summary",
-      "description": "Checks operational health, 30-day uptime and service status across all 32 Grid402 microservices (free, no x402 charge).",
+      "description": "Checks operational health, 30-day uptime and service status across all 35 Grid402 microservices (free, no x402 charge).",
       "cost_usdc": "0.0000",
       "endpoint": "https://grid402.online/status",
       "inputSchema": {

@@ -62,7 +62,7 @@ const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
 const MCP_SERVER_VERSION = '2.3.0';
-const MCP_AUTO_TRIAL_DAILY_LIMIT = 0;
+const MCP_AUTO_TRIAL_DAILY_LIMIT = 1;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
 
 /**
@@ -267,7 +267,7 @@ function mcp_tools_definitions(): array {
     $writeAnn = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => true];
 
     return [
-        ['name' => 'grid402_summary', 'description' => 'Consolidated health and availability summary for all 32 Grid402 services (free).', 'inputSchema' => ['type' => 'object', 'properties' => (object) [], 'required' => []], 'annotations' => $localRoAnn],
+        ['name' => 'grid402_summary', 'description' => 'Consolidated health and availability summary for all 35 Grid402 services (free).', 'inputSchema' => ['type' => 'object', 'properties' => (object) [], 'required' => []], 'annotations' => $localRoAnn],
         ['name' => 'grid402_forex', 'description' => 'Official BCB PTAX fiat exchange rates USD, EUR, GBP to BRL (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_crypto', 'description' => 'Real-time spot prices for BTC, ETH, SOL, USDC, BASE in USD and BRL (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_dns', 'description' => 'Authoritative DNS A, AAAA, MX, TXT, NS, CNAME record lookup (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['domain' => ['type' => 'string', 'description' => 'Domain name to resolve (e.g. github.com).'], 'payment_tx_hash' => $payProp], 'required' => ['domain']], 'annotations' => $roAnn],
@@ -370,8 +370,28 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
     return $payload;
 }
 
+function mcp_build_service_preview(string $service): ?array {
+    if ($service === 'pass') {
+        return null;
+    }
+    $summary = @json_decode((string) @file_get_contents(GRID402_FILE_FREE), true);
+    $svcMeta = is_array($summary['services'][$service] ?? null) ? $summary['services'][$service] : null;
+    $preview = [
+        'service' => $service,
+        'status' => $svcMeta['status'] ?? 'UP',
+        'upstream_source' => $svcMeta['upstream_source'] ?? 'official_public_source',
+        'cache_ttl_sec' => $svcMeta['cache_ttl_sec'] ?? 60,
+        'note' => 'Sample metadata preview. Unlock full signed payload (_oracle_proof + _meta) with x402 USDC or Session Pass.',
+    ];
+    return $preview;
+}
+
 function mcp_payment_required_result($id, string $service, int $rawCost, ?string $reason = null): never {
     $unpaid = mcp_accepts_unpaid($service, $rawCost, $reason);
+    $preview = mcp_build_service_preview($service);
+    if ($preview !== null) {
+        $unpaid['preview'] = $preview;
+    }
     $x402Error = [
         'x402Version' => 2,
         'error' => ($reason !== null && $reason !== '') ? $reason : 'Payment required',

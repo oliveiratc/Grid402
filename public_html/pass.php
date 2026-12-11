@@ -518,7 +518,7 @@ $preferBrlFirst = !$isUsdExplicit && (
     <h2 data-i18n="pass.howto.title">How to use the token</h2>
     <pre>curl -s -H "X-Payment: pass_g402_YOUR_TOKEN_HERE" \
   "https://grid402.online/api/v1/cnpj?cnpj=00000000000191"</pre>
-    <p data-i18n-html="pass.howto.desc">Or set <code>GRID402_SESSION_PASS=pass_g402_...</code> in the MCP server (<code>grid402-mcp</code>) or in your n8n credentials.</p>
+    <p data-i18n-html="pass.howto.desc">Or connect via Remote MCP (<code>https://grid402.online/mcp</code> with header <code>Authorization: Bearer pass_g402_...</code>) or set <code>GRID402_SESSION_PASS=pass_g402_...</code> in <code>grid402-mcp</code> or n8n.</p>
     <p><a class="btn btn-outline" style="width:auto;" href="/payment-dashboard" data-i18n="paydash.stmt.title">Session Pass Consumption Statement</a></p>
     <?php echo grid402_render_legal_footer(); ?>
 </div>
@@ -906,7 +906,8 @@ function showIssuedPass(data) {
     document.getElementById('mp-token-meta').textContent = `${creditsDisplay} • Valid ${data.ttl_days || 180} days${extraCap}` + (data.sandbox ? ' • SANDBOX' : '');
     const curlLine = data.curl_snippet || `curl -s -H "X-Payment: ${data.pass_token}" "${window.location.origin}/api/v1/forex"`;
     const mcpLine = data.mcp_snippet || `GRID402_SESSION_PASS=${data.pass_token} npx -y grid402-mcp`;
-    document.getElementById('mp-token-snippet').textContent = `# cURL (sub-15ms):\n${curlLine}\n\n# MCP Server (Claude Desktop / Cursor / Windsurf):\n${mcpLine}\n\n# HTTP Header (n8n / Python / Node):\nX-Payment: ${data.pass_token}`;
+    const remoteMcpJson = JSON.stringify({ mcpServers: { grid402: { url: `${window.location.origin}/mcp`, headers: { Authorization: `Bearer ${data.pass_token}` } } } }, null, 2);
+    document.getElementById('mp-token-snippet').textContent = `# Remote MCP (Zero Install - Claude / Cursor / Windsurf):\n${remoteMcpJson}\n\n# cURL (sub-15ms):\n${curlLine}\n\n# MCP Server stdio (npx):\n${mcpLine}\n\n# HTTP Header (n8n / Python / Node):\nX-Payment: ${data.pass_token}`;
     showPanel(
         data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
         data.topup_applied

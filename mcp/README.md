@@ -3,7 +3,7 @@
 [![oliveiratc/Grid402 MCP server](https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg)](https://glama.ai/mcp/servers/oliveiratc/Grid402)
 [![Grid402 MCP connector](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 
-Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 35 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (34 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) e CAUD (Permit2 na Polygon).
+Servidor oficial do **Model Context Protocol (MCP)** para o **Grid402** — Hub de 35 Micro-Serviços de Dados Públicos Abertos e Utilitários de Rede (37 ferramentas MCP) com liquidação de micropagamentos x402 em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) e CAUD (Permit2 na Polygon).
 
 Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **Coinbase AgentKit** e qualquer orquestrador compatível com a especificação MCP da Anthropic.
 
@@ -26,6 +26,9 @@ Compatível nativamente com **Claude**, **Cursor**, **Windsurf**, **Glama**, **C
 | `grid402_cep` | Consulta de endereço postal brasileiro e código IBGE oficial | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_cnpj` | Consulta cadastral de CNPJ da Receita Federal com status e CNAE | On-Demand | 0.0100 USDC (2 cr) |
 | `grid402_indicators` | Indicadores macroeconômicos oficiais (Selic meta e diária, CDI anual e IPCA) | On-Demand | 0.0050 USDC (1 cr) |
+| `grid402_bcb_sgs` | Qualquer série temporal do Banco Central (SGS) via OData/REST | On-Demand | 0.0050 USDC (1 cr) |
+| `grid402_inflation_br` | Bundle de inflação brasileira (IPCA, INPC, IGP-M e IGP-DI) | On-Demand | 0.0050 USDC (1 cr) |
+| `grid402_macro_br` | Bundle macro e crédito (IBC-Br, TR, Reservas, Taxa Média e Inadimplência SFN) | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_holidays` | Calendário oficial de feriados nacionais e bancários ANBIMA por ano | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_workdays` | Calculadora de dias úteis financeiros e projeção de vencimentos ANBIMA | On-Demand | 0.0050 USDC (1 cr) |
 | `grid402_sanctions` | Checagem de sanções administrativas nos cadastros CEIS e CNEP da CGU | On-Demand | 0.0100 USDC (2 cr) |

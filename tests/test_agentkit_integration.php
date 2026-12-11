@@ -87,7 +87,7 @@ $indexFile = $projectRoot . '/public_html/index.php';
 $mcpReadme = $projectRoot . '/mcp/README.md';
 $rootReadme = $projectRoot . '/README.md';
 
-assertCondition("index.php contém comando do Smithery", file_exists($indexFile) && str_contains((string)file_get_contents($indexFile), 'install grid402-mcp'));
+assertCondition("index.php contém endpoint Remote MCP", file_exists($indexFile) && str_contains((string)file_get_contents($indexFile), 'https://grid402.online/mcp'));
 assertCondition("index.php contém aba do Coinbase AgentKit", file_exists($indexFile) && str_contains((string)file_get_contents($indexFile), 'tab-agentkit'));
 assertCondition("mcp/README.md documenta instalacao via Smithery e AgentKit", file_exists($mcpReadme) && str_contains((string)file_get_contents($mcpReadme), 'smithery') && str_contains((string)file_get_contents($mcpReadme), 'AgentKit'));
 assertCondition("README.md principal documenta distribuicao Smithery e AgentKit", file_exists($rootReadme) && str_contains((string)file_get_contents($rootReadme), 'smithery.yaml') && str_contains((string)file_get_contents($rootReadme), 'AgentKit'));

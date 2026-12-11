@@ -3,7 +3,7 @@
   "name": "io.github.oliveiratc/grid402",
   "title": "Grid402 — Global KYB, Sanctions, SEC EDGAR & M2M Oracle",
   "description": "37 MCP tools: BCB SGS OData/REST, Brazil Inflation/Macro, 5-block OFAC/DFAT, US SEC EDGAR, GLEIF LEI, KYB 360, AU ABN, Vuln Audit (OSV+KEV), Token Safety, Email Verify. Pay via x402 v2 or Stripe USD ($5).",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "websiteUrl": "https://grid402.online",
   "icons": [
     {
