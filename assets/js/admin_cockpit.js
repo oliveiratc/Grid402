@@ -1,0 +1,1780 @@
+const __ADMIN_INIT = window.GRID402_ADMIN_INIT || {};
+const SERVICES_CATALOG = Array.isArray(__ADMIN_INIT.servicesCatalog) ? __ADMIN_INIT.servicesCatalog : [];
+const SERVICES_PRICING = (__ADMIN_INIT.servicesPricing && typeof __ADMIN_INIT.servicesPricing === "object") ? __ADMIN_INIT.servicesPricing : {};
+let currentDailyHistory = Array.isArray(__ADMIN_INIT.dailyHistory) ? __ADMIN_INIT.dailyHistory : [];
+let currentChartMetric = 'requests';
+let chart14dInstance = null;
+let currentFeedFilter = 'all';
+let currentFeedSearchText = '';
+
+function safeHtmlText(str) {
+    return String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+/* ====== Navegação por 6 Abas (com aliases retrocompatíveis) ====== */
+const TAB_HASH_ALIASES = {
+    'tab-resumo': 'tab-resumo', 'overview': 'tab-resumo',
+    'tab-tendencias': 'tab-tendencias', 'trends': 'tab-tendencias',
+    'tab-audiencia': 'tab-audiencia', 'growth': 'tab-audiencia',
+    'tab-receita': 'tab-receita', 'passes': 'tab-receita',
+    'tab-saude': 'tab-saude', 'health': 'tab-saude',
+    'tab-eventos': 'tab-eventos', 'telemetry': 'tab-eventos',
+};
+const TAB_ORDER = ['tab-resumo', 'tab-tendencias', 'tab-audiencia', 'tab-receita', 'tab-saude', 'tab-eventos'];
+
+function renderTrendsPanel(snapshot, trends) {
+    if (snapshot && typeof snapshot === 'object') {
+        const score = String(snapshot.trend_score || 'ESTAVEL');
+        const scoreColor = score === 'ALTA' ? '#10B981' : (score === 'QUEDA' ? '#EF4444' : '#F59E0B');
+        const scoreEl = document.getElementById('trend-kpi-score');
+        if (scoreEl) {
+            scoreEl.textContent = score;
+            scoreEl.style.color = scoreColor;
+        }
+        const headEl = document.getElementById('trend-kpi-headline');
+        if (headEl) headEl.textContent = String(snapshot.summary_headline || '');
+
+        const rev = snapshot.revenue || {};
+        const aud = snapshot.audience || {};
+        const revEl = document.getElementById('trend-kpi-rev');
+        if (revEl) revEl.textContent = 'US$ ' + Number(rev.today_usdc || 0).toFixed(4);
+        const revPct = Number(rev.comparison_d1_revenue_pct || 0);
+        const revSub = document.getElementById('trend-kpi-rev-sub');
+        if (revSub) {
+            const clr = revPct >= 0 ? '#10B981' : '#EF4444';
+            revSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (revPct >= 0 ? '+' : '') + revPct.toFixed(1) + '%</span> · ' + Number(rev.paid_requests || 0) + ' pagas';
+        }
+
+        const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
+        const visPct = Number(aud.comparison_d1_visitors_pct || 0);
+        const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
+        const visLabelEl = document.getElementById('trend-kpi-visitors-label');
+        if (visLabelEl) visLabelEl.textContent = umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)';
+        const visEl = document.getElementById('trend-kpi-visitors');
+        if (visEl) visEl.textContent = String(umamiLive ? Number(aud.umami_visitors || 0) : viewsDisplay);
+        const visSub = document.getElementById('trend-kpi-visitors-sub');
+        if (visSub) {
+            const clr = visPct >= 0 ? '#10B981' : '#EF4444';
+            const suffix = umamiLive
+                ? (viewsDisplay + ' views')
+                : 'views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a>';
+            visSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (visPct >= 0 ? '+' : '') + visPct.toFixed(1) + '%</span> · ' + suffix;
+        }
+
+        const balEl = document.getElementById('trend-kpi-balance');
+        if (balEl) balEl.textContent = 'US$ ' + Number(rev.wallets_balance_total_usdc || 0).toFixed(4);
+        const balSub = document.getElementById('trend-kpi-balance-sub');
+        if (balSub) {
+            balSub.textContent = 'Base: US$ ' + Number(rev.wallet_base_usdc || 0).toFixed(4) + ' · Solana: US$ ' + Number(rev.wallet_solana_usdc || 0).toFixed(4);
+        }
+    }
+
+    const tbody = document.getElementById('trends-history-tbody');
+    const daysObj = trends && typeof trends === 'object' ? trends.days : null;
+    if (tbody && daysObj && typeof daysObj === 'object') {
+        const keys = Object.keys(daysObj).sort().reverse();
+        if (keys.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding: 1rem; color: var(--text-muted);">Nenhum histórico diário disponível ainda.</td></tr>';
+        } else {
+            tbody.innerHTML = keys.map(dKey => {
+                const d = daysObj[dKey] || {};
+                const dRev = d.revenue || {};
+                const dAud = d.audience || {};
+                const dScore = String(d.trend_score || 'ESTAVEL');
+                const clr = dScore === 'ALTA' ? '#10B981' : (dScore === 'QUEDA' ? '#EF4444' : '#F59E0B');
+                const rowViews = Number(dAud.umami_pageviews || 0) > 0 ? Number(dAud.umami_pageviews || 0) : Number(dAud.human_page_views || 0);
+                return '<tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono); font-weight: 600; color: #fff;">' + safeHtmlText(dKey) + '</td>'
+                    + '<td style="padding: 0.6rem; font-weight: 700; color: ' + clr + ';">' + safeHtmlText(dScore) + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">US$ ' + Number(dRev.today_usdc || 0).toFixed(4) + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dRev.paid_requests || 0) + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dAud.umami_visitors || 0) + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + rowViews + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: var(--text-muted);">US$ ' + Number(dRev.wallets_balance_total_usdc || 0).toFixed(4) + '</td>'
+                    + '</tr>';
+            }).join('');
+        }
+    }
+}
+
+async function triggerManualTrendReport() {
+    const btn = document.getElementById('btn-force-trend-report');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ Gerando...';
+    }
+    try {
+        const res = await fetch('/admin?api=generate_trend_report', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.status === 'success' && data.snapshot) {
+            renderTrendsPanel(data.snapshot, data.trends);
+            if (btn) btn.textContent = '✅ Atualizado!';
+            setTimeout(() => { if (btn) { btn.disabled = false; btn.textContent = '⚡ Gerar Relatório Agora'; } }, 2000);
+            if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+        } else {
+            alert('Falha ao gerar relatório: ' + (data.message || 'Erro desconhecido'));
+            if (btn) { btn.disabled = false; btn.textContent = '⚡ Gerar Relatório Agora'; }
+        }
+    } catch (e) {
+        alert('Erro de conexão ao gerar relatório: ' + e.message);
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ Gerar Relatório Agora'; }
+    }
+}
+
+function activateTab(tabId, updateHash = true) {
+    const resolved = TAB_HASH_ALIASES[tabId] || 'tab-resumo';
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.getAttribute('data-tab') === resolved;
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.setAttribute('tabindex', active ? '0' : '-1');
+    });
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('is-active', panel.id === resolved);
+    });
+    if (updateHash && window.location.hash !== '#' + resolved) {
+        history.replaceState(null, '', '#' + resolved);
+    }
+    if (resolved === 'tab-resumo' && chart14dInstance) {
+        chart14dInstance.resize();
+    }
+}
+
+function syncTabFromHash() {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    if (raw && TAB_HASH_ALIASES[raw]) {
+        activateTab(TAB_HASH_ALIASES[raw], false);
+    }
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => activateTab(btn.getAttribute('data-tab')));
+    btn.addEventListener('keydown', (e) => {
+        const idx = TAB_ORDER.indexOf(btn.getAttribute('data-tab'));
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_ORDER.length;
+        else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = TAB_ORDER.length - 1;
+        else return;
+        e.preventDefault();
+        const nextId = TAB_ORDER[nextIdx];
+        activateTab(nextId);
+        const targetBtn = document.getElementById('btn-' + nextId);
+        if (targetBtn) targetBtn.focus();
+    });
+});
+window.addEventListener('hashchange', syncTabFromHash);
+
+function toggleSettingsDrawer(forceState) {
+    const drawer = document.getElementById('settings-drawer');
+    const btn = document.getElementById('btn-toggle-settings');
+    if (!drawer || !btn) return;
+    const next = typeof forceState === 'boolean' ? forceState : !drawer.classList.contains('is-open');
+    drawer.classList.toggle('is-open', next);
+    btn.classList.toggle('is-active', next);
+    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+}
+
+/* ====== Gráfico Chart.js v4 com Fallback Gracioso ====== */
+const CHART_SERIES_META = {
+    requests: { label: 'Requisições', bg: 'rgba(0, 240, 255, 0.55)', border: '#00F0FF' },
+    page_views: { label: 'Page Views (HTML)', bg: 'rgba(56, 189, 248, 0.55)', border: '#38BDF8' },
+    paid: { label: 'Consultas Pagas', bg: 'rgba(16, 185, 129, 0.65)', border: '#10B981' },
+};
+
+function setChartMetric(metricKey) {
+    if (!CHART_SERIES_META[metricKey]) return;
+    currentChartMetric = metricKey;
+    document.querySelectorAll('[data-chart-metric]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-chart-metric') === metricKey);
+    });
+    renderDailyChart14d(currentDailyHistory);
+}
+
+function renderDailyChart14d(history) {
+    if (!Array.isArray(history) || history.length === 0) return;
+    currentDailyHistory = history;
+    renderDailyTable14d(history);
+
+    const wrap = document.getElementById('chart-14d-wrap');
+    const fallback = document.getElementById('chart-14d-fallback');
+    const canvas = document.getElementById('chart-14d-canvas');
+
+    if (typeof window.Chart === 'undefined' || window.__chartJsLoadFailed || !canvas) {
+        if (wrap) wrap.style.display = 'none';
+        if (fallback) fallback.style.display = 'block';
+        return;
+    }
+    if (wrap) wrap.style.display = 'block';
+    if (fallback) fallback.style.display = 'none';
+
+    const meta = CHART_SERIES_META[currentChartMetric] || CHART_SERIES_META.requests;
+    const labels = history.map(d => String(d.label || d.date || ''));
+    const values = history.map(d => Number(d[currentChartMetric] || 0));
+
+    if (chart14dInstance) {
+        chart14dInstance.data.labels = labels;
+        chart14dInstance.data.datasets[0].label = meta.label;
+        chart14dInstance.data.datasets[0].data = values;
+        chart14dInstance.data.datasets[0].backgroundColor = meta.bg;
+        chart14dInstance.data.datasets[0].borderColor = meta.border;
+        chart14dInstance.update('none');
+        return;
+    }
+
+    chart14dInstance = new window.Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: meta.label,
+                data: values,
+                backgroundColor: meta.bg,
+                borderColor: meta.border,
+                borderWidth: 1.5,
+                borderRadius: 5,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0B132B',
+                    borderColor: '#00F0FF',
+                    borderWidth: 1,
+                    titleColor: '#00F0FF',
+                    bodyColor: '#F8FAFC',
+                    callbacks: {
+                        title: (items) => {
+                            const idx = items[0] ? items[0].dataIndex : 0;
+                            const d = currentDailyHistory[idx] || {};
+                            return '📅 ' + String(d.date || d.label || '');
+                        },
+                        label: (ctx) => {
+                            const d = currentDailyHistory[ctx.dataIndex] || {};
+                            return [
+                                'Requisições: ' + Number(d.requests || 0).toLocaleString('pt-BR'),
+                                'Page Views: ' + Number(d.page_views || 0).toLocaleString('pt-BR'),
+                                'Consultas Pagas: ' + Number(d.paid || 0).toLocaleString('pt-BR'),
+                                'Receita: US$ ' + Number(d.usdc || 0).toFixed(4),
+                            ];
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: { ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono', size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+                y: { beginAtZero: true, ticks: { color: '#94A3B8', font: { family: 'JetBrains Mono', size: 11 } }, grid: { color: 'rgba(255,255,255,0.06)' } },
+            },
+        },
+    });
+}
+
+function renderDailyTable14d(history) {
+    const tbody = document.getElementById('daily-history-14d-tbody');
+    if (!tbody || !Array.isArray(history)) return;
+    const rows = [...history].reverse();
+    let html = '';
+    rows.forEach(d => {
+        const paid = Number(d.paid || 0);
+        html += `<tr>
+            <td><strong>${safeHtmlText(d.label || '')}</strong> <span style="color: var(--text-muted); font-size: 0.72rem;">(${safeHtmlText(d.date || '')})</span></td>
+            <td>${Number(d.requests || 0).toLocaleString('pt-BR')}</td>
+            <td>${Number(d.page_views || 0).toLocaleString('pt-BR')}</td>
+            <td style="color: ${paid > 0 ? '#34D399' : 'var(--text-muted)'};">${paid}</td>
+            <td>US$ ${Number(d.usdc || 0).toFixed(4).replace('.', ',')}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+/* ====== Renderizadores Executivos ====== */
+function renderTodayVsYesterday(tvsy) {
+    if (!tvsy || !tvsy.metrics) return;
+    const m = tvsy.metrics;
+    const lbl = document.getElementById('tvsy-dates-label');
+    if (lbl) lbl.textContent = `Hoje: ${tvsy.today_label || ''} (parcial) vs. Ontem: ${tvsy.yesterday_label || ''}`;
+
+    const hdrToday = document.getElementById('header-today-pill');
+    if (hdrToday) {
+        hdrToday.innerHTML = `Hoje (${safeHtmlText(tvsy.today_label || '')}): <strong>${Number(m.requests?.today || 0).toLocaleString('pt-BR')}</strong> reqs · <strong>${Number(m.page_views?.today || 0).toLocaleString('pt-BR')}</strong> views · <strong>${Number(m.paid?.today || 0)}</strong> pagas`;
+    }
+
+    const tbody = document.getElementById('tvsy-tbody');
+    if (!tbody) return;
+    const specs = [
+        { key: 'paid', label: 'Consultas API Pagas', fmt: 'int' },
+        { key: 'requests', label: 'Chamadas de API (Inclui 402/Sandbox)', fmt: 'int' },
+        { key: 'page_views', label: 'Page Views HTML (Humanos)', fmt: 'int' },
+        { key: 'bot_views', label: 'Page Views Bots/Crawlers (Filtrados)', fmt: 'int' },
+        { key: 'revenue_usdc', label: 'Receita Real (USDC)', fmt: 'usdc' },
+        { key: 'revenue_brl', label: 'Receita Real Estimada (BRL)', fmt: 'brl' },
+        { key: 'new_wallets', label: 'Novas Wallets Conectadas', fmt: 'int' },
+    ];
+    const fmtVal = (val, fmt) => {
+        if (fmt === 'usdc') return 'US$ ' + Number(val || 0).toFixed(4).replace('.', ',');
+        if (fmt === 'brl') return 'R$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return Number(val || 0).toLocaleString('pt-BR');
+    };
+    let html = '';
+    specs.forEach(s => {
+        const row = m[s.key] || { today: 0, yesterday: 0, total: 0, delta_pct: null };
+        let cls = 'delta-neutral';
+        let dTxt = '—';
+        if (row.delta_pct !== null && row.delta_pct !== undefined) {
+            const num = Number(row.delta_pct);
+            if (num > 0) { cls = 'delta-up'; dTxt = '+' + num.toFixed(1).replace('.', ',') + '%'; }
+            else if (num < 0) { cls = 'delta-down'; dTxt = num.toFixed(1).replace('.', ',') + '%'; }
+            else { dTxt = '0,0%'; }
+        }
+        html += `<tr>
+            <td style="font-family: var(--font-sans); font-weight: 600; color: #fff;">${s.label}</td>
+            <td><strong>${fmtVal(row.today, s.fmt)}</strong></td>
+            <td style="color: var(--text-muted);">${fmtVal(row.yesterday, s.fmt)}</td>
+            <td><span class="delta-badge ${cls}">${dTxt}</span></td>
+            <td style="color: var(--accent);">${fmtVal(row.total, s.fmt)}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+function renderAlerts(alerts, summary) {
+    const sum = summary || { high: 0, medium: 0, low: 0, total: (alerts || []).length };
+    const hEl = document.getElementById('header-alert-high');
+    const mEl = document.getElementById('header-alert-medium');
+    const lEl = document.getElementById('header-alert-low');
+    const tabBadge = document.getElementById('tab-badge-alerts');
+    if (hEl) {
+        hEl.className = 'strip-pill alert-pill-btn ' + (Number(sum.high || 0) > 0 ? 'danger' : 'ok');
+        hEl.innerHTML = 'Alta: <strong>' + Number(sum.high || 0) + '</strong>';
+    }
+    if (mEl) {
+        mEl.className = 'strip-pill alert-pill-btn ' + (Number(sum.medium || 0) > 0 ? 'warn' : '');
+        mEl.innerHTML = 'Média: <strong>' + Number(sum.medium || 0) + '</strong>';
+    }
+    if (lEl) lEl.innerHTML = 'Baixa: <strong>' + Number(sum.low || 0) + '</strong>';
+    if (tabBadge) tabBadge.textContent = String(Number(sum.total || 0));
+
+    const box = document.getElementById('alerts-container');
+    if (!box) return;
+    if (!Array.isArray(alerts) || alerts.length === 0) {
+        box.innerHTML = '<div class="alert-item sev-ok"><div class="alert-head"><span class="alert-title">✅ Nenhum ponto de atenção ativo</span></div><div class="alert-detail">Todos os indicadores operacionais e de conversão estão dentro dos limiares saudáveis.</div></div>';
+        return;
+    }
+    let html = '';
+    alerts.forEach(al => {
+        const sev = String(al.severity || 'low');
+        const sevLbl = sev === 'high' ? 'ALTA' : (sev === 'medium' ? 'MÉDIA' : 'BAIXA');
+        html += `<div class="alert-item sev-${safeHtmlText(sev)}">
+            <div class="alert-head">
+                <span class="sev-tag ${safeHtmlText(sev)}">${sevLbl}</span>
+                <span class="alert-title">${safeHtmlText(al.title || '')}</span>
+            </div>
+            <div class="alert-detail">${safeHtmlText(al.detail || '')}</div>
+            <div class="alert-action">→ ${safeHtmlText(al.action || '')}</div>
+        </div>`;
+    });
+    box.innerHTML = html;
+}
+
+function renderOperationalHealth(oh) {
+    if (!oh) return;
+    const up = Number(oh.services_up || 0);
+    const tot = Number(oh.services_total || 25);
+    const u30 = Number(oh.uptime_30d_pct || 100);
+    const p50 = Number(oh.latency_p50_ms || 0);
+    const p95 = Number(oh.latency_p95_ms || 0);
+
+    const hdrPill = document.getElementById('header-services-pill');
+    if (hdrPill) {
+        hdrPill.className = 'strip-pill ' + (up >= tot && tot > 0 ? 'ok' : 'warn');
+        hdrPill.innerHTML = `🟢 <strong>${up}/${tot} UP</strong> · Uptime 30d: ${u30.toFixed(1).replace('.', ',')}%`;
+    }
+    const svEl = document.getElementById('health-services-up');
+    if (svEl) { svEl.textContent = `${up}/${tot} UP`; svEl.style.color = (up >= tot && tot > 0) ? '#10B981' : '#F59E0B'; }
+    const uEl = document.getElementById('health-uptime-30d');
+    if (uEl) uEl.textContent = 'Uptime 30d: ' + u30.toFixed(2).replace('.', ',') + '%';
+    const latEl = document.getElementById('health-latencies');
+    if (latEl) latEl.textContent = p50.toFixed(1).replace('.', ',') + ' / ' + p95.toFixed(1).replace('.', ',') + ' ms';
+    const colV = document.getElementById('health-collector-val');
+    const colS = document.getElementById('health-collector-sub');
+    if (colV) { colV.textContent = oh.collector_stale ? 'ATRASADO' : 'SAUDÁVEL'; colV.style.color = oh.collector_stale ? '#EF4444' : '#10B981'; }
+    if (colS) colS.textContent = oh.collector_age_sec === null ? 'Ausente' : ('Atualizado há ' + Number(oh.collector_age_sec) + 's');
+    const facV = document.getElementById('health-facilitator-val');
+    const facS = document.getElementById('health-facilitator-sub');
+    if (facV) {
+        facV.textContent = oh.cdp_configured ? 'CDP + PAYAI' : String(oh.facilitator_mode || 'unknown').toUpperCase();
+        facV.style.color = oh.facilitator_mode === 'settle' ? '#10B981' : '#F59E0B';
+    }
+    if (facS) facS.textContent = `${oh.facilitator_host || 'local'} · ${Number(oh.multichain_accepts || 4)} chains${oh.solana_enabled ? ' · Solana ON' : ''}`;
+    const sanV = document.getElementById('health-sanctions-val');
+    const sanS = document.getElementById('health-sanctions-sub');
+    if (sanV && oh.sanctions_available !== undefined) {
+        const fresh = String(oh.sanctions_freshness || 'UNAVAILABLE').toUpperCase();
+        sanV.textContent = oh.sanctions_available ? fresh : 'AUSENTE';
+        sanV.style.color = (oh.sanctions_available && fresh === 'FRESH') ? '#10B981' : (oh.sanctions_available ? '#F59E0B' : '#EF4444');
+    }
+    if (sanS && oh.sanctions_available !== undefined) {
+        if (oh.sanctions_available) {
+            const agePart = (oh.sanctions_age_hours !== null && oh.sanctions_age_hours !== undefined) ? (' · ' + Number(oh.sanctions_age_hours).toFixed(1).replace('.', ',') + 'h') : '';
+            sanS.textContent = Number(oh.sanctions_total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(oh.sanctions_total_addresses || 0).toLocaleString('pt-BR') + ' wallets' + agePart;
+        } else {
+            sanS.textContent = 'Fail-closed ativo (/ofac 503)';
+        }
+    }
+    const intV = document.getElementById('health-integrations-val');
+    const rpcS = document.getElementById('health-rpc-sub');
+    if (intV) intV.textContent = `RapidAPI: ${oh.rapidapi_configured ? ('OK (' + Math.max(1, Number(oh.rapidapi_count || 1)) + ')') : 'OFF'} · TG: ${oh.telegram_configured ? 'OK' : 'OFF'}`;
+    if (rpcS) rpcS.textContent = 'Base Mainnet RPC: ' + (oh.rpc_operational ? 'Operacional' : 'Indisponível');
+}
+
+function renderPaidVsTotalServices(paidMap, serviceCounts, metricsPaidMap, metricsRevMap) {
+    const tbody = document.getElementById('paid-vs-total-services-tbody');
+    if (!tbody || !serviceCounts) return;
+    const pMap = paidMap || {};
+    const mpMap = metricsPaidMap || {};
+    const revMap = metricsRevMap || {};
+    const rows = SERVICES_CATALOG.map(svc => ({
+        service: svc,
+        paid: Math.max(Number(pMap[svc] || 0), Number(mpMap[svc] || 0)),
+        real_usdc: Number(revMap[svc] || 0),
+        total: Number(serviceCounts[svc] || 0),
+        price: Number(SERVICES_PRICING[svc] ?? 0.005),
+    })).sort((a, b) => (b.real_usdc - a.real_usdc) || (b.paid - a.paid) || (b.total - a.total));
+
+    let html = '';
+    rows.forEach(r => {
+        let sig = '<span class="tag-low-traction">Sem tráfego</span>';
+        if (r.service === 'summary') sig = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/status)</span>';
+        else if (r.service === 'verify') sig = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/api/v1/verify)</span>';
+        else if (r.paid >= 30) sig = '<span style="color: var(--ok); font-size: 0.72rem; font-weight: 700;">Ativo (Pago)</span>';
+        else if (r.paid > 0) sig = '<span style="color: #38BDF8; font-size: 0.72rem; font-weight: 600;">Com tração paga</span>';
+        else if (r.total > 0) sig = '<span class="tag-low-traction">Sem pagas (só 402/sandbox)</span>';
+
+        html += `<tr>
+            <td><strong>${safeHtmlText(r.service)}</strong></td>
+            <td style="color: ${r.paid > 0 ? '#34D399' : 'var(--text-muted)'};"><strong>${r.paid}</strong></td>
+            <td style="color: ${r.real_usdc > 0 ? '#34D399' : 'var(--text-muted)'};">$${r.real_usdc.toFixed(4)}</td>
+            <td>${r.total.toLocaleString('pt-BR')}</td>
+            <td>${sig}</td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+function renderBreakdownBars(containerId, attrName, countsObj, labelsObj, isFailure) {
+    const el = document.getElementById(containerId);
+    if (!el || !countsObj || !labelsObj) return;
+    const vals = Object.values(countsObj).map(v => Number(v || 0));
+    const maxVal = Math.max(1, ...vals);
+    const total = vals.reduce((a, b) => a + b, 0);
+    const grad = isFailure ? 'linear-gradient(90deg, #EF4444, #F59E0B)' : 'linear-gradient(90deg, #06B6D4, #10B981)';
+    let html = '';
+    Object.keys(labelsObj).forEach(key => {
+        const cnt = Number(countsObj[key] || 0);
+        if (cnt === 0 && key === 'unknown') return;
+        const w = Math.round((cnt / maxVal) * 100);
+        const sh = total > 0 ? Math.round((cnt / total) * 100) : 0;
+        html += `<div class="bar-row" ${attrName}="${safeHtmlText(key)}">
+            <span class="bar-label wide">${safeHtmlText(labelsObj[key])}</span>
+            <div class="bar-track"><div class="bar-fill" style="width: ${w}%; background: ${grad};"></div></div>
+            <span class="bar-count">${cnt} (${sh}%)</span>
+        </div>`;
+    });
+    el.innerHTML = html;
+}
+
+function formatCountryMetaJs(rawCc) {
+    const cc = String(rawCc || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc) || ['XX', 'T1', 'A1', 'A2', 'O1', 'ZZ', 'GL'].includes(cc)) {
+        return { code: '', flag: '🌐', name: 'Não identificado', short: '' };
+    }
+    const flag = String.fromCodePoint(0x1F1E6 + cc.charCodeAt(0) - 65, 0x1F1E6 + cc.charCodeAt(1) - 65);
+    let name = cc;
+    try {
+        if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+            const dn = new Intl.DisplayNames(['pt-BR'], { type: 'region' });
+            const resolved = dn.of(cc);
+            if (resolved) name = resolved;
+        }
+    } catch (e) {}
+    return { code: cc, flag, name, short: `${flag} ${cc}` };
+}
+
+function renderTopConsumers(consumers) {
+    const tbody = document.getElementById('top-consumers-tbody');
+    if (!tbody) return;
+    if (!consumers || consumers.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Aguardando eventos no buffer.</td></tr>';
+        return;
+    }
+    let html = '';
+    consumers.forEach(c => {
+        let pCls = 'profile-agent';
+        if (c.paid > 0) pCls = 'profile-paid';
+        else if (c.sandbox > 0) pCls = 'profile-sandbox';
+        else if (c.challenges > 5) pCls = 'profile-402';
+        const rkCls = (c.rank <= 3) ? 'top-' + c.rank : '';
+        const cm = formatCountryMetaJs(c.country_code);
+        const flagPrefix = cm.code ? `<span title="${safeHtmlText(cm.name + ' (' + cm.code + ')')}" style="margin-right: 0.35rem;">${safeHtmlText(cm.flag)}</span>` : '';
+        html += `<tr>
+            <td><span class="rank-badge ${rkCls}">${c.rank}</span></td>
+            <td>${flagPrefix}<code>${safeHtmlText(c.ip_masked)}</code></td>
+            <td><strong>${c.total}</strong> <span style="font-size: 0.7rem; color: var(--text-muted);">(${c.paid}p)</span></td>
+            <td><span class="tag-profile ${pCls}">${safeHtmlText(c.profile)}</span></td>
+            <td><code style="color: var(--accent);">${safeHtmlText(c.favorite_service)}</code></td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+function renderCountryRevenue(countries) {
+    const el = document.getElementById('country-revenue-bars-container');
+    if (!el || !Array.isArray(countries)) return;
+    if (countries.length === 0) {
+        el.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted); padding: 0.65rem 0;">Nenhum faturamento por país registrado até o momento (novas compras Pix, x402 e Web3 passam a contabilizar o país de origem).</div>';
+        return;
+    }
+    const top15 = countries.slice(0, 15);
+    const maxVal = Math.max(0.0001, ...top15.map(c => Number(c.revenue_usdc || 0)));
+    let html = '';
+    top15.forEach(c => {
+        const code = String(c.code || 'UNKNOWN');
+        const flag = String(c.flag || '🌐');
+        const name = String(c.name || 'Não identificado');
+        const paidCnt = Number(c.paid_count || 0);
+        const rev = Number(c.revenue_usdc || 0);
+        const share = Number(c.share_pct || 0);
+        const pct = rev > 0 ? Math.max(3, Math.round((rev / maxVal) * 100)) : (paidCnt > 0 ? 5 : 0);
+        const disp = code !== 'UNKNOWN' ? `${flag} ${name} (${code})` : `${flag} ${name}`;
+        html += `<div class="bar-row" data-country-code="${safeHtmlText(code)}">
+            <span class="bar-label wide">${safeHtmlText(disp)} <small style="color: var(--text-muted);">(${paidCnt} pagas)</small></span>
+            <div class="bar-track"><div class="bar-fill" style="width: ${pct}%; background: linear-gradient(90deg, #38BDF8, #10B981);"></div></div>
+            <span class="bar-count">$${rev.toFixed(4)} (${share.toFixed(1).replace('.', ',')}%)</span>
+        </div>`;
+    });
+    el.innerHTML = html;
+}
+
+function renderServiceRevenue(services) {
+    const el = document.getElementById('service-revenue-bars-container');
+    if (!el || !services) return;
+    const paidOnly = services.filter(s => Number(s.real_usdc || 0) > 0 || Number(s.estimated_usdc || 0) > 0 || Number(s.paid_count || 0) > 0);
+    if (paidOnly.length === 0) {
+        el.innerHTML = '<div style="font-size: 0.8rem; color: var(--text-muted); padding: 0.65rem 0;">Nenhuma receita real por serviço registrada até o momento (desafios 402, sandbox e passes promocionais não entram neste cálculo).</div>';
+        return;
+    }
+    const top10 = paidOnly.slice(0, 10);
+    const maxVal = Math.max(0.0001, ...top10.map(s => Number(s.real_usdc ?? s.estimated_usdc ?? 0)));
+    let html = '';
+    top10.forEach(s => {
+        const rev = Number(s.real_usdc ?? s.estimated_usdc ?? 0);
+        const paidCnt = Number(s.paid_count || 0);
+        const p = rev > 0 ? Math.round((rev / maxVal) * 100) : 0;
+        html += `<div class="bar-row">
+            <span class="bar-label wide">${safeHtmlText(s.service)} <small style="color: var(--text-muted);">(${paidCnt} pagas)</small></span>
+            <div class="bar-track"><div class="bar-fill" style="width: ${p}%; background: linear-gradient(90deg, #10B981, #00F0FF);"></div></div>
+            <span class="bar-count">$${rev.toFixed(4)}</span>
+        </div>`;
+    });
+    el.innerHTML = html;
+}
+
+function renderRecentPulse(pulse) {
+    if (!pulse) return;
+    const winBadge = document.getElementById('pulse-window-badge');
+    if (winBadge) winBadge.textContent = `1h: ${Number(pulse.last_1h_count || 0)} reqs • 6h: ${Number(pulse.last_6h_count || 0)} • 24h: ${Number(pulse.last_24h_count || 0)}`;
+    const c402 = document.getElementById('pulse-402-clean');
+    if (c402) c402.innerHTML = `${Number(pulse.challenge_402_clean || 0)} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">desafios</span>`;
+    const pf = document.getElementById('pulse-payment-failures');
+    if (pf) pf.textContent = `${Number(pulse.payment_failures || 0)} falhas • ${Number(pulse.paid_count || 0)} pagas recentes`;
+    const sbx = document.getElementById('pulse-sandbox-free');
+    if (sbx) sbx.innerHTML = `${Number(pulse.sandbox_count || 0)} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">sandbox</span>`;
+    const fr = document.getElementById('pulse-free-sub');
+    if (fr) fr.textContent = `${Number(pulse.free_count || 0)} chamadas gratuitas (summary/status)`;
+    const errEl = document.getElementById('pulse-errors-recent');
+    const errSub = document.getElementById('pulse-errors-sub');
+    const errCount = Number(pulse.error_non_402_count || 0);
+    if (errEl) { errEl.textContent = String(errCount); errEl.style.color = errCount === 0 ? '#10B981' : '#EF4444'; }
+    if (errSub) errSub.textContent = errCount === 0 ? 'Zero 400/403/5xx nos últimos eventos' : 'Verificar feed recente abaixo';
+    const topWrap = document.getElementById('pulse-top-services');
+    if (topWrap) {
+        const items = Array.isArray(pulse.top_recent_services) ? pulse.top_recent_services : [];
+        if (items.length === 0) {
+            topWrap.innerHTML = '<span style="font-size: 0.78rem; color: var(--text-muted);">Sem eventos recentes</span>';
+        } else {
+            topWrap.innerHTML = items.map(it => `<span style="font-size: 0.74rem; font-family: var(--font-mono); padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(0, 240, 255, 0.08); border: 1px solid rgba(0, 240, 255, 0.25); color: #E2E8F0;">${safeHtmlText(it.service)}: <strong>${Number(it.count || 0)}</strong></span>`).join('');
+        }
+    }
+}
+
+function formatBrtUtcTimestamp(isoStr, timeOnly) {
+    const raw = String(isoStr || '').trim();
+    if (!raw) return { brt: '-', utc: '' };
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return { brt: timeOnly ? raw.substr(11, 8) : raw, utc: '' };
+    const brtTime = d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (timeOnly) {
+        const utcTime = d.toLocaleTimeString('pt-BR', { timeZone: 'UTC', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return { brt: brtTime + ' BRT', utc: utcTime + ' UTC' };
+    }
+    const brtDate = d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+    return { brt: brtDate + ' ' + brtTime + ' BRT', utc: raw };
+}
+
+let currentPaymentFailureFilter = 'all';
+
+function setPaymentFailureFilter(filter) {
+    currentPaymentFailureFilter = filter;
+    document.querySelectorAll('#payment-failures-panel .filter-btn').forEach(b => b.classList.remove('active'));
+    const btnId = filter === 'payer_failure' ? 'pf-filter-btn-payer' : (filter === 'compliance_probe' ? 'pf-filter-btn-probe' : 'pf-filter-btn-all');
+    const activeBtn = document.getElementById(btnId);
+    if (activeBtn) activeBtn.classList.add('active');
+    applyPaymentFailureFilter();
+}
+
+function applyPaymentFailureFilter() {
+    document.querySelectorAll('#payment-failures-tbody .pf-row').forEach(r => {
+        const origin = r.getAttribute('data-failure-origin') || 'payer_failure';
+        r.style.display = (currentPaymentFailureFilter === 'all' || origin === currentPaymentFailureFilter) ? '' : 'none';
+    });
+}
+
+function renderRecentPaymentFailures(failures, summary) {
+    const tbody = document.getElementById('payment-failures-tbody');
+    if (!tbody || !Array.isArray(failures)) return;
+    const sum = summary || {
+        total: failures.length,
+        payer_failure: failures.filter(f => (f.failure_origin || 'payer_failure') !== 'compliance_probe').length,
+        compliance_probe: failures.filter(f => f.failure_origin === 'compliance_probe').length,
+    };
+    const setPfTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = String(Number(v || 0)); };
+    setPfTxt('pf-count-all', sum.total);
+    setPfTxt('pf-count-payer', sum.payer_failure);
+    setPfTxt('pf-count-probe', sum.compliance_probe);
+
+    if (failures.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--ok); padding: 1.25rem;">Nenhuma falha real de pagamento registrada recentemente.</td></tr>';
+        return;
+    }
+    let html = '';
+    failures.forEach(pf => {
+        const dualTs = formatBrtUtcTimestamp(pf.ts || '', false);
+        const st = Number(pf.status || 402);
+        const origin = pf.failure_origin === 'compliance_probe' ? 'compliance_probe' : 'payer_failure';
+        const originBadge = origin === 'compliance_probe'
+            ? '<span class="tag-status" style="margin-top: 0.25rem; display: inline-block; background: rgba(148,163,184,0.16); color: #CBD5E1; border: 1px solid rgba(148,163,184,0.35);">Probe Conformidade</span>'
+            : '<span class="tag-status" style="margin-top: 0.25rem; display: inline-block; background: rgba(245,158,11,0.16); color: #FCD34D; border: 1px solid rgba(245,158,11,0.4);">Pagador Real</span>';
+        html += `<tr class="pf-row" data-failure-origin="${origin}">
+            <td style="white-space: nowrap;"><div>${safeHtmlText(dualTs.brt)}</div>${dualTs.utc ? `<div style="font-size: 0.7rem; color: var(--text-muted);">${safeHtmlText(dualTs.utc)}</div>` : ''}</td>
+            <td><strong>${safeHtmlText(pf.service || '')}</strong></td>
+            <td><span class="tag-status status-${st}">HTTP ${st}</span></td>
+            <td><div>${safeHtmlText(pf.payment_source || 'unknown')}</div>${originBadge}</td>
+            <td style="font-family: var(--font-mono); font-size: 0.78rem; color: #FCA5A5; word-break: break-word;">
+                <div>${safeHtmlText(pf.error || '')}</div>
+                ${pf.proof_diag ? `<div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem;">${safeHtmlText(pf.proof_diag)}</div>` : ''}
+            </td>
+        </tr>`;
+    });
+    tbody.innerHTML = html;
+    applyPaymentFailureFilter();
+}
+
+function setFeedFilter(filter) {
+    currentFeedFilter = filter;
+    document.querySelectorAll('.feed-toolbar .filter-btn').forEach(b => b.classList.remove('active'));
+    const activeBtn = document.getElementById('filter-btn-' + (filter === 'challenge_402' ? 'challenge' : (filter === 'blocked_403' ? 'blocked' : filter)));
+    if (activeBtn) activeBtn.classList.add('active');
+    applyFeedFilterAndSearch();
+}
+
+function applyFeedSearch() {
+    const input = document.getElementById('feed-search-input');
+    currentFeedSearchText = input ? input.value.trim().toLowerCase() : '';
+    applyFeedFilterAndSearch();
+}
+
+function applyFeedFilterAndSearch() {
+    const rows = document.querySelectorAll('.event-row');
+    let visible = 0, paid = 0, sbx = 0, c402 = 0, b403 = 0;
+    rows.forEach(r => {
+        const t = r.getAttribute('data-type') || 'free';
+        if (t === 'paid') paid++;
+        if (t === 'sandbox') sbx++;
+        if (t === 'challenge_402') c402++;
+        if (t === 'blocked_403') b403++;
+        const okF = currentFeedFilter === 'all' || t === currentFeedFilter;
+        const okS = !currentFeedSearchText || r.textContent.toLowerCase().includes(currentFeedSearchText);
+        r.style.display = (okF && okS) ? '' : 'none';
+        if (okF && okS) visible++;
+    });
+    const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    setTxt('count-all', rows.length); setTxt('count-paid', paid); setTxt('count-sandbox', sbx);
+    setTxt('count-challenge', c402); setTxt('count-blocked', b403);
+    setTxt('feed-visible-count', `Mostrando ${visible} de ${rows.length}`);
+}
+
+function renderRapidApiStatusBadge(rs) {
+    const el = document.getElementById('runtime-rapidapi-badge');
+    if (!el || !rs) return;
+    const rOk = Boolean(rs.configured);
+    const rCount = Number(rs.count || 0);
+    el.style.color = rOk ? '#10B981' : '#94A3B8';
+    el.innerHTML = 'RapidAPI Bridge: <strong>' + (rOk ? (rCount > 1 ? `ativo (${rCount} APIs)` : 'ativo') : 'inativo') + '</strong>';
+}
+
+function renderTelegramStatusBadge(tg) {
+    const el = document.getElementById('runtime-telegram-badge');
+    if (!el || !tg) return;
+    const configured = Boolean(tg.configured);
+    const last = tg.last_status || null;
+    const label = configured ? 'configurado' : (tg.disabled ? 'desabilitado' : 'não configurado (.env)');
+    el.style.color = configured ? ((last && !last.ok) ? '#F59E0B' : '#10B981') : '#EF4444';
+    let suffix = '';
+    if (last) suffix = last.ok ? ' · último HTTP 200' : (' · erro: ' + String(last.error || ('HTTP ' + (last.http_code || 0))));
+    el.innerHTML = 'Telegram: <strong>' + safeHtmlText(label) + '</strong>' + safeHtmlText(suffix);
+}
+
+function applyGrowthMetricsToDom(gm) {
+    if (!gm) return;
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText('growth-wallets', Number(gm.wallets_connected || 0).toLocaleString('pt-BR'));
+    setText('growth-paying-sub', `${Number(gm.wallets_paying || 0)} pagantes • ${Number(gm.identified_profiles || 0)} perfis M2M • retenção ${Number(gm.wallet_retention || 0).toFixed(1).replace('.', ',')}%`);
+    setText('growth-conversion', Number(gm.conversion_first_payment || 0).toFixed(1) + '%');
+    setText('growth-conversion-2', Number(gm.conversion_second_payment || 0).toFixed(1) + '%');
+    setText('growth-revenue-wallet', 'US$ ' + Number(gm.revenue_per_wallet_usdc || 0).toFixed(4));
+    setText('growth-builders', Number(gm.builders_registered || 0).toLocaleString('pt-BR'));
+    setText('growth-referrals', Number(gm.referrals_registered || 0).toLocaleString('pt-BR'));
+    setText('growth-promo-credits', Number(gm.promo_credits_total || 0).toLocaleString('pt-BR'));
+}
+
+let statsPollTimer = null;
+let growthPollTimer = null;
+let isFetchingLiveStats = false;
+let isFetchingGrowth = false;
+let liveStatsAbortController = null;
+let consecutiveStatsErrors = 0;
+
+function setLiveStatusBadge(state, detail = '') {
+    const pill = document.getElementById('live-indicator-pill');
+    const dot = document.getElementById('live-pulse-dot');
+    const lbl = document.getElementById('live-timer-text');
+    if (state === 'syncing') {
+        if (lbl) lbl.textContent = 'Atualizando...';
+        if (dot) dot.style.background = '#00F0FF';
+        if (pill) pill.title = 'Buscando snapshot em tempo real...';
+    } else if (state === 'error') {
+        if (lbl) lbl.textContent = 'Reconectando...';
+        if (dot) dot.style.background = '#F59E0B';
+        if (pill) pill.title = 'Falha temporária no polling' + (detail ? (': ' + detail) : '');
+    } else {
+        const nowStr = new Date().toLocaleTimeString('pt-BR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (lbl) lbl.textContent = 'Ao Vivo · ' + nowStr;
+        if (dot) dot.style.background = '#10B981';
+        if (pill) pill.title = 'Atualizado automaticamente às ' + nowStr;
+    }
+}
+
+function renderBillingFunnel(bf) {
+    if (!bf || typeof bf !== 'object') return;
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    const fmtInt = (v) => Number(v || 0).toLocaleString('pt-BR');
+    const fmtBrl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtUsd = (v) => '$ ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtPct = (v) => Number(v || 0).toFixed(1).replace('.', ',') + '%';
+    const fmt = (bf.formatted && typeof bf.formatted === 'object') ? bf.formatted : {};
+    const stripe = (bf.stripe_usd && typeof bf.stripe_usd === 'object') ? bf.stripe_usd : {};
+    const channels = (bf.channels && typeof bf.channels === 'object') ? bf.channels : {};
+    const x402 = (channels.x402 && typeof channels.x402 === 'object') ? channels.x402 : {};
+    const pass = (channels.session_pass && typeof channels.session_pass === 'object') ? channels.session_pass : {};
+
+    const ordersCreated = Number(bf.orders_created || 0);
+    const ordersApproved = Number(bf.orders_approved || 0);
+    const ordersPending = Number(bf.orders_pending || 0);
+    const ordersExpired = Number(bf.orders_expired ?? bf.orders_pending_expired ?? 0);
+    const ordersApprovedToday = Number(bf.orders_approved_today || 0);
+    const subsActive = Number(bf.active_subscriptions || 0);
+    const subsTotal = Number(bf.subscriptions_total ?? subsActive);
+
+    const stripeTotal = Number(stripe.orders_total || 0);
+    const stripeApproved = Number(stripe.orders_approved || 0);
+    const stripePending = Number(stripe.orders_pending || 0);
+    const stripeExpired = Number(stripe.orders_expired || 0);
+    const stripeActiveSubs = Number(stripe.active_subscriptions || 0);
+    const stripeSubsTotal = Number(stripe.subscriptions_total ?? stripeActiveSubs);
+
+    const emptyEl = document.getElementById('funnel-empty-notice');
+    if (emptyEl) {
+        const isEmpty = (ordersCreated === 0 && subsTotal === 0 && stripeTotal === 0 && stripeSubsTotal === 0 && stripeActiveSubs === 0);
+        emptyEl.style.display = isEmpty ? '' : 'none';
+    }
+
+    const convText = String(fmt.conversion_rate || fmtPct(bf.conversion_rate_pct || 0));
+    const approvedRevBrlText = String(fmt.approved_revenue_brl || fmtBrl(bf.approved_revenue_brl || 0));
+    const approvedRevTodayBrlText = String(fmt.approved_revenue_today_brl || fmtBrl(bf.approved_revenue_today_brl || 0));
+    const mrrBrlText = String(fmt.mrr_brl || fmtBrl(bf.mrr_brl || 0));
+
+    setTxt('funnel-orders-created', fmtInt(ordersCreated));
+    const pendSub = document.getElementById('funnel-pending-sub');
+    if (pendSub) {
+        let html = `Pendentes ativos: <strong id="funnel-orders-pending">${fmtInt(ordersPending)}</strong>`;
+        if (ordersExpired > 0) {
+            html += ` · Expirados: <strong id="funnel-orders-expired">${fmtInt(ordersExpired)}</strong>`;
+        }
+        pendSub.innerHTML = html;
+    }
+    setTxt('funnel-orders-approved', fmtInt(ordersApproved));
+    setTxt('funnel-approved-brl', approvedRevBrlText);
+    const lastApp = document.getElementById('funnel-last-approved');
+    if (lastApp) {
+        let html = `Hoje (BRT): <strong id="funnel-approved-today">${fmtInt(ordersApprovedToday)}</strong> (${safeHtmlText(approvedRevTodayBrlText)})`;
+        if (ordersApproved > 0 && bf.last_approved_at_brt) {
+            html += ` · Último: <strong>${safeHtmlText(String(bf.last_approved_at_brt))} BRT</strong>`;
+        }
+        lastApp.innerHTML = html;
+    }
+    setTxt('funnel-conversion-rate', convText);
+    setTxt('funnel-conversion-sub', `${fmtInt(ordersApproved)} / ${fmtInt(ordersCreated)} ordens aprovadas`);
+    setTxt('funnel-subs-active', fmtInt(subsActive));
+    setTxt('funnel-subs-total', `Total registradas: ${fmtInt(subsTotal)}`);
+    setTxt('funnel-mrr-brl', mrrBrlText);
+
+    const r7 = (bf.recent_7d && typeof bf.recent_7d === 'object') ? bf.recent_7d : {};
+    const r7Created = Math.max(0, Number(r7.created || 0));
+    const r7Approved = Math.max(0, Number(r7.approved || 0));
+    const r7RevBrl = Number(r7.approved_revenue_brl || 0);
+    const r7ConvPct = r7Created > 0 ? ((r7Approved / r7Created) * 100) : 0;
+    setTxt('funnel-recent-7d', `${fmtInt(r7Approved)} aprovados / ${fmtInt(r7Created)} gerados (${fmtPct(r7ConvPct)} · ${fmtBrl(r7RevBrl)})`);
+
+    const srcWrap = document.getElementById('funnel-orders-by-source');
+    if (srcWrap) {
+        const bySrc = (bf.orders_by_source && typeof bf.orders_by_source === 'object') ? bf.orders_by_source : {};
+        const chips = [];
+        Object.keys(bySrc).forEach(srcName => {
+            const st = bySrc[srcName] || {};
+            const sc = Math.max(0, Number(st.created || 0));
+            const sa = Math.max(0, Number(st.approved || 0));
+            if (sc <= 0) return;
+            chips.push(`<span style="display:inline-flex;align-items:center;gap:0.3rem;padding:0.16rem 0.55rem;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid var(--border);font-size:0.76rem;color:#CBD5E1;"><code>${safeHtmlText(srcName)}</code>: <strong>${fmtInt(sa)}/${fmtInt(sc)}</strong></span>`);
+        });
+        srcWrap.innerHTML = chips.length > 0 ? chips.join(' ') : '<span style="color:var(--muted);font-size:0.78rem;">sem ordens registradas</span>';
+    }
+
+    const stripeConvText = String(fmt.stripe_conversion_rate || fmtPct(stripe.conversion_rate || 0));
+    const stripeRevUsdText = String(fmt.stripe_revenue_usd || fmtUsd(stripe.revenue_usd || 0));
+    const stripeMrrUsdText = String(fmt.stripe_mrr_usd || fmtUsd(stripe.mrr_usd || 0));
+
+    setTxt('funnel-usd-orders-total', fmtInt(stripeTotal));
+    const usdPendSub = document.getElementById('funnel-usd-pending-sub');
+    if (usdPendSub) {
+        let html = `Pendentes ativos: <strong id="funnel-usd-orders-pending">${fmtInt(stripePending)}</strong>`;
+        if (stripeExpired > 0) {
+            html += ` · Expirados: <strong id="funnel-usd-orders-expired">${fmtInt(stripeExpired)}</strong>`;
+        }
+        usdPendSub.innerHTML = html;
+    }
+    setTxt('funnel-usd-conversion-rate', stripeConvText);
+    const usdAppSub = document.getElementById('funnel-usd-approved-sub');
+    if (usdAppSub) {
+        usdAppSub.innerHTML = `<strong id="funnel-usd-orders-approved">${fmtInt(stripeApproved)}</strong> (${fmtInt(stripeApproved)} / ${fmtInt(stripeTotal)}) · Receita: <strong id="funnel-usd-revenue">${safeHtmlText(stripeRevUsdText)}</strong>`;
+    }
+    setTxt('funnel-usd-subs-active', fmtInt(stripeActiveSubs));
+    setTxt('funnel-usd-subs-total', `Total registradas: ${fmtInt(stripeSubsTotal)}`);
+    setTxt('funnel-usd-mrr', stripeMrrUsdText);
+
+    const x402Calls = Number(x402.calls || 0);
+    const x402SharePct = Number(x402.share_pct || 0);
+    const x402ShareText = String(fmt.x402_share || fmtPct(x402SharePct));
+    const x402RevUsdcText = String(fmt.x402_revenue_usdc || ('US$ ' + Number(x402.revenue_usdc || 0).toFixed(4).replace('.', ',')));
+
+    const passVolume = Number(pass.volume ?? (Number(pass.calls || 0) + Number(pass.purchases || 0)));
+    const passSharePct = Number(pass.share_pct || 0);
+    const passShareText = String(fmt.session_pass_share || fmtPct(passSharePct));
+    const passRevUsdcText = String(fmt.session_pass_revenue_usdc || ('US$ ' + Number(pass.revenue_usdc || 0).toFixed(4).replace('.', ',')));
+
+    const x402Bar = document.getElementById('funnel-channel-x402-bar');
+    if (x402Bar) x402Bar.style.width = Math.min(100, Math.max(0, Math.round(x402SharePct))) + '%';
+    setTxt('funnel-channel-x402-count', `${fmtInt(x402Calls)} (${x402ShareText}) · ${x402RevUsdcText}`);
+
+    const passBar = document.getElementById('funnel-channel-pass-bar');
+    if (passBar) passBar.style.width = Math.min(100, Math.max(0, Math.round(passSharePct))) + '%';
+    setTxt('funnel-channel-pass-count', `${fmtInt(passVolume)} (${passShareText}) · ${approvedRevBrlText} / ${stripeRevUsdText} / ${passRevUsdcText}`);
+}
+
+function scheduleNextGrowthPoll() {
+    if (growthPollTimer) clearTimeout(growthPollTimer);
+    const delay = document.hidden ? 30000 : 15000;
+    growthPollTimer = setTimeout(() => fetchGrowthAdmin(false), delay);
+}
+
+async function fetchGrowthAdmin(isManual = false) {
+    const manual = isManual === true;
+    if (isFetchingGrowth && !manual) return;
+    if (growthPollTimer) { clearTimeout(growthPollTimer); growthPollTimer = null; }
+    isFetchingGrowth = true;
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 10000) : null;
+    try {
+        const res = await fetch('/admin?api=growth&_t=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            signal: controller ? controller.signal : undefined,
+        });
+        if (res.status === 401) { window.location.href = '/admin?expired=idle_timeout'; return; }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.metrics) applyGrowthMetricsToDom(data.metrics);
+    } catch (e) {
+        if (!e || e.name !== 'AbortError') {
+            console.warn('Erro ao buscar métricas de growth:', e);
+        }
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        isFetchingGrowth = false;
+        scheduleNextGrowthPoll();
+    }
+}
+
+let userInteractedSinceLastTouch = false;
+let lastSessionTouchAt = Date.now();
+['mousemove', 'keydown', 'click', 'touchstart'].forEach(ev => {
+    window.addEventListener(ev, () => { userInteractedSinceLastTouch = true; }, { passive: true });
+});
+
+function maskX402WalletShort(addr) {
+    const s = String(addr || '').trim();
+    if (!s) return '—';
+    return s.length <= 12 ? s : (s.slice(0, 6) + '...' + s.slice(-4));
+}
+
+function renderX402scanPanel(xs) {
+    if (!xs || typeof xs !== 'object') return;
+    const status = String(xs.status || 'unavailable');
+    const metaMap = {
+        live: { label: 'Ao vivo', color: '#10B981' },
+        cached: { label: 'Cache 5m', color: '#00F0FF' },
+        stale_cache: { label: 'Cache anterior · upstream indisponível', color: '#F59E0B' },
+        unavailable: { label: 'Indisponível', color: '#EF4444' },
+    };
+    const stMeta = metaMap[status] || metaMap.unavailable;
+    const origin = xs.origin || {};
+    const hasV2 = Boolean(origin.has_x402_v2);
+    const serverUrl = String(xs.server_url || 'https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50');
+
+    const sumBadge = document.getElementById('x402scan-summary-badge');
+    if (sumBadge) {
+        sumBadge.textContent = stMeta.label + (hasV2 ? ' · x402 v2' : '');
+        sumBadge.style.color = stMeta.color;
+        sumBadge.style.borderColor = stMeta.color;
+    }
+    const stBadge = document.getElementById('x402scan-status-badge');
+    if (stBadge) {
+        stBadge.textContent = stMeta.label;
+        stBadge.style.color = stMeta.color;
+    }
+    const v2Badge = document.getElementById('x402scan-v2-badge');
+    if (v2Badge) {
+        v2Badge.textContent = hasV2 ? 'x402 v2 ativo' : 'x402';
+    }
+
+    const sumLink = document.getElementById('x402scan-summary-link');
+    if (sumLink) sumLink.setAttribute('href', serverUrl);
+    const panelLink = document.getElementById('x402scan-link');
+    if (panelLink) panelLink.setAttribute('href', serverUrl);
+
+    const wins = xs.windows || {};
+    const d30 = wins.d30 || {};
+    const sumMetrics = document.getElementById('x402scan-summary-metrics');
+    if (sumMetrics) {
+        if (d30.transactions !== null && d30.transactions !== undefined) {
+            const txsFmt = Number(d30.transactions).toLocaleString('pt-BR');
+            const volFmt = Number(d30.volume_usdc || 0).toFixed(4);
+            const buyFmt = Number(d30.unique_buyers || 0);
+            sumMetrics.innerHTML = `<strong>${txsFmt}</strong> txs · <strong style="color: #00F0FF;">US$ ${volFmt}</strong> · <strong>${buyFmt}</strong> buyers`;
+        } else {
+            sumMetrics.textContent = 'Índice x402scan indisponível no momento';
+        }
+    }
+
+    const tbody = document.getElementById('x402scan-tbody');
+    if (tbody) {
+        const winDefs = [
+            { key: 'd1', label: 'Últimas 24h (1d)' },
+            { key: 'd7', label: 'Últimos 7 dias (7d)' },
+            { key: 'd30', label: 'Últimos 30 dias (30d)' },
+        ];
+        tbody.innerHTML = winDefs.map(def => {
+            const row = wins[def.key] || {};
+            const hasData = row.transactions !== null && row.transactions !== undefined;
+            const txsTxt = hasData ? Number(row.transactions).toLocaleString('pt-BR') : '—';
+            const volTxt = (row.volume_usdc !== null && row.volume_usdc !== undefined)
+                ? ('US$ ' + Number(row.volume_usdc).toFixed(4))
+                : '—';
+            const buyTxt = (row.unique_buyers !== null && row.unique_buyers !== undefined)
+                ? String(Number(row.unique_buyers))
+                : '—';
+            const tsTxt = row.latest_tx_at ? safeHtmlText(String(row.latest_tx_at)) : '—';
+            return `<tr data-x402scan-win="${def.key}"><td style="font-family: var(--font-sans); font-weight: 600; color: #fff;">${def.label}</td><td style="font-family: var(--font-mono);">${txsTxt}</td><td style="font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">${volTxt}</td><td style="font-family: var(--font-mono);">${buyTxt}</td><td style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);">${tsTxt}</td></tr>`;
+        }).join('');
+    }
+
+    const wMeta = document.getElementById('x402scan-wallets-meta');
+    if (wMeta && xs.wallets) {
+        wMeta.textContent = `Carteiras: EVM ${maskX402WalletShort(xs.wallets.evm)} · Solana ${maskX402WalletShort(xs.wallets.solana)}`;
+    }
+    const oUpd = document.getElementById('x402scan-origin-updated');
+    if (oUpd) {
+        oUpd.textContent = 'Atualizado no índice: ' + (origin.updated_at ? String(origin.updated_at) : '—');
+    }
+}
+
+function scheduleNextStatsPoll() {
+    if (statsPollTimer) clearTimeout(statsPollTimer);
+    let delay = 5000;
+    if (document.hidden || consecutiveStatsErrors >= 3) delay = 15000;
+    statsPollTimer = setTimeout(() => fetchLiveStats(false), delay);
+}
+
+async function fetchLiveStats(isManual = false) {
+    const manual = isManual === true;
+    if (isFetchingLiveStats) {
+        if (!manual) return;
+        if (liveStatsAbortController) {
+            try { liveStatsAbortController.abort(); } catch (e) {}
+        }
+    }
+    if (statsPollTimer) { clearTimeout(statsPollTimer); statsPollTimer = null; }
+
+    isFetchingLiveStats = true;
+    const refreshBtn = document.getElementById('btn-manual-refresh');
+    if (manual) {
+        setLiveStatusBadge('syncing');
+        if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = '⏳ Atualizando...'; }
+    }
+
+    const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    liveStatsAbortController = controller;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+    let sessionExpired = false;
+
+    try {
+        let statsUrl = '/admin?api=stats&_t=' + Date.now();
+        if (manual || (userInteractedSinceLastTouch && (Date.now() - lastSessionTouchAt) > 30000)) {
+            statsUrl += '&touch=1';
+            userInteractedSinceLastTouch = false;
+            lastSessionTouchAt = Date.now();
+        }
+        if (manual) {
+            statsUrl += '&refresh=1';
+        }
+        const res = await fetch(statsUrl, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json' },
+            signal: controller ? controller.signal : undefined,
+        });
+        if (res.status === 401) {
+            sessionExpired = true;
+            window.location.href = '/admin?expired=idle_timeout';
+            return;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data || data.status !== 'success') throw new Error('Payload inválido');
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        setTxt('kpi-total-usdc', 'US$ ' + Number(data.total_revenue_usdc || 0).toFixed(4));
+        setTxt('kpi-total-brl', '≈ R$ ' + Number(data.total_revenue_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ' (Multi-Chain USDC + Pix)');
+        setTxt('kpi-today-usdc', 'US$ ' + Number(data.today_revenue_usdc || 0).toFixed(4));
+        setTxt('kpi-today-brl', '≈ R$ ' + Number(data.today_revenue_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ' hoje');
+        const reqs402 = Number(data.status_counts?.['402'] || 0);
+        const paid = Number(data.total_paid_requests || 0);
+        setTxt('kpi-total-reqs', Number(data.real_api_requests ?? data.total_requests ?? 0).toLocaleString('pt-BR'));
+        setTxt('kpi-total-reqs-sub', 'Bruto: ' + Number(data.total_requests || 0).toLocaleString('pt-BR') + ' · ' + Number(data.total_crawler_requests || 0).toLocaleString('pt-BR') + ' crawlers x402');
+        setTxt('kpi-paid-main', paid.toLocaleString('pt-BR'));
+        setTxt('kpi-total-visits', Number(data.total_page_views || 0).toLocaleString('pt-BR'));
+        setTxt('kpi-today-visits', Number(data.today_page_views || 0).toLocaleString('pt-BR') + ' hoje · ' + Number(data.total_bot_views || 0).toLocaleString('pt-BR') + ' bots filtrados');
+        if (Array.isArray(data.page_views_by_route)) {
+            const pvTbody = document.getElementById('page-views-by-route-tbody');
+            if (pvTbody) {
+                pvTbody.textContent = '';
+                if (data.page_views_by_route.length === 0) {
+                    const tr = document.createElement('tr');
+                    const td = document.createElement('td');
+                    td.colSpan = 5;
+                    td.style.cssText = 'color: var(--text-muted); text-align: center; padding: 1rem;';
+                    td.textContent = 'Nenhuma visita humana por rota registrada ainda neste período.';
+                    tr.appendChild(td);
+                    pvTbody.appendChild(tr);
+                } else {
+                    const funnelSet = new Set(['/pass', '/dossie-kyb', '/calculadora-dias-uteis-anbima', '/lote-cnpj', '/verificador-email-b2b']);
+                    data.page_views_by_route.forEach((row) => {
+                        const tr = document.createElement('tr');
+                        const routeStr = String(row.route || '/');
+                        const isKey = funnelSet.has(routeStr);
+                        const todayVal = Number(row.today || 0);
+                        const totalVal = Number(row.total || 0);
+                        const shareVal = Number(row.share_today_pct || 0);
+
+                        const tdRoute = document.createElement('td');
+                        const stRoute = document.createElement('strong');
+                        stRoute.style.color = isKey ? '#38BDF8' : '#E2E8F0';
+                        stRoute.textContent = routeStr;
+                        tdRoute.appendChild(stRoute);
+
+                        const tdRole = document.createElement('td');
+                        tdRole.style.cssText = 'font-size: 0.82rem; color: ' + (isKey ? '#34D399' : 'var(--text-muted)') + ';';
+                        tdRole.textContent = String(row.role || 'Página Pública / SEO');
+
+                        const tdToday = document.createElement('td');
+                        tdToday.style.color = todayVal > 0 ? '#34D399' : 'var(--text-muted)';
+                        const stToday = document.createElement('strong');
+                        stToday.textContent = todayVal.toLocaleString('pt-BR');
+                        tdToday.appendChild(stToday);
+
+                        const tdTotal = document.createElement('td');
+                        tdTotal.textContent = totalVal.toLocaleString('pt-BR');
+
+                        const tdShare = document.createElement('td');
+                        tdShare.style.color = 'var(--text-muted)';
+                        tdShare.textContent = shareVal.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+
+                        tr.appendChild(tdRoute);
+                        tr.appendChild(tdRole);
+                        tr.appendChild(tdToday);
+                        tr.appendChild(tdTotal);
+                        tr.appendChild(tdShare);
+                        pvTbody.appendChild(tr);
+                    });
+                }
+            }
+        }
+        setTxt('kpi-paid-reqs', reqs402.toLocaleString('pt-BR') + ' desafios 402 • ' + Number(data.total_sandbox_requests || 0).toLocaleString('pt-BR') + ' sandbox');
+        setTxt('kpi-arpu-usdc', 'US$ ' + Number(data.arpu_usdc || 0).toFixed(4));
+        setTxt('kpi-arpu-brl', '≈ R$ ' + Number(data.arpu_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 4 }) + ' / consulta paga');
+        const err5xx = Number(data.error_5xx_count || 0);
+        const slaEl = document.getElementById('kpi-sla-tech');
+        if (slaEl) { slaEl.textContent = Number(data.technical_success_rate ?? 100).toFixed(1) + '%'; slaEl.style.color = err5xx === 0 ? '#10B981' : '#EF4444'; }
+        setTxt('kpi-latency-p95', (err5xx === 0 ? 'Sem erros 5xx' : (err5xx + ' erro(s) 5xx')) + ' · Latência p95: ' + Number(data.latency_p95_ms || 0).toFixed(1).replace('.', ',') + ' ms');
+        setTxt('kpi-sandbox-rate', Number(data.sandbox_rate || 0).toFixed(1) + '%');
+
+        setTxt('kpi-conversion', ((reqs402 + paid) > 0 ? ((paid / (reqs402 + paid)) * 100).toFixed(1) : '0') + '%');
+
+        if (data.wallet_balances) {
+            const w = data.wallet_balances;
+            const totMulti = Number(w.total_usdc_balance ?? w.usdc_balance ?? 0);
+            setTxt('kpi-wallet-usdc', 'US$ ' + Number(w.usdc_balance || 0).toFixed(4));
+            const ethEl = document.getElementById('kpi-wallet-eth');
+            if (ethEl) ethEl.innerHTML = `Reserva Gas: ${Number(w.eth_balance || 0).toFixed(5)} ETH · Total Multi-Chain: <strong>US$ ${totMulti.toFixed(4)}</strong>`;
+            const mcEl = document.getElementById('kpi-wallet-multichain');
+            if (mcEl && w.chains) {
+                const pU = Number(w.chains.polygon?.usdc_balance || 0).toFixed(4);
+                const aU = Number(w.chains.arbitrum?.usdc_balance || 0).toFixed(4);
+                const sU = Number(w.chains.solana?.usdc_balance || 0).toFixed(4);
+                const sSol = Number(w.chains.solana?.sol_balance || 0).toFixed(4);
+                const sAta = w.chains.solana?.ata_initialized;
+                const ataBadge = sAta === false ? ' <span style="color:#F59E0B;">(ATA ausente)</span>' : (sAta === true ? ' <span style="color:#10B981;">(ATA OK)</span>' : '');
+                const solFlag = data.facilitator_status?.solana_enabled ? ' <span style="color:#10B981;">· x402 ON</span>' : ' <span style="color:#94A3B8;">· x402 OFF</span>';
+                mcEl.innerHTML = `Poly: $${pU} · Arb: $${aU} · Sol: $${sU} (${sSol} SOL)${ataBadge}${solFlag}`;
+            }
+            const rpcEl = document.getElementById('kpi-rpc-status');
+            if (rpcEl) { rpcEl.textContent = w.rpc_operational ? 'RPC ATIVO' : 'CACHE OFFLINE'; rpcEl.style.color = w.rpc_operational ? '#10B981' : '#F59E0B'; }
+        }
+
+        if (data.passes_stats) {
+            const ps = data.passes_stats;
+            const totC = Number(ps.paid_total_credits ?? ps.total_credits ?? 0);
+            const remC = Number(ps.paid_remaining_credits ?? ps.remaining_credits ?? 0);
+            const utilPct = totC > 0 ? (((totC - remC) / totC) * 100).toFixed(1).replace('.', ',') : '0,0';
+            const actPaid = Number(ps.active_paid_passes ?? ps.active_passes ?? 0);
+            const issPaid = Number(ps.paid_passes ?? ps.total_issued ?? 0);
+            const pAct = document.getElementById('kpi-passes-active');
+            if (pAct) pAct.innerHTML = `${actPaid} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">/ ${issPaid} pagos</span>`;
+            setTxt('kpi-wallet-passes', `${remC.toLocaleString('pt-BR')} cr pagos restantes (${utilPct}% usados) · Promo: ${Number(ps.promo_passes || 0)} · Sandbox: ${Number(ps.sandbox_passes || 0)}`);
+        }
+
+        if (data.facilitator_status) {
+            const fs = data.facilitator_status;
+            const facBadge = document.getElementById('runtime-facilitator-badge');
+            if (facBadge) {
+                facBadge.style.color = fs.mode === 'settle' ? '#10B981' : '#F59E0B';
+                const fLbl = fs.cdp_configured ? 'Coinbase CDP (Base) + PayAI' : (safeHtmlText(fs.host || 'local') + ' · ' + safeHtmlText(fs.auth_mode || ''));
+                const sLbl = fs.solana_enabled ? ' · Solana ON' : ' · Solana OFF';
+                facBadge.innerHTML = `Facilitador x402: <strong>${safeHtmlText(fs.mode || 'unknown')}</strong> (${fLbl} · ${Number(fs.multichain_accepts || 4)} chains${sLbl})`;
+            }
+        }
+        if (data.rapidapi_status) renderRapidApiStatusBadge(data.rapidapi_status);
+        if (data.collector_status) {
+            const cs = data.collector_status;
+            const colBadge = document.getElementById('runtime-collector-badge');
+            if (colBadge) {
+                colBadge.style.color = cs.summary_stale ? '#F59E0B' : '#10B981';
+                const ageTxt = cs.summary_age_sec === null ? 'ausente' : (cs.summary_age_sec < 120 ? cs.summary_age_sec + 's atrás' : Math.round(cs.summary_age_sec / 60) + ' min atrás');
+                colBadge.innerHTML = 'Coletor (/status): <strong>' + safeHtmlText(ageTxt) + '</strong>';
+            }
+        }
+        if (data.telegram_status) renderTelegramStatusBadge(data.telegram_status);
+        if (data.backup) {
+            const bk = data.backup;
+            const bkVal = document.getElementById('health-backup-val');
+            const bkSub = document.getElementById('health-backup-sub');
+            const bkMap = {
+                ok: ['OK', '#10B981'],
+                degraded: ['DEGRADADO', '#F59E0B'],
+                stale: ['ATRASADO (>28h)', '#F59E0B'],
+                failed: ['FALHA', '#EF4444'],
+                never: ['AGUARDANDO', '#94A3B8'],
+            };
+            const [lbl, col] = bkMap[bk.status] || [String(bk.status || 'AGUARDANDO').toUpperCase(), '#94A3B8'];
+            if (bkVal) { bkVal.textContent = lbl; bkVal.style.color = col; }
+            if (bkSub) {
+                const kb = (Number(bk.size_bytes || 0) / 1024).toFixed(1).replace('.', ',');
+                const dtTxt = bk.last_success_at ? new Date(bk.last_success_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Nunca executado';
+                const lTxt = bk.local_ok ? 'Local OK' : 'Local OFF';
+                const tgTxt = bk.telegram_configured ? (bk.telegram_ok ? 'TG OK' : 'TG ERRO') : 'TG OFF';
+                const ghTxt = bk.github_configured ? (bk.github_ok ? 'GitHub OK' : 'GitHub ERRO') : 'GitHub OFF';
+                const gTxt = bk.gcs_configured ? (bk.gcs_ok ? ' · GCS OK' : ' · GCS ERRO') : '';
+                bkSub.textContent = `${dtTxt} · ${kb} KB (${Number(bk.files_count || 0)} arq.) · ${lTxt} · ${tgTxt} · ${ghTxt}${gTxt}`;
+            }
+        }
+        if (data.x402scan) renderX402scanPanel(data.x402scan);
+        if (data.subscriptions) {
+            const sb = data.subscriptions;
+            const sv = document.getElementById('health-sub-val');
+            const ss = document.getElementById('health-sub-sub');
+            if (sv) sv.textContent = `${Number(sb.active_count || 0)} ativas · R$ ${Number(sb.mrr_brl || 0).toFixed(2).replace('.', ',')}/mês`;
+            if (ss) ss.textContent = `${Number(sb.renewals_total || 0)} ciclos renovados · ${Number(sb.topups_total || 0)} recargas (top-ups)`;
+        }
+
+        if (data.today_vs_yesterday) renderTodayVsYesterday(data.today_vs_yesterday);
+        if (data.alerts) renderAlerts(data.alerts, data.alerts_summary);
+        if (data.operational_health) renderOperationalHealth(data.operational_health);
+        if (data.growth_metrics) applyGrowthMetricsToDom(data.growth_metrics);
+        if (data.daily_history_14d) renderDailyChart14d(data.daily_history_14d);
+        if (data.top_consumers) renderTopConsumers(data.top_consumers);
+        if (data.service_revenue) renderServiceRevenue(data.service_revenue);
+        if (Array.isArray(data.country_revenue)) renderCountryRevenue(data.country_revenue);
+        if (data.recent_pulse) renderRecentPulse(data.recent_pulse);
+        if (data.service_counts) {
+            renderPaidVsTotalServices(data.paid_requests_per_service || {}, data.service_counts, data.service_paid_counts || {}, data.service_revenue_usdc || {});
+            const sBars = document.getElementById('service-bars-container');
+            if (sBars) {
+                const maxS = Math.max(1, ...Object.values(data.service_counts).map(v => Number(v || 0)));
+                sBars.innerHTML = SERVICES_CATALOG.map(s => {
+                    const c = Number(data.service_counts[s] || 0);
+                    const p = Math.round((c / maxS) * 100);
+                    return `<div class="bar-row"><span class="bar-label">${safeHtmlText(s)}</span><div class="bar-track"><div class="bar-fill" style="width: ${p}%;"></div></div><span class="bar-count">${c}</span></div>`;
+                }).join('');
+            }
+        }
+
+        renderBreakdownBars('payment-source-bars-container', 'data-source-key', data.payment_sources, data.payment_source_labels, false);
+        renderBreakdownBars('failure-bars-container', 'data-failure-key', data.failure_categories, data.failure_category_labels, true);
+
+        if (Array.isArray(data.recent_payment_failures)) renderRecentPaymentFailures(data.recent_payment_failures, data.payment_failures_summary);
+
+        const tbody = document.getElementById('recent-events-tbody');
+        const events = data.recent_events || [];
+        const sourceLabels = data.payment_source_labels || {};
+        const failureLabels = data.failure_category_labels || {};
+        if (tbody) {
+            if (events.length === 0) {
+                tbody.innerHTML = '<tr id="no-events-row"><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">Nenhuma consulta registrada até o momento.</td></tr>';
+            } else {
+                tbody.innerHTML = events.map(ev => {
+                    const dualTs = formatBrtUtcTimestamp(ev.timestamp || '', true);
+                    const st = Number(ev.status || 200);
+                    const rawType = ev.type || (ev.is_paid ? 'paid' : 'free');
+                    let typeBadge = '<span style="color: var(--text-muted); font-size: 0.74rem;">GRATUITO</span>';
+                    if (rawType === 'paid') typeBadge = '<span class="tag-paid">PAGO x402</span>';
+                    else if (rawType === 'sandbox') typeBadge = '<span class="tag-status status-sandbox">SANDBOX (demo)</span>';
+                    else if (rawType === 'challenge_402') typeBadge = '<span class="tag-status status-402">DESAFIO 402</span>';
+                    else if (rawType === 'blocked_403') typeBadge = '<span class="tag-status status-403">BLOQUEADO 403</span>';
+
+                    const fk = String(ev.failure_category || '');
+                    const sk = String(ev.payment_source || '');
+                    let orig = '<span style="color: var(--text-muted);">-</span>';
+                    if (fk && fk !== 'unknown') orig = `<span class="tag-failure">${safeHtmlText(failureLabels[fk] || fk)}</span>`;
+                    else if (sk && sk !== 'unknown') orig = `<span class="tag-source">${safeHtmlText(sourceLabels[sk] || sk)}</span>`;
+
+                    const rawTx = String(ev.settlement_tx || ev.tx_hash || '');
+                    const isHex = /^0x[a-f0-9]{64}$/i.test(rawTx);
+                    const isSol = !isHex && /^[1-9A-HJ-NP-Za-km-z]{64,96}$/.test(rawTx);
+                    let expBase = 'https://basescan.org/tx/';
+                    if (isSol || sk === 'solana_spl') expBase = 'https://solscan.io/tx/';
+                    else if (sk === 'evm_polygon') expBase = 'https://polygonscan.com/tx/';
+                    else if (sk === 'evm_arbitrum') expBase = 'https://arbiscan.io/tx/';
+                    else if (sk === 'evm_optimism') expBase = 'https://optimistic.etherscan.io/tx/';
+                    else if (sk === 'evm_ethereum') expBase = 'https://etherscan.io/tx/';
+                    const txHtml = (isHex || isSol)
+                        ? `<a href="${expBase}${encodeURIComponent(rawTx)}" target="_blank" rel="noopener" class="tx-link">${safeHtmlText(rawTx.substr(0, 8))}...${safeHtmlText(rawTx.substr(-6))} ↗</a>`
+                        : '<span style="color: var(--text-muted);">-</span>';
+
+                    const cmEv = formatCountryMetaJs(ev.country_code);
+                    const countryHtml = cmEv.code
+                        ? `<span title="${safeHtmlText(cmEv.name)}" style="font-family: var(--font-mono); font-size: 0.76rem; color: #E2E8F0;">${safeHtmlText(cmEv.short)}</span>`
+                        : '<span style="color: var(--text-muted);">-</span>';
+
+                    return `<tr class="event-row" data-type="${safeHtmlText(rawType)}">
+                        <td style="white-space: nowrap;"><div>${safeHtmlText(dualTs.brt)}</div>${dualTs.utc ? `<div style="font-size: 0.7rem; color: var(--text-muted);">${safeHtmlText(dualTs.utc)}</div>` : ''}</td>
+                        <td><strong>${safeHtmlText(ev.service || '')}</strong></td>
+                        <td><span class="tag-status status-${st}">HTTP ${st}</span></td>
+                        <td>${typeBadge}</td>
+                        <td>${orig}</td>
+                        <td>${ev.is_paid ? '$' + safeHtmlText(ev.price_usdc) : '-'}</td>
+                        <td>${txHtml}</td>
+                        <td style="white-space: nowrap;">${countryHtml}</td>
+                        <td style="color: var(--text-muted);">${safeHtmlText(ev.ip_masked || 'xxx.xxx.xxx.xxx')}</td>
+                    </tr>`;
+                }).join('');
+            }
+        }
+
+        if (data.billing_funnel) renderBillingFunnel(data.billing_funnel);
+        if (data.trends && data.trends.days && typeof data.trends.days === 'object') {
+            const trendKeys = Object.keys(data.trends.days).sort().reverse();
+            const latestTrendSnap = trendKeys.length > 0 ? data.trends.days[trendKeys[0]] : null;
+            renderTrendsPanel(latestTrendSnap, data.trends);
+        }
+
+        consecutiveStatsErrors = 0;
+        setLiveStatusBadge('live');
+        setTxt('last-updated-text', 'Última atualização: ' + new Date().toLocaleTimeString('pt-BR'));
+        applyFeedFilterAndSearch();
+    } catch (e) {
+        if (e && e.name === 'AbortError' && liveStatsAbortController !== controller) {
+            return;
+        }
+        consecutiveStatsErrors++;
+        console.error('Erro ao buscar stats em tempo real:', e);
+        setLiveStatusBadge('error', e ? e.message : 'erro de rede');
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (liveStatsAbortController === controller) {
+            liveStatsAbortController = null;
+            isFetchingLiveStats = false;
+        }
+        if (manual && refreshBtn) {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = '🔄 Atualizar';
+        }
+        if (!sessionExpired) {
+            scheduleNextStatsPoll();
+        }
+    }
+}
+
+/* ====== Modais de Segurança, Telegram e RapidAPI (100% preservados) ====== */
+async function triggerTelegramTest() {
+    const btn = document.getElementById('btn-test-telegram');
+    if (!btn) return;
+    const origText = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Enviando teste...';
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData(); fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=test_telegram', { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal }, body: fd });
+        const data = await res.json();
+        if (data.telegram_status) renderTelegramStatusBadge(data.telegram_status);
+        btn.textContent = data.success ? '✓ Alerta enviado!' : '✗ Falhou';
+        if (!data.success && data.message) alert(data.message);
+        setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
+    } catch (err) {
+        btn.textContent = '✗ Erro de rede';
+        setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
+    }
+}
+
+async function triggerSanctionsSync() {
+    const btn = document.getElementById('btn-sync-sanctions');
+    const fb = document.getElementById('sync-sanctions-feedback');
+    if (!btn) return;
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Sincronizando 5 blocos...';
+    if (fb) {
+        fb.style.display = 'block';
+        fb.style.color = '#94A3B8';
+        fb.textContent = 'Baixando OFAC, ONU, UE, UK e DFAT (pode levar 20-60s)...';
+    }
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData();
+        fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=sync_sanctions', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+            body: fd
+        });
+        if (res.status === 401) {
+            window.location.href = '/admin?expired=idle_timeout';
+            return;
+        }
+        const data = await res.json();
+        if (data && data.success) {
+            const sanV = document.getElementById('health-sanctions-val');
+            const sanS = document.getElementById('health-sanctions-sub');
+            if (sanV) {
+                sanV.textContent = 'FRESH';
+                sanV.style.color = '#10B981';
+            }
+            if (sanS) {
+                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+            }
+            if (fb) {
+                fb.style.color = '#10B981';
+                fb.textContent = data.message || 'Índice sincronizado com sucesso.';
+            }
+            if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+        } else {
+            if (fb) {
+                fb.style.color = '#EF4444';
+                fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao sincronizar.';
+            }
+        }
+    } catch (err) {
+        if (fb) {
+            fb.style.color = '#EF4444';
+            fb.textContent = 'Erro de rede ou timeout durante a sincronização.';
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+    }
+}
+
+async function uploadDfatXlsx(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const btn = document.getElementById('btn-upload-dfat');
+    const fb = document.getElementById('sync-sanctions-feedback');
+    const origText = btn ? btn.textContent : '📤 Importar XLSX DFAT';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Importando XLSX...';
+    }
+    if (fb) {
+        fb.style.display = 'block';
+        fb.style.color = '#94A3B8';
+        fb.textContent = 'Validando XLSX da DFAT e consolidando os 5 blocos...';
+    }
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData();
+        fd.append('csrf_token', csrfVal);
+        fd.append('dfat_xlsx', file);
+        const res = await fetch('/admin?action=upload_dfat_xlsx', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+            body: fd
+        });
+        if (res.status === 401) {
+            window.location.href = '/admin?expired=idle_timeout';
+            return;
+        }
+        const data = await res.json();
+        if (data && data.success) {
+            const sanV = document.getElementById('health-sanctions-val');
+            const sanS = document.getElementById('health-sanctions-sub');
+            if (sanV) {
+                sanV.textContent = 'FRESH';
+                sanV.style.color = '#10B981';
+            }
+            if (sanS) {
+                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+            }
+            if (fb) {
+                fb.style.color = '#10B981';
+                fb.textContent = data.message || 'XLSX DFAT importado com sucesso.';
+            }
+            if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+        } else {
+            if (fb) {
+                fb.style.color = '#EF4444';
+                fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao importar XLSX.';
+            }
+        }
+    } catch (err) {
+        if (fb) {
+            fb.style.color = '#EF4444';
+            fb.textContent = 'Erro de rede ou arquivo inválido ao enviar XLSX da DFAT.';
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+        }
+        if (inputEl) inputEl.value = '';
+    }
+}
+
+async function submitPartnerTestPass(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-issue-partner-pass');
+    const fb = document.getElementById('partner-pass-feedback');
+    const box = document.getElementById('partner-pass-result');
+    const origText = btn ? btn.textContent : '🎟️ Emitir Test Pass';
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Emitindo...';
+    }
+    if (fb) {
+        fb.style.display = 'none';
+    }
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData(document.getElementById('partner-pass-form'));
+        fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=issue_partner_pass', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal },
+            body: fd
+        });
+        if (res.status === 401) {
+            window.location.href = '/admin?expired=idle_timeout';
+            return;
+        }
+        const data = await res.json();
+        if (data && data.success && data.pass_token) {
+            const eps = Array.isArray(data.allowed_endpoints) && data.allowed_endpoints.length > 0
+                ? data.allowed_endpoints.join(', ')
+                : 'todos (exceto /pass)';
+            const tokEl = document.getElementById('pp-token-output');
+            const sumEl = document.getElementById('pp-summary-output');
+            const curlEl = document.getElementById('pp-curl-output');
+            if (tokEl) tokEl.textContent = data.pass_token;
+            if (sumEl) sumEl.textContent = `Parceiro: ${data.partner_label} · ${data.credits_total} cr · ${data.daily_credit_limit} cr/dia · Expira: ${data.expires_at} · Endpoints: ${eps}`;
+            const sampleEp = (Array.isArray(data.allowed_endpoints) && data.allowed_endpoints.length > 0) ? data.allowed_endpoints[0] : 'lei';
+            if (curlEl) curlEl.textContent = `curl -H "X-Payment: ${data.pass_token}" "https://grid402.online/api/v1/pass/balance"`;
+            if (box) box.style.display = 'block';
+            if (fb) {
+                fb.style.display = 'block';
+                fb.style.color = '#10B981';
+                fb.textContent = `Partner Test Pass emitido com sucesso (id: ${data.pass_id}).`;
+            }
+            if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
+        } else {
+            if (box) box.style.display = 'none';
+            if (fb) {
+                fb.style.display = 'block';
+                fb.style.color = '#EF4444';
+                fb.textContent = (data && (data.error || data.message)) ? (data.error || data.message) : 'Falha ao emitir Partner Test Pass.';
+            }
+        }
+    } catch (err) {
+        if (fb) {
+            fb.style.display = 'block';
+            fb.style.color = '#EF4444';
+            fb.textContent = 'Erro de rede ao emitir Partner Test Pass.';
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+        }
+    }
+}
+
+function copyPartnerPassToken() {
+    const tok = document.getElementById('pp-token-output')?.textContent?.trim() || '';
+    if (!tok || !navigator.clipboard) return;
+    navigator.clipboard.writeText(tok).then(() => {
+        const fb = document.getElementById('partner-pass-feedback');
+        if (fb) {
+            fb.style.display = 'block';
+            fb.style.color = '#38BDF8';
+            fb.textContent = 'Token copiado para a área de transferência.';
+        }
+    }).catch(() => {});
+}
+
+function openPasswordModal() {
+    const ov = document.getElementById('password-modal-overlay');
+    const al = document.getElementById('password-modal-alert');
+    if (al) al.style.display = 'none';
+    if (ov) ov.classList.add('active');
+    document.getElementById('modal-curr-pass')?.focus();
+}
+function closePasswordModal() {
+    document.getElementById('password-modal-overlay')?.classList.remove('active');
+    document.getElementById('change-password-form')?.reset();
+}
+function handlePasswordOverlayClick(e) { if (e.target.id === 'password-modal-overlay') closePasswordModal(); }
+
+async function submitPasswordChange(e) {
+    e.preventDefault();
+    const newUser = document.getElementById('modal-new-user')?.value.trim() || '';
+    const twoFactorVal = document.getElementById('modal-2fa-telegram')?.checked ? '1' : '0';
+    const currPass = document.getElementById('modal-curr-pass').value;
+    const newPass = document.getElementById('modal-new-pass').value;
+    const confirmPass = document.getElementById('modal-confirm-pass').value;
+    const alertBox = document.getElementById('password-modal-alert');
+    const btn = document.getElementById('btn-submit-password');
+    if (newPass !== '' && newPass !== confirmPass) {
+        alertBox.style.display = 'block'; alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+        alertBox.textContent = 'A nova senha e a confirmação não coincidem.'; return;
+    }
+    btn.disabled = true; btn.textContent = 'Salvando...';
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData();
+        fd.append('current_password', currPass); fd.append('new_password', newPass); fd.append('new_password_confirm', confirmPass);
+        fd.append('new_username', newUser); fd.append('two_factor_telegram', twoFactorVal); fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=change_password', { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal }, body: fd });
+        const data = await res.json();
+        alertBox.style.display = 'block';
+        if (data.success) {
+            alertBox.style.background = 'rgba(16, 185, 129, 0.15)'; alertBox.style.color = '#34D399';
+            alertBox.textContent = data.message || 'Segurança atualizada com sucesso!';
+            const secTextEl = document.getElementById('runtime-security-text');
+            if (secTextEl && typeof data.two_factor_telegram === 'boolean') {
+                secTextEl.textContent = (data.two_factor_telegram ? '2FA Telegram ativo' : '2FA desativado') + ' · 30m timeout · IP/UA vinculado';
+            }
+            setTimeout(closePasswordModal, 1500);
+        } else {
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+            alertBox.textContent = data.error || 'Não foi possível atualizar as configurações.';
+        }
+    } catch (err) {
+        alertBox.style.display = 'block'; alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+        alertBox.textContent = 'Erro ao conectar ao servidor: ' + err.message;
+    } finally { btn.disabled = false; btn.textContent = 'Salvar Segurança'; }
+}
+
+function openTelegramModal() {
+    const al = document.getElementById('telegram-modal-alert'); if (al) al.style.display = 'none';
+    document.getElementById('telegram-modal-overlay')?.classList.add('active');
+    document.getElementById('modal-tg-token')?.focus();
+}
+function closeTelegramModal() {
+    document.getElementById('telegram-modal-overlay')?.classList.remove('active');
+    document.getElementById('telegram-config-form')?.reset();
+}
+function handleTelegramOverlayClick(e) { if (e.target.id === 'telegram-modal-overlay') closeTelegramModal(); }
+
+async function submitTelegramConfig(e) {
+    e.preventDefault();
+    const tokenVal = document.getElementById('modal-tg-token').value.trim();
+    const chatVal = document.getElementById('modal-tg-chat').value.trim();
+    const alertBox = document.getElementById('telegram-modal-alert');
+    const btn = document.getElementById('btn-submit-telegram');
+    btn.disabled = true; btn.textContent = 'Salvando e testando...';
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData(); fd.append('bot_token', tokenVal); fd.append('chat_id', chatVal); fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=save_telegram_config', { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal }, body: fd });
+        const data = await res.json();
+        if (data.telegram_status) renderTelegramStatusBadge(data.telegram_status);
+        alertBox.style.display = 'block';
+        if (data.success && data.test_sent) {
+            alertBox.style.background = 'rgba(16, 185, 129, 0.15)'; alertBox.style.color = '#34D399';
+            alertBox.textContent = data.message || 'Credenciais salvas e alerta de teste entregue!';
+            setTimeout(closeTelegramModal, 1500);
+        } else if (data.success) {
+            alertBox.style.background = 'rgba(245, 158, 11, 0.15)'; alertBox.style.color = '#FBBF24';
+            alertBox.textContent = data.message || 'Credenciais salvas, mas o teste falhou.';
+        } else {
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+            alertBox.textContent = data.error || 'Não foi possível salvar as credenciais do Telegram.';
+        }
+    } catch (err) {
+        alertBox.style.display = 'block'; alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+        alertBox.textContent = 'Erro ao conectar ao servidor: ' + err.message;
+    } finally { btn.disabled = false; btn.textContent = 'Salvar e Testar'; }
+}
+
+function openRapidApiModal() {
+    const al = document.getElementById('rapidapi-modal-alert'); if (al) al.style.display = 'none';
+    document.getElementById('rapidapi-modal-overlay')?.classList.add('active');
+    document.getElementById('modal-rapidapi-secret')?.focus();
+}
+function closeRapidApiModal() {
+    document.getElementById('rapidapi-modal-overlay')?.classList.remove('active');
+    document.getElementById('rapidapi-config-form')?.reset();
+}
+function handleRapidApiOverlayClick(e) { if (e.target.id === 'rapidapi-modal-overlay') closeRapidApiModal(); }
+
+async function submitRapidApiConfig(e) {
+    e.preventDefault();
+    const secretVal = document.getElementById('modal-rapidapi-secret').value.trim();
+    const alertBox = document.getElementById('rapidapi-modal-alert');
+    const btn = document.getElementById('btn-submit-rapidapi');
+    btn.disabled = true; btn.textContent = 'Salvando...';
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData(); fd.append('proxy_secret', secretVal); fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=save_rapidapi_config', { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal }, body: fd });
+        const data = await res.json();
+        if (data.rapidapi_status) renderRapidApiStatusBadge(data.rapidapi_status);
+        alertBox.style.display = 'block';
+        if (data.success) {
+            alertBox.style.background = 'rgba(16, 185, 129, 0.15)'; alertBox.style.color = '#34D399';
+            alertBox.textContent = data.message || 'RapidAPI Bridge ativado com sucesso!';
+            setTimeout(closeRapidApiModal, 1500);
+        } else {
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+            alertBox.textContent = data.error || 'Não foi possível salvar o segredo RapidAPI.';
+        }
+    } catch (err) {
+        alertBox.style.display = 'block'; alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+        alertBox.textContent = 'Erro ao conectar ao servidor: ' + err.message;
+    } finally { btn.disabled = false; btn.textContent = 'Salvar'; }
+}
+
+async function clearRapidApiConfig() {
+    const alertBox = document.getElementById('rapidapi-modal-alert');
+    const btn = document.getElementById('btn-clear-rapidapi');
+    btn.disabled = true; btn.textContent = 'Removendo...';
+    try {
+        const csrfVal = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const fd = new FormData(); fd.append('clear', '1'); fd.append('csrf_token', csrfVal);
+        const res = await fetch('/admin?action=save_rapidapi_config', { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrfVal }, body: fd });
+        const data = await res.json();
+        if (data.rapidapi_status) renderRapidApiStatusBadge(data.rapidapi_status);
+        alertBox.style.display = 'block';
+        if (data.success) {
+            alertBox.style.background = 'rgba(16, 185, 129, 0.15)'; alertBox.style.color = '#34D399';
+            alertBox.textContent = data.message || 'Configuração RapidAPI removida.';
+            const inp = document.getElementById('modal-rapidapi-secret'); if (inp) inp.value = '';
+        } else {
+            alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+            alertBox.textContent = data.error || 'Não foi possível remover a configuração.';
+        }
+    } catch (err) {
+        alertBox.style.display = 'block'; alertBox.style.background = 'rgba(239, 68, 68, 0.15)'; alertBox.style.color = '#FCA5A5';
+        alertBox.textContent = 'Erro ao conectar ao servidor: ' + err.message;
+    } finally { btn.disabled = false; btn.textContent = 'Desativar'; }
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closePasswordModal();
+        closeTelegramModal();
+        closeRapidApiModal();
+    }
+});
+
+/* ====== Inicialização ====== */
+syncTabFromHash();
+renderDailyChart14d(currentDailyHistory);
+applyFeedFilterAndSearch();
+fetchLiveStats(false);
+fetchGrowthAdmin(false);
+
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        fetchLiveStats(false);
+        fetchGrowthAdmin(false);
+    }
+});
+window.addEventListener('online', () => {
+    fetchLiveStats(false);
+    fetchGrowthAdmin(false);
+});
+    

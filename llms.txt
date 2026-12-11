@@ -1,0 +1,96 @@
+# Grid402 (HTTP x402 v2 M2M Oracle)
+
+> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 37 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
+
+## Payment Options and Free Trials
+
+- **HTTP x402 v2 Multi-Chain Pay-Per-Call (USDC and CAUD)**: Supported networks include Base (`eip155:8453`, primary USDC contract `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), Polygon (`eip155:137` — native USDC and **Cloud AUD / CAUD** `0xB1EF313E3119e13f827E14D7c90E03180ac828ed` via Permit2), Arbitrum (`eip155:42161`), Optimism (`eip155:10`), Ethereum (`eip155:1`), and SPL/SVM networks. Collector address: `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`. Calls are priced from `0.0050` USDC (`0.0075` CAUD) to `0.0500` USDC (`0.0750` CAUD), plus dynamic sums on `/api/v1/batch`.
+- **Grid402 Session Pass (`/pass`)**: Prepaid bearer token (`Authorization: Bearer pass_g402_...` or `X-Payment`) for sub-15ms zero-gas calls — no crypto wallet required:
+  - **Stripe USD (International Card / Apple Pay / Google Pay — `https://grid402.online/pass?lang=en#stripe-usd-section`)**:
+    - **Starter USD (One-Time)**: `$5.00 USD` (1,000 credits, 180-day TTL — `https://grid402.online/pass?tier=starter_usd`)
+    - **Pro Monthly USD**: `$15.00/mo` (3,500 cumulative credits/mo, +45d per cycle — `https://grid402.online/pass?tier=pro_monthly_usd`)
+    - **Fleet Monthly USD**: `$49.00/mo` (15,000 cumulative credits/mo, +45d per cycle — `https://grid402.online/pass?tier=fleet_monthly_usd`)
+  - **Pix BRL / Multi-Chain USDC**:
+    - **Micro**: R$ 4.90 (50 credits / 5 KYB dossiers, 90-day TTL)
+    - **Starter**: R$ 12.00 / 2.00 USDC (400 credits, 180-day TTL)
+    - **Pro**: R$ 29.00 / 5.00 USDC (1,200 credits with 20% bonus, 180-day TTL)
+    - **Fleet**: R$ 115.00 / 20.00 USDC (6,000 credits with 50% bonus, 365-day TTL)
+- **MCP Hosted Endpoint (`/mcp`)**: 37 MCP JSON-RPC 2.0 tools emitting immediate `@x402/mcp` challenges (`_meta["x402/error"]` and `PAYMENT-REQUIRED` header) on unpaid paid calls, with explicit free sandbox testing via `payment_tx_hash="demo"` or `X-Payment: demo` (3 req/day per IP).
+- **RapidAPI Hub (USD)**: Available via RapidAPI Hub billed in USD (`X-RapidAPI-Proxy-Secret` bridge; `/api/v1/dossier` enforces a 15 req/day safety cap on RapidAPI).
+- **Sandbox / Demo Header**: Use `X-Payment: demo` (strictly rate-limited per IP; max 2 items in `/api/v1/batch`; cannot issue Session Passes).
+
+## Flagship Compliance and KYB Suite (Top Production Endpoints)
+
+Most adopted endpoints by US and global AI agents for automated onboarding, AML/sanctions screening, and corporate risk verification:
+- `GET /api/v1/ofac` (`0.0200` USDC): 5-block global sanctions (US OFAC SDN, UN, EU FSFi, UK OFSI, AU DFAT) + Web3 EVM/SVM/BTC/Tron AML
+- `GET /api/v1/lei` (`0.0100` USDC): GLEIF ISO 17442 global corporate identity across 200+ jurisdictions (also accepts `incentiv-eoa-tx` USDC on Incentiv Mainnet `eip155:24101`)
+- `GET /api/v1/sec-company` (`0.0100` USDC): US SEC EDGAR company profile, 10-K/10-Q/8-K filings, and bounded XBRL facts
+- `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
+- `POST /api/v1/email-verify` (`0.0050` USDC): RAM-only Zero-PII B2B email deliverability audit (MX/SPF/DMARC/disposable)
+
+## Core API Catalog (35 Services)
+
+- [KYB Dossier 360](https://grid402.online/dossie-kyb): Interactive Web KYB report, JSON export, and paid API `GET /api/v1/dossier?cnpj=00000000000191` (`0.0500` USDC)
+- [Compliance Risk](https://grid402.online/api/v1/compliance?cnpj=00000000000191): `GET /api/v1/compliance` — Combined sanctions, PEP, and RFB score (`0.0300` USDC)
+- [KYB Audit](https://grid402.online/api/v1/kyb-audit?cnpj=00000000000191): `GET /api/v1/kyb-audit` — Unified corporate KYB audit (`0.0250` USDC)
+- [OFAC and DFAT Sanctions Screening](https://grid402.online/api/v1/ofac?name=ACME): `GET /api/v1/ofac` — 5-block screening covering US OFAC SDN, UN, EU FSFi, UK OFSI, and Australia DFAT Consolidated List (entities only, CC BY 4.0) (`0.0200` USDC)
+- [Australian ABN and ACN Lookup](https://grid402.online/api/v1/abn?abn=53004085616): `GET /api/v1/abn` — Australian company register verification via ASIC Company Dataset on data.gov.au (CC BY 3.0 AU, corporate entities only; GST planned for v2) (`0.0100` USDC)
+- [Domain Security Audit](https://grid402.online/api/v1/domain-audit?domain=base.org): `GET /api/v1/domain-audit` — DNS, SSL, and ASN composite security audit (`0.0150` USDC)
+- [Market Snapshot](https://grid402.online/api/v1/market-snapshot): `GET /api/v1/market-snapshot` — Multi-asset FX, crypto, and Brazilian macro snapshot (`0.0150` USDC)
+- [CNPJ Registry (Brazil)](https://grid402.online/api/v1/cnpj?cnpj=00000000000191): `GET /api/v1/cnpj` — Receita Federal corporate data, Zero-PII (`0.0100` USDC)
+- [CGU Sanctions (CEIS/CNEP)](https://grid402.online/api/v1/sanctions?cnpj=00000000000191): `GET /api/v1/sanctions` — Brazilian federal debarment and sanctions (`0.0100` USDC)
+- [Simples Nacional](https://grid402.online/api/v1/simples?cnpj=00000000000191): `GET /api/v1/simples` — Simples Nacional and MEI tax status (`0.0100` USDC)
+- [LEI Global Entity](https://grid402.online/api/v1/lei?lei=5493001KJTIIGC8Y1R12): `GET /api/v1/lei` — GLEIF Legal Entity Identifier lookup (`0.0100` USDC)
+- [Forex Spot Rates](https://grid402.online/api/v1/forex?pair=USD-BRL): `GET /api/v1/forex` — Real-time fiat currency exchange rates (`0.0050` USDC)
+- [Crypto Ticker](https://grid402.online/api/v1/crypto?symbol=BTC): `GET /api/v1/crypto` — Real-time crypto spot market data (`0.0050` USDC)
+- [DNS Records](https://grid402.online/api/v1/dns?domain=base.org): `GET /api/v1/dns` — Authoritative DNS records lookup (`0.0050` USDC)
+- [SSL/TLS Certificate](https://grid402.online/api/v1/ssl?host=base.org): `GET /api/v1/ssl` — TLS handshake and certificate validity (`0.0050` USDC)
+- [ASN / IP Network](https://grid402.online/api/v1/asn?ip=1.1.1.1): `GET /api/v1/asn` — BGP ASN, ISP, and IP intelligence (`0.0050` USDC)
+- [CEP Postal Lookup](https://grid402.online/api/v1/cep?cep=01310100): `GET /api/v1/cep` — Brazilian postal code address lookup (`0.0050` USDC)
+- [BCB Economic Indicators](https://grid402.online/api/v1/indicators): `GET /api/v1/indicators` — Selic, CDI, IPCA, and IGP-M macro rates (`0.0050` USDC)
+- [BCB SGS Time-Series](https://grid402.online/api/v1/bcb-sgs): `GET /api/v1/bcb-sgs?series=432` — Any Banco Central SGS time-series via OData/REST (`0.0050` USDC)
+- [Brazil Inflation Bundle](https://grid402.online/api/v1/inflation-br): `GET /api/v1/inflation-br` — IPCA, INPC, IGP-M, IGP-DI monthly and 12m compounded rates (`0.0050` USDC)
+- [Brazil Macro and Credit](https://grid402.online/api/v1/macro-br): `GET /api/v1/macro-br` — IBC-Br, TR, International Reserves, Credit Rate, SFN Delinquency (`0.0050` USDC)
+- [Banking Holidays](https://grid402.online/api/v1/holidays?year=2026): `GET /api/v1/holidays` — Brazilian national and banking calendar (`0.0050` USDC)
+- [Banking Workdays](https://grid402.online/api/v1/workdays?date=2026-11-26): `GET /api/v1/workdays` — Business day calculator for settlement (`0.0050` USDC)
+- [Hash Notarization](https://grid402.online/api/v1/notarize?hash=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855): `GET /api/v1/notarize` — Signed oracle timestamp attestation (`0.0050` USDC)
+- [Global Markets](https://grid402.online/api/v1/global-markets): `GET /api/v1/global-markets` — Global equities and benchmark indices (`0.0050` USDC)
+- [Web Metadata Extract](https://grid402.online/api/v1/extract?url=https://grid402.online): `GET /api/v1/extract` — SSRF-hardened web metadata extraction (`0.0050` USDC)
+- [Email Verification](https://grid402.online/api/v1/email-verify): `POST /api/v1/email-verify` (JSON body `{"email":"dev@grid402.online"}`) — RAM-only disposable domain, SPF, DMARC, and MX verification, zero PII logged (`0.0050` USDC). Legacy `GET` query string is deprecated.
+- [Token Safety Audit](https://grid402.online/api/v1/token-safety): `GET /api/v1/token-safety` — Multi-chain EVM (Base, Ethereum, Polygon, Arbitrum) and SPL token security score, honeypot flags, buy/sell taxes, and DEX liquidity audit via GoPlus and DexScreener (`0.0150` USDC)
+- [Prediction Markets](https://grid402.online/api/v1/prediction-markets?q=bitcoin): `GET /api/v1/prediction-markets` — Normalized implied probability odds (0-100%), volume, and liquidity across Polymarket Gamma and Kalshi (`0.0100` USDC)
+- [Multi-Service Batch Execution](https://grid402.online/api/v1/batch): `POST /api/v1/batch` — Execute 1 to 5 paid services in one HTTP call with exact dynamic sum pricing and automatic Session Pass partial refund (`0.0050`+ USDC dynamic)
+- [SEC EDGAR Company Lookup](https://grid402.online/api/v1/sec-company?ticker=AAPL): `GET /api/v1/sec-company` — US SEC EDGAR company profile (CIK, SIC, exchanges), filtered 10-K/10-Q/8-K filings, and optional bounded XBRL facts (`0.0100` USDC)
+- [Package and CVE Vulnerability Audit](https://grid402.online/api/v1/vuln-audit?id=CVE-2021-44228): `GET /api/v1/vuln-audit` — Deterministic package (npm, PyPI, Go, Maven, Packagist, crates.io) or CVE/GHSA audit combining OSV.dev and CISA KEV (`0.0050` USDC)
+- [Multi-Chain Live Telemetry](https://grid402.online/api/v1/chain-telemetry?chain=base): `GET /api/v1/chain-telemetry` — Live public RPC block/slot, gas/priority fees, and DeFiLlama TVL across Base, Ethereum, Polygon, Arbitrum, and SPL networks (`0.0050` USDC)
+- [Session Pass Issuer](https://grid402.online/api/v1/pass): `GET /api/v1/pass` — Issue a 400-credit Starter Session Pass via x402 (`2.0000` USDC)
+- [Oracle Proof Verifier](https://grid402.online/api/v1/verify): `POST /api/v1/verify` (full JSON response incl. `_oracle_proof.data_hash`, or `GET /api/v1/verify?payload=<url_encoded_json>`) — Free secp256k1 oracle signature and settlement-binding verification (Free)
+
+## Trust, Privacy by Design and Fail-Closed Guarantees
+
+- **Zero Synthetic Fallbacks (HTTP 503 Fail-Closed):** Upstream data providers (ReceitaWS, BrasilAPI, Google DNS, OSV.dev, SEC EDGAR, CoinGecko, GoPlus, DefiLlama) never degrade to mock or invented values. When an upstream fails, Grid402 returns HTTP 503 with zero USDC or Session Pass credit deduction.
+- **Data Provenance:** Every API payload distinguishes `official_open_data` (SEC EDGAR, Receita Federal CNPJ, OSV.dev, CISA KEV, OFAC, OpenSanctions, GLEIF, ICANN RDAP) from `third_party_api` enrichments, and preserves legal nuances such as Brazilian MEI (`213-5` Empresario Individual) status and dual corporate plus crypto wallet sanctions checks.
+- **Privacy by Design (LGPD, GDPR, ePrivacy and CDC):** `POST /api/v1/email-verify` processes emails exclusively in volatile RAM with zero database or disk retention. Telemetry hashes IPs with daily rotating salts, cookies are strictly necessary only (zero ad/tracking cookies), and `/api/v1/extract` honors `DomainOptOut` takedowns.
+- **Machine-Readable Governance and Legal Feeds:** Full compliance, upstream SLA, and ECDSA oracle guarantees are published at `/.well-known/trust.json`, and all legal documents expose `?format=json` (`terms`, `privacy`, `cookies`, `dpa`).
+
+## Machine Discovery and Developer Endpoints
+
+- [Trust and Governance Manifest](https://grid402.online/.well-known/trust.json): Machine-readable Privacy by Design, Fail-Closed SLA, and upstream provenance guarantees
+- [Trust Center (Human)](https://grid402.online/trust): Security, ECDSA Oracle Proof, compliance architecture, and version changelog
+- [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, Session Pass, and x402 payment header examples
+- [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 37 tools
+- [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract
+- [AI Agent Manifest](https://grid402.online/.well-known/ai-agent.json): Full capabilities and payment discovery manifest
+- [A2A Agent Card](https://grid402.online/.well-known/agent-card.json): Agent-to-Agent discovery card
+- [AI Plugin Manifest](https://grid402.online/.well-known/ai-plugin.json): Agent plugin metadata
+- [Full LLM Documentation](https://grid402.online/llms-full.txt): Extended technical specification and integration reference
+- [Legal JSON Feeds](https://grid402.online/privacy?format=json): Structured legal metadata on `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json`, and `/dpa?format=json`
+- [Live Network Status](https://grid402.online/status): Public uptime and telemetry summary (Free)
+
+## Technical Guides and Comparisons
+
+- [Technical Guides Hub](https://grid402.online/guias): Server-rendered developer guides covering n8n automation, corporate KYB, ANBIMA workdays, and autonomous agent payments
+- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 37 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
+- [Firecrawl Alternative Comparison](https://grid402.online/alternativa-firecrawl-url-markdown): Honest comparison of SSRF-hardened stateless URL-to-Markdown extraction ($0.005/page) versus headless-browser subscriptions
+- [No-Subscription Brazil CNPJ API Comparison](https://grid402.online/alternativa-api-cnpj-sem-mensalidade): Comparison of pay-per-call Pix Zero-PII CNPJ lookup versus monthly enterprise contracts
+- [Zero-PII Email Verification Comparison](https://grid402.online/alternativa-zerobounce-zero-pii): Comparison of RAM-only DNS email verification (MX, SPF, DMARC) versus traditional cloud validators
