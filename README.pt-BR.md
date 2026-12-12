@@ -52,7 +52,7 @@ curl -s -H "X-Payment: demo" \
   "https://grid402.online/api/v1/dossier?cnpj=00000000000191"
 ```
 
-Exemplo de resposta assinada (resumida):
+Exemplo resumido de resposta assinada com valores ilustrativos. O trecho de `_oracle_proof` omite os campos obrigatórios `timestamp` e `sandbox`.
 
 ```json
 {
@@ -67,8 +67,8 @@ Exemplo de resposta assinada (resumida):
   },
   "_oracle_proof": {
     "algorithm": "secp256k1-sha256",
-    "signer": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-    "payload_hash": "0x...",
+    "oracle_address": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
+    "data_hash": "0x...",
     "signature": "0x..."
   }
 }
