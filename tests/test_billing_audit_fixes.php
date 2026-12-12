@@ -135,6 +135,7 @@ $server = grid402_start_server([
     'probe' => '/status',
     'env' => [
         'GRID402_STORAGE_DIR' => $storageDir,
+        'GRID402_MCP_AUTO_TRIAL_DAILY_LIMIT' => '1',
         'GRID402_FILE_REQUEST_LOGS' => $logFile,
         'GRID402_FILE_SANDBOX_RATES' => $sandboxFile,
         'GRID402_FILE_PROMO_CLAIMS' => $promoFile,
@@ -447,13 +448,32 @@ try {
     // =========================================================================
     echo "\n[5/9] V-06 + Extra #1 — MCP HTTP (@x402/mcp, objeto _meta, refund e telemetria):\n";
 
-    // 5.1 Sem pagamento -> 1a chamada ja devolve desafio @x402/mcp imediato + header PAYMENT-REQUIRED; sandbox exige payment_tx_hash=demo
-    $rMcp402 = $httpReq('POST', "{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
-        'jsonrpc' => '2.0', 'id' => 201, 'method' => 'tools/call',
+    // 5.1 A primeira consulta usa o trial. A segunda exige pagamento no mesmo IP.
+    grid402_atomic_write($storageDir . DIRECTORY_SEPARATOR . 'forex_cache.json', [
+        'success' => true, 'service' => 'forex', 'status' => 'UP', 'base' => 'BRL',
+        'rates' => ['USD' => ['bid' => 5.1234]],
+    ]);
+    $callForex = static fn(int $id) => $httpReq('POST', "{$baseUrl}/mcp", ['Content-Type: application/json'], json_encode([
+        'jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call',
         'params' => ['name' => 'grid402_forex', 'arguments' => []],
     ]));
+    $trial = $callForex(199);
+    $trialResult = $trial['json']['result'] ?? [];
+    $trialData = json_decode($trialResult['content'][0]['text'] ?? '', true);
+    $notice = $trialData['_trial_notice'] ?? [];
+    t_assert('V-06/RF10: primeira consulta forex retorna dados sandbox e aviso de trial esgotado',
+        $trial['code'] === 200 && empty($trialResult['isError']) &&
+        ($trialData['sandbox'] ?? false) === true &&
+        ($trialData['rates']['USD']['bid'] ?? null) === 5.1234 &&
+        ($notice['mode'] ?? '') === 'mcp_sandbox' &&
+        ($notice['quota_limit_per_day'] ?? null) === 1 &&
+        ($notice['quota_remaining_today'] ?? null) === 0,
+        json_encode($notice)
+    );
+
+    $rMcp402 = $callForex(201);
     $mcpErrMeta = $rMcp402['json']['result']['_meta']['x402/error'] ?? [];
-    t_assert('V-06/RF10: /mcp 1a chamada sem pagamento devolve desafio @x402/mcp imediato (isError + _meta[x402/error] + PAYMENT-REQUIRED + stripe_credit_card_usd)',
+    t_assert('V-06/RF10: /mcp apos esgotar o trial devolve desafio @x402/mcp (isError + _meta[x402/error] + PAYMENT-REQUIRED + stripe_credit_card_usd)',
         $rMcp402['code'] === 200 &&
         ($rMcp402['json']['result']['isError'] ?? false) === true &&
         ($mcpErrMeta['x402Version'] ?? 0) === 2 &&
