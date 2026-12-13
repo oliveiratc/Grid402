@@ -1333,6 +1333,35 @@ function savePendingPix(pix) {
     catch (_) { try { sessionStorage.removeItem(MP_PENDING_PIX_KEY); } catch (_) {} }
 }
 
+const pixVisibilitySending = new WeakSet();
+
+async function sendPixVisibility(pix, retries = 3) {
+    if (!pix.visible || pix.measurementSent || !/^[0-9a-f]{32}$/.test(pix.measurementRef) || pixVisibilitySending.has(pix)) return;
+    pixVisibilitySending.add(pix);
+    try {
+        const response = await fetch('/api/v1/pass/pix-measurement', {
+            method: 'POST',
+            credentials: 'omit',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ event: 'pix_qr_visible', measurement_ref: pix.measurementRef })
+        });
+        if (response.status === 204) {
+            pix.measurementSent = true;
+            if (pendingPix === pix) savePendingPix(pix);
+            return;
+        }
+        if (response.status < 500) return;
+    } catch (_) {
+        // Delivery failures must not interrupt checkout or consume the observation.
+    } finally {
+        pixVisibilitySending.delete(pix);
+    }
+    if (retries > 0) {
+        setTimeout(() => sendPixVisibility(pix, retries - 1), (4 - retries) * 2000);
+    }
+}
+
 function watchPixQr(img, pix, resumed) {
     stopWatchingQr?.();
     if (pix.visible || !window.IntersectionObserver) return;
@@ -1343,6 +1372,7 @@ function watchPixQr(img, pix, resumed) {
         pix.visible = true;
         savePendingPix(pix);
         stopWatchingQr();
+        sendPixVisibility(pix);
         const fields = {page: 'pass', display: resumed ? 'resume' : 'initial'};
         if (window.grid402Track) window.grid402Track('pix_qr_visible', fields);
         else window.umami?.track('pix_qr_visible', fields);
@@ -1373,6 +1403,7 @@ function displayMpPix(pix, resumed) {
     startMpPixCountdown(pix.expires_at);
     if (!pendingPix) return;
     watchPixQr(img, pix, resumed);
+    sendPixVisibility(pix);
     document.getElementById('mp-status-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
@@ -1404,6 +1435,7 @@ async function startMpPix(tier, btn) {
     try {
         const res = await fetch('/api/v1/pass/mp-pix', {
             method: 'POST',
+            referrerPolicy: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tier, email, topup_token: topupToken, source: 'pass' })
         });
@@ -1418,6 +1450,8 @@ async function startMpPix(tier, btn) {
             title: `Pix ${data.label} — R$ ${Number(data.amount_brl).toFixed(2).replace('.', ',')}`,
             qr_code: data.qr_code, qr_code_base64: data.qr_code_base64,
             qr_mime: data.qr_mime || 'image/png', sandbox: !!data.sandbox,
+            measurementRef: data.measurement_ref,
+            measurementSent: pendingPix?.measurementRef === data.measurement_ref && pendingPix?.measurementSent,
             visible: pendingPix?.order_id === data.order_id && pendingPix.visible
         };
         savePendingPix(pendingPix);
@@ -2073,6 +2107,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     saved.order_id && (Date.now() - Number(saved.ts || 0)) < 35 * 60 * 1000) {
                     mpCurrentOrderId = saved.order_id;
                     pendingPix = saved;
+                    sendPixVisibility(saved);
                     if (saved.qr_code && Date.parse(saved.expires_at) > Date.now()) startPolling(saved.order_id);
                     pollOrderStatus(saved.order_id);
                 } else {

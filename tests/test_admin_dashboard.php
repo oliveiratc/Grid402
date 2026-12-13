@@ -536,8 +536,9 @@ try {
     // Exercise initial HTML and the authenticated JSON consumed by automatic refresh.
     $brlOrdersFile = GRID402_PRIVATE_DIR . '/mp_orders.json';
     $stripeOrdersFile = GRID402_PRIVATE_DIR . '/stripe_orders.json';
+    $visibilityFile = GRID402_PRIVATE_DIR . '/mp_pix_visibility.json';
     $savedFixtureFiles = [];
-    foreach ([$brlOrdersFile, $stripeOrdersFile, GRID402_FILE_METRICS, $walletCacheFile] as $file) {
+    foreach ([$brlOrdersFile, $stripeOrdersFile, GRID402_FILE_METRICS, $walletCacheFile, $visibilityFile, $visibilityFile . '.lock'] as $file) {
         $savedFixtureFiles[$file] = is_file($file) ? file_get_contents($file) : null;
     }
     $pollFixture = static function () use ($port, $cookieFile): array {
@@ -639,6 +640,70 @@ try {
         assert(str_contains($html, 'Aprovações de hoje com data comprovada (parcial'));
         assert(str_contains($html, 'O subtotal exclui aprovações sem data confirmada.'));
         assert(!array_key_exists('today_approvals_partial', $poll['billing_funnel']));
+        file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
+
+        // Pix cohort polling and anonymous write-only visibility receipt.
+        $reference = str_repeat('a', 32);
+        $nextReference = str_repeat('b', 32);
+        $origin = "http://127.0.0.1:{$port}";
+        $cohortNow = time();
+        $cohortTimezone = new DateTimeZone('America/Sao_Paulo');
+        $cohortToday = (new DateTimeImmutable('@' . $cohortNow))->setTimezone($cohortTimezone)->format('Y-m-d');
+        $coverageStart = (new DateTimeImmutable($cohortToday, $cohortTimezone))->modify('-1 day')->setTime(10, 30);
+        $dayBefore = $coverageStart->modify('-1 day')->format('Y-m-d');
+        $common = ['method' => 'pix', 'source' => 'pass', 'sandbox' => false, 'created_at' => $cohortNow];
+        $cohortOrders = [
+            'open' => ['pix_measurement_ref' => $reference, 'status' => 'pending', 'expires_at' => gmdate('c', $cohortNow + 600)] + $common,
+            'closed' => ['pix_measurement_ref' => $nextReference, 'status' => 'approved', 'expires_at' => gmdate('c', $cohortNow - 1)] + $common,
+            'from-lote' => ['source' => 'lote_cnpj', 'status' => 'approved', 'expires_at' => gmdate('c', $cohortNow + 600)] + $common,
+        ];
+        file_put_contents($brlOrdersFile, json_encode([
+            'pix_measurement_started_at' => $coverageStart->getTimestamp(),
+            'pix_measurement_refs' => [$reference => 'open', $nextReference => 'closed'],
+            'orders' => $cohortOrders,
+        ], JSON_THROW_ON_ERROR));
+        $postMeasurement = static function (array $data, string $requestOrigin, string $query = '') use ($origin): array {
+            return curl_admin($origin . '/api/v1/pass/pix-measurement' . $query, [
+                CURLOPT_POST => true,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Origin: ' . $requestOrigin],
+                CURLOPT_POSTFIELDS => json_encode($data, JSON_THROW_ON_ERROR),
+            ]);
+        };
+        $event = ['event' => 'pix_qr_visible', 'measurement_ref' => $reference];
+        assert($postMeasurement($event, 'https://example.invalid')['code'] === 403);
+        assert($postMeasurement($event + ['order_id' => 'should-not-be-accepted'], $origin)['code'] === 400);
+        assert($postMeasurement(['event' => 'approved', 'measurement_ref' => $reference], $origin)['code'] === 400);
+        assert($postMeasurement($event, $origin, '?unexpected=1')['code'] === 400);
+        $originalOrders = file_get_contents($brlOrdersFile);
+        assert($postMeasurement($event, $origin)['code'] === 204);
+        $firstSnapshot = file_get_contents($visibilityFile);
+        assert($postMeasurement($event, $origin)['code'] === 204);
+        assert(file_get_contents($visibilityFile) === $firstSnapshot);
+        assert($postMeasurement(['event' => 'pix_qr_visible', 'measurement_ref' => str_repeat('c', 32)], $origin)['code'] === 404);
+        assert(file_get_contents($visibilityFile) === $firstSnapshot);
+        assert(file_get_contents($brlOrdersFile) === $originalOrders);
+        $records = json_decode($firstSnapshot, true, 512, JSON_THROW_ON_ERROR);
+        assert(count($records) === 1 && is_int($records[hash('sha256', $reference)]));
+
+        [$html, $poll] = $pollFixture();
+        $model = $poll['cockpit_metrics_v1'];
+        $cohort = $model['pass_pix_funnel'];
+        assert($cohort['days'][$dayBefore] === null);
+        assert($cohort['partial_day'] === $coverageStart->format('Y-m-d'));
+        assert(str_contains($html, $coverageStart->format('d/m') . ' · Cobertura parcial desde 10:30'));
+        assert($cohort['days'][$cohortToday]['open'] === ['generated' => 1, 'qr_visible' => 1, 'approved' => 0]);
+        assert($cohort['days'][$cohortToday]['closed'] === ['generated' => 1, 'qr_visible' => 0, 'approved' => 1]);
+        assert(str_contains($html, 'id="pass-pix-cohorts"') && str_contains($html, 'Sem cobertura</td><td>N/D'));
+        assert(!str_contains($html, $reference) && !str_contains(json_encode($poll, JSON_THROW_ON_ERROR), $reference));
+        assert($postMeasurement(['event' => 'pix_qr_visible', 'measurement_ref' => $nextReference], $origin)['code'] === 204);
+        $records = json_decode(file_get_contents($visibilityFile), true, 512, JSON_THROW_ON_ERROR);
+        assert(count($records) === 2 && is_int($records[hash('sha256', $nextReference)]));
+        file_put_contents($visibilityFile, '{broken');
+        [$html, $poll] = $pollFixture();
+        $day = $poll['cockpit_metrics_v1']['pass_pix_funnel']['days'][$cohortToday];
+        assert($day['open'] === ['generated' => 1, 'qr_visible' => null, 'approved' => 0]);
+        assert($day['closed'] === ['generated' => 1, 'qr_visible' => null, 'approved' => 1]);
+        assert(str_contains($html, '<td>Encerrada</td><td>1</td><td>N/D</td><td>1</td>'));
         file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
 
         // Both native and legacy count types, plus malformed and absent counters.

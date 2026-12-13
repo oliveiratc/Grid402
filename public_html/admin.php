@@ -773,7 +773,7 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
  * @param array<string, mixed> $overview
  * @return string
  */
-function grid402_admin_render_billing_funnel_section(array $overview): string {
+function grid402_admin_render_billing_funnel_section(array $overview, string $passPixHtml = ''): string {
     $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
     $count = static fn(?int $value, bool $available = true): string => $available && $value !== null
         ? number_format($value, 0, ',', '.') : 'N/D';
@@ -901,7 +901,35 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
         . $count($overview['channels']['session_pass']['purchases'], $overview['telemetry_available']) . ' compras/recargas e '
         . $count($overview['channels']['session_pass']['calls'], $overview['telemetry_available']) . ' operações de consumo</div>'
         . '<div class="panel-subtitle">USDC comercial confirmado (acumulado): <strong>N/D</strong> · Fonte comercial deduplicada indisponível</div>'
+        . $passPixHtml
         . '</section>';
+}
+
+/** Renderização compartilhada pelo HTML inicial e pelo polling autenticado. */
+function grid402_admin_render_pass_pix_funnel(array $funnel): string {
+    $html = '<section class="panel" id="pass-pix-cohorts" aria-label="Funil Pix de /pass">'
+        . '<div class="panel-title"><span>Funil Pix de /pass</span>'
+        . '<span class="panel-subtitle">Últimos 7 dias por data de criação · Horário de Brasília</span></div>'
+        . '<p class="panel-subtitle">Cobertura desde ' . ($funnel['coverage_brt'] ?? 'N/D') . '. '
+        . 'Sem observação de QR, a visibilidade é desconhecida.</p>'
+        . '<div class="table-wrap"><table><thead><tr><th>Criação</th><th>Janela no corte</th>'
+        . '<th>Pix gerados</th><th>QR com visibilidade registrada</th><th>Pagamentos confirmados</th></tr></thead><tbody>';
+    $windows = ['open' => 'Ainda no prazo', 'closed' => 'Encerrada', 'unknown' => 'Prazo N/D'];
+    foreach ($funnel['days'] as $day => $groups) {
+        $label = substr($day, 8, 2) . '/' . substr($day, 5, 2);
+        if ($groups === null) {
+            $html .= '<tr><td>' . $label . '</td><td>Sem cobertura</td><td>N/D</td><td>N/D</td><td>N/D</td></tr>';
+            continue;
+        }
+        if ($day === $funnel['partial_day']) {
+            $label .= ' · Cobertura parcial desde ' . $funnel['partial_from'];
+        }
+        foreach ($groups as $window => $counts) {
+            $html .= '<tr><td>' . $label . '</td><td>' . $windows[$window] . '</td><td>' . $counts['generated']
+                . '</td><td>' . ($counts['qr_visible'] ?? 'N/D') . '</td><td>' . $counts['approved'] . '</td></tr>';
+        }
+    }
+    return $html . '</tbody></table></div></section>';
 }
 
 /** O cockpit precisa distinguir contadores ausentes de zeros antes da normalização compartilhada. */
@@ -914,10 +942,12 @@ function grid402_admin_read_raw_metrics(): ?array {
 function grid402_admin_cockpit_metrics_v1(?array $raw, ?array $metrics, array $growth, float $rate, int $cutoff): array {
     $period = grid402_admin_today_vs_yesterday($metrics, $growth, $rate, $cutoff);
     $billing = grid402_admin_collect_billing_overview($metrics, null, $cutoff);
+    $passPix = grid402_trend_pass_pix_funnel(grid402_mp_orders_file(), $cutoff);
     return [
         'today_vs_yesterday' => $period,
         'billing_funnel' => $billing,
-        'billing_funnel_html' => grid402_admin_render_billing_funnel_section($billing),
+        'pass_pix_funnel' => $passPix,
+        'billing_funnel_html' => grid402_admin_render_billing_funnel_section($billing, grid402_admin_render_pass_pix_funnel($passPix)),
         'revenue_labels' => grid402_admin_revenue_labels($raw, $period, $billing),
     ];
 }

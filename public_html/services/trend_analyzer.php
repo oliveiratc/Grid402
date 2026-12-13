@@ -85,6 +85,62 @@ function grid402_save_trends_history(array $data): bool {
 }
 
 /**
+ * Coortes instrumentadas de Pix transparente de /pass, por data de criação em Brasília.
+ * As três contagens são observações independentes até o corte.
+ */
+function grid402_trend_pass_pix_funnel(string $file, int $cutoff): array {
+    $snapshot = grid402_mp_read_pix_measurement_orders($file);
+    $visibility = grid402_mp_read_pix_visibility(grid402_mp_pix_visibility_file($file));
+    $tz = new DateTimeZone('America/Sao_Paulo');
+    $today = (new DateTimeImmutable('@' . $cutoff))->setTimezone($tz)->setTime(0, 0);
+    $startedAt = $snapshot['pix_measurement_started_at'] ?? null;
+    $coverage = is_int($startedAt) && $startedAt > 0 && $startedAt <= $cutoff && is_array($snapshot['orders'] ?? null)
+        ? (new DateTimeImmutable('@' . $startedAt))->setTimezone($tz) : null;
+    $empty = ['generated' => 0, 'qr_visible' => $visibility === null ? null : 0, 'approved' => 0];
+
+    $days = [];
+    for ($offset = 0; $offset < 7; $offset++) {
+        $day = $today->modify("-{$offset} days")->format('Y-m-d');
+        $days[$day] = $coverage !== null && $day >= $coverage->format('Y-m-d')
+            ? ['open' => $empty, 'closed' => $empty] : null;
+    }
+    foreach ($coverage === null ? [] : $snapshot['orders'] as $order) {
+        if (!is_array($order) || empty($order['pix_measurement_ref']) || ($order['source'] ?? null) !== 'pass'
+            || ($order['method'] ?? null) !== 'pix' || !empty($order['sandbox'])) {
+            continue;
+        }
+        $createdAt = (int) ($order['created_at'] ?? 0);
+        if ($createdAt < $startedAt || $createdAt > $cutoff) {
+            continue;
+        }
+        $day = (new DateTimeImmutable('@' . $createdAt))->setTimezone($tz)->format('Y-m-d');
+        if (!isset($days[$day])) {
+            continue;
+        }
+
+        $expiresAt = strtotime((string) ($order['expires_at'] ?? ''));
+        $window = $expiresAt === false ? 'unknown' : ($expiresAt > $cutoff ? 'open' : 'closed');
+        $days[$day][$window] ??= $empty;
+        $days[$day][$window]['generated']++;
+        $seenAt = $visibility[hash('sha256', $order['pix_measurement_ref'])] ?? null;
+        if (is_int($seenAt) && $seenAt >= $createdAt && $seenAt <= $cutoff) {
+            $days[$day][$window]['qr_visible']++;
+        }
+        if (($order['status'] ?? null) === 'approved') {
+            $days[$day][$window]['approved']++;
+        }
+    }
+
+    return [
+        'coverage_brt' => $coverage?->format('d/m/Y H:i:s'),
+        'partial_day' => $coverage !== null && $coverage->format('H:i:s') !== '00:00:00'
+            ? $coverage->format('Y-m-d') : null,
+        'partial_from' => $coverage?->format('H:i'),
+        'days' => $days,
+    ];
+}
+
+/**
  * Lê métricas reais do funil de checkout e assinaturas a partir de mp_orders.json,
  * mp_subscriptions.json, stripe_orders.json e stripe_subscriptions.json,
  * sem valores hardcoded/fictícios.

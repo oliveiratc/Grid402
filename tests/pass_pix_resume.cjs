@@ -25,7 +25,7 @@ async function run() {
         const page = await context.newPage();
         page.setDefaultTimeout(3500);
         const base = 'http://127.0.0.1:8765';
-        let posts = 0, polls = 0, foreignPolls = 0, status = 'pending';
+        let posts = 0, polls = 0, foreignPolls = 0, visibilityAttempts = 0, status = 'pending';
         const events = [], analytics = [], messages = [];
         page.on('console', msg => messages.push(msg.text()));
         page.on('pageerror', error => messages.push(error.message));
@@ -41,7 +41,8 @@ async function run() {
                 window.umami = {track:window.grid402Track};
             });
         });
-        const fixture = {ok:true, order_id:'synthetic-order-only', label:'Simulado',amount_brl:12, credits:400,
+        const measurementRef = 'a'.repeat(32);
+        const fixture = {ok:true, measurement_ref:measurementRef, order_id:'synthetic-order-only', label:'Simulado',amount_brl:12, credits:400,
             email:'fixture@example.invalid', payer:'Synthetic Payer',
             qr_code:'FAKE', qr_code_base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4////fwAJ+wP9KobjigAAAABJRU5ErkJggg=='};
         const key = 'g402_pending_mp_pix';
@@ -55,6 +56,13 @@ async function run() {
                 posts++;
                 fixture.expires_at = new Date(Date.now()+1800000).toISOString();
                 return route.fulfill({json:fixture});
+            }
+            if (p === '/api/v1/pass/pix-measurement') {
+                assert.equal(url.search, '');
+                assert.equal(route.request().method(), 'POST');
+                assert.deepEqual(route.request().postDataJSON(), {event:'pix_qr_visible', measurement_ref:measurementRef});
+                visibilityAttempts++;
+                return route.fulfill({status:visibilityAttempts === 1 ? 503 : 204});
             }
             if (p === '/api/v1/pass/mp-status') {
                 if (route.request().frame().page() !== page) foreignPolls++;
@@ -72,7 +80,12 @@ async function run() {
         await qr.waitFor();
         await qr.scrollIntoViewIfNeeded();
         await page.waitForTimeout(950);
-        console.log('PASS initial pending fixture');
+        assert.equal(visibilityAttempts, 1, 'first delivery reached server but failed');
+        await page.reload();
+        await page.waitForFunction(k=>JSON.parse(sessionStorage.getItem(k))?.measurementSent === true,key);
+        assert.equal(visibilityAttempts, 2, 'reload resent the observation');
+        assert.equal(events.length, 1);
+        console.log('PASS initial pending fixture and retry after reload');
         const original = await page.evaluate(k=>sessionStorage.getItem(k),key);
         async function assertIsolated(tab) {
             await tab.waitForLoadState();
@@ -144,6 +157,7 @@ async function run() {
         assert.equal(posts-creationsBeforeResume,0);
         console.log('PASS 25 min elapsed, 5 min remaining, zero creation calls on return/reload');
         assert.equal(events.length,1);
+        assert.equal(visibilityAttempts,2,'confirmed delivery stays deduplicated after resume');
         console.log('PASS mobile restore, remaining time, polling and visible once');
         await page.evaluate(()=>{
             Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject()}});
@@ -187,7 +201,7 @@ async function run() {
         const captured = JSON.stringify([messages,analytics]);
         const {tabName,entryKey} = JSON.parse(original);
         assert.ok(tabName && entryKey);
-        for (const value of [tabName,entryKey,fixture.order_id,fixture.email,fixture.payer,fixture.qr_code,fixture.qr_code_base64,'synthetic-pass-only']) {
+        for (const value of [tabName,entryKey,fixture.order_id,fixture.email,fixture.payer,fixture.qr_code,fixture.qr_code_base64,measurementRef,'synthetic-pass-only']) {
             assert.ok(!captured.includes(value),'sensitive fixture field in console or analytics');
         }
         console.log('PASS storage/DOM cleanup and console/analytics privacy');

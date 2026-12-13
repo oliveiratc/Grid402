@@ -61,6 +61,11 @@ $GLOBALS['grid402_mp_http_transport'] = static function (string $method, string 
     ];
 };
 
+$visibilityFile = grid402_mp_pix_visibility_file(GRID402_FILE_MP_ORDERS);
+p1_assert(grid402_mp_record_pix_visibility(str_repeat('f', 32)) === 404
+    && !file_exists(GRID402_FILE_MP_ORDERS) && !file_exists($visibilityFile . '.lock'),
+    'Referência desconhecida não cria arquivo de pedidos nem lock de telemetria');
+
 // 1. Criacao inicial com source + date_of_expiration
 $r1 = grid402_mp_create_pix('micro', 'dev1@example.com', '', 'playground_429');
 p1_assert(!empty($r1['ok']) && ($r1['code'] ?? 0) === 200, '1a. Primeira criacao Pix retorna HTTP 200 ok');
@@ -195,6 +200,96 @@ p1_assert(
     && str_contains($i18nSrc, "getElementById('pg-rl-checkout-flow')"),
     '7b. i18n.js contem traducoes playground.rl.* e ordenacao PT/EN do Card 429'
 );
+
+// /pass measures only orders originally created there, even across checkout deduplication.
+$_SERVER['REMOTE_ADDR'] = '203.0.113.43';
+$lote = grid402_mp_create_pix('micro', 'lote@example.invalid', '', 'lote_cnpj');
+$beforeReuse = $transportCalls;
+$reusedLote = grid402_mp_create_pix('micro', 'lote@example.invalid', '', 'pass', true);
+p1_assert(($reusedLote['reused'] ?? false) && $reusedLote['order_id'] === $lote['order_id']
+    && $reusedLote['source'] === 'lote_cnpj' && !isset($reusedLote['measurement_ref'])
+    && $transportCalls === $beforeReuse, 'Pix do Lote mantém origem, sem referência nem nova cobrança em /pass');
+
+$visibilityLock = fopen($visibilityFile . '.lock', 'c');
+p1_assert(flock($visibilityLock, LOCK_EX | LOCK_NB), 'Fixture adquire lock de telemetria');
+$measured = grid402_mp_create_pix('starter', 'lote@example.invalid', '', 'pass', true);
+$reference = (string) ($measured['measurement_ref'] ?? '');
+$beforeReuse = $transportCalls;
+$reusedPass = grid402_mp_create_pix('starter', 'lote@example.invalid', '', 'pass', true);
+p1_assert(preg_match('/\A[0-9a-f]{32}\z/', $reference) === 1 && $reference !== $measured['order_id']
+    && ($reusedPass['measurement_ref'] ?? null) === $reference && $transportCalls === $beforeReuse,
+    'Criação medida em /pass gera referência opaca estável na reutilização');
+
+$pays = [$lote['mp_payment_id'] => $lote, $measured['mp_payment_id'] => $measured];
+$GLOBALS['grid402_mp_http_transport'] = static function (string $method, string $path) use ($pays): array {
+    $pid = basename($path);
+    $order = $pays[$pid] ?? null;
+    if ($method !== 'GET' || $order === null) {
+        return ['status' => 404, 'data' => [], 'error' => 'Unexpected fixture request'];
+    }
+    return ['status' => 200, 'data' => ['id' => $pid, 'status' => 'approved', 'payment_method_id' => 'pix',
+        'external_reference' => $order['order_id'], 'transaction_amount' => $order['amount_brl'], 'live_mode' => true],
+        'error' => ''];
+};
+$loteApproved = grid402_mp_sync_payment($lote['mp_payment_id']);
+p1_assert(grid402_mp_record_pix_visibility($reference) === 503 && !file_exists($visibilityFile),
+    'Telemetria ocupada devolve erro de reenvio sem gravar');
+$measureApproved = grid402_mp_get_order_status($measured['order_id']);
+p1_assert(($measureApproved['status'] ?? '') === 'approved'
+    && (grid402_mp_get_order_status($measured['order_id'])['pass_token'] ?? null) === $measureApproved['pass_token'],
+    'Criação, confirmação e consulta seguem com lock de telemetria retido');
+flock($visibilityLock, LOCK_UN);
+fclose($visibilityLock);
+$measureReplay = grid402_mp_sync_payment($measured['mp_payment_id']);
+$todayBrt = (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+$cohort = grid402_trend_pass_pix_funnel(GRID402_FILE_MP_ORDERS, time());
+p1_assert(($loteApproved['status'] ?? '') === 'approved' && ($measureApproved['status'] ?? '') === 'approved'
+    && !empty($measureReplay['idempotent'])
+    && $cohort['days'][$todayBrt]['open'] === ['generated' => 1, 'qr_visible' => 0, 'approved' => 1],
+    'Aprovação do Lote fica fora; Pix de /pass aprovado sem QR ou approved_at entra uma vez na coorte');
+
+$originalOrders = file_get_contents(GRID402_FILE_MP_ORDERS);
+file_put_contents($visibilityFile, '{broken');
+p1_assert(grid402_mp_record_pix_visibility($reference) === 503
+    && file_get_contents($visibilityFile) === '{broken'
+    && file_get_contents(GRID402_FILE_MP_ORDERS) === $originalOrders,
+    'Arquivo de telemetria ilegível não é sobrescrito e não altera pedidos');
+unlink($visibilityFile);
+$first = grid402_mp_record_pix_visibility($reference);
+$observations = file_get_contents($visibilityFile);
+$repeat = grid402_mp_record_pix_visibility($reference);
+$events = json_decode($observations, true, 512, JSON_THROW_ON_ERROR);
+$cohort = grid402_trend_pass_pix_funnel(GRID402_FILE_MP_ORDERS, time());
+p1_assert($first === 204 && $repeat === 204 && count($events) === 1
+    && is_int($events[hash('sha256', $reference)] ?? null)
+    && file_get_contents($visibilityFile) === $observations
+    && file_get_contents(GRID402_FILE_MP_ORDERS) === $originalOrders
+    && $cohort['days'][$todayBrt]['open'] === ['generated' => 1, 'qr_visible' => 1, 'approved' => 1],
+    'Reenvio preserva primeiro registro no arquivo de telemetria e não escreve em pedidos');
+
+// Timestamps in UTC straddle midnight in Brasília; expiry only changes the window.
+$boundary = (new DateTimeImmutable('2025-01-15T00:00:00-03:00'))->getTimestamp();
+$boundaryFile = $tmpDir . '/pix_boundary.json';
+$measuredOrder = ['method' => 'pix', 'source' => 'pass', 'sandbox' => false, 'status' => 'pending'];
+file_put_contents($boundaryFile, json_encode([
+    'pix_measurement_started_at' => $boundary - 90,
+    'orders' => [
+        ['pix_measurement_ref' => str_repeat('1', 32), 'created_at' => $boundary - 90,
+            'expires_at' => gmdate('c', $boundary + 10)] + $measuredOrder,
+        ['pix_measurement_ref' => str_repeat('2', 32), 'created_at' => $boundary + 1,
+            'expires_at' => gmdate('c', $boundary + 60)] + $measuredOrder,
+        ['pix_measurement_ref' => str_repeat('3', 32), 'created_at' => $boundary + 1,
+            'expires_at' => gmdate('c', $boundary + 60), 'sandbox' => true] + $measuredOrder,
+    ],
+], JSON_THROW_ON_ERROR));
+file_put_contents($visibilityFile, json_encode([hash('sha256', str_repeat('1', 32)) => $boundary - 30], JSON_THROW_ON_ERROR));
+$beforeExpiry = grid402_trend_pass_pix_funnel($boundaryFile, $boundary + 5);
+$afterExpiry = grid402_trend_pass_pix_funnel($boundaryFile, $boundary + 10);
+p1_assert($beforeExpiry['days']['2025-01-13'] === null
+    && $beforeExpiry['days']['2025-01-14']['open'] === ['generated' => 1, 'qr_visible' => 1, 'approved' => 0]
+    && $afterExpiry['days']['2025-01-14']['closed'] === ['generated' => 1, 'qr_visible' => 1, 'approved' => 0]
+    && $afterExpiry['days']['2025-01-15']['open'] === ['generated' => 1, 'qr_visible' => 0, 'approved' => 0],
+    'Coorte usa meia-noite BRT, vencimento só move a janela e sandbox não entra');
 
 // Limpeza
 foreach (glob($tmpDir . '/*') ?: [] as $f) {
