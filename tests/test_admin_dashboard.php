@@ -601,15 +601,18 @@ try {
         assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-total-usdc'] === '0,0000 USDC');
         assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-conversion'] === 'N/D');
         assert($poll['cockpit_metrics_v1']['billing_funnel']['orders_approved_today'] === 0);
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['today_approvals_partial'] === false);
+        assert(str_contains($html, 'id="funnel-approved-today">0</strong> (R$ 0,00)'));
 
         $approvedAt = time();
         $order = ['status' => 'approved', 'sandbox' => false, 'amount_brl' => 12,
-            'created_at' => $approvedAt - 86400, 'updated_at' => $approvedAt];
+            'created_at' => $approvedAt - 86400, 'updated_at' => $approvedAt, 'approved_at' => 'inválida'];
         $sandbox = ['status' => 'approved', 'sandbox' => true, 'amount_brl' => 250,
             'created_at' => $approvedAt - 3600];
         file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
         [$html, $poll] = $pollFixture();
         assert($poll['cockpit_metrics_v1']['billing_funnel']['orders_approved_today'] === null);
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['today_approvals_partial'] === false);
         assert($poll['billing_funnel']['orders_approved_today'] === 1);
         assert($poll['billing_funnel']['approved_revenue_today_brl'] === 12);
         assert(is_string($poll['billing_funnel']['last_approved_at_brt']));
@@ -623,7 +626,20 @@ try {
         assert($poll['billing_funnel']['orders_approved_today'] === 0);
         assert($poll['cockpit_metrics_v1']['billing_funnel']['recent_7d']['created'] === 1);
         assert((float) $poll['cockpit_metrics_v1']['billing_funnel']['approved_revenue_today_brl'] === 12.0);
-        assert(str_contains($html, 'id="funnel-approved-today">1'));
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['today_approvals_partial'] === false);
+        assert(str_contains($html, 'id="funnel-approved-today">1</strong> (R$ 12,00)'));
+
+        $oldOrder = ['status' => 'approved', 'sandbox' => false, 'amount_brl' => 29,
+            'created_at' => $approvedAt - 172800, 'updated_at' => $approvedAt - 86400];
+        file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $oldOrder, $sandbox]]));
+        [$html, $poll] = $pollFixture();
+        $billing = $poll['cockpit_metrics_v1']['billing_funnel'];
+        assert($billing['today_approvals_partial'] === true);
+        assert($billing['orders_approved_today'] === 1 && (float) $billing['approved_revenue_today_brl'] === 12.0);
+        assert(str_contains($html, 'Aprovações de hoje com data comprovada (parcial'));
+        assert(str_contains($html, 'O subtotal exclui aprovações sem data confirmada.'));
+        assert(!array_key_exists('today_approvals_partial', $poll['billing_funnel']));
+        file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
 
         // Both native and legacy count types, plus malformed and absent counters.
         foreach ([2, '2', 0, '0', '000', -1, '-1', '1.5', 1.5, true, [], 'bad', null] as $counter) {

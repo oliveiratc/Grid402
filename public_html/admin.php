@@ -687,6 +687,7 @@ function grid402_admin_collect_billing_overview(?array $metrics = null, ?string 
         'is_empty' => $isEmpty,
         ...($legacy ? [] : [
             'brl_orders_available' => $brlAvailable,
+            'today_approvals_partial' => $funnel['today_approvals_partial'] ?? false,
             'brl_subscriptions_available' => $brlSubsAvailable,
             'stripe_subscriptions_available' => $stripeSubsAvailable,
             'brl_creation_cohort_available' => $funnel['brl_creation_cohort_available'] ?? false,
@@ -789,8 +790,15 @@ function grid402_admin_render_billing_funnel_section(array $overview): string {
     $stripePendingSubHtml = 'Pendentes ativos: ' . $count($stripe['orders_pending'], $usd)
         . ' · Pendentes acima de 24h: ' . $count($stripe['orders_pending_expired'], $usd)
         . ' · Expirados/cancelados/falhos registrados: ' . $count($stripe['orders_expired'] - $stripe['orders_pending_expired'], $usd);
-    $todayLastHtml = 'Aprovações de hoje (00h até o corte): <strong id="funnel-approved-today">'
+    $todayPartial = !empty($overview['today_approvals_partial']);
+    $todayLabel = $todayPartial
+        ? 'Aprovações de hoje com data comprovada (parcial, 00h até o corte)'
+        : 'Aprovações de hoje (00h até o corte)';
+    $todayLastHtml = $todayLabel . ': <strong id="funnel-approved-today">'
         . $count($overview['orders_approved_today']) . '</strong> (' . $e($fmt['approved_revenue_today_brl']) . ')';
+    if ($todayPartial) {
+        $todayLastHtml .= ' · O subtotal exclui aprovações sem data confirmada.';
+    }
     if ($overview['orders_approved'] > 0) {
         $todayLastHtml .= ' · Última aprovação: ' . $e($fmt['last_approved_at_brt']);
     }

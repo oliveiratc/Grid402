@@ -221,9 +221,9 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                     // The old API retains its historical timestamp proxy. The cockpit requires explicit approval.
                     $approvedTs = $legacy
                         ? ($updatedAt > 0 ? $updatedAt : $createdAt)
-                        : $parseTimestamp($order['approved_at'] ?? $order['date_approved'] ?? null);
-                    $hasApprovalDate = $approvedTs > 0 && ($legacy
-                        || ($approvedTs <= $now && ($createdAt <= 0 || $approvedTs >= $createdAt)));
+                        : ($order['approved_at'] ?? null);
+                    $hasApprovalDate = is_int($approvedTs) && $approvedTs > 0
+                        && ($legacy || $approvedTs <= $now);
                     $approvalDatesComplete = $approvalDatesComplete && $hasApprovalDate;
                     if ($hasApprovalDate) {
                         if ($lastApprovedAt === null || $approvedTs > $lastApprovedAt) {
@@ -372,6 +372,9 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     }
 
     $stripeHasRealData = $stripeHasRealData || ($legacy && $stripeSubscriptionsAvailable);
+    $todayApprovalsPartial = $brlOrdersAvailable && !$approvalDatesComplete && $ordersApprovedToday > 0;
+    $todayApprovalsAvailable = $legacy || ($brlOrdersAvailable && ($approvalDatesComplete || $todayApprovalsPartial));
+
     $stripeConversionRate = $stripeOrdersTotal > 0
         ? round(($stripeOrdersApproved / $stripeOrdersTotal) * 100, 1)
         : 0.0;
@@ -402,9 +405,10 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         'orders_pending' => $ordersPending,
         'orders_pending_expired' => $ordersPendingExpired,
         'orders_expired' => $ordersExpired,
-        'orders_approved_today' => $legacy || ($brlOrdersAvailable && $approvalDatesComplete) ? $ordersApprovedToday : null,
+        ...($legacy ? [] : ['today_approvals_partial' => $todayApprovalsPartial]),
+        'orders_approved_today' => $todayApprovalsAvailable ? $ordersApprovedToday : null,
         'approved_revenue_brl' => round($approvedRevenueBrl, 2),
-        'approved_revenue_today_brl' => $legacy || ($brlOrdersAvailable && $approvalDatesComplete) ? round($approvedRevenueTodayBrl, 2) : null,
+        'approved_revenue_today_brl' => $todayApprovalsAvailable ? round($approvedRevenueTodayBrl, 2) : null,
         'last_approved_at' => $lastApprovedAt,
         'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,

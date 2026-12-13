@@ -887,9 +887,38 @@ function grid402_mp_verify_webhook_signature(string $xSignature, string $xReques
 }
 
 /**
+ * Extrai a data oficial de aprovação de um pagamento Pix consultado no Mercado Pago.
+ */
+function grid402_mp_pix_approved_at(array $payment, string $orderMethod, int $now): ?int {
+    $method = $payment['payment_method_id'] ?? $orderMethod;
+    $date = $payment['date_approved'] ?? null;
+    if ($method !== 'pix' || ($payment['status'] ?? null) !== 'approved' || !is_string($date)
+        || preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])\z/', $date) !== 1) {
+        return null;
+    }
+
+    $format = str_contains($date, '.') ? 'Y-m-d\TH:i:s.uP' : 'Y-m-d\TH:i:sP';
+    $approved = DateTimeImmutable::createFromFormat($format, $date);
+    $errors = DateTimeImmutable::getLastErrors();
+    if ($approved === false || ($errors !== false && ($errors['warning_count'] || $errors['error_count']))) {
+        return null;
+    }
+    $timestamp = $approved->getTimestamp();
+    return $timestamp > 0 && $timestamp <= $now ? $timestamp : null;
+}
+
+/**
  * Finaliza ordem aprovada e emite Session Pass de forma estritamente idempotente.
  */
-function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId, float $paidAmount, bool $isSandbox, ?string $payerEmail = null, ?string $customerName = null): array {
+function grid402_mp_finalize_approved_order(
+    string $orderId,
+    string $mpPaymentId,
+    float $paidAmount,
+    bool $isSandbox,
+    ?string $payerEmail = null,
+    ?string $customerName = null,
+    ?array $providerPayment = null
+): array {
     // Passo 1 (lock em mp_orders.json): valida ordem, idempotencia e valor minimo sem segurar dois locks simultaneos
     $precheck = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $paidAmount, $isSandbox): array {
         if (!isset($store['orders'][$orderId])) {
@@ -1048,7 +1077,7 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
     }
 
     // Passo 3 (lock rápido em mp_orders.json): persiste aprovacao respeitando idempotencia concorrente
-    $res = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $issued, $isSandbox, $isTopupOrder): array {
+    $res = grid402_mp_with_orders(static function (array &$store) use ($orderId, $mpPaymentId, $issued, $isSandbox, $isTopupOrder, $providerPayment): array {
         if (!isset($store['orders'][$orderId])) {
             return [['ok' => false, 'code' => 404, 'error' => 'OrderNotFound', 'message' => 'Ordem nao encontrada.'], false];
         }
@@ -1073,6 +1102,12 @@ function grid402_mp_finalize_approved_order(string $orderId, string $mpPaymentId
         }
 
         $now = time();
+        if ($providerPayment !== null && $order['status'] !== 'approved' && !array_key_exists('approved_at', $order)) {
+            $approvedAt = grid402_mp_pix_approved_at($providerPayment, (string) ($order['method'] ?? ''), $now);
+            if ($approvedAt !== null) {
+                $store['orders'][$orderId]['approved_at'] = $approvedAt;
+            }
+        }
         $store['orders'][$orderId]['status'] = 'approved';
         $store['orders'][$orderId]['mp_payment_id'] = $mpPaymentId;
         $store['orders'][$orderId]['pass_token'] = $issued['pass_token'];
@@ -1250,7 +1285,8 @@ function grid402_mp_sync_payment(string $mpPaymentId, ?string $expectedOrderId =
             $paidAmount,
             $isLive,
             $mpPayerEmail !== '' ? $mpPayerEmail : null,
-            $mpPayerName !== '' ? $mpPayerName : null
+            $mpPayerName !== '' ? $mpPayerName : null,
+            $payment
         );
     }
 
@@ -1459,7 +1495,8 @@ function grid402_mp_get_order_status(string $orderId, ?string $paymentIdHint = n
                             $paidAmt,
                             $isOrderSandbox,
                             $chosenEmail !== '' ? $chosenEmail : null,
-                            $chosenName !== '' ? $chosenName : null
+                            $chosenName !== '' ? $chosenName : null,
+                            $chosen
                         );
                         if (!empty($fin['pass_token'])) {
                             return $fin;
