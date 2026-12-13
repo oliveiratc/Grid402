@@ -74,18 +74,7 @@ $sanctionsEntities = (int) ($opHealth['sanctions_total_entities'] ?? 0);
 $sanctionsAddresses = (int) ($opHealth['sanctions_total_addresses'] ?? 0);
 $sanctionsAgeHours = $opHealth['sanctions_age_hours'] ?? null;
 
-$formatDeltaBadge = static function (?float $pct): array {
-    if ($pct === null) {
-        return ['text' => '—', 'class' => 'delta-neutral'];
-    }
-    if ($pct > 0) {
-        return ['text' => '+' . number_format($pct, 1, ',', '.') . '%', 'class' => 'delta-up'];
-    }
-    if ($pct < 0) {
-        return ['text' => number_format($pct, 1, ',', '.') . '%', 'class' => 'delta-down'];
-    }
-    return ['text' => '0,0%', 'class' => 'delta-neutral'];
-};
+
 
 $servicesCatalogOrder = ['dossier', 'batch', 'sec-company', 'abn', 'vuln-audit', 'chain-telemetry', 'token-safety', 'prediction-markets', 'extract', 'email-verify', 'lei', 'ofac', 'notarize', 'global-markets', 'pass', 'pass-emitir', 'compliance', 'sanctions', 'simples', 'workdays', 'indicators', 'holidays', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'cep', 'cnpj', 'kyb-audit', 'domain-audit', 'market-snapshot', 'verify', 'summary'];
 $pricingLookup = [
@@ -165,9 +154,9 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     </span>
                     <span id="header-today-pill" class="strip-pill">
                         Hoje (<?php echo htmlspecialchars((string) ($tvsy['today_label'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>):
-                        <strong><?php echo number_format((int) ($tvsyMetrics['requests']['today'] ?? 0), 0, ',', '.'); ?></strong> reqs ·
-                        <strong><?php echo number_format((int) ($tvsyMetrics['page_views']['today'] ?? 0), 0, ',', '.'); ?></strong> views ·
-                        <strong><?php echo (int) ($tvsyMetrics['paid']['today'] ?? 0); ?></strong> pagas
+                        <strong><?php echo isset($tvsyMetrics['requests']['today']) ? number_format($tvsyMetrics['requests']['today'], 0, ',', '.') : 'N/D'; ?></strong> reqs ·
+                        <strong><?php echo isset($tvsyMetrics['page_views']['today']) ? number_format($tvsyMetrics['page_views']['today'], 0, ',', '.') : 'N/D'; ?></strong> views ·
+                        <strong><?php echo isset($tvsyMetrics['paid']['today']) ? number_format($tvsyMetrics['paid']['today'], 0, ',', '.') : 'N/D'; ?></strong> pagas
                     </span>
                 </div>
                 <div class="strip-group" id="header-alerts-strip">
@@ -280,7 +269,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="panel-title">
                     <span>Comparativo Hoje vs. Ontem (Fuso BRT)</span>
                     <span class="panel-subtitle" id="tvsy-dates-label">
-                        Hoje: <?php echo htmlspecialchars((string) ($tvsy['today_label'] ?? ''), ENT_QUOTES, 'UTF-8'); ?> (parcial) vs. Ontem: <?php echo htmlspecialchars((string) ($tvsy['yesterday_label'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
+                        <?php echo htmlspecialchars($tvsy['period_label'], ENT_QUOTES, 'UTF-8'); ?>
                     </span>
                 </div>
                 <div class="table-wrap">
@@ -290,7 +279,6 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th>Indicador</th>
                                 <th>Hoje (parcial)</th>
                                 <th>Ontem</th>
-                                <th>Variação</th>
                                 <th>Acumulado Total</th>
                             </tr>
                         </thead>
@@ -301,25 +289,24 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 ['key' => 'requests', 'label' => 'Chamadas de API (Inclui 402/Sandbox)', 'fmt' => 'int'],
                                 ['key' => 'page_views', 'label' => 'Page Views HTML (Humanos)', 'fmt' => 'int'],
                                 ['key' => 'bot_views', 'label' => 'Page Views Bots/Crawlers (Filtrados)', 'fmt' => 'int'],
-                                ['key' => 'revenue_usdc', 'label' => 'Receita Real (USDC)', 'fmt' => 'usdc'],
-                                ['key' => 'revenue_brl', 'label' => 'Receita Real Estimada (BRL)', 'fmt' => 'brl'],
+                                ['key' => 'revenue_usdc', 'label' => 'Valor registrado na telemetria (USDC)', 'fmt' => 'usdc'],
+                                ['key' => 'revenue_brl', 'label' => 'Estimativa da telemetria (BRL)', 'fmt' => 'brl'],
                                 ['key' => 'new_wallets', 'label' => 'Novas Wallets Conectadas', 'fmt' => 'int'],
                             ];
                             foreach ($tvsyRows as $rowSpec):
-                                $mRow = $tvsyMetrics[$rowSpec['key']] ?? ['today' => 0, 'yesterday' => 0, 'total' => 0, 'delta_pct' => null];
+                                $mRow = $tvsyMetrics[$rowSpec['key']] ?? [];
                                 $fmtVal = static function ($v, string $fmt): string {
-                                    if ($fmt === 'usdc') return 'US$ ' . number_format((float) $v, 4, ',', '.');
+                                    if ($v === null) return 'N/D';
+                                    if ($fmt === 'usdc') return number_format((float) $v, 4, ',', '.') . ' USDC';
                                     if ($fmt === 'brl') return 'R$ ' . number_format((float) $v, 2, ',', '.');
                                     return number_format((int) $v, 0, ',', '.');
                                 };
-                                $badge = $formatDeltaBadge($mRow['delta_pct'] ?? null);
                             ?>
                             <tr>
                                 <td style="font-family: var(--font-sans); font-weight: 600; color: #fff;"><?php echo $rowSpec['label']; ?></td>
-                                <td><strong><?php echo $fmtVal($mRow['today'] ?? 0, $rowSpec['fmt']); ?></strong></td>
-                                <td style="color: var(--text-muted);"><?php echo $fmtVal($mRow['yesterday'] ?? 0, $rowSpec['fmt']); ?></td>
-                                <td><span class="delta-badge <?php echo $badge['class']; ?>"><?php echo $badge['text']; ?></span></td>
-                                <td style="color: var(--accent);"><?php echo $fmtVal($mRow['total'] ?? 0, $rowSpec['fmt']); ?></td>
+                                <td><strong><?php echo $fmtVal($mRow['today'] ?? null, $rowSpec['fmt']); ?></strong></td>
+                                <td style="color: var(--text-muted);"><?php echo $fmtVal($mRow['yesterday'] ?? null, $rowSpec['fmt']); ?></td>
+                                <td style="color: var(--accent);"><?php echo $fmtVal($mRow['total'] ?? null, $rowSpec['fmt']); ?></td>
                             </tr>
                             <?php endforeach; ?>
                         </tbody>
@@ -412,7 +399,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th>Requisições</th>
                                 <th>Page Views</th>
                                 <th>Pagas</th>
-                                <th>Receita (USDC)</th>
+                                <th>Telemetria (USDC)</th>
                             </tr>
                         </thead>
                         <tbody id="daily-history-14d-tbody">
@@ -441,8 +428,10 @@ $x402scanMaskAddr = static function (?string $addr): string {
             krsort($trendsDays);
             $latestTrend = reset($trendsDays) ?: [];
             $rev = $latestTrend['revenue'] ?? [];
+            $trendDate = (string) ($latestTrend['date'] ?? '');
+            $trendClosed = $trendDate !== '' && substr((string) ($latestTrend['generated_at'] ?? ''), 0, 10) > $trendDate;
+            $trendScore = $trendClosed ? (string) ($latestTrend['trend_score'] ?? 'N/D') : 'N/D';
             $aud = $latestTrend['audience'] ?? [];
-            $fun = $latestTrend['funnel'] ?? [];
             ?>
             <div class="panel" style="margin-bottom: 1.5rem;">
                 <div class="panel-title">
@@ -458,24 +447,22 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="kpi-grid" style="margin-top: 1rem;">
                     <div class="kpi-card">
                         <div class="kpi-label">Tendência Geral</div>
-                        <div class="kpi-value" id="trend-kpi-score" style="color: <?php echo (($latestTrend['trend_score'] ?? 'ESTAVEL') === 'ALTA') ? '#10B981' : ((($latestTrend['trend_score'] ?? 'ESTAVEL') === 'QUEDA') ? '#EF4444' : '#F59E0B'); ?>;">
-                            <?php echo htmlspecialchars((string) ($latestTrend['trend_score'] ?? 'ESTAVEL'), ENT_QUOTES, 'UTF-8'); ?>
+                        <div class="kpi-value" id="trend-kpi-score" style="color: <?php echo $trendScore === 'ALTA' ? '#10B981' : ($trendScore === 'QUEDA' ? '#EF4444' : '#F59E0B'); ?>;">
+                            <?php echo htmlspecialchars($trendScore, ENT_QUOTES, 'UTF-8'); ?>
                         </div>
-                        <div class="kpi-sub" id="trend-kpi-headline"><?php echo htmlspecialchars((string) ($latestTrend['summary_headline'] ?? 'Nenhum fechamento diário gerado ainda.'), ENT_QUOTES, 'UTF-8'); ?></div>
+                        <div class="kpi-sub" id="trend-kpi-headline"><?php echo htmlspecialchars($trendClosed ? (string) ($latestTrend['summary_headline'] ?? '') : 'Variação disponível para snapshots de dias encerrados.', ENT_QUOTES, 'UTF-8'); ?></div>
                     </div>
 
                     <div class="kpi-card">
-                        <div class="kpi-label">Faturamento Hoje (USDC)</div>
-                        <?php $revPct = (float) ($rev['comparison_d1_revenue_pct'] ?? 0.0); ?>
+                        <div class="kpi-label">Valor registrado na telemetria (USDC) · Snapshot</div>
                         <div class="kpi-value" id="trend-kpi-rev">US$ <?php echo number_format((float) ($rev['today_usdc'] ?? 0.0), 4); ?></div>
                         <div class="kpi-sub" id="trend-kpi-rev-sub">
-                            Variação D-1: <span style="color: <?php echo ($revPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($revPct >= 0.0 ? '+' : '') . number_format($revPct, 1); ?>%</span> · <?php echo (int) ($rev['paid_requests'] ?? 0); ?> pagas
+                            <?php echo (int) ($rev['paid_requests'] ?? 0); ?> pagas
                         </div>
                     </div>
 
                     <div class="kpi-card">
                         <?php
-                        $visPct = (float) ($aud['comparison_d1_visitors_pct'] ?? 0.0);
                         $viewsDisplay = ((int) ($aud['umami_pageviews'] ?? 0) > 0)
                             ? (int) $aud['umami_pageviews']
                             : (int) ($aud['human_page_views'] ?? 0);
@@ -484,7 +471,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="kpi-label" id="trend-kpi-visitors-label"><?php echo $umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)'; ?></div>
                         <div class="kpi-value" id="trend-kpi-visitors"><?php echo $umamiLive ? (int) ($aud['umami_visitors'] ?? 0) : $viewsDisplay; ?></div>
                         <div class="kpi-sub" id="trend-kpi-visitors-sub">
-                            Variação D-1: <span style="color: <?php echo ($visPct >= 0.0) ? '#10B981' : '#EF4444'; ?>; font-weight: 700;"><?php echo ($visPct >= 0.0 ? '+' : '') . number_format($visPct, 1); ?>%</span> · <?php if ($umamiLive): ?><?php echo $viewsDisplay; ?> views<?php else: ?>views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a><?php endif; ?>
+                            <?php if ($umamiLive): ?><?php echo $viewsDisplay; ?> views<?php else: ?>views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a><?php endif; ?>
                         </div>
                     </div>
 
@@ -499,23 +486,11 @@ $x402scanMaskAddr = static function (?string $addr): string {
 
                 <!-- Funil e Telemetria Real -->
                 <?php
-                $hasBillingFunnel = isset($fun['orders_created']) || isset($fun['orders_approved']);
                 $utmData = is_array($latestTrend['utm'] ?? null) ? $latestTrend['utm'] : null;
                 ?>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
                     <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
-                        <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🔻 Funil de Checkout BRL (Real)</h4>
-                        <div style="font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.8;">
-                            <?php if ($hasBillingFunnel): ?>
-                                <div>1. Pix / Checkouts Gerados: <strong style="color: #fff;"><?php echo (int) ($fun['orders_created'] ?? 0); ?></strong> (ativos: <?php echo (int) ($fun['orders_pending'] ?? 0); ?>)</div>
-                                <div>2. Aprovados (Acumulado): <strong style="color: #10B981;"><?php echo (int) ($fun['orders_approved'] ?? 0); ?></strong> (R$ <?php echo number_format((float) ($fun['approved_revenue_brl'] ?? 0.0), 2, ',', '.'); ?>)</div>
-                                <div>3. Conversão / MRR: <strong style="color: #00F0FF;"><?php echo number_format((float) ($fun['conversion_rate_pct'] ?? 0.0), 1, ',', '.'); ?>%</strong> · MRR R$ <?php echo number_format((float) ($fun['mrr_brl'] ?? 0.0), 2, ',', '.'); ?></div>
-                            <?php else: ?>
-                                <div>1. Pix / Checkouts Gerados: <strong style="color: #fff;">0</strong></div>
-                                <div>2. Aprovados (Acumulado): <strong style="color: #10B981;">0</strong> (R$ 0,00)</div>
-                                <div>3. Conversão / MRR: <strong style="color: #00F0FF;">0,0%</strong> · MRR R$ 0,00</div>
-                            <?php endif; ?>
-                        </div>
+                        <a href="#tab-resumo">Ver valores de checkout e assinaturas no Resumo Executivo</a>
                     </div>
                     <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem;">
                         <h4 style="margin: 0 0 0.8rem 0; font-size: 0.85rem; color: #fff;">🎯 Telemetria M2M &amp; Origem Web</h4>
@@ -548,7 +523,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                             <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted);">
                                 <th style="padding: 0.6rem;">Data</th>
                                 <th style="padding: 0.6rem;">Tendência</th>
-                                <th style="padding: 0.6rem;">Receita (USDC)</th>
+                                <th style="padding: 0.6rem;">Telemetria (USDC)</th>
                                 <th style="padding: 0.6rem;">Consultas Pagas</th>
                                 <th style="padding: 0.6rem;">Visitantes (Umami)</th>
                                 <th style="padding: 0.6rem;">Visualizações</th>
@@ -563,7 +538,8 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                     <?php
                                     $dRev = $day['revenue'] ?? [];
                                     $dAud = $day['audience'] ?? [];
-                                    $dScore = (string) ($day['trend_score'] ?? 'ESTAVEL');
+                                    $closed = substr((string) ($day['generated_at'] ?? ''), 0, 10) > $dKey;
+                                    $dScore = $closed ? (string) ($day['trend_score'] ?? 'N/D') : 'N/D';
                                     $scoreColor = ($dScore === 'ALTA') ? '#10B981' : (($dScore === 'QUEDA') ? '#EF4444' : '#F59E0B');
                                     $rowViews = ((int) ($dAud['umami_pageviews'] ?? 0) > 0)
                                         ? (int) $dAud['umami_pageviews']
@@ -592,7 +568,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
         <section id="tab-audiencia" class="tab-panel" role="tabpanel" aria-labelledby="btn-tab-audiencia">
             <div class="panel">
                 <div class="panel-title">
-                    <span>Growth Engine e Funil de Conversão</span>
+                    <span>Growth e atividade observada</span>
                     <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
                         <a href="/growth_admin" class="btn-outline">⚙️ Configurar / Aprovar Rewards</a>
                         <a href="/growth" class="btn-outline" target="_blank" rel="noopener">Programa Público ↗</a>
@@ -620,12 +596,12 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="kpi-sub" id="growth-paying-sub"><?php echo (int) ($growthMetrics['wallets_paying'] ?? 0); ?> pagantes • <?php echo (int) ($growthMetrics['identified_profiles'] ?? 0); ?> perfis M2M • retenção <?php echo number_format((float) ($growthMetrics['wallet_retention'] ?? 0.0), 1, ',', '.'); ?>%</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-title">Conversão 1ª Compra</div>
+                        <div class="kpi-title">Perfis pagantes · aproximação</div>
                         <div class="kpi-value" id="growth-conversion"><?php echo number_format((float) ($growthMetrics['conversion_first_payment'] ?? 0.0), 1); ?>%</div>
-                        <div class="kpi-sub">Wallets → 1ª consulta paga · 2ª: <span id="growth-conversion-2"><?php echo number_format((float) ($growthMetrics['conversion_second_payment'] ?? 0.0), 1); ?>%</span></div>
+                        <div class="kpi-sub">Perfis com operação paga · 2ª operação: <span id="growth-conversion-2"><?php echo number_format((float) ($growthMetrics['conversion_second_payment'] ?? 0.0), 1); ?>%</span></div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-title">Receita / Wallet</div>
+                        <div class="kpi-title">Valor registrado por carteira · aproximação</div>
                         <div class="kpi-value" id="growth-revenue-wallet">US$ <?php echo number_format((float) ($growthMetrics['revenue_per_wallet_usdc'] ?? 0.0), 4); ?></div>
                         <div class="kpi-sub">Builders: <span id="growth-builders"><?php echo (int) ($growthMetrics['builders_registered'] ?? 0); ?></span> · Referrals: <span id="growth-referrals"><?php echo (int) ($growthMetrics['referrals_registered'] ?? 0); ?></span> · Promo: <span id="growth-promo-credits"><?php echo (int) ($growthMetrics['promo_credits_total'] ?? 0); ?></span></div>
                     </div>
@@ -689,7 +665,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <tr>
                                     <th>Serviço</th>
                                     <th>Pagas (Real)</th>
-                                    <th>Receita Real</th>
+                                    <th>Valor registrado</th>
                                     <th>API Bruto</th>
                                     <th>Sinal Comercial</th>
                                 </tr>
@@ -807,27 +783,31 @@ $x402scanMaskAddr = static function (?string $addr): string {
         <!-- ABA 3: RECEITA E PASSES                                               -->
         <!-- ===================================================================== -->
         <section id="tab-receita" class="tab-panel" role="tabpanel" aria-labelledby="btn-tab-receita">
+            <p class="panel-subtitle" id="kpi-revenue-cutoff"><?php echo htmlspecialchars($revenueLabels['kpi-revenue-cutoff'], ENT_QUOTES, 'UTF-8'); ?></p>
             <div id="passes" class="kpi-grid">
+                <?php
+                $revenueCards = [
+                    ['BRL aprovado · Mercado Pago', 'kpi-commercial-brl', 'mp_orders.json · Acumulado até o corte'],
+                    ['USD aprovado · Stripe', 'kpi-commercial-usd', 'stripe_orders.json · Acumulado até o corte'],
+                    ['USDC comercial confirmado', 'kpi-commercial-usdc', 'Acumulado · Fonte comercial deduplicada indisponível'],
+                    ['Valor registrado na telemetria · Acumulado', 'kpi-total-usdc', 'metrics.json', 'kpi-total-brl'],
+                    ['Valor registrado na telemetria · Hoje (parcial)', 'kpi-today-usdc', 'metrics.json · 00h até o corte', 'kpi-today-brl'],
+                    ['Valor registrado por operação marcada como paga', 'kpi-arpu-usdc', 'metrics.json · Acumulado', 'kpi-arpu-base'],
+                    ['Proporção de registros pagos entre pagos e 402', 'kpi-conversion', 'metrics.json · Acumulado', 'kpi-paid-share-base'],
+                ];
+                foreach ($revenueCards as $card):
+                    [$title, $valueId, $source] = $card;
+                    $subId = $card[3] ?? null;
+                ?>
                 <div class="kpi-card">
-                    <div class="kpi-title">Faturamento Total</div>
-                    <div class="kpi-value" id="kpi-total-usdc">US$ <?php echo number_format($revenueUsdc, 4); ?></div>
-                    <div class="kpi-sub" id="kpi-total-brl">≈ R$ <?php echo number_format($revenueBrl, 2, ',', '.'); ?> (Multi-Chain USDC + Pix)</div>
+                    <div class="kpi-title"><?php echo $title; ?></div>
+                    <div class="kpi-value" id="<?php echo $valueId; ?>"><?php echo htmlspecialchars($revenueLabels[$valueId], ENT_QUOTES, 'UTF-8'); ?></div>
+                    <?php if ($subId !== null): ?>
+                        <div class="kpi-sub" id="<?php echo $subId; ?>"><?php echo htmlspecialchars($revenueLabels[$subId], ENT_QUOTES, 'UTF-8'); ?></div>
+                    <?php endif; ?>
+                    <div class="kpi-sub"><?php echo $source; ?></div>
                 </div>
-                <div class="kpi-card">
-                    <div class="kpi-title">Faturamento Hoje</div>
-                    <div class="kpi-value" id="kpi-today-usdc">US$ <?php echo number_format($todayUsdc, 4); ?></div>
-                    <div class="kpi-sub" id="kpi-today-brl">≈ R$ <?php echo number_format($todayBrl, 2, ',', '.'); ?> hoje</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-title">Ticket Médio (ARPU)</div>
-                    <div class="kpi-value" id="kpi-arpu-usdc">US$ <?php echo number_format($arpuUsdc, 4); ?></div>
-                    <div class="kpi-sub" id="kpi-arpu-brl">≈ R$ <?php echo number_format($arpuBrl, 4, ',', '.'); ?> / consulta paga</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-title">Taxa de Conversão</div>
-                    <div class="kpi-value" id="kpi-conversion"><?php echo $conversionRate; ?>%</div>
-                    <div class="kpi-sub">Pagos / Desafios 402 · Sandbox: <strong id="kpi-sandbox-rate" style="color: #C084FC;"><?php echo $sandboxRate; ?>%</strong></div>
-                </div>
+                <?php endforeach; ?>
                 <div class="kpi-card">
                     <div class="kpi-title">
                         <span>Saldo On-Chain (Base)</span>
@@ -990,7 +970,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
 
                 <div class="panel">
                     <div class="panel-title">
-                        <span>Receita Real por Serviço (USDC)</span>
+                        <span>Valor registrado por serviço (equivalente em USDC)</span>
                         <span class="panel-subtitle">Apenas chamadas pagas reais · exclui 402, sandbox e promo</span>
                     </div>
                     <div id="service-revenue-bars-container">
@@ -1032,7 +1012,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
 
             <div id="country-revenue-panel" class="panel" style="margin-top: 1rem;">
                 <div class="panel-title">
-                    <span>Faturamento por País</span>
+                    <span>Valor registrado por país</span>
                     <span class="panel-subtitle">Pagamentos reais acumulados · geolocalização Zero-PII por origem de rede</span>
                 </div>
                 <div id="country-revenue-bars-container">

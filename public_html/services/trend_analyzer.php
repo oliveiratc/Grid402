@@ -94,7 +94,7 @@ function grid402_save_trends_history(array $data): bool {
  * @param int $pendingTtlSeconds Prazo máximo (s) para ordem pending contar como ativa (padrão: 24h)
  * @return array<string, mixed>
  */
-function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $nowTs = null, int $pendingTtlSeconds = 86400): array {
+function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $nowTs = null, int $pendingTtlSeconds = 86400, bool $legacy = false): array {
     $dir = $privateDir !== null
         ? rtrim($privateDir, '/\\')
         : (defined('GRID402_PRIVATE_DIR')
@@ -118,8 +118,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     $tzBrt = new DateTimeZone('America/Sao_Paulo');
     $todayBrt = (new DateTimeImmutable('@' . $now))->setTimezone($tzBrt)->format('Y-m-d');
 
-    $isSandboxRecord = static function (array $row): bool {
-        if (!empty($row['sandbox']) || !empty($row['is_test']) || !empty($row['test'])) {
+    $isSandboxRecord = static function (array $row) use ($legacy): bool {
+        if ((!$legacy && ($row['livemode'] ?? null) === false) || !empty($row['sandbox']) || !empty($row['is_test']) || !empty($row['test'])) {
             return true;
         }
         $env = strtolower(trim((string) ($row['environment'] ?? '')));
@@ -150,7 +150,11 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         return 0.0;
     };
 
-    $hasRealData = false;
+    $brlOrdersAvailable = false;
+    $brlSubscriptionsAvailable = false;
+    $approvalDatesComplete = true;
+    $cohortDatesComplete = true;
+    $stripeSubscriptionsAvailable = false;
     $ordersCreated = 0;
     $ordersApproved = 0;
     $ordersPending = 0;
@@ -174,8 +178,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     if (is_file($ordersFile)) {
         $rawOrders = @file_get_contents($ordersFile);
         $decodedOrders = is_string($rawOrders) ? @json_decode($rawOrders, true) : null;
-        if (is_array($decodedOrders)) {
-            $hasRealData = true;
+        if ($legacy ? is_array($decodedOrders) : (is_array($decodedOrders['orders'] ?? null) || $decodedOrders === [])) {
+            $brlOrdersAvailable = true;
             $ordersList = is_array($decodedOrders['orders'] ?? null) ? $decodedOrders['orders'] : [];
             foreach ($ordersList as $order) {
                 if (!is_array($order) || $isSandboxRecord($order)) {
@@ -197,7 +201,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                     ];
                 }
                 $ordersBySource[$srcKey]['created']++;
-                $inRecent7d = ($createdAt > 0 && $createdAt >= $recent7dCutoff);
+                $cohortDatesComplete = $cohortDatesComplete && $createdAt > 0 && $createdAt <= $now;
+                $inRecent7d = $createdAt >= $recent7dCutoff && ($legacy || $createdAt <= $now) && $createdAt > 0;
                 if ($inRecent7d) {
                     $recent7d['created']++;
                 }
@@ -213,8 +218,14 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                         $recent7d['approved_revenue_brl'] = round($recent7d['approved_revenue_brl'] + $orderAmountBrl, 2);
                     }
 
-                    $approvedTs = $updatedAt > 0 ? $updatedAt : $createdAt;
-                    if ($approvedTs > 0) {
+                    // The old API retains its historical timestamp proxy. The cockpit requires explicit approval.
+                    $approvedTs = $legacy
+                        ? ($updatedAt > 0 ? $updatedAt : $createdAt)
+                        : $parseTimestamp($order['approved_at'] ?? $order['date_approved'] ?? null);
+                    $hasApprovalDate = $approvedTs > 0 && ($legacy
+                        || ($approvedTs <= $now && ($createdAt <= 0 || $approvedTs >= $createdAt)));
+                    $approvalDatesComplete = $approvalDatesComplete && $hasApprovalDate;
+                    if ($hasApprovalDate) {
                         if ($lastApprovedAt === null || $approvedTs > $lastApprovedAt) {
                             $lastApprovedAt = $approvedTs;
                         }
@@ -255,6 +266,7 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         : 0.0;
     uasort($ordersBySource, static fn(array $a, array $b): int => ((int) $b['created']) <=> ((int) $a['created']));
 
+    $lastApprovedAt = $approvalDatesComplete ? $lastApprovedAt : null;
     $lastApprovedAtBrt = $lastApprovedAt !== null
         ? (new DateTimeImmutable('@' . $lastApprovedAt))->setTimezone($tzBrt)->format('d/m/Y H:i')
         : null;
@@ -266,8 +278,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     if (is_file($subsFile)) {
         $rawSubs = @file_get_contents($subsFile);
         $decodedSubs = is_string($rawSubs) ? @json_decode($rawSubs, true) : null;
-        if (is_array($decodedSubs)) {
-            $hasRealData = true;
+        if ($legacy ? is_array($decodedSubs) : (is_array($decodedSubs['subscriptions'] ?? null) || $decodedSubs === [])) {
+            $brlSubscriptionsAvailable = true;
             $subsList = is_array($decodedSubs['subscriptions'] ?? null) ? $decodedSubs['subscriptions'] : [];
             foreach ($subsList as $sub) {
                 if (!is_array($sub) || $isSandboxRecord($sub)) {
@@ -294,13 +306,14 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     if (is_file($stripeOrdersFile)) {
         $rawStripeOrders = @file_get_contents($stripeOrdersFile);
         $decodedStripeOrders = is_string($rawStripeOrders) ? @json_decode($rawStripeOrders, true) : null;
-        if (is_array($decodedStripeOrders)) {
+        if (is_array($decodedStripeOrders) && ($legacy || is_array($decodedStripeOrders['orders'] ?? null) || array_is_list($decodedStripeOrders))) {
             $stripeHasRealData = true;
             $stripeOrdersList = is_array($decodedStripeOrders['orders'] ?? null)
                 ? $decodedStripeOrders['orders']
                 : (array_is_list($decodedStripeOrders) ? $decodedStripeOrders : []);
             foreach ($stripeOrdersList as $order) {
-                if (!is_array($order) || $isSandboxRecord($order)) {
+                if (!is_array($order) || $isSandboxRecord($order)
+                    || (!$legacy && strtolower((string) ($order['currency'] ?? 'usd')) !== 'usd')) {
                     continue;
                 }
                 $stripeOrdersTotal++;
@@ -310,7 +323,8 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
                 $updatedAt = $parseTimestamp($order['updated_at'] ?? 0);
 
                 if (
-                    in_array($st, ['approved', 'paid', 'complete', 'completed', 'succeeded'], true)
+                    in_array($st, ['approved', 'paid', 'succeeded'], true)
+                    || ($legacy && in_array($st, ['complete', 'completed'], true))
                     || ($paySt === 'paid' && !in_array($st, ['cancelled', 'canceled', 'expired', 'failed', 'refunded'], true))
                 ) {
                     $stripeOrdersApproved++;
@@ -337,13 +351,14 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     if (is_file($stripeSubsFile)) {
         $rawStripeSubs = @file_get_contents($stripeSubsFile);
         $decodedStripeSubs = is_string($rawStripeSubs) ? @json_decode($rawStripeSubs, true) : null;
-        if (is_array($decodedStripeSubs)) {
-            $stripeHasRealData = true;
+        if (is_array($decodedStripeSubs) && ($legacy || is_array($decodedStripeSubs['subscriptions'] ?? null) || array_is_list($decodedStripeSubs))) {
+            $stripeSubscriptionsAvailable = true;
             $stripeSubsList = is_array($decodedStripeSubs['subscriptions'] ?? null)
                 ? $decodedStripeSubs['subscriptions']
                 : (array_is_list($decodedStripeSubs) ? $decodedStripeSubs : []);
             foreach ($stripeSubsList as $sub) {
-                if (!is_array($sub) || $isSandboxRecord($sub)) {
+                if (!is_array($sub) || $isSandboxRecord($sub)
+                    || (!$legacy && strtolower((string) ($sub['currency'] ?? 'usd')) !== 'usd')) {
                     continue;
                 }
                 $stripeSubsTotal++;
@@ -356,6 +371,7 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
         }
     }
 
+    $stripeHasRealData = $stripeHasRealData || ($legacy && $stripeSubscriptionsAvailable);
     $stripeConversionRate = $stripeOrdersTotal > 0
         ? round(($stripeOrdersApproved / $stripeOrdersTotal) * 100, 1)
         : 0.0;
@@ -375,15 +391,20 @@ function grid402_read_billing_funnel_metrics(?string $privateDir = null, ?int $n
     ];
 
     return [
-        'source' => ($hasRealData || $stripeHasRealData) ? 'real_orders' : 'unavailable',
+        'source' => ($brlOrdersAvailable || $stripeHasRealData || ($legacy && $brlSubscriptionsAvailable)) ? 'real_orders' : 'unavailable',
+        'brl_orders_available' => $brlOrdersAvailable,
+        'brl_subscriptions_available' => $brlSubscriptionsAvailable,
+        'stripe_subscriptions_available' => $stripeSubscriptionsAvailable,
+        'brl_creation_cohort_available' => $brlOrdersAvailable && $cohortDatesComplete,
+        'cutoff_brt' => (new DateTimeImmutable('@' . $now))->setTimezone($tzBrt)->format('d/m/Y H:i:s'),
         'orders_created' => $ordersCreated,
         'orders_approved' => $ordersApproved,
         'orders_pending' => $ordersPending,
         'orders_pending_expired' => $ordersPendingExpired,
         'orders_expired' => $ordersExpired,
-        'orders_approved_today' => $ordersApprovedToday,
+        'orders_approved_today' => $legacy || ($brlOrdersAvailable && $approvalDatesComplete) ? $ordersApprovedToday : null,
         'approved_revenue_brl' => round($approvedRevenueBrl, 2),
-        'approved_revenue_today_brl' => round($approvedRevenueTodayBrl, 2),
+        'approved_revenue_today_brl' => $legacy || ($brlOrdersAvailable && $approvalDatesComplete) ? round($approvedRevenueTodayBrl, 2) : null,
         'last_approved_at' => $lastApprovedAt,
         'last_approved_at_brt' => $lastApprovedAtBrt,
         'conversion_rate_pct' => $ordersCreated > 0 ? round(($ordersApproved / $ordersCreated) * 100, 1) : 0.0,

@@ -510,7 +510,7 @@ try {
     assert(str_contains($dashResp['body'], 'Saldo On-Chain (Base)'), 'Deve conter card de Saldo On-Chain');
     assert(str_contains($dashResp['body'], 'password-modal-overlay'), 'Deve conter modal de alteração de senha');
     assert(str_contains($dashResp['body'], 'Origem dos Pagamentos'), 'Deve conter painel de Origem dos Pagamentos');
-    assert(str_contains($dashResp['body'], 'Faturamento por País'), 'Deve conter painel de Faturamento por País');
+    assert(str_contains($dashResp['body'], 'Valor registrado por país'), 'Deve conter painel de Faturamento por País');
     assert(str_contains($dashResp['body'], 'Falhas de Pagamento por Categoria'), 'Deve conter painel de Falhas de Pagamento');
     assert(str_contains($dashResp['body'], '<th>País</th>'), 'Deve conter coluna País no feed');
     assert(str_contains($dashResp['body'], 'Origem / Falha'), 'Deve conter coluna Origem / Falha no feed');
@@ -519,16 +519,166 @@ try {
     assert(str_contains($dashResp['body'], 'role="tablist"') && str_contains($dashResp['body'], 'id="tab-resumo"') && str_contains($dashResp['body'], 'id="tab-audiencia"') && str_contains($dashResp['body'], 'id="tab-receita"') && str_contains($dashResp['body'], 'id="tab-saude"') && str_contains($dashResp['body'], 'id="tab-eventos"'), 'Dashboard deve conter as 5 abas UX com role=tablist');
     assert(str_contains($dashResp['body'], 'chart.umd.min.js') && str_contains($dashResp['body'], 'chart-14d-canvas') && str_contains($dashResp['body'], 'chart-14d-fallback') && str_contains($dashResp['body'], 'daily-history-14d-tbody'), 'Dashboard deve conter Chart.js v4 com fallback e tabela 14 dias');
     assert(str_contains($dashResp['body'], 'settings-drawer') && str_contains($dashResp['body'], 'alerts-container') && str_contains($dashResp['body'], 'paid-vs-total-services-tbody'), 'Dashboard deve conter drawer de configuracoes, alertas e ranking de servicos pagos reais');
-    assert(str_contains($dashResp['body'], '/assets/js/admin_cockpit.js') && str_contains($dashResp['body'], 'GRID402_ADMIN_INIT') && str_contains($dashResp['body'], 'funnel-channel-x402-bar'), 'Dashboard deve carregar asset JS do cockpit e conter IDs do funil em tempo real');
+    assert(str_contains($dashResp['body'], '/assets/js/admin_cockpit.js') && str_contains($dashResp['body'], 'GRID402_ADMIN_INIT') && str_contains($dashResp['body'], 'funnel-orders-approved'), 'Dashboard deve carregar asset JS do cockpit e conter IDs do funil em tempo real');
     $cockpitJsResp = curl_admin("http://127.0.0.1:{$port}/assets/js/admin_cockpit.js");
     assert($cockpitJsResp['code'] === 200, 'Asset /assets/js/admin_cockpit.js deve responder HTTP 200');
-    assert(str_contains($cockpitJsResp['body'], 'renderBillingFunnel') && str_contains($cockpitJsResp['body'], 'setLiveStatusBadge') && str_contains($cockpitJsResp['body'], 'isFetchingLiveStats') && str_contains($cockpitJsResp['body'], 'visibilitychange'), 'Asset JS do cockpit deve conter motor de polling em tempo real, atualizacao do funil BRL/USD e recuperacao visibilitychange');
+    assert(str_contains($cockpitJsResp['body'], 'data.cockpit_metrics_v1') && str_contains($cockpitJsResp['body'], 'billing_funnel_html') && str_contains($cockpitJsResp['body'], 'setLiveStatusBadge') && str_contains($cockpitJsResp['body'], 'isFetchingLiveStats') && str_contains($cockpitJsResp['body'], 'visibilitychange'), 'Asset JS do cockpit deve conter motor de polling em tempo real, atualizacao do funil BRL/USD e recuperacao visibilitychange');
+    assert(!str_contains($cockpitJsResp['body'], 'data.today_vs_yesterday'));
+    assert(!str_contains($cockpitJsResp['body'], 'data.billing_funnel'));
+    assert(!str_contains($cockpitJsResp['body'], 'data.revenue_labels'));
     assert(preg_match_all('/<h1\b/i', $dashResp['body']) === 1, 'Dashboard autenticado deve conter exatamente um unico h1 semantico');
 
     preg_match('/name="csrf-token"\s+content="([a-f0-9]{64})"/', $dashResp['body'], $authCsrfMatches);
     $authCsrf = $authCsrfMatches[1] ?? '';
     assert(strlen($authCsrf) === 64, 'Token CSRF autenticado deve estar presente no meta tag');
     echo "     ✓ Dashboard dark-mode com saldos, modais e token CSRF renderizado com sucesso!\n";
+
+    // Exercise initial HTML and the authenticated JSON consumed by automatic refresh.
+    $brlOrdersFile = GRID402_PRIVATE_DIR . '/mp_orders.json';
+    $stripeOrdersFile = GRID402_PRIVATE_DIR . '/stripe_orders.json';
+    $savedFixtureFiles = [];
+    foreach ([$brlOrdersFile, $stripeOrdersFile, GRID402_FILE_METRICS, $walletCacheFile] as $file) {
+        $savedFixtureFiles[$file] = is_file($file) ? file_get_contents($file) : null;
+    }
+    $pollFixture = static function () use ($port, $cookieFile): array {
+        $options = [CURLOPT_COOKIEFILE => $cookieFile];
+        $html = curl_admin("http://127.0.0.1:{$port}/admin", $options);
+        $poll = curl_admin("http://127.0.0.1:{$port}/admin?api=stats", $options);
+        assert($html['code'] === 200 && $poll['code'] === 200);
+        $payload = json_decode($poll['body'], true, 512, JSON_THROW_ON_ERROR);
+        $model = $payload['cockpit_metrics_v1'];
+        foreach ($model['revenue_labels'] as $id => $label) {
+            if ($id !== 'kpi-revenue-cutoff') {
+                $text = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+                assert(str_contains($html['body'], 'id="' . $id . '">' . $text . '</div>'),
+                    'Rendered label differs from polling for ' . $id);
+            }
+        }
+        // The request cutoff may advance one second between SSR and the poll.
+        $withoutCutoff = static fn(string $markup): string => preg_replace(
+            '/Corte [0-9\/]+ [0-9:]+/', 'Corte [fixture]', $markup
+        );
+        assert(str_contains($withoutCutoff($html['body']), $withoutCutoff($model['billing_funnel_html'])),
+            'SSR and polling use the same checkout markup');
+        return [$html['body'], $payload];
+    };
+    try {
+        if (is_file($brlOrdersFile)) {
+            unlink($brlOrdersFile);
+        }
+        file_put_contents($stripeOrdersFile, json_encode(['orders' => [
+            ['status' => 'approved', 'amount_usd' => 7.50, 'sandbox' => false],
+            ['status' => 'approved', 'amount_usd' => 91, 'sandbox' => true],
+        ]]));
+        file_put_contents(GRID402_FILE_METRICS, '{invalid');
+        [$html, $poll] = $pollFixture();
+        assert(str_contains($html, 'id="kpi-commercial-brl">N/D'));
+        assert(str_contains($html, 'id="kpi-commercial-usd">$ 7.50'));
+        assert(str_contains($html, 'id="kpi-total-usdc">N/D'));
+        assert(str_contains($html, 'id="kpi-conversion">N/D'));
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-brl'] === 'N/D');
+        assert($poll['billing_funnel']['approved_revenue_brl'] === 0);
+        assert($poll['billing_funnel']['formatted']['approved_revenue_brl'] === 'R$ 0,00');
+        assert($poll['billing_funnel']['formatted']['x402_revenue_usdc'] === 'US$ 0,0000');
+        assert($poll['billing_funnel']['formatted']['session_pass_revenue_usdc'] === 'US$ 0,0000');
+        assert(!array_key_exists('brl_orders_available', $poll['billing_funnel']));
+        assert(!array_key_exists('period_label', $poll['today_vs_yesterday']));
+        assert($poll['today_vs_yesterday']['metrics']['revenue_usdc']['today'] === 0);
+        assert($poll['today_vs_yesterday']['metrics']['revenue_usdc']['delta'] === 0);
+        assert($poll['cockpit_metrics_v1']['today_vs_yesterday']['metrics']['revenue_usdc']['today'] === null);
+        assert(array_key_exists('approved_revenue_brl', $poll['cockpit_metrics_v1']['billing_funnel']) && $poll['cockpit_metrics_v1']['billing_funnel']['approved_revenue_brl'] === null);
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-usd'] === '$ 7.50');
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-total-usdc'] === 'N/D');
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-arpu-usdc'] === 'N/D');
+        assert(str_contains($poll['cockpit_metrics_v1']['billing_funnel_html'], 'id="funnel-approved-brl">N/D'));
+        assert(!str_contains($html, '<th>Variação</th>'));
+
+        file_put_contents($brlOrdersFile, '{"orders":[]}');
+        file_put_contents(GRID402_FILE_METRICS, '{}');
+        [$html, $poll] = $pollFixture();
+        assert(str_contains($html, 'id="kpi-commercial-brl">R$ 0,00'));
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-brl'] === 'R$ 0,00');
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-total-usdc'] === '0,0000 USDC');
+        assert($poll['cockpit_metrics_v1']['revenue_labels']['kpi-conversion'] === 'N/D');
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['orders_approved_today'] === 0);
+
+        $approvedAt = time();
+        $order = ['status' => 'approved', 'sandbox' => false, 'amount_brl' => 12,
+            'created_at' => $approvedAt - 86400, 'updated_at' => $approvedAt];
+        $sandbox = ['status' => 'approved', 'sandbox' => true, 'amount_brl' => 250,
+            'created_at' => $approvedAt - 3600];
+        file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
+        [$html, $poll] = $pollFixture();
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['orders_approved_today'] === null);
+        assert($poll['billing_funnel']['orders_approved_today'] === 1);
+        assert($poll['billing_funnel']['approved_revenue_today_brl'] === 12);
+        assert(is_string($poll['billing_funnel']['last_approved_at_brt']));
+        assert(str_contains($html, 'id="funnel-approved-today">N/D'));
+        assert(str_contains($poll['cockpit_metrics_v1']['billing_funnel_html'], 'id="funnel-approved-today">N/D'));
+        $order['approved_at'] = $approvedAt;
+        $order['updated_at'] = $order['created_at'];
+        file_put_contents($brlOrdersFile, json_encode(['orders' => [$order, $sandbox]]));
+        [$html, $poll] = $pollFixture();
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['orders_approved_today'] === 1);
+        assert($poll['billing_funnel']['orders_approved_today'] === 0);
+        assert($poll['cockpit_metrics_v1']['billing_funnel']['recent_7d']['created'] === 1);
+        assert((float) $poll['cockpit_metrics_v1']['billing_funnel']['approved_revenue_today_brl'] === 12.0);
+        assert(str_contains($html, 'id="funnel-approved-today">1'));
+
+        // Both native and legacy count types, plus malformed and absent counters.
+        foreach ([2, '2', 0, '0', '000', -1, '-1', '1.5', 1.5, true, [], 'bad', null] as $counter) {
+            $snapshot = ['total_revenue_usdc' => 0.01, 'total_paid_requests' => '1', 'status_counts' => []];
+            if ($counter !== null) {
+                $snapshot['status_counts']['402'] = $counter;
+            }
+            file_put_contents(GRID402_FILE_METRICS, json_encode($snapshot, JSON_THROW_ON_ERROR));
+            [, $poll] = $pollFixture();
+            $labels = $poll['cockpit_metrics_v1']['revenue_labels'];
+            $expected = match ($counter) {
+                2, '2' => '33,3%',
+                0, '0', '000' => '100,0%',
+                default => 'N/D',
+            };
+            assert($labels['kpi-conversion'] === $expected);
+            assert($labels['kpi-arpu-usdc'] === '0,0100 USDC');
+        }
+        file_put_contents(GRID402_FILE_METRICS, '{"total_revenue_usdc":0.01,"status_counts":{"402":2}}');
+        [, $poll] = $pollFixture();
+        $labels = $poll['cockpit_metrics_v1']['revenue_labels'];
+        assert($labels['kpi-arpu-usdc'] === 'N/D' && $labels['kpi-conversion'] === 'N/D');
+        assert(str_contains($labels['kpi-paid-share-base'], 'N/D pagos'));
+        file_put_contents(GRID402_FILE_METRICS, '{}');
+
+        // A withdrawal changes the wallet snapshot. A pass debit changes activity only.
+        $walletFixture = json_decode($savedFixtureFiles[$walletCacheFile], true, 512, JSON_THROW_ON_ERROR);
+        $walletFixture['cached_at'] = time();
+        $walletFixture['usdc_balance'] = 10;
+        file_put_contents($walletCacheFile, json_encode($walletFixture));
+        grid402_record_telemetry('cep', 200, true, null, null, 0.01, 'paid', ['payment_source' => 'facilitator']);
+        grid402_record_telemetry('cep', 402, false);
+        [, $before] = $pollFixture();
+        assert($before['cockpit_metrics_v1']['revenue_labels']['kpi-conversion'] === '50,0%');
+        assert($before['cockpit_metrics_v1']['revenue_labels']['kpi-arpu-usdc'] === '0,0100 USDC');
+        $walletFixture['usdc_balance'] = 4;
+        file_put_contents($walletCacheFile, json_encode($walletFixture));
+        grid402_record_telemetry('cep', 200, true, null, null, 0.0, 'paid', ['payment_source' => 'pass']);
+        grid402_record_telemetry('cep', 200, true, null, null, 1.0, 'sandbox', ['payment_source' => 'sandbox']);
+        [, $after] = $pollFixture();
+        assert($before['wallet_balances']['usdc_balance'] != $after['wallet_balances']['usdc_balance']);
+        foreach (['kpi-commercial-brl', 'kpi-commercial-usd', 'kpi-commercial-usdc', 'kpi-total-usdc'] as $key) {
+            assert($before['cockpit_metrics_v1']['revenue_labels'][$key] === $after['cockpit_metrics_v1']['revenue_labels'][$key]);
+        }
+        assert($after['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-usdc'] === 'N/D');
+        assert($after['cockpit_metrics_v1']['revenue_labels']['kpi-arpu-usdc'] === '0,0050 USDC');
+    } finally {
+        foreach ($savedFixtureFiles as $file => $content) {
+            if ($content !== null) {
+                file_put_contents($file, $content);
+            } elseif (is_file($file)) {
+                unlink($file);
+            }
+        }
+    }
 
     // 4.7. Testar alteração de senha autenticada com proteção CSRF
     echo "  -> Testando alteração de senha (validação de token CSRF e credencial atual)...\n";
@@ -1075,9 +1225,21 @@ $mockMetrics['daily'][$dayYesterday] = ['requests' => 100, 'page_views' => 0, 'p
 $mockGrowth = ['wallets_connected' => 12, 'new_wallets_by_day' => [$dayToday => 1, $dayYesterday => 2]];
 
 $tvsy = grid402_admin_today_vs_yesterday($mockMetrics, $mockGrowth, 5.0);
-assert($tvsy['metrics']['requests']['delta'] === 50 && $tvsy['metrics']['requests']['delta_pct'] === 50.0, 'Delta % de requests Hoje vs Ontem deve ser +50.0%');
-assert($tvsy['metrics']['page_views']['delta_pct'] === null, 'Quando ontem for 0, delta_pct deve ser null sem divisao por zero');
-assert($tvsy['metrics']['new_wallets']['delta'] === -1 && $tvsy['metrics']['new_wallets']['delta_pct'] === -50.0, 'Delta de novas wallets deve refletir -50.0%');
+assert($tvsy['metrics']['requests']['today'] === 150 && $tvsy['metrics']['requests']['yesterday'] === 100);
+foreach ($tvsy['metrics'] as $row) {
+    assert($row['delta'] === null && $row['delta_pct'] === null, 'Hoje parcial e ontem inteiro não têm variação comparável');
+}
+$tenBrt = (new DateTimeImmutable('2026-12-13 10:00:00', $tzBrt))->getTimestamp();
+$legacyPeriod = grid402_admin_today_vs_yesterday($mockMetrics, $mockGrowth, 5.0, legacy: true);
+assert(array_keys($legacyPeriod) === ['today_date', 'today_label', 'yesterday_date', 'yesterday_label', 'metrics']);
+assert($legacyPeriod['metrics']['requests'] === ['today' => 150, 'yesterday' => 100, 'total' => 500, 'delta' => 50, 'delta_pct' => 50.0]);
+assert($legacyPeriod['metrics']['new_wallets']['delta_pct'] === -50.0);
+assert($legacyPeriod['metrics']['revenue_usdc']['delta'] === 0.25);
+assert($legacyPeriod['metrics']['page_views']['delta_pct'] === null);
+
+$partial = grid402_admin_today_vs_yesterday(null, [], 5.0, $tenBrt);
+assert(str_contains($partial['period_label'], '00h–10:00:00') && str_contains($partial['period_label'], '00h–24h'));
+assert($partial['metrics']['revenue_usdc']['today'] === null);
 
 $mockAnalytics = [
     'error_5xx_count' => 2,

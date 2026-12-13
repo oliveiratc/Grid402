@@ -258,16 +258,14 @@ function grid402_normalize_metrics(array $metrics): array {
  * Carrega o snapshot atual de métricas
  */
 function grid402_get_metrics(): array {
-    $file = GRID402_FILE_METRICS;
-    if (!file_exists($file)) {
-        return grid402_default_metrics();
-    }
-    $content = @file_get_contents($file);
-    if (!$content) {
-        return grid402_default_metrics();
-    }
-    $data = @json_decode($content, true);
-    return is_array($data) ? grid402_normalize_metrics($data) : grid402_default_metrics();
+    return grid402_read_metrics_snapshot() ?? grid402_default_metrics();
+}
+
+/** Lê a fonte de telemetria preservando a indisponibilidade para o admin. */
+function grid402_read_metrics_snapshot(): ?array {
+    $content = @file_get_contents(GRID402_FILE_METRICS);
+    $data = is_string($content) ? json_decode($content, true) : null;
+    return is_array($data) ? grid402_normalize_metrics($data) : null;
 }
 
 /**

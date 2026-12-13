@@ -483,9 +483,12 @@ PHP);
         t_assert('Login /admin efetuado com sucesso (HTTP 302)', $rLoginPost['code'] === 302);
 
         $rDash = $httpCall('GET', "{$baseUrl}/admin", [], null, $cookieFile);
-        t_assert('/admin HTML exibe painel Faturamento por País, Brasil (BR), Portugal (PT) e coluna País',
+        t_assert('/admin HTML exibe painel Valor registrado por país, Brasil (BR), Portugal (PT) e coluna País',
             $rDash['code'] === 200
-            && str_contains($rDash['body'], 'Faturamento por País')
+            && str_contains($rDash['body'], 'id="country-revenue-panel"')
+            && str_contains($rDash['body'], '<span>Valor registrado por país</span>')
+            && str_contains($rDash['body'], 'data-country-code="BR"')
+            && str_contains($rDash['body'], 'data-country-code="PT"')
             && str_contains($rDash['body'], 'Portugal (PT)')
             && str_contains($rDash['body'], '<th>País</th>')
             && str_contains($rDash['body'], '🇧🇷 BR')
