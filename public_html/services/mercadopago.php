@@ -371,7 +371,7 @@ function grid402_mp_client_ip_hmac(): string {
 /**
  * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token e source).
  */
-function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = ''): array {
+function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = '', bool $measurePass = false): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
@@ -441,7 +441,8 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         $cleanTopupToken,
         $ipHmac,
         $normEmailKey,
-        $cleanSource
+        $cleanSource,
+        $measurePass
     ): array {
         $orders = is_array($store['orders'] ?? null) ? $store['orders'] : [];
 
@@ -517,6 +518,8 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
                         'topup_token' => ($existingTopup !== '' ? $existingTopup : null),
                         'mode' => ($existingTopup !== '' ? 'topup' : 'new'),
                         'source' => (string) ($bestMatch['source'] ?? $cleanSource),
+                        ...($measurePass && ($bestMatch['source'] ?? null) === 'pass' && isset($bestMatch['pix_measurement_ref'])
+                            ? ['measurement_ref' => $bestMatch['pix_measurement_ref']] : []),
                         'reused' => true,
                     ],
                 ], false];
@@ -635,8 +638,22 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'updated_at' => $now,
     ];
 
-    grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord, $mpPaymentId): array {
+    $measurementRef = null;
+    if ($measurePass && $cleanSource === 'pass' && !$sandbox && ($resp['data']['live_mode'] ?? true) === true) {
+        try {
+            $measurementRef = bin2hex(random_bytes(16));
+            $orderRecord['pix_measurement_ref'] = $measurementRef;
+        } catch (Throwable $e) {
+            // A indisponibilidade da medição não afeta a cobrança.
+        }
+    }
+    $stored = grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord, $mpPaymentId, $measurementRef): array {
         $store['orders'][$orderId] = $orderRecord;
+        if ($measurementRef !== null) {
+            $store['pix_measurement_refs'][$measurementRef] = $orderId;
+            $first = (int) ($store['pix_measurement_started_at'] ?? $orderRecord['created_at']);
+            $store['pix_measurement_started_at'] = min($first, $orderRecord['created_at']);
+        }
         if ($mpPaymentId !== '') {
             $store['payment_map'][$mpPaymentId] = $orderId;
         }
@@ -700,8 +717,107 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'topup_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
         'mode' => ($cleanTopupToken !== '' ? 'topup' : 'new'),
         'source' => $cleanSource,
+        ...($stored === true && $measurementRef !== null ? ['measurement_ref' => $measurementRef] : []),
         'reused' => false,
     ];
+}
+
+function grid402_mp_pix_visibility_file(string $ordersFile): string {
+    return dirname($ordersFile) . '/mp_pix_visibility.json';
+}
+
+/** Snapshot do arquivo de pedidos sem criação e sem aguardar uma operação financeira. */
+function grid402_mp_read_pix_measurement_orders(string $file): ?array {
+    $fp = @fopen($file, 'rb');
+    if ($fp === false) {
+        return null;
+    }
+    try {
+        if (!flock($fp, LOCK_SH | LOCK_NB)) {
+            return null;
+        }
+        $raw = stream_get_contents($fp);
+        $store = is_string($raw) ? json_decode($raw, true) : null;
+        return is_array($store['orders'] ?? null) ? $store : null;
+    } finally {
+        fclose($fp);
+    }
+}
+
+/** O arquivo de observações é publicado por rename. Uma leitura vê apenas snapshots completos. */
+function grid402_mp_read_pix_visibility(string $file): ?array {
+    if (!file_exists($file)) {
+        return is_readable(dirname($file)) ? [] : null;
+    }
+    $raw = @file_get_contents($file);
+    $events = is_string($raw) ? json_decode($raw, true) : null;
+    return is_array($events) ? $events : null;
+}
+
+/** Registra a primeira observação sem escrever no arquivo de pedidos. */
+function grid402_mp_record_pix_visibility(string $reference): int {
+    if (!preg_match('/\A[0-9a-f]{32}\z/', $reference)) {
+        return 400;
+    }
+
+    $ordersFile = grid402_mp_orders_file();
+    if (!is_file($ordersFile)) {
+        return 404;
+    }
+    $store = grid402_mp_read_pix_measurement_orders($ordersFile);
+    if ($store === null) {
+        return 503;
+    }
+    $orderId = $store['pix_measurement_refs'][$reference] ?? '';
+    $order = $store['orders'][$orderId] ?? [];
+    if (($order['pix_measurement_ref'] ?? null) !== $reference
+        || ($order['source'] ?? null) !== 'pass' || ($order['method'] ?? null) !== 'pix'
+        || !empty($order['sandbox'])) {
+        return 404;
+    }
+
+    // O snapshot de pedidos já foi fechado. Este lock protege só a telemetria.
+    $file = grid402_mp_pix_visibility_file($ordersFile);
+    $lock = @fopen($file . '.lock', 'c');
+    if ($lock === false) {
+        return 503;
+    }
+    try {
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            return 503;
+        }
+        $events = grid402_mp_read_pix_visibility($file);
+        if ($events === null) {
+            return 503;
+        }
+        $key = hash('sha256', $reference);
+        if (is_int($events[$key] ?? null) && $events[$key] > 0) {
+            return 204;
+        }
+
+        $events[$key] = time();
+        $json = json_encode($events);
+        if ($json === false) {
+            return 503;
+        }
+        $tmp = @tempnam(dirname($file), 'pix-');
+        if ($tmp === false) {
+            return 503;
+        }
+        try {
+            if (realpath(dirname($tmp)) !== realpath(dirname($file))
+                || @file_put_contents($tmp, $json) !== strlen($json) || !@rename($tmp, $file)) {
+                return 503;
+            }
+            return 204;
+        } finally {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
+    } finally {
+        fclose($lock);
+    }
 }
 
 /**

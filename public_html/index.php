@@ -784,6 +784,41 @@ if ($requestPath === '/api/v1/tools/email-check') {
     exit;
 }
 
+if ($requestPath === '/api/v1/pass/pix-measurement') {
+    header('Cache-Control: no-store');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        header('Allow: POST');
+        http_response_code(405);
+        exit;
+    }
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    $host = strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+    $localTest = defined('GRID402_TESTING') && GRID402_TESTING && preg_match('/^127\.0\.0\.1(?::[0-9]+)?$/', $host);
+    if ($host === '' || (strtolower($origin) !== 'https://' . $host
+        && !($localTest && strtolower($origin) === 'http://' . $host))) {
+        http_response_code(403);
+        exit;
+    }
+    $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''))[0]));
+    $event = $contentType === 'application/json' && strlen($rawRequestBody) <= 160
+        ? json_decode($rawRequestBody, true) : null;
+    if (!empty($_GET) || !is_array($event) || count($event) !== 2 || ($event['event'] ?? null) !== 'pix_qr_visible'
+        || !is_string($event['measurement_ref'] ?? null) || !preg_match('/\A[0-9a-f]{32}\z/', $event['measurement_ref'])) {
+        http_response_code(400);
+        exit;
+    }
+    require_once __DIR__ . '/services/tools_rate_limit.php';
+    $rate = grid402_tools_rate_limit_check('pass_pix_measurement', null, 120, true);
+    if (!$rate['allowed']) {
+        header('Retry-After: ' . $rate['retry_after']);
+        http_response_code(429);
+        exit;
+    }
+    require_once __DIR__ . '/services/mercadopago.php';
+    http_response_code(grid402_mp_record_pix_visibility($event['measurement_ref']));
+    exit;
+}
+
 if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     grid402_emit_api_cors_headers();
     require_once __DIR__ . '/services/mercadopago.php';
@@ -794,11 +829,19 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     $input = is_array($jsonBody) ? $jsonBody : $_POST;
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
+        $referer = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''));
+        $refererHost = strtolower((string) ($referer['host'] ?? ''));
+        if (isset($referer['port'])) {
+            $refererHost .= ':' . $referer['port'];
+        }
+        $measurePass = ($referer['path'] ?? '') === '/pass' && $refererHost !== ''
+            && $refererHost === strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
         $res = grid402_mp_create_pix(
             (string) ($input['tier'] ?? ''),
             (string) ($input['email'] ?? ''),
             (string) ($input['topup_token'] ?? ''),
-            (string) ($input['source'] ?? '')
+            (string) ($input['source'] ?? ''),
+            $measurePass
         );
     } elseif ($requestPath === '/api/v1/pass/mp-checkout' && $method === 'POST') {
         $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
