@@ -494,8 +494,8 @@ mkdir($emptyTestDir, 0775, true);
 $overviewEmpty = grid402_admin_collect_billing_overview(['totals' => []], $emptyTestDir);
 $htmlEmpty = grid402_admin_render_billing_funnel_section($overviewEmpty);
 suc_assert(
-    str_contains($htmlEmpty, '$ 0.00') && str_contains($htmlEmpty, '0,0%') && str_contains($htmlEmpty, '0 / 0'),
-    'admin.php exibe zeros honestos ($ 0.00, 0,0%, 0 / 0) quando vazio'
+    str_contains($htmlEmpty, 'id="funnel-usd-revenue">N/D') && str_contains($htmlEmpty, '(N/D / N/D)'),
+    'admin.php exibe N/D quando a fonte Stripe está ausente'
 );
 
 // -----------------------------------------------------------------------------

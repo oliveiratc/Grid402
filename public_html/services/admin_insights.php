@@ -3,7 +3,7 @@
  * Grid402 - Motor de Insights Executivos, Saúde Operacional e Alertas (/admin e collector)
  *
  * Responsável por:
- * - Comparativo estruturado Hoje vs. Ontem (fuso America/Sao_Paulo) com variação percentual segura.
+ * - Recortes de Hoje e Ontem no fuso America/Sao_Paulo.
  * - Agregação consolidada de Saúde Operacional (25/25 UP, uptime 30d, p50/p95, integrações).
  * - Avaliação determinística das 7 regras de Pontos de Atenção (severidades high, medium e low).
  * - Despacho de notificações no Telegram exclusivo para severidade high com cooldown Zero-DB (flock).
@@ -45,9 +45,9 @@ function grid402_admin_delta_entry(int|float $todayVal, int|float $yesterdayVal,
 /**
  * Compõe o quadro comparativo Hoje vs. Ontem (fuso America/Sao_Paulo).
  */
-function grid402_admin_today_vs_yesterday(array $metrics, array $growthMetrics = [], float $usdRate = 5.50): array {
+function grid402_admin_today_vs_yesterday(?array $metrics, array $growthMetrics = [], float $usdRate = 5.50, ?int $nowTs = null, bool $legacy = false): array {
     $tz = new DateTimeZone('America/Sao_Paulo');
-    $todayDt = new DateTimeImmutable('now', $tz);
+    $todayDt = (new DateTimeImmutable('@' . ($nowTs ?? time())))->setTimezone($tz);
     $yesterdayDt = $todayDt->modify('-1 day');
 
     $todayKey = $todayDt->format('Y-m-d');
@@ -86,20 +86,84 @@ function grid402_admin_today_vs_yesterday(array $metrics, array $growthMetrics =
     $yesterdayWallets = (int) ($newByDay[$yesterdayKey] ?? 0);
     $totalWallets = (int) ($growthMetrics['wallets_connected'] ?? 0);
 
+    $row = static fn(int|float $today, int|float $yesterday, int|float $total, bool $available, int $precision = 0): array => $legacy
+        ? grid402_admin_delta_entry($today, $yesterday, $total, $precision)
+        : [
+            'today' => $available ? $today : null,
+            'yesterday' => $available ? $yesterday : null,
+            'total' => $available ? $total : null,
+            'delta' => null,
+            'delta_pct' => null,
+        ];
+
     return [
+        ...($legacy ? [] : [
+            'period_label' => 'Hoje (' . $todayDt->format('d/m') . '): 00h–' . $todayDt->format('H:i:s')
+                . ' · Ontem (' . $yesterdayDt->format('d/m') . '): 00h–24h · Horário de Brasília',
+            'cutoff_brt' => $todayDt->format('d/m/Y H:i:s'),
+        ]),
         'today_date' => $todayKey,
         'today_label' => $todayDt->format('d/m'),
         'yesterday_date' => $yesterdayKey,
         'yesterday_label' => $yesterdayDt->format('d/m'),
         'metrics' => [
-            'requests' => grid402_admin_delta_entry($todayReqs, $yesterdayReqs, $totalReqs, 0),
-            'page_views' => grid402_admin_delta_entry($todayPv, $yesterdayPv, $totalPv, 0),
-            'bot_views' => grid402_admin_delta_entry($todayBots, $yesterdayBots, $totalBots, 0),
-            'paid' => grid402_admin_delta_entry($todayPaid, $yesterdayPaid, $totalPaid, 0),
-            'revenue_usdc' => grid402_admin_delta_entry($todayUsdc, $yesterdayUsdc, $totalUsdc, 4),
-            'revenue_brl' => grid402_admin_delta_entry($todayBrl, $yesterdayBrl, $totalBrl, 2),
-            'new_wallets' => grid402_admin_delta_entry($todayWallets, $yesterdayWallets, $totalWallets, 0),
+            'requests' => $row($todayReqs, $yesterdayReqs, $totalReqs, $metrics !== null),
+            'page_views' => $row($todayPv, $yesterdayPv, $totalPv, $metrics !== null),
+            'bot_views' => $row($todayBots, $yesterdayBots, $totalBots, $metrics !== null),
+            'paid' => $row($todayPaid, $yesterdayPaid, $totalPaid, $metrics !== null),
+            'revenue_usdc' => $row($todayUsdc, $yesterdayUsdc, $totalUsdc, $metrics !== null, 4),
+            'revenue_brl' => $row($todayBrl, $yesterdayBrl, $totalBrl, $metrics !== null, 2),
+            'new_wallets' => $row($todayWallets, $yesterdayWallets, $totalWallets, $growthMetrics !== []),
         ],
+    ];
+}
+
+/** Aceita inteiros do armazenamento atual e strings decimais de snapshots antigos. */
+function grid402_admin_read_counter(mixed $value): ?int {
+    if (is_int($value)) {
+        return $value >= 0 ? $value : null;
+    }
+    if (!is_string($value) || preg_match('/\A[0-9]+\z/', $value) !== 1) {
+        return null;
+    }
+    $digits = ltrim($value, '0');
+    if ($digits === '') {
+        return 0;
+    }
+    $counter = filter_var($digits, FILTER_VALIDATE_INT);
+    return $counter === false ? null : $counter;
+}
+
+/** Valores dos cards de receita compartilhados pelo HTML e pelo polling. */
+function grid402_admin_revenue_labels(?array $metrics, array $period, array $billing): array {
+    $usdc = static fn(?float $value): string => $value === null
+        ? 'N/D' : number_format($value, 4, ',', '.') . ' USDC';
+    $brl = static fn(?float $value): string => $value === null
+        ? 'Estimativa em BRL: N/D' : 'Estimativa em BRL: ≈ R$ ' . number_format($value, 2, ',', '.');
+
+    $total = $period['metrics']['revenue_usdc']['total'];
+    $paid = grid402_admin_read_counter($metrics['total_paid_requests'] ?? null);
+    $challenges = grid402_admin_read_counter($metrics['status_counts']['402'] ?? null);
+    $base = $paid !== null && $challenges !== null && $paid <= PHP_INT_MAX - $challenges
+        ? $paid + $challenges : null;
+    $average = $paid > 0 && $total !== null ? $total / $paid : null;
+    $share = $base > 0 ? $paid / $base * 100 : null;
+    $count = static fn(?int $value): string => $value === null ? 'N/D' : number_format($value, 0, ',', '.');
+
+    return [
+        'kpi-revenue-cutoff' => 'Corte: ' . $period['cutoff_brt'] . ' · Horário de Brasília',
+        'kpi-commercial-brl' => $billing['formatted']['approved_revenue_brl'],
+        'kpi-commercial-usd' => $billing['formatted']['stripe_revenue_usd'],
+        'kpi-commercial-usdc' => $usdc($billing['confirmed_usdc']),
+        'kpi-total-usdc' => $usdc($total),
+        'kpi-total-brl' => $brl($period['metrics']['revenue_brl']['total']),
+        'kpi-today-usdc' => $usdc($period['metrics']['revenue_usdc']['today']),
+        'kpi-today-brl' => $brl($period['metrics']['revenue_brl']['today']),
+        'kpi-arpu-usdc' => $usdc($average),
+        'kpi-arpu-base' => 'Valor registrado ÷ operações marcadas como pagas · Base: ' . $count($paid),
+        'kpi-conversion' => $share === null ? 'N/D' : number_format($share, 1, ',', '.') . '%',
+        'kpi-paid-share-base' => 'Pagos ÷ (pagos + 402) · ' . $count($paid) . ' pagos + ' . $count($challenges)
+            . ' respostas 402 · Base: ' . $count($base),
     ];
 }
 

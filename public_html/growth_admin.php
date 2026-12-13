@@ -133,10 +133,10 @@ $compare = grid402_onchain_stats_compare($onchain, $standardMetrics);
         <div class="kpi-grid">
             <div class="kpi"><div class="value"><?php echo (int)$metrics['wallets_connected']; ?></div><div class="muted">Wallets conectadas</div></div>
             <div class="kpi"><div class="value"><?php echo (int)$metrics['wallets_paying']; ?></div><div class="muted">Pagantes</div></div>
-            <div class="kpi"><div class="value"><?php echo number_format((float)$metrics['conversion_first_payment'],1); ?>%</div><div class="muted">Conversão 1ª compra</div></div>
-            <div class="kpi"><div class="value"><?php echo number_format((float)$metrics['paid_revenue_usdc'],4); ?></div><div class="muted">USDC arrecadados</div></div>
+            <div class="kpi"><div class="value"><?php echo number_format((float)$metrics['conversion_first_payment'],1); ?>%</div><div class="muted">Perfis pagantes · aproximação</div></div>
+            <div class="kpi"><div class="value"><?php echo number_format((float)$metrics['paid_revenue_usdc'],4); ?></div><div class="muted">Valor registrado nos perfis (USDC)</div></div>
             <div class="kpi"><div class="value"><?php echo number_format((float)$metrics['wallet_retention'],1); ?>%</div><div class="muted">Retenção</div></div>
-            <div class="kpi"><div class="value"><?php echo (int)$metrics['paid_transactions']; ?></div><div class="muted">Transações pagas</div></div>
+            <div class="kpi"><div class="value"><?php echo (int)$metrics['paid_transactions']; ?></div><div class="muted">Operações marcadas como pagas</div></div>
         </div>
     </section>
 
@@ -161,8 +161,8 @@ $compare = grid402_onchain_stats_compare($onchain, $standardMetrics);
                 <tr><th>Janela</th><td><?php echo (int)$compare['window_blocks']; ?> blocos (<?php echo htmlspecialchars((string)($onchain['from_block'] ?? '?')); ?>–<?php echo htmlspecialchars((string)($onchain['to_block'] ?? '?')); ?>)<?php echo !empty($onchain['partial']) ? ' — <span class="warn">parcial (' . (int)$onchain['chunks_failed'] . '/' . (int)$onchain['chunks_total'] . ' chunks falharam)</span>' : ''; ?></td></tr>
                 <tr><th>Transfers recebidas na janela</th><td><?php echo (int)$compare['onchain_transfers']; ?> de <?php echo (int)$compare['onchain_unique_senders']; ?> carteiras únicas (<?php echo number_format((float)$compare['onchain_received_usdc'], 4); ?> USDC na janela)</td></tr>
                 <tr><th>Saldo real na carteira Base (USDC)</th><td><?php echo isset($compare['wallet_usdc_balance']) && $compare['wallet_usdc_balance'] !== null ? number_format((float)$compare['wallet_usdc_balance'], 4) . ' USDC' : '<span class="muted">Reconcilie para consultar saldo</span>'; ?></td></tr>
-                <tr><th>Receita registrada (telemetria)</th><td><?php echo number_format((float)$compare['telemetry_total_revenue_usdc'], 4); ?> USDC em <?php echo (int)$compare['telemetry_paid_requests']; ?> chamadas pagas</td></tr>
-                <tr><th>Delta (on-chain − telemetria)</th><td class="<?php echo abs((float)$compare['revenue_delta_usdc']) > 0.01 ? 'warn' : 'ok'; ?>"><?php echo number_format((float)$compare['revenue_delta_usdc'], 4); ?> USDC</td></tr>
+                <tr><th>Valor registrado na telemetria (acumulado)</th><td><?php echo number_format((float)$compare['telemetry_total_revenue_usdc'], 4); ?> USDC em <?php echo (int)$compare['telemetry_paid_requests']; ?> chamadas pagas</td></tr>
+                <tr><th>Diferença entre fontes com recortes distintos</th><td class="<?php echo abs((float)$compare['revenue_delta_usdc']) > 0.01 ? 'warn' : 'ok'; ?>"><?php echo number_format((float)$compare['revenue_delta_usdc'], 4); ?> USDC</td></tr>
             </tbody>
         </table>
         <p class="muted" style="margin-top:.5rem;"><?php echo htmlspecialchars((string)$compare['note']); ?></p>

@@ -23,8 +23,10 @@ const TAB_HASH_ALIASES = {
 const TAB_ORDER = ['tab-resumo', 'tab-tendencias', 'tab-audiencia', 'tab-receita', 'tab-saude', 'tab-eventos'];
 
 function renderTrendsPanel(snapshot, trends) {
+    const closed = (day, date) => Boolean(date) && String(day.generated_at ?? '').slice(0, 10) > date;
     if (snapshot && typeof snapshot === 'object') {
-        const score = String(snapshot.trend_score || 'ESTAVEL');
+        const isClosed = closed(snapshot, snapshot.date);
+        const score = isClosed ? String(snapshot.trend_score ?? 'N/D') : 'N/D';
         const scoreColor = score === 'ALTA' ? '#10B981' : (score === 'QUEDA' ? '#EF4444' : '#F59E0B');
         const scoreEl = document.getElementById('trend-kpi-score');
         if (scoreEl) {
@@ -32,21 +34,18 @@ function renderTrendsPanel(snapshot, trends) {
             scoreEl.style.color = scoreColor;
         }
         const headEl = document.getElementById('trend-kpi-headline');
-        if (headEl) headEl.textContent = String(snapshot.summary_headline || '');
+        if (headEl) headEl.textContent = isClosed
+            ? String(snapshot.summary_headline ?? '')
+            : 'Variação disponível para snapshots de dias encerrados.';
 
         const rev = snapshot.revenue || {};
         const aud = snapshot.audience || {};
         const revEl = document.getElementById('trend-kpi-rev');
         if (revEl) revEl.textContent = 'US$ ' + Number(rev.today_usdc || 0).toFixed(4);
-        const revPct = Number(rev.comparison_d1_revenue_pct || 0);
         const revSub = document.getElementById('trend-kpi-rev-sub');
-        if (revSub) {
-            const clr = revPct >= 0 ? '#10B981' : '#EF4444';
-            revSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (revPct >= 0 ? '+' : '') + revPct.toFixed(1) + '%</span> · ' + Number(rev.paid_requests || 0) + ' pagas';
-        }
+        if (revSub) revSub.textContent = Number(rev.paid_requests || 0) + ' pagas';
 
         const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
-        const visPct = Number(aud.comparison_d1_visitors_pct || 0);
         const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
         const visLabelEl = document.getElementById('trend-kpi-visitors-label');
         if (visLabelEl) visLabelEl.textContent = umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)';
@@ -54,11 +53,10 @@ function renderTrendsPanel(snapshot, trends) {
         if (visEl) visEl.textContent = String(umamiLive ? Number(aud.umami_visitors || 0) : viewsDisplay);
         const visSub = document.getElementById('trend-kpi-visitors-sub');
         if (visSub) {
-            const clr = visPct >= 0 ? '#10B981' : '#EF4444';
             const suffix = umamiLive
                 ? (viewsDisplay + ' views')
                 : 'views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a>';
-            visSub.innerHTML = 'Variação D-1: <span style="color: ' + clr + '; font-weight: 700;">' + (visPct >= 0 ? '+' : '') + visPct.toFixed(1) + '%</span> · ' + suffix;
+            visSub.innerHTML = suffix;
         }
 
         const balEl = document.getElementById('trend-kpi-balance');
@@ -80,7 +78,7 @@ function renderTrendsPanel(snapshot, trends) {
                 const d = daysObj[dKey] || {};
                 const dRev = d.revenue || {};
                 const dAud = d.audience || {};
-                const dScore = String(d.trend_score || 'ESTAVEL');
+                const dScore = closed(d, dKey) ? String(d.trend_score ?? 'N/D') : 'N/D';
                 const clr = dScore === 'ALTA' ? '#10B981' : (dScore === 'QUEDA' ? '#EF4444' : '#F59E0B');
                 const rowViews = Number(dAud.umami_pageviews || 0) > 0 ? Number(dAud.umami_pageviews || 0) : Number(dAud.human_page_views || 0);
                 return '<tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">'
@@ -297,12 +295,13 @@ function renderDailyTable14d(history) {
 function renderTodayVsYesterday(tvsy) {
     if (!tvsy || !tvsy.metrics) return;
     const m = tvsy.metrics;
+    const fmtCount = value => value == null ? 'N/D' : Number(value).toLocaleString('pt-BR');
     const lbl = document.getElementById('tvsy-dates-label');
-    if (lbl) lbl.textContent = `Hoje: ${tvsy.today_label || ''} (parcial) vs. Ontem: ${tvsy.yesterday_label || ''}`;
+    if (lbl) lbl.textContent = tvsy.period_label;
 
     const hdrToday = document.getElementById('header-today-pill');
     if (hdrToday) {
-        hdrToday.innerHTML = `Hoje (${safeHtmlText(tvsy.today_label || '')}): <strong>${Number(m.requests?.today || 0).toLocaleString('pt-BR')}</strong> reqs · <strong>${Number(m.page_views?.today || 0).toLocaleString('pt-BR')}</strong> views · <strong>${Number(m.paid?.today || 0)}</strong> pagas`;
+        hdrToday.innerHTML = `Hoje (${safeHtmlText(tvsy.today_label || '')}): <strong>${fmtCount(m.requests?.today)}</strong> reqs · <strong>${fmtCount(m.page_views?.today)}</strong> views · <strong>${fmtCount(m.paid?.today)}</strong> pagas`;
     }
 
     const tbody = document.getElementById('tvsy-tbody');
@@ -312,31 +311,23 @@ function renderTodayVsYesterday(tvsy) {
         { key: 'requests', label: 'Chamadas de API (Inclui 402/Sandbox)', fmt: 'int' },
         { key: 'page_views', label: 'Page Views HTML (Humanos)', fmt: 'int' },
         { key: 'bot_views', label: 'Page Views Bots/Crawlers (Filtrados)', fmt: 'int' },
-        { key: 'revenue_usdc', label: 'Receita Real (USDC)', fmt: 'usdc' },
-        { key: 'revenue_brl', label: 'Receita Real Estimada (BRL)', fmt: 'brl' },
+        { key: 'revenue_usdc', label: 'Valor registrado na telemetria (USDC)', fmt: 'usdc' },
+        { key: 'revenue_brl', label: 'Estimativa da telemetria (BRL)', fmt: 'brl' },
         { key: 'new_wallets', label: 'Novas Wallets Conectadas', fmt: 'int' },
     ];
     const fmtVal = (val, fmt) => {
-        if (fmt === 'usdc') return 'US$ ' + Number(val || 0).toFixed(4).replace('.', ',');
+        if (val == null) return 'N/D';
+        if (fmt === 'usdc') return Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + ' USDC';
         if (fmt === 'brl') return 'R$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return Number(val || 0).toLocaleString('pt-BR');
     };
     let html = '';
     specs.forEach(s => {
-        const row = m[s.key] || { today: 0, yesterday: 0, total: 0, delta_pct: null };
-        let cls = 'delta-neutral';
-        let dTxt = '—';
-        if (row.delta_pct !== null && row.delta_pct !== undefined) {
-            const num = Number(row.delta_pct);
-            if (num > 0) { cls = 'delta-up'; dTxt = '+' + num.toFixed(1).replace('.', ',') + '%'; }
-            else if (num < 0) { cls = 'delta-down'; dTxt = num.toFixed(1).replace('.', ',') + '%'; }
-            else { dTxt = '0,0%'; }
-        }
+        const row = m[s.key] ?? {};
         html += `<tr>
             <td style="font-family: var(--font-sans); font-weight: 600; color: #fff;">${s.label}</td>
             <td><strong>${fmtVal(row.today, s.fmt)}</strong></td>
             <td style="color: var(--text-muted);">${fmtVal(row.yesterday, s.fmt)}</td>
-            <td><span class="delta-badge ${cls}">${dTxt}</span></td>
             <td style="color: var(--accent);">${fmtVal(row.total, s.fmt)}</td>
         </tr>`;
     });
@@ -780,132 +771,6 @@ function setLiveStatusBadge(state, detail = '') {
     }
 }
 
-function renderBillingFunnel(bf) {
-    if (!bf || typeof bf !== 'object') return;
-    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    const fmtInt = (v) => Number(v || 0).toLocaleString('pt-BR');
-    const fmtBrl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fmtUsd = (v) => '$ ' + Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const fmtPct = (v) => Number(v || 0).toFixed(1).replace('.', ',') + '%';
-    const fmt = (bf.formatted && typeof bf.formatted === 'object') ? bf.formatted : {};
-    const stripe = (bf.stripe_usd && typeof bf.stripe_usd === 'object') ? bf.stripe_usd : {};
-    const channels = (bf.channels && typeof bf.channels === 'object') ? bf.channels : {};
-    const x402 = (channels.x402 && typeof channels.x402 === 'object') ? channels.x402 : {};
-    const pass = (channels.session_pass && typeof channels.session_pass === 'object') ? channels.session_pass : {};
-
-    const ordersCreated = Number(bf.orders_created || 0);
-    const ordersApproved = Number(bf.orders_approved || 0);
-    const ordersPending = Number(bf.orders_pending || 0);
-    const ordersExpired = Number(bf.orders_expired ?? bf.orders_pending_expired ?? 0);
-    const ordersApprovedToday = Number(bf.orders_approved_today || 0);
-    const subsActive = Number(bf.active_subscriptions || 0);
-    const subsTotal = Number(bf.subscriptions_total ?? subsActive);
-
-    const stripeTotal = Number(stripe.orders_total || 0);
-    const stripeApproved = Number(stripe.orders_approved || 0);
-    const stripePending = Number(stripe.orders_pending || 0);
-    const stripeExpired = Number(stripe.orders_expired || 0);
-    const stripeActiveSubs = Number(stripe.active_subscriptions || 0);
-    const stripeSubsTotal = Number(stripe.subscriptions_total ?? stripeActiveSubs);
-
-    const emptyEl = document.getElementById('funnel-empty-notice');
-    if (emptyEl) {
-        const isEmpty = (ordersCreated === 0 && subsTotal === 0 && stripeTotal === 0 && stripeSubsTotal === 0 && stripeActiveSubs === 0);
-        emptyEl.style.display = isEmpty ? '' : 'none';
-    }
-
-    const convText = String(fmt.conversion_rate || fmtPct(bf.conversion_rate_pct || 0));
-    const approvedRevBrlText = String(fmt.approved_revenue_brl || fmtBrl(bf.approved_revenue_brl || 0));
-    const approvedRevTodayBrlText = String(fmt.approved_revenue_today_brl || fmtBrl(bf.approved_revenue_today_brl || 0));
-    const mrrBrlText = String(fmt.mrr_brl || fmtBrl(bf.mrr_brl || 0));
-
-    setTxt('funnel-orders-created', fmtInt(ordersCreated));
-    const pendSub = document.getElementById('funnel-pending-sub');
-    if (pendSub) {
-        let html = `Pendentes ativos: <strong id="funnel-orders-pending">${fmtInt(ordersPending)}</strong>`;
-        if (ordersExpired > 0) {
-            html += ` · Expirados: <strong id="funnel-orders-expired">${fmtInt(ordersExpired)}</strong>`;
-        }
-        pendSub.innerHTML = html;
-    }
-    setTxt('funnel-orders-approved', fmtInt(ordersApproved));
-    setTxt('funnel-approved-brl', approvedRevBrlText);
-    const lastApp = document.getElementById('funnel-last-approved');
-    if (lastApp) {
-        let html = `Hoje (BRT): <strong id="funnel-approved-today">${fmtInt(ordersApprovedToday)}</strong> (${safeHtmlText(approvedRevTodayBrlText)})`;
-        if (ordersApproved > 0 && bf.last_approved_at_brt) {
-            html += ` · Último: <strong>${safeHtmlText(String(bf.last_approved_at_brt))} BRT</strong>`;
-        }
-        lastApp.innerHTML = html;
-    }
-    setTxt('funnel-conversion-rate', convText);
-    setTxt('funnel-conversion-sub', `${fmtInt(ordersApproved)} / ${fmtInt(ordersCreated)} ordens aprovadas`);
-    setTxt('funnel-subs-active', fmtInt(subsActive));
-    setTxt('funnel-subs-total', `Total registradas: ${fmtInt(subsTotal)}`);
-    setTxt('funnel-mrr-brl', mrrBrlText);
-
-    const r7 = (bf.recent_7d && typeof bf.recent_7d === 'object') ? bf.recent_7d : {};
-    const r7Created = Math.max(0, Number(r7.created || 0));
-    const r7Approved = Math.max(0, Number(r7.approved || 0));
-    const r7RevBrl = Number(r7.approved_revenue_brl || 0);
-    const r7ConvPct = r7Created > 0 ? ((r7Approved / r7Created) * 100) : 0;
-    setTxt('funnel-recent-7d', `${fmtInt(r7Approved)} aprovados / ${fmtInt(r7Created)} gerados (${fmtPct(r7ConvPct)} · ${fmtBrl(r7RevBrl)})`);
-
-    const srcWrap = document.getElementById('funnel-orders-by-source');
-    if (srcWrap) {
-        const bySrc = (bf.orders_by_source && typeof bf.orders_by_source === 'object') ? bf.orders_by_source : {};
-        const chips = [];
-        Object.keys(bySrc).forEach(srcName => {
-            const st = bySrc[srcName] || {};
-            const sc = Math.max(0, Number(st.created || 0));
-            const sa = Math.max(0, Number(st.approved || 0));
-            if (sc <= 0) return;
-            chips.push(`<span style="display:inline-flex;align-items:center;gap:0.3rem;padding:0.16rem 0.55rem;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid var(--border);font-size:0.76rem;color:#CBD5E1;"><code>${safeHtmlText(srcName)}</code>: <strong>${fmtInt(sa)}/${fmtInt(sc)}</strong></span>`);
-        });
-        srcWrap.innerHTML = chips.length > 0 ? chips.join(' ') : '<span style="color:var(--muted);font-size:0.78rem;">sem ordens registradas</span>';
-    }
-
-    const stripeConvText = String(fmt.stripe_conversion_rate || fmtPct(stripe.conversion_rate || 0));
-    const stripeRevUsdText = String(fmt.stripe_revenue_usd || fmtUsd(stripe.revenue_usd || 0));
-    const stripeMrrUsdText = String(fmt.stripe_mrr_usd || fmtUsd(stripe.mrr_usd || 0));
-
-    setTxt('funnel-usd-orders-total', fmtInt(stripeTotal));
-    const usdPendSub = document.getElementById('funnel-usd-pending-sub');
-    if (usdPendSub) {
-        let html = `Pendentes ativos: <strong id="funnel-usd-orders-pending">${fmtInt(stripePending)}</strong>`;
-        if (stripeExpired > 0) {
-            html += ` · Expirados: <strong id="funnel-usd-orders-expired">${fmtInt(stripeExpired)}</strong>`;
-        }
-        usdPendSub.innerHTML = html;
-    }
-    setTxt('funnel-usd-conversion-rate', stripeConvText);
-    const usdAppSub = document.getElementById('funnel-usd-approved-sub');
-    if (usdAppSub) {
-        usdAppSub.innerHTML = `<strong id="funnel-usd-orders-approved">${fmtInt(stripeApproved)}</strong> (${fmtInt(stripeApproved)} / ${fmtInt(stripeTotal)}) · Receita: <strong id="funnel-usd-revenue">${safeHtmlText(stripeRevUsdText)}</strong>`;
-    }
-    setTxt('funnel-usd-subs-active', fmtInt(stripeActiveSubs));
-    setTxt('funnel-usd-subs-total', `Total registradas: ${fmtInt(stripeSubsTotal)}`);
-    setTxt('funnel-usd-mrr', stripeMrrUsdText);
-
-    const x402Calls = Number(x402.calls || 0);
-    const x402SharePct = Number(x402.share_pct || 0);
-    const x402ShareText = String(fmt.x402_share || fmtPct(x402SharePct));
-    const x402RevUsdcText = String(fmt.x402_revenue_usdc || ('US$ ' + Number(x402.revenue_usdc || 0).toFixed(4).replace('.', ',')));
-
-    const passVolume = Number(pass.volume ?? (Number(pass.calls || 0) + Number(pass.purchases || 0)));
-    const passSharePct = Number(pass.share_pct || 0);
-    const passShareText = String(fmt.session_pass_share || fmtPct(passSharePct));
-    const passRevUsdcText = String(fmt.session_pass_revenue_usdc || ('US$ ' + Number(pass.revenue_usdc || 0).toFixed(4).replace('.', ',')));
-
-    const x402Bar = document.getElementById('funnel-channel-x402-bar');
-    if (x402Bar) x402Bar.style.width = Math.min(100, Math.max(0, Math.round(x402SharePct))) + '%';
-    setTxt('funnel-channel-x402-count', `${fmtInt(x402Calls)} (${x402ShareText}) · ${x402RevUsdcText}`);
-
-    const passBar = document.getElementById('funnel-channel-pass-bar');
-    if (passBar) passBar.style.width = Math.min(100, Math.max(0, Math.round(passSharePct))) + '%';
-    setTxt('funnel-channel-pass-count', `${fmtInt(passVolume)} (${passShareText}) · ${approvedRevBrlText} / ${stripeRevUsdText} / ${passRevUsdcText}`);
-}
-
 function scheduleNextGrowthPoll() {
     if (growthPollTimer) clearTimeout(growthPollTimer);
     const delay = document.hidden ? 30000 : 15000;
@@ -1089,10 +954,10 @@ async function fetchLiveStats(isManual = false) {
         if (!data || data.status !== 'success') throw new Error('Payload inválido');
 
         const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-        setTxt('kpi-total-usdc', 'US$ ' + Number(data.total_revenue_usdc || 0).toFixed(4));
-        setTxt('kpi-total-brl', '≈ R$ ' + Number(data.total_revenue_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ' (Multi-Chain USDC + Pix)');
-        setTxt('kpi-today-usdc', 'US$ ' + Number(data.today_revenue_usdc || 0).toFixed(4));
-        setTxt('kpi-today-brl', '≈ R$ ' + Number(data.today_revenue_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + ' hoje');
+        const cockpitMetrics = data.cockpit_metrics_v1;
+        for (const [id, label] of Object.entries(cockpitMetrics?.revenue_labels ?? {})) {
+            setTxt(id, label);
+        }
         const reqs402 = Number(data.status_counts?.['402'] || 0);
         const paid = Number(data.total_paid_requests || 0);
         setTxt('kpi-total-reqs', Number(data.real_api_requests ?? data.total_requests ?? 0).toLocaleString('pt-BR'));
@@ -1156,15 +1021,11 @@ async function fetchLiveStats(isManual = false) {
             }
         }
         setTxt('kpi-paid-reqs', reqs402.toLocaleString('pt-BR') + ' desafios 402 • ' + Number(data.total_sandbox_requests || 0).toLocaleString('pt-BR') + ' sandbox');
-        setTxt('kpi-arpu-usdc', 'US$ ' + Number(data.arpu_usdc || 0).toFixed(4));
-        setTxt('kpi-arpu-brl', '≈ R$ ' + Number(data.arpu_brl || 0).toLocaleString('pt-BR', { minimumFractionDigits: 4 }) + ' / consulta paga');
         const err5xx = Number(data.error_5xx_count || 0);
         const slaEl = document.getElementById('kpi-sla-tech');
         if (slaEl) { slaEl.textContent = Number(data.technical_success_rate ?? 100).toFixed(1) + '%'; slaEl.style.color = err5xx === 0 ? '#10B981' : '#EF4444'; }
         setTxt('kpi-latency-p95', (err5xx === 0 ? 'Sem erros 5xx' : (err5xx + ' erro(s) 5xx')) + ' · Latência p95: ' + Number(data.latency_p95_ms || 0).toFixed(1).replace('.', ',') + ' ms');
-        setTxt('kpi-sandbox-rate', Number(data.sandbox_rate || 0).toFixed(1) + '%');
 
-        setTxt('kpi-conversion', ((reqs402 + paid) > 0 ? ((paid / (reqs402 + paid)) * 100).toFixed(1) : '0') + '%');
 
         if (data.wallet_balances) {
             const w = data.wallet_balances;
@@ -1252,7 +1113,7 @@ async function fetchLiveStats(isManual = false) {
             if (ss) ss.textContent = `${Number(sb.renewals_total || 0)} ciclos renovados · ${Number(sb.topups_total || 0)} recargas (top-ups)`;
         }
 
-        if (data.today_vs_yesterday) renderTodayVsYesterday(data.today_vs_yesterday);
+        if (cockpitMetrics?.today_vs_yesterday) renderTodayVsYesterday(cockpitMetrics.today_vs_yesterday);
         if (data.alerts) renderAlerts(data.alerts, data.alerts_summary);
         if (data.operational_health) renderOperationalHealth(data.operational_health);
         if (data.growth_metrics) applyGrowthMetricsToDom(data.growth_metrics);
@@ -1336,7 +1197,10 @@ async function fetchLiveStats(isManual = false) {
             }
         }
 
-        if (data.billing_funnel) renderBillingFunnel(data.billing_funnel);
+        const billingPanel = document.getElementById('billing-funnel-mrr-panel');
+        if (billingPanel && typeof cockpitMetrics?.billing_funnel_html === 'string') {
+            billingPanel.outerHTML = cockpitMetrics.billing_funnel_html;
+        }
         if (data.trends && data.trends.days && typeof data.trends.days === 'object') {
             const trendKeys = Object.keys(data.trends.days).sort().reverse();
             const latestTrendSnap = trendKeys.length > 0 ? data.trends.days[trendKeys[0]] : null;
@@ -1777,4 +1641,3 @@ window.addEventListener('online', () => {
     fetchLiveStats(false);
     fetchGrowthAdmin(false);
 });
-    

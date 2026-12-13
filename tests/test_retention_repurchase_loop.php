@@ -552,11 +552,9 @@ rrl_assert(
 );
 
 rrl_assert(
-    str_contains($htmlEmpty, '0,0%')
-    && str_contains($htmlEmpty, 'R$ 0,00')
-    && str_contains($htmlEmpty, '0 / 0')
-    && str_contains($htmlEmpty, 'Nenhuma ordem ou assinatura real registrada'),
-    'HTML do painel /admin exibe estado vazio honesto (0, 0,0%, R$ 0,00) sem números fictícios'
+    str_contains($htmlEmpty, 'id="funnel-approved-brl">N/D')
+    && str_contains($htmlEmpty, 'id="funnel-conversion-rate" style="color: #00F0FF;">N/D'),
+    'HTML do painel mostra N/D quando as fontes estão ausentes'
 );
 
 // Cenário 5.3: Pendentes >24h como expirados, acumulado histórico vs. Hoje (BRT) e data da última aprovação
@@ -576,6 +574,7 @@ file_put_contents($adminTtlDir . '/mp_orders.json', json_encode([
             'sandbox' => false,
             'created_at' => $oldApprovedTs - 35,
             'updated_at' => $oldApprovedTs,
+            'approved_at' => $oldApprovedTs,
         ],
         'ord_old_pending' => [
             'status' => 'pending',
@@ -619,9 +618,9 @@ rrl_assert(
 rrl_assert(
     str_contains($htmlTtl, 'Acumulado Histórico')
     && str_contains($htmlTtl, 'id="funnel-orders-pending">1<')
-    && str_contains($htmlTtl, 'id="funnel-orders-expired">2<')
-    && str_contains($htmlTtl, 'Hoje (BRT): <strong id="funnel-approved-today">0</strong> (R$ 0,00)')
-    && str_contains($htmlTtl, 'Último: <strong>27/11/2026 20:38 BRT</strong>'),
+    && str_contains($htmlTtl, 'Expirados/cancelados registrados: 1')
+    && str_contains($htmlTtl, 'Aprovações de hoje (00h até o corte): <strong id="funnel-approved-today">0</strong> (R$ 0,00)')
+    && str_contains($htmlTtl, 'Última aprovação: 27/11/2026 20:38 BRT'),
     'HTML do painel exibe Acumulado Histórico, Pendentes ativos=1, Expirados=2, Hoje (BRT)=0 e Último=27/11/2026 20:38 BRT'
 );
 
@@ -637,6 +636,7 @@ file_put_contents($adminTodayDir . '/mp_orders.json', json_encode([
             'sandbox' => false,
             'created_at' => $todayApprovedTs - 20,
             'updated_at' => $todayApprovedTs,
+            'approved_at' => $todayApprovedTs,
         ],
     ],
 ]));
