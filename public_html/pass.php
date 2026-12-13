@@ -93,6 +93,8 @@ $preferBrlFirst = !$isUsdExplicit && (
         .qr-box img { max-width:100%; max-height:100%; display:block; }
         .pix-info { flex:1; min-width:260px; }
         .copy-row { display:flex; gap:.5rem; margin:.65rem 0; }
+        #mp-pix-area .copy-row { flex-wrap:wrap; }
+        #mp-pix-area .input { min-width:0; flex-basis:220px; }
         .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.8rem; font-weight:700; background:rgba(245,158,11,.15); color:var(--warn); border:1px solid rgba(245,158,11,.35); }
         .status-pill.ok { background:rgba(16,185,129,.15); color:var(--green); border-color:rgba(16,185,129,.35); }
         .token-box { background:#050914; border:1px solid var(--green); border-radius:10px; padding:1rem; margin-top:.75rem; word-break:break-all; font-family:'JetBrains Mono',monospace; font-size:1rem; color:var(--cyan); }
@@ -532,6 +534,8 @@ let mpCurrentOrderId = null;
 let mpCurrentSubId = null;
 let mpPollTimer = null;
 let mpPixCountdownTimer = null;
+let pendingPix = null;
+let stopWatchingQr = null;
 let lastIssuedPassToken = '';
 const MP_PENDING_PIX_KEY = 'g402_pending_mp_pix';
 
@@ -547,7 +551,28 @@ function stopMpPixCountdown() {
 }
 
 function clearPendingMpPix() {
+    if (pendingPix?.tabName && window.name === pendingPix.tabName) window.name = '';
+    pendingPix = null;
+    stopWatchingQr?.();
+    mpCurrentOrderId = null;
+    document.getElementById('mp-pix-area').style.display = 'none';
+    document.getElementById('mp-qr-img').removeAttribute('src');
+    document.getElementById('mp-pix-code').value = '';
+    document.getElementById('mp-sandbox-actions').style.display = 'none';
     try { sessionStorage.removeItem(MP_PENDING_PIX_KEY); } catch (_) {}
+}
+
+function finishMpOrder(status) {
+    clearInterval(mpPollTimer);
+    mpPollTimer = null;
+    stopMpPixCountdown();
+    clearPendingMpPix();
+    const pt = isPtPassUi();
+    const expired = status === 'expired';
+    const title = expired ? (pt ? 'QR Code Pix expirado' : 'Pix QR Code expired')
+        : (pt ? 'Pagamento não concluído' : 'Payment not completed');
+    showPanel(title, pt ? 'Escolha o pacote novamente para gerar um novo código.' : 'Select your package again to generate a new code.');
+    document.getElementById('mp-status-pill').textContent = title;
 }
 
 function startMpPixCountdown(expiresAtIso) {
@@ -555,26 +580,14 @@ function startMpPixCountdown(expiresAtIso) {
     const el = document.getElementById('mp-pix-countdown');
     const liveEl = document.getElementById('mp-pix-live-text');
     if (!el) return;
-    let expMs = expiresAtIso ? Date.parse(expiresAtIso) : NaN;
-    if (!Number.isFinite(expMs) || expMs <= Date.now()) {
-        expMs = Date.now() + 30 * 60 * 1000;
-    }
+    const expMs = Date.parse(expiresAtIso);
     const tick = () => {
-        const remSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+        const remSec = Math.max(0, Math.ceil((expMs - Date.now()) / 1000));
         const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
         const ss = String(remSec % 60).padStart(2, '0');
         const isPt = isPtPassUi();
-        if (remSec <= 0) {
-            stopMpPixCountdown();
-            if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
-            clearPendingMpPix();
-            el.classList.add('warn');
-            el.textContent = isPt ? 'QR expirado — gere um novo' : 'QR expired — generate a new one';
-            if (liveEl) liveEl.textContent = isPt ? 'Tempo esgotado. Clique no pacote para gerar novo Pix.' : 'Expired. Click a package to generate a new Pix.';
-            showPanel(
-                isPt ? 'QR Code Pix expirado' : 'Pix QR Code expired',
-                isPt ? 'O prazo deste código Pix terminou. Clique novamente no pacote desejado para gerar um novo QR Code.' : 'This Pix code expired. Click your package again to generate a fresh QR Code.'
-            );
+        if (!(remSec > 0)) {
+            finishMpOrder('expired');
             return;
         }
         el.classList.toggle('warn', remSec <= 300);
@@ -585,8 +598,8 @@ function startMpPixCountdown(expiresAtIso) {
                 : 'Auto-checking payment every 2s';
         }
     };
-    tick();
     mpPixCountdownTimer = setInterval(tick, 1000);
+    tick();
 }
 
 function getSelectedTopupToken() {
@@ -876,7 +889,7 @@ function showIssuedPass(data) {
                 value: data.amount_brl || data.amount_usd || null,
                 currency: data.currency || (data.amount_usd ? 'USD' : 'BRL'),
                 payment_method: data.payment_method || (data.amount_usd ? 'stripe_usd' : 'pix'),
-                transaction_id: data.order_id || data.session_id || ''
+                transaction_id: pendingPix ? '' : (data.order_id || data.session_id || '')
             });
         } else if (window.umami) {
             window.umami.track('purchase_completed', {
@@ -1016,21 +1029,21 @@ async function pollOrderStatus(orderId, paymentId = null) {
     let url = '/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId);
     if (paymentId) url += '&payment_id=' + encodeURIComponent(paymentId);
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, {cache: 'no-store'});
         const data = await res.json();
+        if (mpCurrentOrderId !== orderId) return true;
         if (data.status === 'approved' && data.pass_token) {
             showIssuedPass(data);
             return true;
         } else if (data.status === 'rejected' || data.status === 'cancelled' || data.status === 'expired') {
-            if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
-            stopMpPixCountdown();
-            clearPendingMpPix();
-            const isPt = isPtPassUi();
-            showPanel(
-                isPt ? 'Pagamento não concluído' : 'Payment not completed',
-                isPt ? ('Status: ' + data.status + '. Gere um novo QR Code se precisar.') : ('Status: ' + data.status + '. Please generate a new payment if needed.')
-            );
+            finishMpOrder(data.status);
             return true;
+        } else if (pendingPix && !mpPixCountdownTimer && data.status === 'pending' && res.ok && data.ok) {
+            if (!(Date.parse(pendingPix.expires_at) > Date.now())) {
+                finishMpOrder('expired');
+                return true;
+            }
+            if (pendingPix.qr_code) displayMpPix(pendingPix, true);
         }
     } catch (_) {}
     return false;
@@ -1303,6 +1316,66 @@ async function cancelMpSubAlt(btn) {
     }
 }
 
+function savePendingPix(pix) {
+    try {
+        // A new window can inherit sessionStorage. Bind to both this window and
+        // this history entry. Never put payment information in the window name.
+        if (!pix.tabName && !window.name && window.navigation?.currentEntry?.key && window.crypto?.randomUUID) {
+            pix.tabName = 'g402-pix-' + crypto.randomUUID();
+            window.name = pix.tabName;
+        }
+        if (pix.tabName && pix.tabName === window.name && window.navigation?.currentEntry?.key) {
+            pix.entryKey = window.navigation.currentEntry.key;
+            sessionStorage.setItem(MP_PENDING_PIX_KEY, JSON.stringify(pix));
+        }
+        else sessionStorage.removeItem(MP_PENDING_PIX_KEY);
+    }
+    catch (_) { try { sessionStorage.removeItem(MP_PENDING_PIX_KEY); } catch (_) {} }
+}
+
+function watchPixQr(img, pix, resumed) {
+    stopWatchingQr?.();
+    if (pix.visible || !window.IntersectionObserver) return;
+    let inView = false;
+    const record = () => {
+        if (!inView || document.visibilityState !== 'visible' || !img.complete || !img.naturalWidth
+            || pendingPix !== pix || pix.visible || Date.parse(pix.expires_at) <= Date.now()) return;
+        pix.visible = true;
+        savePendingPix(pix);
+        stopWatchingQr();
+        const fields = {page: 'pass', display: resumed ? 'resume' : 'initial'};
+        if (window.grid402Track) window.grid402Track('pix_qr_visible', fields);
+        else window.umami?.track('pix_qr_visible', fields);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+        inView = entry.intersectionRatio >= 0.95;
+        record();
+    }, {threshold: 0.95});
+    stopWatchingQr = () => {
+        observer.disconnect();
+        img.removeEventListener('load', record);
+        document.removeEventListener('visibilitychange', record);
+        stopWatchingQr = null;
+    };
+    img.addEventListener('load', record);
+    document.addEventListener('visibilitychange', record);
+    observer.observe(img);
+}
+
+function displayMpPix(pix, resumed) {
+    showPanel(pix.title, isPtPassUi() ? 'Escaneie o QR Code ou copie o código Pix Copia e Cola abaixo.'
+        : 'Scan the QR Code or copy the Pix code below.');
+    document.getElementById('mp-pix-area').style.display = 'flex';
+    const img = document.getElementById('mp-qr-img');
+    img.src = pix.qr_code_base64 ? `data:${pix.qr_mime};base64,${pix.qr_code_base64}` : '';
+    document.getElementById('mp-pix-code').value = pix.qr_code;
+    document.getElementById('mp-sandbox-actions').style.display = pix.sandbox ? 'block' : 'none';
+    startMpPixCountdown(pix.expires_at);
+    if (!pendingPix) return;
+    watchPixQr(img, pix, resumed);
+    document.getElementById('mp-status-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 async function startMpPix(tier, btn) {
     if (!ensurePassClickwrapAccepted(null)) return;
     const topupToken = getSelectedTopupToken();
@@ -1339,25 +1412,17 @@ async function startMpPix(tier, btn) {
             throw new Error(data.message || (isPt ? 'Não foi possível gerar a cobrança Pix.' : 'Unable to generate Pix charge.'));
         }
         mpCurrentOrderId = data.order_id;
-        showPanel(
-            `Pix ${data.label} — R$ ${Number(data.amount_brl).toFixed(2).replace('.', ',')}`,
-            isPt ? 'Escaneie o QR Code ou copie o código Pix Copia e Cola abaixo.' : 'Scan the QR Code or copy the Pix code below.'
-        );
-        document.getElementById('mp-pix-area').style.display = 'flex';
-        const mime = data.qr_mime || 'image/png';
-        document.getElementById('mp-qr-img').src = data.qr_code_base64 ? `data:${mime};base64,${data.qr_code_base64}` : '';
-        document.getElementById('mp-pix-code').value = data.qr_code || '';
-        document.getElementById('mp-sandbox-actions').style.display = data.sandbox ? 'block' : 'none';
-        startMpPixCountdown(data.expires_at);
-        try {
-            sessionStorage.setItem(MP_PENDING_PIX_KEY, JSON.stringify({
-                order_id: data.order_id,
-                expires_at: data.expires_at || '',
-                ts: Date.now()
-            }));
-        } catch (_) {}
+        pendingPix = {
+            tabName: pendingPix?.tabName,
+            order_id: data.order_id, expires_at: data.expires_at, ts: Date.now(),
+            title: `Pix ${data.label} — R$ ${Number(data.amount_brl).toFixed(2).replace('.', ',')}`,
+            qr_code: data.qr_code, qr_code_base64: data.qr_code_base64,
+            qr_mime: data.qr_mime || 'image/png', sandbox: !!data.sandbox,
+            visible: pendingPix?.order_id === data.order_id && pendingPix.visible
+        };
+        savePendingPix(pendingPix);
         startPolling(data.order_id);
-        document.getElementById('mp-status-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        displayMpPix(pendingPix, false);
     } catch (e) {
         showPanel(isPt ? 'Não foi possível gerar o Pix' : 'Unable to generate Pix', e.message || String(e));
         document.getElementById('mp-pix-area').style.display = 'none';
@@ -1480,6 +1545,7 @@ function copyText(inputId, btn) {
     const isPt = isPtPassUi();
     const markCopied = () => {
         if (inputId === 'mp-pix-code') {
+            document.getElementById('mp-verify-feedback').textContent = '';
             try {
                 if (window.grid402Track) {
                     window.grid402Track('pix_code_copied', { page: 'pass' });
@@ -1501,8 +1567,14 @@ function copyText(inputId, btn) {
             el.setSelectionRange(0, el.value.length);
             if (document.execCommand('copy')) {
                 markCopied();
+                return;
             }
         } catch (_) {}
+        if (inputId === 'mp-pix-code') {
+            document.getElementById('mp-verify-feedback').textContent = isPt
+                ? 'Selecione o código Pix, copie manualmente e cole no app do banco.'
+                : 'Select the Pix code, copy it manually and paste it into your banking app.';
+        }
     };
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         navigator.clipboard.writeText(el.value).then(markCopied).catch(fallbackCopy);
@@ -1991,13 +2063,17 @@ document.addEventListener('DOMContentLoaded', () => {
             pollOrderStatus(mpCurrentOrderId);
         }
     });
-    if (!qParams.get('order_id')) {
+    if (!['order_id', 'stripe_session_id', 'mp_sub'].some(key => qParams.get(key))) {
         try {
             const rawPending = sessionStorage.getItem(MP_PENDING_PIX_KEY);
             if (rawPending) {
                 const saved = JSON.parse(rawPending);
-                if (saved && saved.order_id && (Date.now() - Number(saved.ts || 0)) < 35 * 60 * 1000) {
+                const sameEntry = saved?.entryKey && saved.entryKey === window.navigation?.currentEntry?.key;
+                if (sameEntry && saved.tabName && saved.tabName === window.name &&
+                    saved.order_id && (Date.now() - Number(saved.ts || 0)) < 35 * 60 * 1000) {
                     mpCurrentOrderId = saved.order_id;
+                    pendingPix = saved;
+                    if (saved.qr_code && Date.parse(saved.expires_at) > Date.now()) startPolling(saved.order_id);
                     pollOrderStatus(saved.order_id);
                 } else {
                     clearPendingMpPix();
