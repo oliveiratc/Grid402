@@ -1120,9 +1120,19 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
 
     $isSandbox = !empty($validation['sandbox']);
     $isVerifyOnly = (($validation['source'] ?? '') === 'facilitator_verify_only');
+    $passActivityClass = !empty($validation['session_pass']) && !$isSandbox
+        ? ($validation['pass_activity_class'] ?? 'unknown') : null;
+    $nonCommercialPassSource = match ($passActivityClass) {
+        'qa' => 'qa_pass',
+        'promotion' => 'promo_pass',
+        'unknown' => 'unclassified_pass',
+        default => null,
+    };
     $isRealPayment = !$isSandbox && !$isVerifyOnly;
+    $isCommercialTelemetry = $isRealPayment && $nonCommercialPassSource === null;
+    $queryActivityClass = $service === 'pass' ? null : ($passActivityClass ?? ($isCommercialTelemetry ? 'commercial' : null));
     $paymentSourceVal = (string)($validation['source'] ?? '');
-    $telemetryPaymentSource = $isRealPayment ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : null);
+    $telemetryPaymentSource = $nonCommercialPassSource ?? ($isCommercialTelemetry ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : null));
     $settlementTx = $validation['settlement_tx'] ?? ($proofIsPayload ? null : $effectiveProof);
 
     // Evita dupla contagem de receita quando pagamento é consumo de crédito de Session Pass
@@ -1131,21 +1141,24 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         ? 0.0
         : (float) number_format(($service === 'pass' && $actualRawPaid > 0 ? $actualRawPaid : $rawCost) / 1e6, 4, '.', '');
     $mcpCountry = function_exists('grid402_resolve_client_country')
-        ? grid402_resolve_client_country($clientIp, $isRealPayment)
+        ? grid402_resolve_client_country($clientIp, $isCommercialTelemetry)
         : null;
 
     grid402_record_telemetry(
         $service,
         200,
-        $isRealPayment,
+        $isCommercialTelemetry,
         $settlementTx,
         $clientIp,
         $revenueUsdc,
-        $isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null),
+        $nonCommercialPassSource ?? ($isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null)),
         [
             'payment_source' => $telemetryPaymentSource,
             'channel' => 'mcp',
             'settlement_source' => $paymentSourceVal !== '' ? $paymentSourceVal : null,
+            'query_activity_class' => $queryActivityClass,
+            'pass_activity_class' => $passActivityClass,
+            'query_activity_entry' => 'mcp',
             'country_code' => $mcpCountry,
         ]
     );
@@ -1154,7 +1167,8 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         grid402_log_request([
             'service' => $service,
             'status' => 200,
-            'payment_source' => $isRealPayment ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : 'unknown'),
+            'payment_source' => $telemetryPaymentSource ?? 'unknown',
+            'query_activity_class' => $queryActivityClass,
             'price_usdc' => $revenueUsdc,
             'country_code' => $mcpCountry,
             'method' => 'POST',
@@ -1176,7 +1190,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     }
 
     if (function_exists('grid402_growth_event')) {
-        if ($isRealPayment) {
+        if ($isCommercialTelemetry) {
             if ($service === 'pass') {
                 grid402_growth_event('pass_purchase', [
                     'service' => 'pass',
@@ -1196,7 +1210,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'type' => $paymentSourceVal === 'pass' ? 'pass' : 'x402',
                 ]);
             }
-        } else {
+        } elseif ($nonCommercialPassSource === null) {
             grid402_growth_event($isSandbox ? 'sandbox_request' : 'verify_only', [
                 'service' => $service,
                 'proof' => $proofIsPayload ? '' : $effectiveProof,

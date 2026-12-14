@@ -806,6 +806,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                         'session_pass' => true,
                         'pass_id' => $passId,
                         'tier' => $entry['tier'] ?? 'standard',
+                        'pass_activity_class' => grid402_pass_activity_class($entry),
                         'credits_debited' => $creditsNeeded,
                         'credits_total' => (int) $entry['credits_total'],
                         'credits_remaining' => $entry['credits_remaining'],

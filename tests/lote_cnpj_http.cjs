@@ -72,10 +72,11 @@ async function startServer(t, web) {
         }
     }
 
-    async function request(path, { token, key, json, pdf = false } = {}) {
+    async function request(path, { token, key, json, pdf = false, headers = {} } = {}) {
         const response = await fetch(base + path, {
             method: json === undefined ? 'GET' : 'POST',
             headers: {
+                ...headers,
                 ...(token ? { 'X-Payment': token } : {}),
                 ...(key ? { 'Idempotency-Key': key } : {}),
                 ...(json === undefined ? {} : { 'Content-Type': 'application/json' })
@@ -140,6 +141,134 @@ async function volume(app, numbers, token, key) {
     }
     return { ms, results };
 }
+
+test('passe de teste debita créditos sem entrar nas consultas pagas do admin', { timeout: 20000 }, async (t) => {
+    const app = await startServer(t);
+    const { partner, commercial, promotion, unknown } = app.passes;
+    const historicalDay = '2026-12-14';
+    const historical = { requests: 100, paid: 100, usdc: 0.5 };
+    const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    const past = current === historicalDay ? '2026-12-13' : historicalDay;
+    await writeFile(join(app.storage, 'metrics.json'), JSON.stringify({
+        total_paid_requests: 100, total_revenue_usdc: 0.5, daily: { [past]: historical }
+    }));
+    const promoKey = batchKey();
+    const promo = await app.request('/api/v1/cnpj?cnpj=' + cnpjFor(1), {
+        token: partner, key: promoKey, headers: { 'X-Grid402-Channel': 'mcp' }
+    });
+    assert.equal(promo.status, 200);
+    assert.equal(promo.body._billing.payment_source, 'pass');
+    assert.equal(promo.body._billing.credits_debited, 2);
+    assert.equal(await app.balance(partner), 198);
+    const replay = await app.paid(1, partner, promoKey);
+    assert.equal(replay.headers.get('X-Idempotent-Replay'), 'true');
+    assert.equal(replay.headers.get('X-Pass-Credits-Debited'), '0');
+    assert.equal(await app.balance(partner), 198);
+    const paid = await app.paid(2, commercial, batchKey());
+    assert.equal(paid.status, 200);
+    assert.equal(paid.body._billing.credits_debited, 2);
+    for (const token of [promotion, unknown]) {
+        const query = await app.paid(3, token, batchKey());
+        assert.equal(query.status, 200);
+        assert.equal(query.body._billing.payment_source, 'pass');
+        assert.equal(query.body._billing.credits_debited, 2);
+        assert.equal(await app.balance(token), 18);
+    }
+
+    const metrics = JSON.parse(await readFile(join(app.storage, 'metrics.json'), 'utf8'));
+    assert.equal(metrics.total_paid_requests, 101);
+    assert.equal(metrics.service_paid_counts.cnpj, 1);
+    assert.equal(metrics.daily[past].paid, 100);
+    assert.equal(metrics.daily[past].classified_commercial_queries, undefined);
+    assert.deepEqual(Object.keys(metrics.daily[current].query_coverage_v2.entries), ['api']);
+    assert.equal(metrics.daily[current].query_coverage_v2.start, undefined);
+    assert.equal(metrics.total_revenue_usdc, 0.5);
+    assert.equal(metrics.payment_sources.qa_pass, 1);
+    assert.equal(metrics.payment_sources.promo_pass, 1);
+    assert.equal(metrics.payment_sources.unclassified_pass, 1);
+    assert.deepEqual(metrics.recent_events.slice(0, 4).map((event) => event.query_activity_class),
+        ['unknown', 'promotion', 'commercial', 'qa']);
+    const qaEvent = metrics.recent_events.find((event) => event.payment_source === 'qa_pass');
+    assert.equal(qaEvent.is_paid, false);
+    assert.equal(qaEvent.query_activity_class, 'qa');
+    const statement = await app.request('/api/v1/pass/statement', { token: partner });
+    assert.equal(statement.status, 200);
+    const debits = JSON.stringify(statement.body);
+    assert.match(debits, /"credits_debited":2/);
+    const log = (await readFile(join(app.storage, 'requests.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+    assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'qa_pass').length, 1);
+    assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'promo_pass').length, 1);
+    assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'unclassified_pass').length, 1);
+    assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'pass' && !event.idempotent_replay).length, 1);
+    assert.equal(log.filter((event) => event.service === 'cnpj' && event.query_activity_class === 'replay').length, 1);
+    assert.equal(log.find((event) => event.service === 'cnpj' && event.query_activity_class === 'commercial').price_usdc, 0);
+    for (const token of [commercial, partner, promotion, unknown]) {
+        assert.ok(!JSON.stringify(metrics.recent_events).includes(token));
+        assert.ok(!JSON.stringify(log).includes(token));
+    }
+});
+
+test('MCP também separa passe de teste de passe comercial', { timeout: 20000 }, async (t) => {
+    const app = await startServer(t);
+    for (const [n, token] of [[1, app.passes.partner], [2, app.passes.commercial]]) {
+        const res = await app.request('/mcp', { token, json: {
+            jsonrpc: '2.0', id: n, method: 'tools/call',
+            params: { name: 'grid402_cnpj', arguments: { cnpj: cnpjFor(n) } }
+        } });
+        assert.equal(res.status, 200);
+        assert.ok(res.body.result && !res.body.result.isError, JSON.stringify(res.body));
+    }
+    assert.equal(await app.balance(app.passes.partner), 198);
+    const metrics = JSON.parse(await readFile(join(app.storage, 'metrics.json'), 'utf8'));
+    assert.equal(metrics.total_paid_requests, 1);
+    assert.equal(metrics.service_paid_counts.cnpj, 1);
+    assert.equal(metrics.payment_sources.qa_pass, 1);
+    assert.equal(metrics.payment_sources.mcp, 1);
+    const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    assert.deepEqual(Object.keys(metrics.daily[current].query_coverage_v2.entries), ['mcp']);
+    assert.equal(metrics.daily[current].query_coverage_v2.start, undefined);
+    const growth = JSON.parse(await readFile(join(app.storage, 'growth.json'), 'utf8'));
+    assert.equal(Object.values(growth.profiles).reduce((sum, profile) => sum + profile.paid_requests, 0), 1);
+});
+
+test('a cobertura conjunta aguarda API e MCP e limita a contagem à última confirmação comum', { timeout: 20000 }, async (t) => {
+    const app = await startServer(t);
+    const { partner, commercial } = app.passes;
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    const storage = async () => JSON.parse(await readFile(join(app.storage, 'metrics.json'), 'utf8'));
+    const api = (token) => app.paid(1, token, batchKey());
+    const mcp = () => app.request('/mcp', { token: partner, json: {
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: { name: 'grid402_cnpj', arguments: { cnpj: cnpjFor(1) } }
+    } });
+    const first = await api(partner);
+    assert.equal(first.status, 200);
+    assert.equal((await storage()).daily[day].query_coverage_v2.start, undefined);
+
+    for (const submit of [mcp, () => api(partner), mcp]) {
+        const result = await submit();
+        assert.equal(result.status, 200);
+        assert.ok(!result.body.result?.isError);
+    }
+    let dayState = (await storage()).daily[day].query_coverage_v2;
+    assert.ok(dayState.entries.api.position > dayState.start.position);
+    assert.ok(dayState.entries.mcp.position > dayState.start.position);
+    assert.equal(dayState.entries.api.counts.commercial, 0);
+
+    assert.equal((await api(commercial)).status, 200);
+    dayState = (await storage()).daily[day].query_coverage_v2;
+    assert.equal(dayState.entries.api.counts.commercial, 1);
+    assert.equal(dayState.entries.mcp.counts.commercial, 0);
+    assert.equal((await mcp()).status, 200);
+    const metrics = await storage();
+    dayState = metrics.daily[day].query_coverage_v2;
+    assert.ok(dayState.entries.api.position < dayState.entries.mcp.position);
+    assert.equal(dayState.entries.api.counts.commercial, 1);
+    assert.equal(metrics.total_paid_requests, 1);
+    assert.equal(metrics.total_revenue_usdc, 0);
+    assert.equal(await app.balance(partner), 190);
+    assert.equal(await app.balance(commercial), 398);
+});
 
 test('rotas PHP protegem a prévia e conciliam créditos nos passes comercial e parceiro', { timeout: 180000 }, async (t) => {
     const app = await startServer(t);

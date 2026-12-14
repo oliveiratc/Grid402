@@ -17,10 +17,6 @@ $tvsyMetrics = is_array($tvsy['metrics'] ?? null) ? $tvsy['metrics'] : [];
 $opHealth = is_array($operationalHealth ?? null) ? $operationalHealth : [];
 $alertsList = is_array($alertsBundle['alerts'] ?? null) ? $alertsBundle['alerts'] : [];
 $alertsSummary = is_array($alertsBundle['summary'] ?? null) ? $alertsBundle['summary'] : ['high' => 0, 'medium' => 0, 'low' => 0, 'total' => 0];
-$paidServicesMap = is_array($growthMetrics['paid_requests_per_service'] ?? null) ? $growthMetrics['paid_requests_per_service'] : [];
-$servicePaidCounts = is_array($metrics['service_paid_counts'] ?? null)
-    ? $metrics['service_paid_counts']
-    : (is_array($analytics['service_paid_counts'] ?? null) ? $analytics['service_paid_counts'] : []);
 $serviceRevenueUsdcMap = is_array($metrics['service_revenue_usdc'] ?? null)
     ? $metrics['service_revenue_usdc']
     : (is_array($analytics['service_revenue_usdc'] ?? null) ? $analytics['service_revenue_usdc'] : []);
@@ -50,14 +46,8 @@ $slaTargetPct = (float) ($opHealth['sla_target_pct'] ?? 99.5);
 $latencyP50Ms = (float) ($opHealth['latency_p50_ms'] ?? ($analytics['latency_p50_ms'] ?? 0.0));
 $error5xxCount = (int) ($opHealth['error_5xx_count'] ?? ($analytics['error_5xx_count'] ?? 0));
 
-$passTotalCredits = (int) ($passesStats['paid_total_credits'] ?? ($passesStats['total_credits'] ?? 0));
-$passRemCredits = (int) ($passesStats['paid_remaining_credits'] ?? ($passesStats['remaining_credits'] ?? 0));
-$passUsedCredits = max(0, $passTotalCredits - $passRemCredits);
-$passUtilPct = $passTotalCredits > 0 ? round(($passUsedCredits / $passTotalCredits) * 100, 1) : 0.0;
-$paidActivePasses = (int) ($passesStats['active_paid_passes'] ?? ($passesStats['active_passes'] ?? 0));
-$paidIssuedPasses = (int) ($passesStats['paid_passes'] ?? ($passesStats['total_issued'] ?? 0));
-$promoPassesCount = (int) ($passesStats['promo_passes'] ?? 0);
-$sandboxPassesCount = (int) ($passesStats['sandbox_passes'] ?? 0);
+$passActivity = $cockpitMetrics['pass_activity'];
+$passActivityLabel = static fn(string $id): string => htmlspecialchars($passActivity['labels'][$id], ENT_QUOTES, 'UTF-8');
 
 $walletChains = is_array($wallet['chains'] ?? null) ? $wallet['chains'] : [];
 $walletTotalUsdc = (float) ($wallet['total_usdc_balance'] ?? ($wallet['usdc_balance'] ?? 0.0));
@@ -156,7 +146,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         Hoje (<?php echo htmlspecialchars((string) ($tvsy['today_label'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>):
                         <strong><?php echo isset($tvsyMetrics['requests']['today']) ? number_format($tvsyMetrics['requests']['today'], 0, ',', '.') : 'N/D'; ?></strong> reqs ·
                         <strong><?php echo isset($tvsyMetrics['page_views']['today']) ? number_format($tvsyMetrics['page_views']['today'], 0, ',', '.') : 'N/D'; ?></strong> views ·
-                        <strong><?php echo isset($tvsyMetrics['paid']['today']) ? number_format($tvsyMetrics['paid']['today'], 0, ',', '.') : 'N/D'; ?></strong> pagas
+                        <strong><?php echo isset($tvsyMetrics['paid']['today']) ? number_format($tvsyMetrics['paid']['today'], 0, ',', '.') : 'N/D'; ?></strong> registros pagos (legado)
                     </span>
                 </div>
                 <div class="strip-group" id="header-alerts-strip">
@@ -285,7 +275,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <tbody id="tvsy-tbody">
                             <?php
                             $tvsyRows = [
-                                ['key' => 'paid', 'label' => 'Consultas API Pagas', 'fmt' => 'int'],
+                                ['key' => 'paid', 'label' => 'Registros pagos (legado)', 'fmt' => 'int'],
                                 ['key' => 'requests', 'label' => 'Chamadas de API (Inclui 402/Sandbox)', 'fmt' => 'int'],
                                 ['key' => 'page_views', 'label' => 'Page Views HTML (Humanos)', 'fmt' => 'int'],
                                 ['key' => 'bot_views', 'label' => 'Page Views Bots/Crawlers (Filtrados)', 'fmt' => 'int'],
@@ -381,7 +371,8 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     <div class="chart-controls" role="group" aria-label="Alternar série do gráfico 14 dias">
                         <button type="button" class="filter-btn active" data-chart-metric="requests" onclick="setChartMetric('requests')">Requisições</button>
                         <button type="button" class="filter-btn" data-chart-metric="page_views" onclick="setChartMetric('page_views')">Page Views</button>
-                        <button type="button" class="filter-btn" data-chart-metric="paid" onclick="setChartMetric('paid')">Consultas Pagas</button>
+                        <button type="button" class="filter-btn" data-chart-metric="paid" onclick="setChartMetric('paid')">Registros pagos (legado)</button>
+                        <button type="button" class="filter-btn" data-chart-metric="commercial_queries" onclick="setChartMetric('commercial_queries')">Consultas comerciais observadas até o corte</button>
                     </div>
                 </div>
                 <div class="chart-canvas-wrap" id="chart-14d-wrap">
@@ -398,7 +389,8 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th>Data</th>
                                 <th>Requisições</th>
                                 <th>Page Views</th>
-                                <th>Pagas</th>
+                                <th>Registros pagos (legado)</th>
+                                <th>Consultas comerciais observadas até o corte</th>
                                 <th>Telemetria (USDC)</th>
                             </tr>
                         </thead>
@@ -408,7 +400,9 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <td><strong><?php echo htmlspecialchars((string) ($dRow['label'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></strong> <span style="color: var(--text-muted); font-size: 0.72rem;">(<?php echo htmlspecialchars((string) ($dRow['date'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>)</span></td>
                                 <td><?php echo number_format((int) ($dRow['requests'] ?? 0), 0, ',', '.'); ?></td>
                                 <td><?php echo number_format((int) ($dRow['page_views'] ?? 0), 0, ',', '.'); ?></td>
-                                <td style="color: <?php echo ((int) ($dRow['paid'] ?? 0) > 0) ? '#34D399' : 'var(--text-muted)'; ?>;"><?php echo (int) ($dRow['paid'] ?? 0); ?></td>
+                                <td><?php echo isset($dRow['legacy_paid']) ? number_format((int) $dRow['legacy_paid'], 0, ',', '.') : 'N/D'; ?></td>
+                                <td><?php echo isset($dRow['commercial_queries']) ? number_format((int) $dRow['commercial_queries'], 0, ',', '.') : 'N/D'; ?>
+                                    <small><?php echo htmlspecialchars($dRow['commercial_coverage_label'], ENT_QUOTES, 'UTF-8'); ?></small></td>
                                 <td>US$ <?php echo number_format((float) ($dRow['usdc'] ?? 0.0), 4, ',', '.'); ?></td>
                             </tr>
                             <?php endforeach; ?>
@@ -457,7 +451,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <div class="kpi-label">Valor registrado na telemetria (USDC) · Snapshot</div>
                         <div class="kpi-value" id="trend-kpi-rev">US$ <?php echo number_format((float) ($rev['today_usdc'] ?? 0.0), 4); ?></div>
                         <div class="kpi-sub" id="trend-kpi-rev-sub">
-                            <?php echo (int) ($rev['paid_requests'] ?? 0); ?> pagas
+                            <?php echo (int) ($rev['paid_requests'] ?? 0); ?> registros pagos (legado)
                         </div>
                     </div>
 
@@ -524,7 +518,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th style="padding: 0.6rem;">Data</th>
                                 <th style="padding: 0.6rem;">Tendência</th>
                                 <th style="padding: 0.6rem;">Telemetria (USDC)</th>
-                                <th style="padding: 0.6rem;">Consultas Pagas</th>
+                                <th style="padding: 0.6rem;">Registros pagos (legado)</th>
                                 <th style="padding: 0.6rem;">Visitantes (Umami)</th>
                                 <th style="padding: 0.6rem;">Visualizações</th>
                                 <th style="padding: 0.6rem;">Saldo Total</th>
@@ -576,9 +570,10 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 </div>
                 <div class="kpi-grid" id="growth-kpi-grid" style="margin-bottom: 0;">
                     <div class="kpi-card">
-                        <div class="kpi-title">Consultas API Pagas</div>
-                        <div class="kpi-value" id="kpi-paid-main" style="color: #34D399;"><?php echo number_format($paidReqs, 0, ',', '.'); ?></div>
-                        <div class="kpi-sub" id="kpi-paid-reqs"><?php echo number_format($totalChallenges402, 0, ',', '.'); ?> desafios 402 • <?php echo number_format($sandboxReqs, 0, ',', '.'); ?> sandbox</div>
+                        <div class="kpi-title" id="classified-activity-title"><?php echo $passActivityLabel('classified-activity-title'); ?></div>
+                        <div class="kpi-value" id="kpi-paid-main" style="color: #34D399;"><?php echo $passActivityLabel('kpi-paid-main'); ?></div>
+                        <div class="kpi-sub" id="classified-activity-cutoff"><?php echo $passActivityLabel('classified-activity-cutoff'); ?></div>
+                        <div class="kpi-sub" id="kpi-paid-reqs"><?php echo $passActivityLabel('kpi-paid-reqs'); ?></div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-title">Chamadas API Reais</div>
@@ -656,15 +651,15 @@ $x402scanMaskAddr = static function (?string $addr): string {
             <div class="analytics-row">
                 <div class="panel">
                     <div class="panel-title">
-                        <span>Serviços Pagos Reais vs. Volume API Bruto</span>
-                        <span class="panel-subtitle">Status comercial exige consultas pagas (402/sandbox não marcam como Ativo)</span>
+                        <span>Consultas comerciais por serviço</span>
+                        <span class="panel-subtitle">Consultas do recorte verificado de hoje · volume bruto e valor registrado são acumulados</span>
                     </div>
                     <div class="table-wrap" style="max-height: 440px; overflow-y: auto;">
                         <table style="min-width: 520px;">
                             <thead>
                                 <tr>
                                     <th>Serviço</th>
-                                    <th>Pagas (Real)</th>
+                                    <th>Comerciais no recorte verificado</th>
                                     <th>Valor registrado</th>
                                     <th>API Bruto</th>
                                     <th>Sinal Comercial</th>
@@ -675,7 +670,8 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 $serviceCounts = $metrics['service_counts'] ?? [];
                                 $serviceRowsCombined = [];
                                 foreach ($servicesCatalogOrder as $svcKey) {
-                                    $paidCnt = max((int) ($servicePaidCounts[$svcKey] ?? 0), (int) ($paidServicesMap[$svcKey] ?? 0));
+                                    $commercialMap = $passActivity['commercial_by_service'];
+                                    $paidCnt = $commercialMap === null ? null : (int) ($commercialMap[$svcKey] ?? 0);
                                     $realUsdc = round((float) ($serviceRevenueUsdcMap[$svcKey] ?? 0.0), 4);
                                     $serviceRowsCombined[] = [
                                         'service' => $svcKey,
@@ -691,19 +687,21 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                         $signalHtml = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/status)</span>';
                                     } elseif ($srRow['service'] === 'verify') {
                                         $signalHtml = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/api/v1/verify)</span>';
+                                    } elseif ($srRow['paid'] === null) {
+                                        $signalHtml = '<span class="tag-low-traction">N/D</span>';
                                     } elseif ($srRow['paid'] >= 30) {
                                         $signalHtml = '<span style="color: var(--ok); font-size: 0.72rem; font-weight: 700;">Ativo (Pago)</span>';
                                     } elseif ($srRow['paid'] > 0) {
                                         $signalHtml = '<span style="color: #38BDF8; font-size: 0.72rem; font-weight: 600;">Com tração paga</span>';
                                     } elseif ($srRow['total'] > 0) {
-                                        $signalHtml = '<span class="tag-low-traction">Sem pagas (só 402/sandbox)</span>';
+                                        $signalHtml = '<span class="tag-low-traction">Sem consultas comerciais observadas</span>';
                                     } else {
                                         $signalHtml = '<span class="tag-low-traction">Sem tráfego</span>';
                                     }
                                 ?>
                                 <tr>
                                     <td><strong><?php echo htmlspecialchars($srRow['service'], ENT_QUOTES, 'UTF-8'); ?></strong></td>
-                                    <td style="color: <?php echo $srRow['paid'] > 0 ? '#34D399' : 'var(--text-muted)'; ?>;"><strong><?php echo $srRow['paid']; ?></strong></td>
+                                    <td style="color: <?php echo $srRow['paid'] > 0 ? '#34D399' : 'var(--text-muted)'; ?>;"><strong><?php echo $srRow['paid'] ?? 'N/D'; ?></strong></td>
                                     <td style="color: <?php echo $srRow['real_usdc'] > 0 ? '#34D399' : 'var(--text-muted)'; ?>;">$<?php echo number_format($srRow['real_usdc'], 4); ?></td>
                                     <td><?php echo number_format($srRow['total'], 0, ',', '.'); ?></td>
                                     <td><?php echo $signalHtml; ?></td>
@@ -829,9 +827,10 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     </div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-title">Session Passes Pagos Ativos</div>
-                    <div class="kpi-value" id="kpi-passes-active"><?php echo $paidActivePasses; ?> <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">/ <?php echo $paidIssuedPasses; ?> pagos</span></div>
-                    <div class="kpi-sub" id="kpi-wallet-passes"><?php echo number_format($passRemCredits, 0, ',', '.'); ?> cr pagos restantes (<?php echo number_format($passUtilPct, 1, ',', '.'); ?>% usados) · Promo: <?php echo $promoPassesCount; ?> · Sandbox: <?php echo $sandboxPassesCount; ?></div>
+                    <div class="kpi-title">Session Passes comerciais · ativos / emitidos no cadastro</div>
+                    <div class="kpi-value" id="kpi-passes-active"><?php echo $passActivityLabel('kpi-passes-active'); ?></div>
+                    <div class="kpi-sub" id="kpi-wallet-passes"><?php echo $passActivityLabel('kpi-wallet-passes'); ?></div>
+                    <div class="kpi-sub" id="session-pass-query-breakdown"><?php echo $passActivityLabel('session-pass-query-breakdown'); ?></div>
                 </div>
             </div>
 
@@ -839,7 +838,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
             <div id="partner-pass-issuer-panel" class="panel" style="margin-bottom: 1rem;">
                 <div class="panel-title">
                     <span>🎟️ Emitir Partner / Test Session Pass</span>
-                    <span class="panel-subtitle">Excluído da receita paga (<code>tier: promo_partner_test</code> · <code>locked_limits: true</code>)</span>
+                    <span class="panel-subtitle">Emissão interna de QA com limites travados e classificação pela referência gerada pelo servidor.</span>
                 </div>
                 <form id="partner-pass-form" onsubmit="submitPartnerTestPass(event)" style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:flex-end;">
                     <div style="flex:1 1 160px;">
@@ -944,9 +943,9 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="panel">
                     <div class="panel-title">
                         <span>Origem dos Pagamentos</span>
-                        <a href="/admin?api=export_csv&amp;scope=paid" class="btn-outline" style="font-size: 0.72rem; padding: 0.28rem 0.6rem;">📥 CSV Pagas (Histórico)</a>
+                        <a href="/admin?api=export_csv&amp;scope=paid" class="btn-outline" style="font-size: 0.72rem; padding: 0.28rem 0.6rem;">📥 CSV de registros pagos (legado)</a>
                     </div>
-                    <div class="panel-subtitle" style="margin: -0.35rem 0 0.65rem;">RapidAPI Hub fatura em USD na plataforma externa (US$ 0,00 no cofre local)</div>
+                    <div class="panel-subtitle" style="margin: -0.35rem 0 0.65rem;">Contadores acumulados legados e novas classes de Session Pass. RapidAPI Hub fatura em USD na plataforma externa.</div>
                     <div id="payment-source-bars-container">
                         <?php
                         $sourceCounts = $metrics['payment_sources'] ?? [];
@@ -971,7 +970,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="panel">
                     <div class="panel-title">
                         <span>Valor registrado por serviço (equivalente em USDC)</span>
-                        <span class="panel-subtitle">Apenas chamadas pagas reais · exclui 402, sandbox e promo</span>
+                        <span class="panel-subtitle">Valores registrados na telemetria · contagens pagas do acumulado legado</span>
                     </div>
                     <div id="service-revenue-bars-container">
                         <?php
@@ -988,7 +987,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         if (empty($paidServiceRevRows)):
                         ?>
                         <div style="font-size: 0.8rem; color: var(--text-muted); padding: 0.65rem 0;">
-                            Nenhuma receita real por serviço registrada até o momento (desafios 402, sandbox e passes promocionais não entram neste cálculo).
+                            Nenhum valor por serviço disponível na telemetria.
                         </div>
                         <?php
                         else:
@@ -1322,7 +1321,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     <div class="kpi-card">
                         <div class="kpi-title">Descoberta 402 vs. Falhas</div>
                         <div class="kpi-value" id="pulse-402-clean" style="color: #F59E0B;"><?php echo (int) ($recentPulse['challenge_402_clean'] ?? 0); ?> <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">desafios</span></div>
-                        <div class="kpi-sub" id="pulse-payment-failures"><?php echo (int) ($recentPulse['payment_failures'] ?? 0); ?> falhas • <?php echo (int) ($recentPulse['paid_count'] ?? 0); ?> pagas recentes</div>
+                        <div class="kpi-sub" id="pulse-payment-failures"><?php echo (int) ($recentPulse['payment_failures'] ?? 0); ?> falhas • <?php echo (int) ($recentPulse['paid_count'] ?? 0); ?> registros pagos recentes (legado)</div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-title">Sandbox / Gratuitas</div>
@@ -1363,7 +1362,11 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 <div class="feed-toolbar">
                     <div class="filter-group">
                         <button type="button" class="filter-btn active" id="filter-btn-all" onclick="setFeedFilter('all')">Todos (<span id="count-all">0</span>)</button>
-                        <button type="button" class="filter-btn" id="filter-btn-paid" onclick="setFeedFilter('paid')">🟢 Pagos (<span id="count-paid">0</span>)</button>
+                        <button type="button" class="filter-btn" id="filter-btn-paid" onclick="setFeedFilter('paid')">Registros pagos (legado) (<span id="count-paid">0</span>)</button>
+                        <button type="button" class="filter-btn" id="filter-btn-commercial" onclick="setFeedFilter('commercial')">Comerciais (<span id="count-commercial">0</span>)</button>
+                        <button type="button" class="filter-btn" id="filter-btn-qa" onclick="setFeedFilter('qa')">QA (<span id="count-qa">0</span>)</button>
+                        <button type="button" class="filter-btn" id="filter-btn-promotion" onclick="setFeedFilter('promotion')">Promoção (<span id="count-promotion">0</span>)</button>
+                        <button type="button" class="filter-btn" id="filter-btn-unknown" onclick="setFeedFilter('unknown')">Sem classificação (<span id="count-unknown">0</span>)</button>
                         <button type="button" class="filter-btn" id="filter-btn-sandbox" onclick="setFeedFilter('sandbox')">🧪 Sandbox (<span id="count-sandbox">0</span>)</button>
                         <button type="button" class="filter-btn" id="filter-btn-challenge" onclick="setFeedFilter('challenge_402')">🟡 Desafios 402 (<span id="count-challenge">0</span>)</button>
                         <button type="button" class="filter-btn" id="filter-btn-blocked" onclick="setFeedFilter('blocked_403')">🔴 Bloqueados 403 (<span id="count-blocked">0</span>)</button>
@@ -1399,7 +1402,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                             </tr>
                             <?php else: ?>
                                 <?php foreach (array_slice($events, 0, 25) as $ev):
-                                    $evType = (string) ($ev['type'] ?? (!empty($ev['is_paid']) ? 'paid' : 'free'));
+                                    $evType = grid402_admin_event_activity_type($ev);
                                     $st = (int) ($ev['status'] ?? 200);
                                     $evDualTs = grid402_admin_format_brt_utc((string) ($ev['timestamp'] ?? ''), true);
                                 ?>
@@ -1414,7 +1417,15 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                     <td><span class="tag-status status-<?php echo $st; ?>">HTTP <?php echo $st; ?></span></td>
                                     <td>
                                         <?php if ($evType === 'paid'): ?>
-                                            <span class="tag-paid">PAGO x402</span>
+                                            <span class="tag-paid">PAGO (LEGADO)</span>
+                                        <?php elseif ($evType === 'commercial'): ?>
+                                            <span class="tag-paid">COMERCIAL</span>
+                                        <?php elseif ($evType === 'qa'): ?>
+                                            <span class="tag-source">QA</span>
+                                        <?php elseif ($evType === 'promotion'): ?>
+                                            <span class="tag-source">PROMOÇÃO</span>
+                                        <?php elseif ($evType === 'unknown'): ?>
+                                            <span class="tag-source">SEM CLASSIFICAÇÃO</span>
                                         <?php elseif ($evType === 'sandbox'): ?>
                                             <span class="tag-status status-sandbox">SANDBOX (demo)</span>
                                         <?php elseif ($evType === 'challenge_402'): ?>

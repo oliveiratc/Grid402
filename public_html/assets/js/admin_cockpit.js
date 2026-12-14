@@ -43,7 +43,7 @@ function renderTrendsPanel(snapshot, trends) {
         const revEl = document.getElementById('trend-kpi-rev');
         if (revEl) revEl.textContent = 'US$ ' + Number(rev.today_usdc || 0).toFixed(4);
         const revSub = document.getElementById('trend-kpi-rev-sub');
-        if (revSub) revSub.textContent = Number(rev.paid_requests || 0) + ' pagas';
+        if (revSub) revSub.textContent = Number(rev.paid_requests || 0) + ' registros pagos (legado)';
 
         const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
         const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
@@ -180,7 +180,8 @@ function toggleSettingsDrawer(forceState) {
 const CHART_SERIES_META = {
     requests: { label: 'Requisições', bg: 'rgba(0, 240, 255, 0.55)', border: '#00F0FF' },
     page_views: { label: 'Page Views (HTML)', bg: 'rgba(56, 189, 248, 0.55)', border: '#38BDF8' },
-    paid: { label: 'Consultas Pagas', bg: 'rgba(16, 185, 129, 0.65)', border: '#10B981' },
+    paid: { label: 'Registros pagos (legado)', bg: 'rgba(148, 163, 184, 0.65)', border: '#94A3B8' },
+    commercial_queries: { label: 'Consultas comerciais observadas até o corte', bg: 'rgba(16, 185, 129, 0.65)', border: '#10B981' },
 };
 
 function setChartMetric(metricKey) {
@@ -211,7 +212,8 @@ function renderDailyChart14d(history) {
 
     const meta = CHART_SERIES_META[currentChartMetric] || CHART_SERIES_META.requests;
     const labels = history.map(d => String(d.label || d.date || ''));
-    const values = history.map(d => Number(d[currentChartMetric] || 0));
+    const field = currentChartMetric === 'paid' ? 'legacy_paid' : currentChartMetric;
+    const values = history.map(d => d[field] == null ? null : Number(d[field]));
 
     if (chart14dInstance) {
         chart14dInstance.data.labels = labels;
@@ -258,7 +260,9 @@ function renderDailyChart14d(history) {
                             return [
                                 'Requisições: ' + Number(d.requests || 0).toLocaleString('pt-BR'),
                                 'Page Views: ' + Number(d.page_views || 0).toLocaleString('pt-BR'),
-                                'Consultas Pagas: ' + Number(d.paid || 0).toLocaleString('pt-BR'),
+                                'Registros pagos (legado): ' + (d.legacy_paid == null ? 'N/D' : Number(d.legacy_paid).toLocaleString('pt-BR')),
+                                'Consultas comerciais observadas até o corte: ' + (d.commercial_queries == null ? 'N/D' : Number(d.commercial_queries).toLocaleString('pt-BR')),
+                                String(d.commercial_coverage_label || 'Sem cobertura'),
                                 'Receita: US$ ' + Number(d.usdc || 0).toFixed(4),
                             ];
                         },
@@ -279,12 +283,13 @@ function renderDailyTable14d(history) {
     const rows = [...history].reverse();
     let html = '';
     rows.forEach(d => {
-        const paid = Number(d.paid || 0);
         html += `<tr>
             <td><strong>${safeHtmlText(d.label || '')}</strong> <span style="color: var(--text-muted); font-size: 0.72rem;">(${safeHtmlText(d.date || '')})</span></td>
             <td>${Number(d.requests || 0).toLocaleString('pt-BR')}</td>
             <td>${Number(d.page_views || 0).toLocaleString('pt-BR')}</td>
-            <td style="color: ${paid > 0 ? '#34D399' : 'var(--text-muted)'};">${paid}</td>
+            <td>${d.legacy_paid == null ? 'N/D' : Number(d.legacy_paid).toLocaleString('pt-BR')}</td>
+            <td>${d.commercial_queries == null ? 'N/D' : Number(d.commercial_queries).toLocaleString('pt-BR')}
+                <small>${safeHtmlText(d.commercial_coverage_label || 'Sem cobertura')}</small></td>
             <td>US$ ${Number(d.usdc || 0).toFixed(4).replace('.', ',')}</td>
         </tr>`;
     });
@@ -301,7 +306,7 @@ function renderTodayVsYesterday(tvsy) {
 
     const hdrToday = document.getElementById('header-today-pill');
     if (hdrToday) {
-        hdrToday.innerHTML = `Hoje (${safeHtmlText(tvsy.today_label || '')}): <strong>${fmtCount(m.requests?.today)}</strong> reqs · <strong>${fmtCount(m.page_views?.today)}</strong> views · <strong>${fmtCount(m.paid?.today)}</strong> pagas`;
+        hdrToday.innerHTML = `Hoje (${safeHtmlText(tvsy.today_label || '')}): <strong>${fmtCount(m.requests?.today)}</strong> reqs · <strong>${fmtCount(m.page_views?.today)}</strong> views · <strong>${fmtCount(m.paid?.today)}</strong> registros pagos (legado)`;
     }
 
     const tbody = document.getElementById('tvsy-tbody');
@@ -424,15 +429,13 @@ function renderOperationalHealth(oh) {
     if (rpcS) rpcS.textContent = 'Base Mainnet RPC: ' + (oh.rpc_operational ? 'Operacional' : 'Indisponível');
 }
 
-function renderPaidVsTotalServices(paidMap, serviceCounts, metricsPaidMap, metricsRevMap) {
+function renderPaidVsTotalServices(commercialMap, serviceCounts, metricsRevMap) {
     const tbody = document.getElementById('paid-vs-total-services-tbody');
     if (!tbody || !serviceCounts) return;
-    const pMap = paidMap || {};
-    const mpMap = metricsPaidMap || {};
     const revMap = metricsRevMap || {};
     const rows = SERVICES_CATALOG.map(svc => ({
         service: svc,
-        paid: Math.max(Number(pMap[svc] || 0), Number(mpMap[svc] || 0)),
+        paid: commercialMap == null ? null : Number(commercialMap[svc] ?? 0),
         real_usdc: Number(revMap[svc] || 0),
         total: Number(serviceCounts[svc] || 0),
         price: Number(SERVICES_PRICING[svc] ?? 0.005),
@@ -443,13 +446,14 @@ function renderPaidVsTotalServices(paidMap, serviceCounts, metricsPaidMap, metri
         let sig = '<span class="tag-low-traction">Sem tráfego</span>';
         if (r.service === 'summary') sig = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/status)</span>';
         else if (r.service === 'verify') sig = '<span style="color: var(--text-muted); font-size: 0.72rem;">Gratuito (/api/v1/verify)</span>';
+        else if (r.paid === null) sig = '<span class="tag-low-traction">N/D</span>';
         else if (r.paid >= 30) sig = '<span style="color: var(--ok); font-size: 0.72rem; font-weight: 700;">Ativo (Pago)</span>';
         else if (r.paid > 0) sig = '<span style="color: #38BDF8; font-size: 0.72rem; font-weight: 600;">Com tração paga</span>';
-        else if (r.total > 0) sig = '<span class="tag-low-traction">Sem pagas (só 402/sandbox)</span>';
+        else if (r.total > 0) sig = '<span class="tag-low-traction">Sem consultas comerciais observadas</span>';
 
         html += `<tr>
             <td><strong>${safeHtmlText(r.service)}</strong></td>
-            <td style="color: ${r.paid > 0 ? '#34D399' : 'var(--text-muted)'};"><strong>${r.paid}</strong></td>
+            <td style="color: ${r.paid > 0 ? '#34D399' : 'var(--text-muted)'};"><strong>${r.paid ?? 'N/D'}</strong></td>
             <td style="color: ${r.real_usdc > 0 ? '#34D399' : 'var(--text-muted)'};">$${r.real_usdc.toFixed(4)}</td>
             <td>${r.total.toLocaleString('pt-BR')}</td>
             <td>${sig}</td>
@@ -583,7 +587,7 @@ function renderRecentPulse(pulse) {
     const c402 = document.getElementById('pulse-402-clean');
     if (c402) c402.innerHTML = `${Number(pulse.challenge_402_clean || 0)} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">desafios</span>`;
     const pf = document.getElementById('pulse-payment-failures');
-    if (pf) pf.textContent = `${Number(pulse.payment_failures || 0)} falhas • ${Number(pulse.paid_count || 0)} pagas recentes`;
+    if (pf) pf.textContent = `${Number(pulse.payment_failures || 0)} falhas • ${Number(pulse.paid_count || 0)} registros pagos recentes (legado)`;
     const sbx = document.getElementById('pulse-sandbox-free');
     if (sbx) sbx.innerHTML = `${Number(pulse.sandbox_count || 0)} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">sandbox</span>`;
     const fr = document.getElementById('pulse-free-sub');
@@ -693,8 +697,10 @@ function applyFeedSearch() {
 function applyFeedFilterAndSearch() {
     const rows = document.querySelectorAll('.event-row');
     let visible = 0, paid = 0, sbx = 0, c402 = 0, b403 = 0;
+    const classifiedCounts = { commercial: 0, qa: 0, promotion: 0, unknown: 0 };
     rows.forEach(r => {
         const t = r.getAttribute('data-type') || 'free';
+        if (Object.hasOwn(classifiedCounts, t)) classifiedCounts[t]++;
         if (t === 'paid') paid++;
         if (t === 'sandbox') sbx++;
         if (t === 'challenge_402') c402++;
@@ -705,6 +711,7 @@ function applyFeedFilterAndSearch() {
         if (okF && okS) visible++;
     });
     const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    for (const [key, count] of Object.entries(classifiedCounts)) setTxt('count-' + key, count);
     setTxt('count-all', rows.length); setTxt('count-paid', paid); setTxt('count-sandbox', sbx);
     setTxt('count-challenge', c402); setTxt('count-blocked', b403);
     setTxt('feed-visible-count', `Mostrando ${visible} de ${rows.length}`);
@@ -958,11 +965,11 @@ async function fetchLiveStats(isManual = false) {
         for (const [id, label] of Object.entries(cockpitMetrics?.revenue_labels ?? {})) {
             setTxt(id, label);
         }
-        const reqs402 = Number(data.status_counts?.['402'] || 0);
-        const paid = Number(data.total_paid_requests || 0);
+        for (const [id, label] of Object.entries(cockpitMetrics?.pass_activity?.labels ?? {})) {
+            setTxt(id, label);
+        }
         setTxt('kpi-total-reqs', Number(data.real_api_requests ?? data.total_requests ?? 0).toLocaleString('pt-BR'));
         setTxt('kpi-total-reqs-sub', 'Bruto: ' + Number(data.total_requests || 0).toLocaleString('pt-BR') + ' · ' + Number(data.total_crawler_requests || 0).toLocaleString('pt-BR') + ' crawlers x402');
-        setTxt('kpi-paid-main', paid.toLocaleString('pt-BR'));
         setTxt('kpi-total-visits', Number(data.total_page_views || 0).toLocaleString('pt-BR'));
         setTxt('kpi-today-visits', Number(data.today_page_views || 0).toLocaleString('pt-BR') + ' hoje · ' + Number(data.total_bot_views || 0).toLocaleString('pt-BR') + ' bots filtrados');
         if (Array.isArray(data.page_views_by_route)) {
@@ -1020,7 +1027,6 @@ async function fetchLiveStats(isManual = false) {
                 }
             }
         }
-        setTxt('kpi-paid-reqs', reqs402.toLocaleString('pt-BR') + ' desafios 402 • ' + Number(data.total_sandbox_requests || 0).toLocaleString('pt-BR') + ' sandbox');
         const err5xx = Number(data.error_5xx_count || 0);
         const slaEl = document.getElementById('kpi-sla-tech');
         if (slaEl) { slaEl.textContent = Number(data.technical_success_rate ?? 100).toFixed(1) + '%'; slaEl.style.color = err5xx === 0 ? '#10B981' : '#EF4444'; }
@@ -1046,18 +1052,6 @@ async function fetchLiveStats(isManual = false) {
             }
             const rpcEl = document.getElementById('kpi-rpc-status');
             if (rpcEl) { rpcEl.textContent = w.rpc_operational ? 'RPC ATIVO' : 'CACHE OFFLINE'; rpcEl.style.color = w.rpc_operational ? '#10B981' : '#F59E0B'; }
-        }
-
-        if (data.passes_stats) {
-            const ps = data.passes_stats;
-            const totC = Number(ps.paid_total_credits ?? ps.total_credits ?? 0);
-            const remC = Number(ps.paid_remaining_credits ?? ps.remaining_credits ?? 0);
-            const utilPct = totC > 0 ? (((totC - remC) / totC) * 100).toFixed(1).replace('.', ',') : '0,0';
-            const actPaid = Number(ps.active_paid_passes ?? ps.active_passes ?? 0);
-            const issPaid = Number(ps.paid_passes ?? ps.total_issued ?? 0);
-            const pAct = document.getElementById('kpi-passes-active');
-            if (pAct) pAct.innerHTML = `${actPaid} <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">/ ${issPaid} pagos</span>`;
-            setTxt('kpi-wallet-passes', `${remC.toLocaleString('pt-BR')} cr pagos restantes (${utilPct}% usados) · Promo: ${Number(ps.promo_passes || 0)} · Sandbox: ${Number(ps.sandbox_passes || 0)}`);
         }
 
         if (data.facilitator_status) {
@@ -1123,7 +1117,7 @@ async function fetchLiveStats(isManual = false) {
         if (Array.isArray(data.country_revenue)) renderCountryRevenue(data.country_revenue);
         if (data.recent_pulse) renderRecentPulse(data.recent_pulse);
         if (data.service_counts) {
-            renderPaidVsTotalServices(data.paid_requests_per_service || {}, data.service_counts, data.service_paid_counts || {}, data.service_revenue_usdc || {});
+            renderPaidVsTotalServices(cockpitMetrics?.pass_activity?.commercial_by_service, data.service_counts, data.service_revenue_usdc || {});
             const sBars = document.getElementById('service-bars-container');
             if (sBars) {
                 const maxS = Math.max(1, ...Object.values(data.service_counts).map(v => Number(v || 0)));
@@ -1151,9 +1145,13 @@ async function fetchLiveStats(isManual = false) {
                 tbody.innerHTML = events.map(ev => {
                     const dualTs = formatBrtUtcTimestamp(ev.timestamp || '', true);
                     const st = Number(ev.status || 200);
-                    const rawType = ev.type || (ev.is_paid ? 'paid' : 'free');
+                    const rawType = ev.display_type || ev.type || (ev.is_paid ? 'paid' : 'free');
                     let typeBadge = '<span style="color: var(--text-muted); font-size: 0.74rem;">GRATUITO</span>';
-                    if (rawType === 'paid') typeBadge = '<span class="tag-paid">PAGO x402</span>';
+                    if (rawType === 'paid') typeBadge = '<span class="tag-paid">PAGO (LEGADO)</span>';
+                    else if (rawType === 'commercial') typeBadge = '<span class="tag-paid">COMERCIAL</span>';
+                    else if (rawType === 'qa') typeBadge = '<span class="tag-source">QA</span>';
+                    else if (rawType === 'promotion') typeBadge = '<span class="tag-source">PROMOÇÃO</span>';
+                    else if (rawType === 'unknown') typeBadge = '<span class="tag-source">SEM CLASSIFICAÇÃO</span>';
                     else if (rawType === 'sandbox') typeBadge = '<span class="tag-status status-sandbox">SANDBOX (demo)</span>';
                     else if (rawType === 'challenge_402') typeBadge = '<span class="tag-status status-402">DESAFIO 402</span>';
                     else if (rawType === 'blocked_403') typeBadge = '<span class="tag-status status-403">BLOQUEADO 403</span>';

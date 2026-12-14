@@ -895,7 +895,7 @@ function grid402_admin_render_billing_funnel_section(array $overview, string $pa
         . '</div>'
         . '</div>'
         . '</div>'
-        . '<div class="panel-subtitle">Registros por canal (metrics.json · acumulado): x402 (On-Chain / Avulso) '
+        . '<div class="panel-subtitle">Registros por canal (acumulado legado · inclui consumo histórico sem classificação): x402 (On-Chain / Avulso) '
         . $count($overview['channels']['x402']['calls'], $overview['telemetry_available'])
         . ' · Session Pass (Créditos/BRL) '
         . $count($overview['channels']['session_pass']['purchases'], $overview['telemetry_available']) . ' compras/recargas e '
@@ -939,7 +939,7 @@ function grid402_admin_read_raw_metrics(): ?array {
     return is_array($data) ? $data : null;
 }
 
-function grid402_admin_cockpit_metrics_v1(?array $raw, ?array $metrics, array $growth, float $rate, int $cutoff): array {
+function grid402_admin_cockpit_metrics_v1(?array $raw, ?array $metrics, array $growth, float $rate, int $cutoff, array $passes = []): array {
     $period = grid402_admin_today_vs_yesterday($metrics, $growth, $rate, $cutoff);
     $billing = grid402_admin_collect_billing_overview($metrics, null, $cutoff);
     $passPix = grid402_trend_pass_pix_funnel(grid402_mp_orders_file(), $cutoff);
@@ -949,6 +949,7 @@ function grid402_admin_cockpit_metrics_v1(?array $raw, ?array $metrics, array $g
         'pass_pix_funnel' => $passPix,
         'billing_funnel_html' => grid402_admin_render_billing_funnel_section($billing, grid402_admin_render_pass_pix_funnel($passPix)),
         'revenue_labels' => grid402_admin_revenue_labels($raw, $period, $billing),
+        'pass_activity' => grid402_admin_pass_activity($raw, $passes, $cutoff),
     ];
 }
 
@@ -2178,7 +2179,9 @@ $paymentSourceLabels = [
     'evm_optimism' => 'Optimism EVM (On-Chain)',
     'evm_ethereum' => 'Ethereum EVM (On-Chain)',
     'tx_hash' => 'TX hash (legado)',
-    'promo_pass' => 'Pass Promocional (Grátis)',
+    'promo_pass' => 'Session Pass de promoção',
+    'qa_pass' => 'Session Pass de QA',
+    'unclassified_pass' => 'Session Pass sem classificação',
     'facilitator_verify_only' => 'Facilitador (verify only)',
     'sandbox' => 'Sandbox',
     'unknown' => 'Não identificada',
@@ -2344,6 +2347,7 @@ if ($apiParam === 'export_csv') {
                 if (!is_array($row)) continue;
                 $src = strtolower((string) ($row['payment_source'] ?? ''));
                 if ((int) ($row['status'] ?? 0) !== 200) continue;
+                if (in_array($row['query_activity_class'] ?? null, ['qa', 'promotion', 'unknown', 'replay'], true)) continue;
                 if (!in_array($src, $paidSourcesList, true) && !str_starts_with($src, 'evm_') && !str_starts_with($src, 'multichain_')) continue;
                 $svc = strtolower((string) ($row['service'] ?? ''));
                 $isZeroRec = in_array($src, ['pass', 'rapidapi'], true);
@@ -2497,11 +2501,11 @@ if ($apiParam === 'stats') {
     $usdRate = (float)($forex['rates']['USD']['bid'] ?? 5.50);
     $wallet = grid402_get_oracle_wallet_balances($forceRefresh);
     $oracleConfigured = defined('GRID402_ORACLE_PRIVATE_KEY') && !empty(GRID402_ORACLE_PRIVATE_KEY);
-    $analytics = grid402_compute_admin_analytics($metrics, $usdRate);
+    $cutoff = time();
+    $analytics = grid402_compute_admin_analytics($metrics, $usdRate, $cutoff);
     $runtimeStatus = grid402_admin_runtime_status();
     $growthMetrics = function_exists('grid402_growth_metrics') ? grid402_growth_metrics() : [];
-    $cutoff = time();
-    $cockpitMetrics = grid402_admin_cockpit_metrics_v1($rawMetricsSnapshot, $metricsSnapshot, $growthMetrics, $usdRate, $cutoff);
+    $cockpitMetrics = grid402_admin_cockpit_metrics_v1($rawMetricsSnapshot, $metricsSnapshot, $growthMetrics, $usdRate, $cutoff, $analytics['passes_stats']);
     $operationalHealth = grid402_admin_operational_health($metrics, $analytics, $runtimeStatus, $wallet);
     $alertsBundle = grid402_admin_evaluate_alerts($metrics, $analytics, $operationalHealth, $wallet);
     $x402scanStats = function_exists('grid402_get_x402scan_stats')
@@ -2598,7 +2602,9 @@ if ($apiParam === 'stats') {
         'service_revenue' => $analytics['service_revenue'] ?? [],
         'country_revenue' => $analytics['country_revenue'] ?? [],
         'recent_pulse' => grid402_admin_recent_pulse($metrics),
-        'recent_events' => $metrics['recent_events'] ?? [],
+        'recent_events' => array_map(static fn(array $event): array =>
+            ['display_type' => grid402_admin_event_activity_type($event)] + $event,
+            $metrics['recent_events'] ?? []),
         'recent_payment_failures' => ($pfListStats = (function_exists('grid402_read_recent_payment_failures') ? grid402_read_recent_payment_failures(50) : [])),
         'payment_failures_summary' => function_exists('grid402_summarize_payment_failures')
             ? grid402_summarize_payment_failures($pfListStats)
@@ -2888,7 +2894,8 @@ $forex = grid402_service_forex();
 $usdRate = (float)($forex['rates']['USD']['bid'] ?? 5.50);
 $wallet = grid402_get_oracle_wallet_balances();
 $oracleConfigured = defined('GRID402_ORACLE_PRIVATE_KEY') && !empty(GRID402_ORACLE_PRIVATE_KEY);
-$analytics = grid402_compute_admin_analytics($metrics, $usdRate);
+$cutoff = time();
+$analytics = grid402_compute_admin_analytics($metrics, $usdRate, $cutoff);
 $runtimeStatus = grid402_admin_runtime_status();
 $facStatus = $runtimeStatus['facilitator'];
 $colStatus = $runtimeStatus['collector'];
@@ -2918,11 +2925,8 @@ $pageViewsByRoute = function_exists('grid402_get_page_views_by_route_summary')
     : [];
 
 $totalReqs = (int)($metrics['total_requests'] ?? 0);
-$paidReqs = (int)($metrics['total_paid_requests'] ?? 0);
-$sandboxReqs = (int)($metrics['total_sandbox_requests'] ?? 0);
 $growthMetrics = function_exists('grid402_growth_metrics') ? grid402_growth_metrics() : [];
-$cutoff = time();
-$cockpitMetrics = grid402_admin_cockpit_metrics_v1($rawMetricsSnapshot, $metricsSnapshot, $growthMetrics, $usdRate, $cutoff);
+$cockpitMetrics = grid402_admin_cockpit_metrics_v1($rawMetricsSnapshot, $metricsSnapshot, $growthMetrics, $usdRate, $cutoff, $passesStats);
 $todayVsYesterday = $cockpitMetrics['today_vs_yesterday'];
 $operationalHealth = grid402_admin_operational_health($metrics, $analytics, $runtimeStatus, $wallet);
 $alertsBundle = grid402_admin_evaluate_alerts($metrics, $analytics, $operationalHealth, $wallet);
