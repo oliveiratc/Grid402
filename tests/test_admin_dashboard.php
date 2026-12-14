@@ -757,7 +757,21 @@ try {
             'daily' => [$past => ['paid' => 100, 'requests' => 100, 'usdc' => 0.5, 'classified_commercial_queries' => 100]],
             'recent_events' => [['type' => 'paid', 'service' => 'cnpj', 'payment_source' => 'pass', 'is_paid' => true]],
         ]);
-        [, $before] = $pollFixture();
+        [$initialHtml, $before] = $pollFixture();
+        $pollTest = proc_open(['node', __DIR__ . '/fixtures/admin_paid_label.cjs'], [
+            0 => ['pipe', 'r'],
+            2 => ['pipe', 'w'],
+        ], $pollTestPipes);
+        assert(is_resource($pollTest), 'O teste de polling precisa iniciar');
+        fwrite($pollTestPipes[0], json_encode([
+            'html' => $initialHtml, 'comparison' => $before['cockpit_metrics_v1']['today_vs_yesterday'],
+        ], JSON_THROW_ON_ERROR));
+        fclose($pollTestPipes[0]);
+        $pollTestError = stream_get_contents($pollTestPipes[2]);
+        fclose($pollTestPipes[2]);
+        $pollTestExit = proc_close($pollTest);
+        assert($pollTestExit === 0, 'Rótulo da linha paid divergiu após polling: ' . $pollTestError);
+
         $beforeActivity = $before['cockpit_metrics_v1']['pass_activity'];
         assert($beforeActivity['commercial_queries'] === null && $beforeActivity['labels']['kpi-paid-main'] === 'N/D');
         assert($before['recent_events'][0]['is_paid'] === true && $before['recent_events'][0]['display_type'] === 'unknown');
