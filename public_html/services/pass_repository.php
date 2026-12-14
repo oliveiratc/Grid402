@@ -496,6 +496,10 @@ final class JsonFlockPassRepository implements PassStorageInterface {
     }
 
     public function getPassStatus(string $token): array {
+        return $this->readPassStatus($token);
+    }
+
+    private function readPassStatus(string $token, ?array &$openingStatement = null): array {
         $passId = grid402_pass_verify_token_format($token);
         if ($passId === null) {
             return [
@@ -539,6 +543,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         }
 
         $entry = grid402_normalize_pass_entry($store[$passId]);
+        $openingStatement = is_array($entry['opening_statement'] ?? null) ? $entry['opening_statement'] : null;
         $now = time();
         $isExpired = $now > (int) ($entry['expires_epoch'] ?? 0);
         $remaining = (int) ($entry['credits_remaining'] ?? 0);
@@ -1080,7 +1085,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
     }
 
     public function getStatement(string $token, array $filters = []): array {
-        $status = $this->getPassStatus($token);
+        $openingStatement = null;
+        $status = $this->readPassStatus($token, $openingStatement);
         if (empty($status['ok'])) {
             return $status;
         }
@@ -1101,6 +1107,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             if ($fp) {
                 fclose($fp);
             }
+        }
+
+        $maxEntries = defined('GRID402_PASS_STATEMENT_MAX_ENTRIES') ? (int) GRID402_PASS_STATEMENT_MAX_ENTRIES : 200;
+        if ($openingStatement !== null && count($rawEntries) < $maxEntries) {
+            array_unshift($rawEntries, $openingStatement);
         }
 
         $filterEndpoint = isset($filters['endpoint']) && trim((string) $filters['endpoint']) !== ''
@@ -1139,7 +1150,6 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             }
         }
 
-        $maxEntries = defined('GRID402_PASS_STATEMENT_MAX_ENTRIES') ? (int) GRID402_PASS_STATEMENT_MAX_ENTRIES : 200;
         $storedCount = count($rawEntries);
 
         return [

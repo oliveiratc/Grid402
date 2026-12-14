@@ -292,6 +292,77 @@ try {
             !str_contains($rCsv['body'], '00000000000191')
         );
 
+        // Captured from PR #16 (340f76d) by issuing a synthetic Stripe pass.
+        $opening = json_decode(<<<'JSON'
+        {
+            "ts": "2026-12-14T15:19:39Z",
+            "request_id": "g402_e9913a9acd21d187",
+            "endpoint": "stripe_usd",
+            "credits_debited": 0,
+            "credits_after": 100,
+            "usdc_equivalent": "0.5000",
+            "http_status": 200,
+            "outcome": "topup",
+            "credits_credited": 100
+        }
+        JSON, true, 512, JSON_THROW_ON_ERROR);
+        $compatPass = $repo->issueExactPass('stripe_sess_statement_format_fixture', 100, 12, 'starter_usd', 5.0);
+        $compatToken = $compatPass['pass_token'];
+        $compatPassId = grid402_pass_verify_token_format($compatToken);
+        $compatHeaders = ["Authorization: Bearer {$compatToken}"];
+        $compatUrl = "{$baseUrl}/api/v1/pass/statement";
+        $passesFile = $tmpDir . '/session_passes.json';
+        $storedPasses = json_decode(file_get_contents($passesFile), true, 512, JSON_THROW_ON_ERROR);
+        t_assert('Emissao intermediaria mantem o formato legado no armazenamento',
+            !array_key_exists('opening_statement', $storedPasses[$compatPassId])
+        );
+
+        $storedPasses[$compatPassId]['opening_statement'] = $opening;
+        file_put_contents($passesFile, json_encode($storedPasses, JSON_THROW_ON_ERROR), LOCK_EX);
+        $repo->consumePass($compatToken, 10000, 'cnpj');
+        $passesBeforeRead = file_get_contents($passesFile);
+        $statementsFile = $tmpDir . '/pass_statements.json';
+        $statementsBeforeRead = file_get_contents($statementsFile);
+
+        $compatResponse = stmt_http_get($compatUrl, $compatHeaders);
+        $compatJson = json_decode($compatResponse['body'], true);
+        t_assert('JSON combina consumo e abertura Stripe uma vez, em ordem decrescente',
+            $compatResponse['code'] === 200
+            && array_column($compatJson['entries'] ?? [], 'outcome') === ['consumed', 'topup']
+            && $compatJson['entries'][1] === $opening
+            && ($compatJson['summary']['total_credits_debited'] ?? null) === 2
+            && ($compatJson['pass']['credits_remaining'] ?? null) === 98
+        );
+        $openingFilter = '?endpoint=stripe_usd&outcome=topup';
+        $filteredCompat = stmt_http_get($compatUrl . $openingFilter, $compatHeaders);
+        $filteredCompatJson = json_decode($filteredCompat['body'], true);
+        t_assert('Filtros JSON retornam apenas a abertura Stripe',
+            $filteredCompat['code'] === 200 && ($filteredCompatJson['entries'] ?? null) === [$opening]
+        );
+        $compatCsv = stmt_http_get($compatUrl . $openingFilter . '&format=csv', $compatHeaders);
+        $csvLines = preg_split('/\r?\n/', trim($compatCsv['body']));
+        t_assert('CSV filtrado mantem o cabecalho e uma unica linha de abertura Stripe',
+            $compatCsv['code'] === 200 && count($csvLines) === 2
+            && str_getcsv($csvLines[1], ',', '"', '\\') === [
+                $opening['ts'], $opening['request_id'], 'stripe_usd', 'topup', '200', '0', '100', '0.5000',
+            ]
+        );
+        t_assert('Consulta da abertura e do consumo nao grava o passe nem o extrato',
+            file_get_contents($passesFile) === $passesBeforeRead
+            && file_get_contents($statementsFile) === $statementsBeforeRead
+        );
+
+        $maxEntries = $compatJson['retention']['max_entries_per_pass'];
+        for ($i = 1; $i < $maxEntries; $i++) {
+            $repo->recordStatementEvent($compatToken, ['endpoint' => 'cnpj', 'outcome' => 'consumed']);
+        }
+        $compatFull = $repo->getStatement($compatToken);
+        t_assert('Limite do extrato preserva os eventos recentes e exclui a abertura mais antiga',
+            count($compatFull['entries']) === $maxEntries && $compatFull['retention']['truncated']
+            && $repo->getStatement($compatToken, ['endpoint' => 'stripe_usd'])['entries'] === []
+        );
+
+
         // i) Interface HTML /payment-dashboard: redirect HTTP 302 limpa ?token= da URL e grava cookie seguro HttpOnly
         $cookieJar = $tmpDir . '/dash_cookies.txt';
         $rDashRedir = stmt_http_get("{$baseUrl}/payment-dashboard?token=" . urlencode($liveToken), [], false, $cookieJar);
