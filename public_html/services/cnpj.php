@@ -145,10 +145,18 @@ function grid402_cnpj_normalize_cnpjws(array $ws): array {
     $cidade = is_array($est['cidade'] ?? null) ? (string) ($est['cidade']['nome'] ?? '') : (string) ($est['municipio'] ?? '');
     $uf = is_array($est['estado'] ?? null) ? (string) ($est['estado']['sigla'] ?? '') : (string) ($est['uf'] ?? '');
 
-    $isSimples = in_array(strtoupper(trim((string) ($simples['simples'] ?? ''))), ['SIM', 'S', '1', 'TRUE'], true)
-        || ($simples['simples'] ?? false) === true;
-    $isMei = in_array(strtoupper(trim((string) ($simples['mei'] ?? ''))), ['SIM', 'S', '1', 'TRUE'], true)
-        || ($simples['mei'] ?? false) === true;
+    $affirmative = ['SIM', 'S', '1', 'TRUE'];
+    $negative = ['NAO', 'N', '0', 'FALSE'];
+    $readOption = static function ($value) use ($affirmative, $negative): array {
+        if (is_bool($value)) {
+            return [$value, 'informado'];
+        }
+        $option = is_scalar($value) ? strtoupper(strtr(trim((string) $value), ['ã' => 'a', 'Ã' => 'A'])) : '';
+        $isOptant = in_array($option, $affirmative, true);
+        return [$isOptant, ($isOptant || in_array($option, $negative, true)) ? 'informado' : 'nao_informado'];
+    };
+    [$isSimples, $simplesVerification] = $readOption($simples['simples'] ?? null);
+    [$isMei, $meiVerification] = $readOption($simples['mei'] ?? null);
 
     $motivo = is_array($est['motivo_situacao_cadastral'] ?? null)
         ? (string) ($est['motivo_situacao_cadastral']['descricao'] ?? '')
@@ -176,6 +184,7 @@ function grid402_cnpj_normalize_cnpjws(array $ws): array {
         'opcao_pelo_simples' => $isSimples,
         'data_opcao_pelo_simples' => $simples['data_opcao_simples'] ?? null,
         'opcao_pelo_mei' => $isMei,
+        'verificacao_tributaria' => ['simples' => $simplesVerification, 'mei' => $meiVerification],
         'data_opcao_pelo_mei' => $simples['data_opcao_mei'] ?? null,
         'capital_social' => (float) ($ws['capital_social'] ?? 0.0),
     ];
@@ -276,6 +285,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
             $stalePayload['cache_age_seconds'] = $staleAge;
             $stalePayload['stale'] = true;
             $stalePayload['stale_reason'] = 'upstream_unavailable';
+            $stalePayload['verificacao_tributaria'] = ['simples' => 'indisponivel', 'mei' => 'indisponivel'];
             $stalePayload['source_mode'] = 'stale_cache';
             $stalePayload['data_as_of'] = (string) ($stalePayload['data_as_of'] ?? $stalePayload['timestamp'] ?? gmdate('Y-m-d\TH:i:s\Z', (int) ($staleCandidate['mtime'] ?? time())));
             return $stalePayload;
@@ -292,6 +302,10 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
 
     // 5. Normalização defensiva: dados de PJ (SEM QSA/sócios) + minimização LGPD para MEI/EI (213-5)
     $raw = $response['data'];
+    $taxVerification = $upstreamLabel === 'CNPJ.ws' ? $raw['verificacao_tributaria'] : [
+        'simples' => is_bool($raw['opcao_pelo_simples'] ?? null) ? 'informado' : 'nao_informado',
+        'mei' => is_bool($raw['opcao_pelo_mei'] ?? null) ? 'informado' : 'nao_informado',
+    ];
     $isMeiOrEi = grid402_cnpj_is_mei_or_ei($raw);
 
     // Tratamento de CNAEs secundários
@@ -349,6 +363,7 @@ function grid402_service_cnpj(string $cnpj, bool $bypassCache = false): array {
         'opcao_pelo_simples' => $optSimples,
         'data_opcao_pelo_simples' => $raw['data_opcao_pelo_simples'] ?? null,
         'opcao_pelo_mei' => $optMei,
+        'verificacao_tributaria' => $taxVerification,
         'data_opcao_pelo_mei' => $raw['data_opcao_pelo_mei'] ?? null,
         'endereco_mascarado_lgpd' => $isMeiOrEi,
         'endereco' => $enderecoNormalizado,

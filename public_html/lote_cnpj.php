@@ -739,6 +739,37 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         } catch (_) {}
     }
 
+    function dossierTaxLabel(tax) {
+        const verification = tax.verificacao ?? {};
+        const label = (status, value) => {
+            if (status === 'indisponivel') return 'Indisponível';
+            if (status !== 'informado' || typeof value !== 'boolean') return 'Não informado';
+            return value ? 'Sim' : 'Não';
+        };
+        const mei = label(verification.mei, tax.opcao_pelo_mei ?? tax.optante_mei);
+        const simples = label(verification.simples, tax.opcao_pelo_simples ?? tax.optante_simples);
+        return 'MEI: ' + mei + ' · Simples: ' + simples;
+    }
+
+    function dossierSanctionsLabel(sanctions) {
+        if (sanctions.success === false || sanctions.error === 'UpstreamUnavailable'
+            || sanctions.reason === 'cgu_api_key_missing' || sanctions.failed_registry) {
+            return 'Indisponível';
+        }
+        const records = sanctions.records ?? sanctions.sanctions;
+        const reportedTotal = Number.isInteger(sanctions.total_sanctions) ? sanctions.total_sanctions : null;
+        const total = Math.max(reportedTotal ?? 0, Array.isArray(records) ? records.length : 0);
+        if (sanctions.has_sanctions === true || total > 0) {
+            return 'Possível ocorrência' + (total > 0 ? ' (' + total + ')' : '');
+        }
+        const sources = sanctions.cadastros_consultados;
+        if (sanctions.has_sanctions === false && reportedTotal === 0
+            && Array.isArray(sources) && sources.includes('CEIS') && sources.includes('CNEP')) {
+            return 'Nada consta nas fontes consultadas';
+        }
+        return 'Não verificado';
+    }
+
     function renderResultsTable() {
         let okCount = 0;
         let errCount = 0;
@@ -750,12 +781,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             if (item.ok) {
                 okCount++;
                 const p = item.payload || {};
-                const emp = p.company || p;
+                const isDossier = currentMode === 'dossier';
+                const emp = isDossier ? (p.company ?? p.cnpj_data ?? {}) : (p.company || p);
                 const razao = emp.razao_social || '—';
-                const sit = emp.situacao_cadastral || '—';
-                const tax = p.tax_regime || {};
-                const simples = tax.opcao_pelo_mei ? 'MEI' : (tax.opcao_pelo_simples ? 'Simples' : (currentMode === 'dossier' ? 'Não optante' : 'N/A'));
-                const sanc = p.sanctions ? (p.sanctions.has_sanctions ? ('SIM (' + (p.sanctions.total_sanctions || 1) + ')') : 'Sem sanções') : 'N/A';
+                const sit = (emp.situacao_cadastral ?? (isDossier ? emp.status : null)) || '—';
+                const tax = (isDossier ? (p.tax_regime ?? p.simples) : p.tax_regime) || {};
+                const simples = isDossier ? dossierTaxLabel(tax) : (tax.opcao_pelo_mei ? 'MEI' : (tax.opcao_pelo_simples ? 'Simples' : 'N/A'));
+                const sanc = isDossier
+                    ? dossierSanctionsLabel(p.sanctions ?? p.cgu_sanctions ?? {})
+                    : (p.sanctions ? (p.sanctions.has_sanctions ? ('SIM (' + (p.sanctions.total_sanctions || 1) + ')') : 'Sem sanções') : 'N/A');
                 const verd = p.verdict ? (p.verdict.status + ' (' + p.verdict.score + '/100)') : 'OK';
                 const pillCls = (p.verdict && p.verdict.status === 'REJECTED') ? 'pill-err' : ((p.verdict && p.verdict.status === 'FLAGGED') ? 'pill-warn' : 'pill-ok');
                 const pdfBtn = currentMode === 'dossier'
@@ -833,24 +867,27 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                             'Idempotency-Key': idemKey
                         }
                     });
+                    const shouldPause = r.status === 402 || r.status === 429;
+                    if (shouldPause) isPaused = true;
+
                     const remHdr = r.headers.get('X-Grid402-Credits-Remaining') || r.headers.get('X-Pass-Credits-Remaining');
                     if (remHdr !== null && remHdr !== '') {
                         currentBalance = parseInt(remHdr, 10);
                         $('res-credits-left').textContent = currentBalance + ' cr';
                         $('lote-pass-balance-msg').textContent = '✓ Saldo: ' + currentBalance + ' créditos';
                     }
-                    const d = await r.json();
                     if (r.ok) {
+                        const d = await r.json();
                         const debitedHdr = parseInt(r.headers.get('X-Pass-Credits-Debited') || String(ratePerCnpj()), 10);
                         if (!r.headers.get('X-Idempotent-Replay')) {
                             totalCreditsUsed += isNaN(debitedHdr) ? ratePerCnpj() : debitedHdr;
                         }
                         resultsMap.set(cnpj, { ok: true, status: 200, payload: d });
                     } else {
-                        resultsMap.set(cnpj, { ok: false, status: r.status, error: d.message || d.error || 'Erro HTTP ' + r.status });
-                        if (r.status === 402 || r.status === 429) {
-                            isPaused = true;
-                            showAlert('Lote pausado (HTTP ' + r.status + '): ' + (d.message || 'saldo ou limite diário atingido. Recarregue via Pix acima e clique em Retomar.'), 'warn');
+                        const d = await r.json().catch(() => null);
+                        resultsMap.set(cnpj, { ok: false, status: r.status, error: d?.message || d?.error || 'Erro HTTP ' + r.status });
+                        if (shouldPause) {
+                            showAlert('Lote pausado (HTTP ' + r.status + '): ' + (d?.message || 'saldo ou limite diário atingido. Recarregue via Pix acima e clique em Retomar.'), 'warn');
                         }
                     }
                 } catch (_) {

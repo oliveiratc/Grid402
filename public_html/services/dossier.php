@@ -138,6 +138,9 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $
                 if (is_array($cached) && isset($cached['verdict']['status']) && ((int) ($cached['schema_version'] ?? 1)) >= 2) {
                     $cached['cached'] = true;
                     $cached['cache_age_seconds'] = $age;
+                    if (is_array($cached['tax_regime'] ?? null)) {
+                        $cached['tax_regime']['verificacao'] ??= ['simples' => 'nao_informado', 'mei' => 'nao_informado'];
+                    }
                     return $cached;
                 }
             }
@@ -174,6 +177,9 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $
 
     // 3. Consulta Enquadramento Tributário (Simples Nacional e MEI)
     $simplesData = grid402_service_simples($clean, $bypassCache);
+    $taxVerification = !empty($simplesData['success'])
+        ? ($simplesData['verificacao'] ?? ['simples' => 'nao_informado', 'mei' => 'nao_informado'])
+        : ['simples' => 'indisponivel', 'mei' => 'indisponivel'];
     if (!($simplesData['success'] ?? false) && $isSandbox && !empty($sanctionsData['sandbox_mock'])) {
         $simplesData = ['success' => true, 'optante_simples' => false, 'optante_simei' => false, 'situacao_atual' => 'NAO_OPTANTE'];
     }
@@ -207,6 +213,7 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $
     $taxRegime = [
         'opcao_pelo_simples' => $optSimples,
         'opcao_pelo_mei' => $optMei,
+        'verificacao' => $taxVerification,
         'regime_resumido' => $regimeResumo,
     ];
 
@@ -242,7 +249,7 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $
         'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
     ];
 
-    if (empty($sanctionsData['sandbox_mock'])) {
+    if (empty($sanctionsData['sandbox_mock']) && !in_array('indisponivel', $taxVerification, true)) {
         grid402_atomic_write($cacheFile, $result);
     }
 

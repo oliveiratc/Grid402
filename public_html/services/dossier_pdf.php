@@ -661,7 +661,7 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
         ['CNPJ', $cnpjFmt],
         ['Razao Social', (string) ($company['razao_social'] ?? $company['legal_name'] ?? '—')],
         ['Nome Fantasia', (string) ($company['nome_fantasia'] ?? $company['trade_name'] ?? '—')],
-        ['Situacao Cadastral', (string) ($company['situacao_cadastral'] ?? $company['status'] ?? '—')],
+        ['Situacao Cadastral', ((string) ($company['situacao_cadastral'] ?? $company['status'] ?? '')) ?: '—'],
         ['Data de Abertura', (string) ($company['data_abertura'] ?? $company['opening_date'] ?? '—')],
         ['Capital Social', $capSocial],
         ['CNAE Principal', $cnaeTxt !== '' ? $cnaeTxt : '—'],
@@ -672,13 +672,24 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
     $drawSectionTitle('2. Enquadramento Tributario (Simples Nacional e MEI)');
     $optSimples = $tax['opcao_pelo_simples'] ?? $tax['optante_simples'] ?? null;
     $optMei = $tax['opcao_pelo_mei'] ?? $tax['optante_mei'] ?? null;
-    $simplesTxt = ($optSimples === true) ? 'Sim (Optante)' : (($optSimples === false) ? 'Nao' : 'Nao informado');
-    $meiTxt = ($optMei === true) ? 'Sim (SIMEI / MEI)' : (($optMei === false) ? 'Nao' : 'Nao informado');
+    $verification = $tax['verificacao'] ?? [];
+    $taxLabel = static function ($status, $value): string {
+        if ($status === 'indisponivel') {
+            return 'Indisponível';
+        }
+        if ($status !== 'informado' || !is_bool($value)) {
+            return 'Não informado';
+        }
+        return $value ? 'Sim' : 'Não';
+    };
+    $simplesTxt = $taxLabel($verification['simples'] ?? null, $optSimples);
+    $meiTxt = $taxLabel($verification['mei'] ?? null, $optMei);
     $taxRows = [
         ['Simples Nacional', $simplesTxt],
         ['MEI (SIMEI)', $meiTxt],
     ];
-    if (!empty($tax['regime_resumido'])) {
+    if (in_array($simplesTxt, ['Sim', 'Não'], true) && in_array($meiTxt, ['Sim', 'Não'], true)
+        && !empty($tax['regime_resumido'])) {
         $taxRows[] = ['Regime Resumido', (string) $tax['regime_resumido']];
     }
     if (!empty($tax['data_opcao_simples'])) {
@@ -688,17 +699,33 @@ function grid402_dossier_pdf_render(array $dossier, bool $isSample = false): str
 
     // Seção 3: Sanções CGU
     $drawSectionTitle('3. Sancoes Administrativas e Idoneidade (CGU CEIS / CNEP)');
-    $hasSanctions = !empty($sanctions['has_sanctions']);
-    $sanctionRecords = is_array($sanctions['records'] ?? null)
-        ? $sanctions['records']
-        : (is_array($sanctions['sanctions'] ?? null) ? $sanctions['sanctions'] : []);
-    $totalSanctions = (int) ($sanctions['total_sanctions'] ?? count($sanctionRecords));
-    $drawKvRows([
-        ['Status CEIS / CNEP', $hasSanctions ? 'CONSTA SANCAO ATIVA (Atencao)' : 'NADA CONSTA (Sem sancoes ativas)'],
-        ['Total de Ocorrencias', (string) $totalSanctions],
-        ['Bases Auditadas', 'Receita Federal (CNPJ/Simples), CGU CEIS e CGU CNEP (Dados Abertos LAI)'],
-    ]);
-    if (!empty($sanctionRecords)) {
+    $records = $sanctions['records'] ?? $sanctions['sanctions'] ?? [];
+    $sanctionRecords = is_array($records) ? $records : [];
+    $reportedTotal = $sanctions['total_sanctions'] ?? null;
+    $totalSanctions = max(is_int($reportedTotal) ? $reportedTotal : 0, count($sanctionRecords));
+    $sources = $sanctions['cadastros_consultados'] ?? [];
+    $sources = is_array($sources) ? array_filter($sources, 'is_string') : [];
+    $unavailable = ($sanctions['success'] ?? null) === false
+        || ($sanctions['error'] ?? null) === 'UpstreamUnavailable'
+        || ($sanctions['reason'] ?? null) === 'cgu_api_key_missing' || !empty($sanctions['failed_registry']);
+    $hasSanctions = !$unavailable && (($sanctions['has_sanctions'] ?? null) === true || $totalSanctions > 0);
+    $clear = !$unavailable && ($sanctions['has_sanctions'] ?? null) === false && $reportedTotal === 0
+        && in_array('CEIS', $sources, true) && in_array('CNEP', $sources, true) && $totalSanctions === 0;
+    $sanctionsStatus = $unavailable ? 'Indisponível' : 'Não verificado';
+    if ($hasSanctions) {
+        $sanctionsStatus = 'Possível ocorrência' . ($totalSanctions > 0 ? ' (' . $totalSanctions . ')' : '');
+    } elseif ($clear) {
+        $sanctionsStatus = 'Nada consta nas fontes consultadas';
+    }
+    $sanctionsRows = [
+        ['Status CEIS / CNEP', $sanctionsStatus],
+        ['Total de Ocorrencias', ($clear || ($hasSanctions && $totalSanctions > 0)) ? (string) $totalSanctions : '—'],
+    ];
+    if ($sources !== []) {
+        $sanctionsRows[] = ['Bases Consultadas', implode(', ', $sources)];
+    }
+    $drawKvRows($sanctionsRows);
+    if ($hasSanctions && $sanctionRecords !== []) {
         foreach (array_slice($sanctionRecords, 0, 5) as $idxS => $recS) {
             $summaryRec = is_array($recS) ? (string) json_encode($recS, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : (string) $recS;
             foreach (grid402_pdf_wrap_lines('Ocorrencia #' . ($idxS + 1) . ': ' . $summaryRec, 84) as $rLn) {
