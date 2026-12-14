@@ -139,10 +139,14 @@ jobs:
           node -e "import('./integrations/elizaos/dist/index.js').then(m => { if (!m.grid402Plugin || m.grid402Plugin.actions.length < 13) process.exit(1); console.log('ElizaOS actions:', m.grid402Plugin.actions.length); })"
           python -m py_compile integrations/agentkit/grid402_action_provider.py
 
-      - name: Test Official MCP Server (34 tools)
+      - name: Install Official MCP dependencies
+        run: npm --prefix mcp ci
+
+      - name: Test Official MCP Server with local HTTP fixtures
+        working-directory: mcp
+        shell: bash
         run: |
-          npm --prefix mcp ci
-          npm --prefix mcp test
+          sudo unshare --net -- bash -euc 'ip link set lo up; exec runuser -u "$1" -- "$2" test_mcp.mjs' _ "$(id -un)" "$(command -v node)"
 
   publish-provenance:
     name: Supply-Chain Provenance Attestation (npm & PyPI OIDC)

@@ -4,7 +4,6 @@
 
 import assert from 'node:assert';
 import crypto from 'node:crypto';
-import { MCP_TOOLS_DEFINITIONS, executeGrid402Request } from './tools.mjs';
 import {
   settleX402Payment,
   GRID402_RECIPIENT_WALLET,
@@ -19,7 +18,7 @@ import {
   buildEip3009PaymentPayload,
 } from './x402_payer.mjs';
 
-async function runTests() {
+async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoint) {
   console.log('=== Testando Servidor MCP Grid402 ===\n');
 
   // 1. Validação de Schemas das Ferramentas
@@ -77,18 +76,20 @@ async function runTests() {
   console.log('  ✓ Todas as 37 ferramentas MCP validadas com sucesso!');
 
   // 2. Teste de Consulta Gratuita (summary)
-  console.log('\n[2/5] Testando consulta à ferramenta gratuita grid402_summary...');
+  console.log('\n[2/7] Testando consulta à ferramenta gratuita grid402_summary...');
   const summary = await executeGrid402Request('summary');
   assert.strictEqual(summary.protocol, 'x402', 'Protocolo deve ser x402');
   assert.strictEqual(summary.hub, 'Grid402', 'Hub deve ser Grid402');
   assert.ok(summary.services, 'Deve conter catálogo de serviços');
-  console.log('  ✓ Resumo de saúde recebido com sucesso (Hub operacional)');
+  console.log('  ✓ Contrato HTTP de /status validado com a fixture local!');
 
   // 3. Teste de Captura de Desafio x402 sem Chave Privada
-  console.log('\n[3/5] Testando resposta de desafio 402 para consulta detalhada (grid402_dns e grid402_cnpj)...');
-  const dnsChallenge = await executeGrid402Request('dns', { domain: 'github.com' });
+  console.log('\n[3/7] Testando resposta de desafio 402 para consulta detalhada (grid402_dns e grid402_cnpj)...');
+  const dnsChallenge = await executeGrid402Request('dns', { domain: 'example.invalid', ignored: 'schema-filtered' });
   assert.strictEqual(dnsChallenge.payment_required, true, 'Deve indicar payment_required: true');
-  assert.ok(dnsChallenge.challenge, 'Deve conter objeto challenge');
+  assert.equal(dnsChallenge.challenge?.x402Version, 2, 'Desafio HTTP deve usar x402 v2');
+  assert.equal(dnsChallenge.challenge.price_raw_units, 5000);
+  assert.equal(dnsChallenge.challenge.accepts[0].scheme, 'exact');
   assert.ok(dnsChallenge.checkout_options?.pix_instant_brl?.starter_400_credits?.includes('autopix=1'), 'Desafio 402 deve incluir link de Pix instantaneo (autopix=1)');
   assert.ok(dnsChallenge.checkout_options?.rapidapi_credit_card_usd?.all_25_apis?.includes('rapidapi.com'), 'Desafio 402 deve incluir links das 3 APIs no RapidAPI Hub');
   assert.strictEqual(
@@ -212,49 +213,42 @@ async function runTests() {
   assert.strictEqual(passAutoTrialChallenge.payment_required, true, 'grid402_pass com autoTrial=true nunca deve injetar demo e deve retornar desafio 402');
   console.log('  ✓ Rejeição de chave inválida, Gasless padrão EVM, bloqueio demo/pass-por-pass em grid402_pass e Auto-Payer Multi-Chain validados com sucesso!');
 
-  // 5. Teste de Repasse Transparente de Prova Criptografica de Oraculo (_oracle_proof)
-  console.log('\n[5/7] Testando presenca da prova de oraculo (_oracle_proof) em modo sandbox...');
-  const originalSandbox = process.env.GRID402_SANDBOX;
+  console.log('\n[5/7] Testando prova de oráculo e limite de sandbox com fixtures...');
+  process.env.GRID402_SANDBOX = 'true';
   try {
-    process.env.GRID402_SANDBOX = 'true';
-    const sandboxWorkdays = await executeGrid402Request('workdays', { start_date: '2026-11-06', days: 5 });
-    if (sandboxWorkdays.error === 'SandboxRateLimitExceeded') {
-      assert.ok(sandboxWorkdays.upgrade_to_production, 'Resposta 429 SandboxRateLimitExceeded deve conter bloco upgrade_to_production');
-      assert.ok(sandboxWorkdays.upgrade_to_production, 'Resposta 429 deve conter bloco upgrade_to_production');
-      console.log('  ✓ Cota diária de sandbox (3/dia) ativa e validada com retorno estruturado HTTP 429!');
+    const params = { start_date: '2026-11-06', days: 5 };
+    const sandboxWorkdays = await executeGrid402Request('workdays', params);
+    assert.strictEqual(sandboxWorkdays.status, 'success', 'Status da resposta deve ser success');
+    assert.ok(sandboxWorkdays._oracle_proof?.signature, 'A prova deve conter assinatura digital');
+    assert.strictEqual(sandboxWorkdays._oracle_proof.sandbox, true);
+    assert.strictEqual(sandboxWorkdays._oracle_proof.algorithm, 'secp256k1-sha256');
 
-      console.log('\n[6/7] Testando execucao da ferramenta gratuita grid402_verify...');
-      const verificationProbe = await executeGrid402Request('verify', { payload: { test: true } });
-      assert.strictEqual(typeof verificationProbe.valid, 'boolean', 'Endpoint verify deve responder valid boolean');
-      console.log('  ✓ Ferramenta grid402_verify respondeu com sucesso!');
-    } else {
-      assert.strictEqual(sandboxWorkdays.status, 'success', 'Status da resposta deve ser success');
-      assert.ok(sandboxWorkdays._oracle_proof, 'A resposta deve conter o bloco _oracle_proof');
-      assert.ok(sandboxWorkdays._oracle_proof.signature, 'A prova deve conter assinatura digital');
-      assert.strictEqual(sandboxWorkdays._oracle_proof.sandbox, true, 'A prova deve indicar modo sandbox: true');
-      assert.strictEqual(sandboxWorkdays._oracle_proof.algorithm, 'secp256k1-sha256', 'Algoritmo deve ser secp256k1-sha256');
-      console.log('  ✓ Prova de autenticidade criptografica (_oracle_proof) repassada com sucesso pelo MCP!');
+    console.log('\n[6/7] Testando execução da ferramenta gratuita grid402_verify...');
+    const verificationResult = await executeGrid402Request('verify', { payload: sandboxWorkdays });
+    assert.strictEqual(verificationResult.valid, true, 'Prova da fixture deve ser considerada válida');
+    assert.strictEqual(verificationResult.status, 'AUTHENTIC_ORACLE_DATA');
+    assert.ok(verificationResult.oracle_address, 'Deve retornar o endereço do oráculo');
 
-      // 6. Teste de Verificacao da Prova de Oraculo via grid402_verify
-      console.log('\n[6/7] Testando execucao da ferramenta grid402_verify...');
-      const verificationResult = await executeGrid402Request('verify', { payload: sandboxWorkdays });
-      assert.strictEqual(verificationResult.valid, true, 'Prova deve ser considerada valida pelo endpoint');
-      assert.strictEqual(verificationResult.status, 'AUTHENTIC_ORACLE_DATA', 'Status de verificacao deve ser AUTHENTIC_ORACLE_DATA');
-      assert.ok(verificationResult.oracle_address, 'Deve retornar o endereco do oraculo');
-      console.log('  ✓ Ferramenta grid402_verify executada e validou assinatura com sucesso!');
-    }
+    const sandboxLimit = await executeGrid402Request('workdays', params);
+    assert.strictEqual(sandboxLimit.error, 'SandboxRateLimitExceeded');
+    assert.strictEqual(sandboxLimit.payment_required, true);
+    assert.ok(sandboxLimit.upgrade_to_production, 'Resposta 429 deve conter bloco upgrade_to_production');
+    const verificationProbe = await executeGrid402Request('verify', { payload: { test: true } });
+    assert.strictEqual(verificationProbe.valid, false, 'Endpoint verify deve preservar a resposta booleana');
   } finally {
-    process.env.GRID402_SANDBOX = originalSandbox;
+    delete process.env.GRID402_SANDBOX;
   }
 
-  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.0.0 + 27 tools)...');
+  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.3.0 + 37 tools)...');
   const { spawn } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
   const mcpDir = dirname(fileURLToPath(import.meta.url));
   const rpcResult = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [join(mcpDir, 'index.mjs')], {
+    const preload = new URL('./test_mcp_http_fixture.mjs', import.meta.url).href;
+    const child = spawn(process.execPath, ['--import', preload, join(mcpDir, 'index.mjs')], {
       cwd: mcpDir,
+      env: { ...process.env, GRID402_AUTO_TRIAL: 'false', GRID402_TEST_FIXTURE_ORIGIN: endpoint },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdoutBuf = '';
@@ -275,10 +269,10 @@ async function runTests() {
           if (msg.id !== undefined) {
             responses.set(msg.id, msg);
           }
-          if (responses.has(1) && responses.has(2)) {
+          if (responses.has(1) && responses.has(2) && responses.has(3)) {
             clearTimeout(timeout);
             child.kill();
-            resolve({ init: responses.get(1), list: responses.get(2) });
+            resolve({ init: responses.get(1), list: responses.get(2), summary: responses.get(3) });
           }
         } catch {
           // Ignora linhas parciais ou informativas
@@ -311,6 +305,12 @@ async function runTests() {
       method: 'tools/list',
       params: {},
     }) + '\n');
+    child.stdin.write(JSON.stringify({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'grid402_summary', arguments: {} },
+    }) + '\n');
   });
 
   assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.0', 'Versao MCP initialize deve ser 2.3.0');
@@ -318,12 +318,34 @@ async function runTests() {
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
   assert.strictEqual(rpcResult.list?.result?.tools?.length, 37, 'tools/list via stdio deve expor exatamente 37 ferramentas');
+  assert.deepStrictEqual(rpcResult.list.result.tools, MCP_TOOLS_DEFINITIONS, 'tools/list deve preservar os schemas publicados');
+  const stdioSummary = JSON.parse(rpcResult.summary.result.content[0].text);
+  assert.deepStrictEqual(stdioSummary, summary, 'Chamada via stdio deve consumir a mesma fixture HTTP');
   console.log('  ✓ Handshake stdio retornou version=2.3.0, instructions nativas e 37 ferramentas!');
 
-  console.log('\n=== Todos os testes do MCP Server Grid402 foram APROVADOS com 100% de sucesso! ===');
 }
 
-runTests().catch(err => {
+async function main() {
+  // Do not inherit credentials, custom endpoints, RPC settings, or runtime payment modes.
+  for (const name of Object.keys(process.env)) {
+    if (name.toUpperCase().startsWith('GRID402_')) delete process.env[name];
+  }
+  const { restrictFetch, startFixture } = await import('./test_mcp_http_fixture.mjs');
+  const fixture = await startFixture();
+  process.env.GRID402_ENDPOINT = fixture.endpoint;
+  const network = restrictFetch(fixture.endpoint);
+  try {
+    await runTests(await import('./tools.mjs'), fixture.endpoint);
+    fixture.assertComplete();
+    network.assertNoOutboundRequests();
+    console.log('\n=== Todos os testes do MCP Server Grid402 foram aprovados! ===');
+  } finally {
+    network.restore();
+    await fixture.close();
+  }
+}
+
+main().catch(err => {
   console.error('\n❌ Falha no teste do MCP Server:', err);
   process.exit(1);
 });
