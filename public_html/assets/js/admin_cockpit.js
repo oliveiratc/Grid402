@@ -312,7 +312,7 @@ function renderTodayVsYesterday(tvsy) {
     const tbody = document.getElementById('tvsy-tbody');
     if (!tbody) return;
     const specs = [
-        { key: 'paid', label: 'Consultas API Pagas', fmt: 'int' },
+        { key: 'paid', label: 'Registros pagos (legado)', fmt: 'int' },
         { key: 'requests', label: 'Chamadas de API (Inclui 402/Sandbox)', fmt: 'int' },
         { key: 'page_views', label: 'Page Views HTML (Humanos)', fmt: 'int' },
         { key: 'bot_views', label: 'Page Views Bots/Crawlers (Filtrados)', fmt: 'int' },
