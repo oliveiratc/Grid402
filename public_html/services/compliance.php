@@ -518,6 +518,7 @@ function grid402_service_simples(string $cnpj, bool $bypassCache = false): array
         'optante_simples' => $optanteSimples,
         'data_opcao_simples' => $dataOpcaoSimples,
         'optante_simei' => $optanteSimei,
+        'verificacao' => $cnpjData['verificacao_tributaria'] ?? ['simples' => 'nao_informado', 'mei' => 'nao_informado'],
         'data_opcao_simei' => $dataOpcaoSimei,
         'situacao_atual' => $situacaoAtual,
         'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
@@ -526,6 +527,11 @@ function grid402_service_simples(string $cnpj, bool $bypassCache = false): array
         'data_protection_compliance' => $cnpjData['data_protection_compliance'] ?? 'LGPD Art. 1º e GDPR Recital 14 (Dados Corporativos — Sem QSA ou CPF)',
         'cached' => false,
     ];
+
+    // Uma resposta de contingência não deve impedir nova tentativa após a recuperação da fonte.
+    if (in_array('indisponivel', $result['verificacao'], true)) {
+        return $result;
+    }
 
     if (function_exists('grid402_atomic_write')) {
         grid402_atomic_write($cacheFile, $result);
