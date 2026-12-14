@@ -716,6 +716,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 $dailyLimit = isset($entry['daily_credit_limit']) && $entry['daily_credit_limit'] !== null ? (int) $entry['daily_credit_limit'] : null;
                 $allowedEndpoints = is_array($entry['allowed_endpoints'] ?? null) ? $entry['allowed_endpoints'] : [];
                 $reqId = $auditContext['request_id'] ?? null;
+                $loteOperation = $auditContext['lote_operation'] ?? null;
+                $loteOperations = $entry['lote_operations'] ?? [];
 
                 if ($now > $expiresEpoch) {
                     $result = [
@@ -740,6 +742,15 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                         'credits_after' => $remaining,
                         'http_status' => 403,
                         'outcome' => 'endpoint_restricted',
+                    ];
+                } elseif ($loteOperation !== null && isset($loteOperations[$loteOperation])) {
+                    // O gateway já tentou reproduzir a resposta assinada. Se ela ainda não
+                    // existe ou expirou, a operação original continua protegida contra débito.
+                    $result = [
+                        'valid' => false,
+                        'code' => 409,
+                        'error' => 'BatchOperationAlreadyDebited',
+                        'reason' => 'O débito desta consulta já foi registrado. Não houve nova cobrança.',
                     ];
                 } elseif ($dailyLimit !== null && $dailyLimit > 0 && ($usedToday + $creditsNeeded) > $dailyLimit) {
                     $result = [
@@ -773,6 +784,13 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                     $entry['credits_used_today'] = $usedToday + $creditsNeeded;
                     $entry['usage_count'] = (int) ($entry['usage_count'] ?? 0) + 1;
                     $entry['last_used_at'] = gmdate('Y-m-d\TH:i:s\Z', $now);
+                    if ($loteOperations !== [] || $loteOperation !== null) {
+                        $loteOperations = array_filter($loteOperations, static fn($expiry) => $expiry > $now);
+                        if ($loteOperation !== null) {
+                            $loteOperations[$loteOperation] = $auditContext['lote_expires_at'];
+                        }
+                        $entry['lote_operations'] = $loteOperations;
+                    }
                     $store[$passId] = $entry;
 
                     ftruncate($fp, 0);
@@ -1021,6 +1039,9 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 $entry['credits_remaining'] = $newRem;
                 $entry['credits_used_today'] = max(0, (int) ($entry['credits_used_today'] ?? 0) - $creditsToRefund);
                 $entry['usage_count'] = max(0, (int) ($entry['usage_count'] ?? 0) - 1);
+                if (isset($auditContext['lote_operation'])) {
+                    unset($entry['lote_operations'][$auditContext['lote_operation']]);
+                }
                 $store[$passId] = $entry;
 
                 ftruncate($fp, 0);
