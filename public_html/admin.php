@@ -2940,6 +2940,11 @@ $subscriptionStats = function_exists('grid402_mp_sub_admin_stats')
     ? grid402_mp_sub_admin_stats()
     : null;
 $billingFunnelHtml = $cockpitMetrics['billing_funnel_html'];
+require_once __DIR__ . '/services/admin_pix_issuance.php';
+$billingFunnelHtml .= grid402_admin_render_pix_issuance(grid402_admin_pix_issuance_rows(
+    grid402_mp_orders_file(),
+    defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : GRID402_PRIVATE_DIR . '/session_passes.json'
+));
 $revenueLabels = $cockpitMetrics['revenue_labels'];
 
 ob_start();
