@@ -264,6 +264,8 @@ function grid402_log_request(array $event): bool {
         'sandbox',
         'pass',
         'promo_pass',
+        'qa_pass',
+        'unclassified_pass',
         'tx_hash',
         'facilitator',
         'facilitator_verify_only',
@@ -294,6 +296,9 @@ function grid402_log_request(array $event): bool {
     ];
     if (isset($event['price_usdc']) && is_numeric($event['price_usdc'])) {
         $entry['price_usdc'] = round((float) $event['price_usdc'], 6);
+    }
+    if (in_array($event['query_activity_class'] ?? null, ['commercial', 'qa', 'promotion', 'unknown', 'replay'], true)) {
+        $entry['query_activity_class'] = $event['query_activity_class'];
     }
     $logCountry = null;
     if (function_exists('grid402_normalize_country_code')) {

@@ -17,7 +17,9 @@ if (PHP_SAPI === 'cli') {
     $repo = grid402_pass_repository();
     $passes = [
         'commercial' => grid402_issue_session_pass('0x' . str_repeat('a', 64), 2000000)['pass_token'],
-        'partner' => $repo->issueExactPass('partner_test_fixture', 200, 1, 'promo_partner_test')['pass_token'],
+        'partner' => $repo->issueExactPass('partner_test_20261214100000_a1b2c3d4', 200, 1, 'promo_partner_test')['pass_token'],
+        'promotion' => $repo->issueExactPass('promo:contabilidade:1:0123456789abcdef', 20, 1, 'promo_contabilidade')['pass_token'],
+        'unknown' => $repo->issueExactPass('unknown_origin_fixture', 20, 1, 'promo_partner_test')['pass_token'],
         'load' => $repo->issueExactPass('lote_load_fixture', 1000, 1, 'starter', 5)['pass_token'],
         'limited' => $repo->issueExactPass('lote_limited_fixture', 4, 1, 'starter')['pass_token'],
     ];

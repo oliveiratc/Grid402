@@ -17,6 +17,7 @@ if (!defined('GRID402_EXEC')) {
     define('GRID402_EXEC', true);
 }
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/services/pass.php';
 if (is_file(__DIR__ . '/services/geoip.php')) {
     require_once __DIR__ . '/services/geoip.php';
 }
@@ -269,8 +270,61 @@ function grid402_read_metrics_snapshot(): ?array {
 }
 
 /**
- * Grava atomicamente um evento de telemetria em metrics.json
+ * Registra a entrada no mesmo lock da telemetria. A primeira confirmação das
+ * duas abre o recorte, e cada nova confirmação guarda os contadores até ali.
  */
+function grid402_record_query_coverage(array &$daily, string $utc, string $entry, string $class, string $service, bool $isPass): void {
+    $day = grid402_metrics_day_of($utc);
+    $state = &$daily[$day]['query_coverage_v2'];
+    $state ??= ['position' => 0, 'entries' => [], 'counts' => [
+        'commercial' => 0, 'by_service' => [],
+        'passes' => ['commercial' => 0, 'promotion' => 0, 'qa' => 0, 'unknown' => 0],
+    ]];
+    $position = ++$state['position'];
+    $open = isset($state['start']);
+    if ($open) {
+        if ($class === 'commercial') {
+            $state['counts']['commercial']++;
+            $state['counts']['by_service'][$service] = ($state['counts']['by_service'][$service] ?? 0) + 1;
+        }
+        if ($isPass) {
+            $state['counts']['passes'][$class]++;
+        }
+    }
+    $state['entries'][$entry] = ['position' => $position, 'utc' => $utc, 'counts' => $state['counts']];
+    if (!$open && isset($state['entries']['api'], $state['entries']['mcp'])) {
+        $state['start'] = ['position' => $position, 'utc' => $utc];
+    }
+}
+
+/** O ponto confirmado mais antigo das duas entradas delimita a contagem observada. */
+function grid402_query_coverage_window(array $day): array {
+    $state = $day['query_coverage_v2'] ?? [];
+    $entries = is_array($state['entries'] ?? null) ? $state['entries'] : [];
+    $missing = array_values(array_diff(['api', 'mcp'], array_keys($entries)));
+    $api = $entries['api'] ?? [];
+    $mcp = $entries['mcp'] ?? [];
+    $start = $state['start'] ?? [];
+    $earliest = ($api['position'] ?? 0) <= ($mcp['position'] ?? 0) ? $api : $mcp;
+    $from = $start['utc'] ?? null;
+    $through = $earliest['utc'] ?? null;
+    $count = $earliest['counts']['commercial'] ?? null;
+    $verified = $missing === [] && is_int($start['position'] ?? null)
+        && is_int($api['position'] ?? null) && is_int($mcp['position'] ?? null)
+        && $earliest['position'] > $start['position']
+        && is_string($from) && is_string($through)
+        && strtotime($from) !== false && strtotime($through) !== false
+        && strcmp($through, $from) >= 0 && is_int($count) && $count >= 0;
+    return [
+        'status' => $verified ? 'verified_window' : ($entries === [] ? 'unavailable' : 'partial'),
+        'missing' => $missing,
+        'from_utc' => $verified ? $from : null,
+        'through_utc' => $verified ? $through : null,
+        'counts' => $verified ? $earliest['counts'] : null,
+    ];
+}
+
+/** Grava atomicamente um evento de telemetria em metrics.json. */
 function grid402_record_telemetry(
     string $service,
     int $statusCode,
@@ -325,7 +379,7 @@ function grid402_record_telemetry(
         $metrics = grid402_normalize_metrics($metrics);
 
         $now = gmdate('Y-m-d\TH:i:s\Z');
-        $today = grid402_metrics_today();
+        $today = grid402_metrics_day_of($now);
         $statusStr = (string)$statusCode;
         $svc = strtolower(trim($service));
         if ($svc === '') {
@@ -534,6 +588,15 @@ function grid402_record_telemetry(
         if ($isCrawlerApiReq) {
             $metrics['daily'][$today]['crawler_requests'] = ((int)($metrics['daily'][$today]['crawler_requests'] ?? 0)) + 1;
         }
+        $activityClass = $meta['query_activity_class'] ?? null;
+        $activityEntry = $meta['query_activity_entry'] ?? null;
+        if ($statusCode === 200 && in_array($activityEntry, ['api', 'mcp'], true)
+            && in_array($activityClass, ['commercial', 'qa', 'promotion', 'unknown'], true)) {
+            grid402_record_query_coverage(
+                $metrics['daily'], $now, $activityEntry, $activityClass, $svc,
+                ($meta['pass_activity_class'] ?? null) === $activityClass
+            );
+        }
         if ($isBillablePaid) {
             $metrics['daily'][$today]['paid'] = ((int)$metrics['daily'][$today]['paid']) + 1;
             $metrics['daily'][$today]['usdc'] = round(((float)$metrics['daily'][$today]['usdc']) + $effectivePrice, 4);
@@ -578,6 +641,9 @@ function grid402_record_telemetry(
             'ip_masked' => $maskedIp,
         ];
 
+        if ($statusCode === 200 && in_array($activityClass, ['commercial', 'qa', 'promotion', 'unknown'], true)) {
+            $event['query_activity_class'] = $activityClass;
+        }
         array_unshift($metrics['recent_events'], $event);
         if (count($metrics['recent_events']) > 100) {
             $metrics['recent_events'] = array_slice($metrics['recent_events'], 0, 100);
@@ -993,14 +1059,31 @@ function grid402_get_passes_stats(): array {
         'promo_passes' => 0,
         'active_promo_passes' => 0,
         'promo_remaining_credits' => 0,
+        'classified_inventory' => null,
     ];
     $file = defined('GRID402_FILE_PASSES') ? GRID402_FILE_PASSES : (defined('GRID402_PRIVATE_DIR') ? GRID402_PRIVATE_DIR . '/session_passes.json' : __DIR__ . '/private_data/session_passes.json');
     if (!file_exists($file)) {
         return $empty;
     }
-    $raw = @file_get_contents($file);
-    $passes = $raw ? (@json_decode($raw, true) ?: []) : [];
-    $total = is_array($passes) ? count($passes) : 0;
+    $fp = @fopen($file, 'r');
+    if (!$fp) {
+        return $empty;
+    }
+    try {
+        if (!flock($fp, LOCK_SH)) {
+            return $empty;
+        }
+        $passes = json_decode((string) stream_get_contents($fp), true);
+    } finally {
+        fclose($fp);
+    }
+    if (!is_array($passes)) {
+        return $empty;
+    }
+    $total = count($passes);
+    $inventory = array_fill_keys(['commercial', 'qa', 'promotion', 'unknown', 'sandbox'], [
+        'issued' => 0, 'active' => 0, 'total_credits' => 0, 'remaining_credits' => 0, 'idle_active' => 0,
+    ]);
     $active = 0;
     $totalCredits = 0;
     $remainingCredits = 0;
@@ -1022,6 +1105,7 @@ function grid402_get_passes_stats(): array {
     $now = time();
     foreach ($passes as $passKey => $p) {
         if (!is_array($p)) {
+            $inventory['unknown']['issued']++;
             continue;
         }
         if (function_exists('grid402_normalize_pass_entry')) {
@@ -1046,6 +1130,14 @@ function grid402_get_passes_stats(): array {
         $rem = max(0, (int) ($p['credits_remaining'] ?? 0));
         $init = max(0, (int) ($p['credits_total'] ?? $p['initial_credits'] ?? 0));
         $isActive = ($exp > $now && $rem > 0);
+        $class = grid402_pass_activity_class($p);
+        $inventory[$class]['issued']++;
+        $inventory[$class]['active'] += (int) $isActive;
+        if ($isActive && ($p['usage_count'] ?? null) === 0 && $rem === $init) {
+            $inventory[$class]['idle_active']++;
+        }
+        $inventory[$class]['total_credits'] += $init;
+        $inventory[$class]['remaining_credits'] += $rem;
 
         $tierLower = strtolower(trim((string) ($p['tier'] ?? '')));
         $modeLower = strtolower(trim((string) ($p['mode'] ?? '')));
@@ -1108,6 +1200,7 @@ function grid402_get_passes_stats(): array {
         'promo_passes' => $promoPasses,
         'active_promo_passes' => $activePromoPasses,
         'promo_remaining_credits' => $promoRemainingCredits,
+        'classified_inventory' => $inventory,
     ];
 }
 
@@ -1121,7 +1214,7 @@ function grid402_get_passes_stats(): array {
  * - Rentabilidade Estimada por Micro-Serviço com base nos preços de tabela USDC
  * - Estatísticas de Passes de Sessão Web3 Ativos
  */
-function grid402_compute_admin_analytics(array $metrics, float $usdRate = 5.50): array {
+function grid402_compute_admin_analytics(array $metrics, float $usdRate = 5.50, ?int $cutoff = null): array {
     $totalRequests = (int)($metrics['total_requests'] ?? 0);
     $totalPaid = (int)($metrics['total_paid_requests'] ?? 0);
     $totalSandbox = (int)($metrics['total_sandbox_requests'] ?? 0);
@@ -1151,16 +1244,26 @@ function grid402_compute_admin_analytics(array $metrics, float $usdRate = 5.50):
 
     // 4. Histórico dos últimos 14 dias contínuo (preenchendo eventuais dias sem tráfego)
     $dailyHistory14d = [];
-    $todayTs = strtotime(grid402_metrics_today());
+    $todayTs = strtotime(grid402_metrics_day_of(gmdate('c', $cutoff ?? time())) . ' UTC');
     for ($i = 13; $i >= 0; $i--) {
         $dayStr = gmdate('Y-m-d', $todayTs - ($i * 86400));
         $dayData = $rawDaily[$dayStr] ?? ['requests' => 0, 'page_views' => 0, 'paid' => 0, 'usdc' => 0.0];
+        $coverage = grid402_query_coverage_window($dayData);
+        $coverageLabel = match ($coverage['status']) {
+            'verified_window' => (new DateTimeImmutable($coverage['from_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s')
+                . '–' . (new DateTimeImmutable($coverage['through_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s') . ' BRT',
+            'partial' => 'Cobertura parcial',
+            default => 'Sem cobertura',
+        };
         $dailyHistory14d[] = [
             'date' => $dayStr,
             'label' => gmdate('d/m', strtotime($dayStr)),
             'requests' => (int)($dayData['requests'] ?? 0),
             'page_views' => (int)($dayData['page_views'] ?? 0),
             'paid' => (int)($dayData['paid'] ?? 0),
+            'legacy_paid' => $rawDaily[$dayStr]['paid'] ?? null,
+            'commercial_queries' => $coverage['counts']['commercial'] ?? null,
+            'commercial_coverage_label' => $coverageLabel,
             'usdc' => (float)($dayData['usdc'] ?? 0.0),
         ];
     }

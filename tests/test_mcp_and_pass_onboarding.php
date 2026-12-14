@@ -142,9 +142,9 @@ try {
     );
     t_assert(
         'mcp.php e index.php atribuem payment_source=mcp para chamadas pagas reais do canal MCP',
-        str_contains($mcpPhp, "\$telemetryPaymentSource = \$isPromoPass ? 'promo_pass' : (\$isRealPayment ? 'mcp'")
+        str_contains($mcpPhp, "\$telemetryPaymentSource = \$nonCommercialPassSource ?? (\$isCommercialTelemetry ? 'mcp'")
             && str_contains($indexPhp, 'HTTP_X_GRID402_CHANNEL')
-            && str_contains($indexPhp, "\$telemetryPaymentSource = \$isPromoPass ? 'promo_pass' : ((\$isRealPayment && \$isMcpClient")
+            && str_contains($indexPhp, "\$telemetryPaymentSource = \$nonCommercialPassSource ?? ((\$isRealPayment && \$isMcpClient")
     );
 } finally {
     if ($hadMetrics && file_exists($backupMetricsFile)) {

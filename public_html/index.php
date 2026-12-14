@@ -2666,6 +2666,7 @@ if ($isValidApiAction) {
                     'latency_ms' => $idemLatency,
                     'payment_source' => $idempotencyPaymentSource,
                     'idempotent_replay' => true,
+                    'query_activity_class' => 'replay',
                 ]);
                 http_response_code(200);
                 header('Content-Type: application/json; charset=utf-8');
@@ -3144,8 +3145,16 @@ if ($isValidApiAction) {
     // Pagamento ou Sandbox validado/liquidado com sucesso!
     $isSandbox = !empty($validation['sandbox']);
     $isVerifyOnly = (($validation['source'] ?? '') === 'facilitator_verify_only');
-    $isPromoPass = grid402_is_promotional_pass_usage($validation);
-    $isRealPayment = !$isSandbox && !$isVerifyOnly && !$isPromoPass;
+    $passActivityClass = !empty($validation['session_pass']) && !$isSandbox
+        ? ($validation['pass_activity_class'] ?? 'unknown') : null;
+    $nonCommercialPassSource = match ($passActivityClass) {
+        'qa' => 'qa_pass',
+        'promotion' => 'promo_pass',
+        'unknown' => 'unclassified_pass',
+        default => null,
+    };
+    $isRealPayment = !$isSandbox && !$isVerifyOnly && $nonCommercialPassSource === null;
+    $queryActivityClass = ($isPass || $isPassEmitir) ? null : ($passActivityClass ?? ($isRealPayment ? 'commercial' : null));
     // Sandbox/demo e verify_only nao sao consulta paga: registra como 'sandbox'/'verify_only'.
     // Consumo de Session Pass conta como chamada paga em total_paid_requests, mas soma 0.0 em total_revenue_usdc
     // porque a receita ja foi contabilizada no ato da compra/emissao do passe (Web3 ou Mercado Pago).
@@ -3154,7 +3163,7 @@ if ($isValidApiAction) {
     $reqUserAgentLower = strtolower(trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
     $reqChannelHeader = strtolower(trim((string) ($_SERVER['HTTP_X_GRID402_CHANNEL'] ?? '')));
     $isMcpClient = str_starts_with($reqUserAgentLower, 'grid402-mcp-server/') || $reqChannelHeader === 'mcp';
-    $telemetryPaymentSource = $isPromoPass ? 'promo_pass' : (($isRealPayment && $isMcpClient && $paymentSourceVal !== 'rapidapi' && !$isPassEmitir)
+    $telemetryPaymentSource = $nonCommercialPassSource ?? (($isRealPayment && $isMcpClient && $paymentSourceVal !== 'rapidapi' && !$isPassEmitir)
         ? 'mcp'
         : null);
 
@@ -3195,7 +3204,7 @@ if ($isValidApiAction) {
                 'amount_usdc' => $revenueUsdcToRecord,
                 'type' => $paymentSourceVal === 'pass' ? 'pass' : ($paymentSourceVal === 'rapidapi' ? 'rapidapi' : 'x402'),
             ]);
-        } elseif (!$isPromoPass) {
+        } elseif ($nonCommercialPassSource === null) {
             $growthType = $isSandbox ? 'sandbox_request' : 'verify_only';
             grid402_growth_event($growthType, [
                 'service' => $apiParam,
@@ -3210,11 +3219,14 @@ if ($isValidApiAction) {
             $settlementTx ?? $proofForLog,
             null,
             $revenueUsdcToRecord,
-            $isPromoPass ? 'promo_pass' : ($isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null)),
+            $nonCommercialPassSource ?? ($isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null)),
             [
                 'payment_source' => $telemetryPaymentSource ?? ($validation['source'] ?? null),
                 'channel' => $isMcpClient ? 'mcp' : null,
                 'settlement_source' => $validation['source'] ?? null,
+                'query_activity_class' => $queryActivityClass,
+                'pass_activity_class' => $passActivityClass,
+                'query_activity_entry' => 'api',
                 'country_code' => $billingCountry,
                 'defer_latency_sample' => true,
             ]
@@ -3406,6 +3418,8 @@ if ($isValidApiAction) {
         'payment_source' => (string) ($telemetryPaymentSource ?? ($validation['source'] ?? 'unknown')),
         'country_code' => $billingCountry ?? null,
         'idempotent_replay' => ($isPassEmitir && !empty($result['idempotent'])),
+        'query_activity_class' => $queryActivityClass,
+        'price_usdc' => $paymentSourceVal === 'pass' ? 0.0 : null,
     ]);
 
     echo json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

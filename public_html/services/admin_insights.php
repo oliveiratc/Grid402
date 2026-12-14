@@ -110,7 +110,13 @@ function grid402_admin_today_vs_yesterday(?array $metrics, array $growthMetrics 
             'requests' => $row($todayReqs, $yesterdayReqs, $totalReqs, $metrics !== null),
             'page_views' => $row($todayPv, $yesterdayPv, $totalPv, $metrics !== null),
             'bot_views' => $row($todayBots, $yesterdayBots, $totalBots, $metrics !== null),
-            'paid' => $row($todayPaid, $yesterdayPaid, $totalPaid, $metrics !== null),
+            'paid' => $legacy ? $row($todayPaid, $yesterdayPaid, $totalPaid, $metrics !== null) : [
+                'today' => grid402_admin_read_counter($todayRow['paid'] ?? null),
+                'yesterday' => grid402_admin_read_counter($yesterdayRow['paid'] ?? null),
+                'total' => grid402_admin_read_counter($metrics['total_paid_requests'] ?? null),
+                'delta' => null,
+                'delta_pct' => null,
+            ],
             'revenue_usdc' => $row($todayUsdc, $yesterdayUsdc, $totalUsdc, $metrics !== null, 4),
             'revenue_brl' => $row($todayBrl, $yesterdayBrl, $totalBrl, $metrics !== null, 2),
             'new_wallets' => $row($todayWallets, $yesterdayWallets, $totalWallets, $growthMetrics !== []),
@@ -132,6 +138,66 @@ function grid402_admin_read_counter(mixed $value): ?int {
     }
     $counter = filter_var($digits, FILTER_VALIDATE_INT);
     return $counter === false ? null : $counter;
+}
+
+/** Projeção compartilhada pelo HTML e polling, separada dos acumulados legados. */
+function grid402_admin_pass_activity(?array $metrics, array $passes, ?int $cutoff = null): array {
+    $day = grid402_metrics_day_of(gmdate('c', $cutoff ?? time()));
+    $daily = $metrics['daily'][$day] ?? null;
+    $window = grid402_query_coverage_window(is_array($daily) ? $daily : []);
+    $observed = $window['counts'];
+    $inventory = is_array($passes['classified_inventory'] ?? null) ? $passes['classified_inventory'] : null;
+    $count = static fn(?int $n): string => $n === null ? 'N/D' : number_format($n, 0, ',', '.');
+    $brt = static fn(?string $utc): ?string => $utc === null ? null : (new DateTimeImmutable($utc))
+        ->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y H:i:s');
+    $from = $brt($window['from_utc']);
+    $through = $brt($window['through_utc']);
+    $coverageLabel = match ($window['status']) {
+        'verified_window' => "Recorte verificado: {$from} a {$through} (Brasília) · Fora do recorte: N/D",
+        'partial' => $window['missing'] === []
+            ? 'Cobertura parcial · Aguardando nova confirmação da API e do MCP no recorte de hoje'
+            : 'Cobertura parcial · Sem confirmação de ' . implode(' e ', array_map('strtoupper', $window['missing'])) . ' hoje',
+        default => 'Cobertura indisponível · Sem observação verificável da API e do MCP hoje',
+    };
+    $passQueries = $observed['passes'] ?? null;
+    $commercial = $inventory['commercial'] ?? [];
+    $activeIssued = static fn(string $class): string => $count($inventory[$class]['active'] ?? null)
+        . ' / ' . $count($inventory[$class]['issued'] ?? null);
+    $legacy = grid402_admin_read_counter($metrics['total_paid_requests'] ?? null);
+
+    return [
+        'coverage_status' => $window['status'],
+        'coverage_from_brt' => $from,
+        'coverage_through_brt' => $through,
+        'commercial_queries' => $observed['commercial'] ?? null,
+        'commercial_by_service' => $observed['by_service'] ?? null,
+        'session_pass_queries' => $passQueries,
+        'inventory' => $inventory,
+        'labels' => [
+            'kpi-paid-main' => $count($observed['commercial'] ?? null),
+            'kpi-paid-reqs' => 'Registros marcados como pagos no acumulado legado: ' . $count($legacy),
+            'classified-activity-cutoff' => $coverageLabel,
+            'kpi-passes-active' => $activeIssued('commercial'),
+            'kpi-wallet-passes' => $count($commercial['remaining_credits'] ?? null) . ' créditos comerciais restantes'
+                . ' · Promoção: ' . $activeIssued('promotion') . ' · QA: ' . $activeIssued('qa')
+                . ' · Sem classificação: ' . $activeIssued('unknown') . ' · Sandbox: ' . $activeIssued('sandbox'),
+            'session-pass-query-breakdown' => 'Consumo de Session Pass no recorte verificado · Comercial: ' . $count($passQueries['commercial'] ?? null)
+                . ' · Promoção: ' . $count($passQueries['promotion'] ?? null) . ' · QA: ' . $count($passQueries['qa'] ?? null)
+                . ' · Sem classificação: ' . $count($passQueries['unknown'] ?? null),
+        ],
+    ];
+}
+
+/** Classificação do feed sem reinterpretar origem legada como atividade comercial. */
+function grid402_admin_event_activity_type(array $event): string {
+    $type = (string) ($event['type'] ?? (!empty($event['is_paid']) ? 'paid' : 'free'));
+    if (($event['query_activity_class'] ?? null) !== null) {
+        return (string) $event['query_activity_class'];
+    }
+    if ($type === 'promo_pass' || ($type === 'paid' && in_array($event['payment_source'] ?? null, ['pass', 'mcp'], true))) {
+        return 'unknown';
+    }
+    return $type;
 }
 
 /** Valores dos cards de receita compartilhados pelo HTML e pelo polling. */
@@ -160,9 +226,9 @@ function grid402_admin_revenue_labels(?array $metrics, array $period, array $bil
         'kpi-today-usdc' => $usdc($period['metrics']['revenue_usdc']['today']),
         'kpi-today-brl' => $brl($period['metrics']['revenue_brl']['today']),
         'kpi-arpu-usdc' => $usdc($average),
-        'kpi-arpu-base' => 'Valor registrado ÷ operações marcadas como pagas · Base: ' . $count($paid),
+        'kpi-arpu-base' => 'Valor registrado ÷ operações marcadas como pagas no acumulado legado · Base: ' . $count($paid),
         'kpi-conversion' => $share === null ? 'N/D' : number_format($share, 1, ',', '.') . '%',
-        'kpi-paid-share-base' => 'Pagos ÷ (pagos + 402) · ' . $count($paid) . ' pagos + ' . $count($challenges)
+        'kpi-paid-share-base' => 'Acumulado legado · Pagos ÷ (pagos + 402) · ' . $count($paid) . ' pagos + ' . $count($challenges)
             . ' respostas 402 · Base: ' . $count($base),
     ];
 }
@@ -375,21 +441,16 @@ function grid402_admin_evaluate_alerts(
         ];
     }
 
-    // 5. [MEDIUM] Session Passes pagos de produção ativos 100% ociosos (exclui passes gratuitos promo_* e sandbox)
+    // 5. [MEDIUM] Passes comerciais com créditos intactos e contador de uso conhecido.
     $passesStats = is_array($analytics['passes_stats'] ?? null) ? $analytics['passes_stats'] : [];
-    $hasPaidBreakdown = array_key_exists('active_paid_passes', $passesStats);
-    $activePaidPasses = (int) ($hasPaidBreakdown ? $passesStats['active_paid_passes'] : ($passesStats['active_passes'] ?? 0));
-    $paidTotalCredits = (int) ($hasPaidBreakdown ? ($passesStats['paid_total_credits'] ?? 0) : ($passesStats['total_credits'] ?? 0));
-    $paidActiveRemCredits = (int) ($hasPaidBreakdown
-        ? ($passesStats['paid_active_remaining_credits'] ?? ($passesStats['paid_remaining_credits'] ?? 0))
-        : ($passesStats['active_remaining_credits'] ?? ($passesStats['remaining_credits'] ?? 0)));
-    $passUses = (int) (($metrics['payment_sources']['pass'] ?? 0));
-    if ($activePaidPasses > 0 && $paidActiveRemCredits > 0 && ($paidActiveRemCredits >= $paidTotalCredits || $passUses === 0)) {
+    $activity = grid402_admin_pass_activity($metrics, $passesStats);
+    $idleCommercial = $activity['inventory']['commercial']['idle_active'] ?? 0;
+    if ($idleCommercial > 0) {
         $alerts[] = [
             'id' => 'idle_session_passes',
             'severity' => 'medium',
-            'title' => 'Session Passes pagos ativos sem consumo',
-            'detail' => "{$activePaidPasses} passe(s) pago(s) ativo(s) com {$paidActiveRemCredits} créditos intactos (uso via pass: {$passUses}). Passes promocionais e sandbox são excluídos deste alerta.",
+            'title' => 'Session Passes comerciais ativos sem consumo',
+            'detail' => "{$idleCommercial} passe(s) comercial(is) ativo(s) com créditos intactos e contador de uso em zero.",
             'action' => 'Acompanhe o onboarding do header X-Payment e o fluxo de reengajamento de Session Pass.',
         ];
     }
@@ -408,11 +469,10 @@ function grid402_admin_evaluate_alerts(
         ];
     }
 
-    // 7. [LOW] Serviços pagos do catálogo com baixa tração comercial (< 30 consultas PAGAS acumuladas; ignora 402/bots/sandbox)
-    $servicePaidCounts = is_array($metrics['service_paid_counts'] ?? null)
-        ? $metrics['service_paid_counts']
-        : (is_array($analytics['service_paid_counts'] ?? null) ? $analytics['service_paid_counts'] : []);
-    $catalog = function_exists('grid402_get_utility_services') ? grid402_get_utility_services() : [];
+    // 7. [LOW] Serviços abaixo do limiar de consultas comerciais na janela observada.
+    $servicePaidCounts = $activity['commercial_by_service'];
+    $catalog = $servicePaidCounts !== null && function_exists('grid402_get_utility_services')
+        ? grid402_get_utility_services() : [];
     $lowTraction = [];
     foreach ($catalog as $svcId => $svcDef) {
         $svcKey = strtolower((string) $svcId);
@@ -421,7 +481,7 @@ function grid402_admin_evaluate_alerts(
         }
         $paidCnt = (int) ($servicePaidCounts[$svcKey] ?? 0);
         if ($paidCnt < 30) {
-            $lowTraction[] = "{$svcKey} ({$paidCnt} pagas)";
+            $lowTraction[] = "{$svcKey} ({$paidCnt})";
         }
     }
     if (!empty($lowTraction)) {
@@ -431,8 +491,8 @@ function grid402_admin_evaluate_alerts(
         $alerts[] = [
             'id' => 'low_traction_services',
             'severity' => 'low',
-            'title' => count($lowTraction) . ' serviço(s) com baixa tração paga (< 30 pagas)',
-            'detail' => "Serviços abaixo de 30 consultas pagas reais (402/sandbox/bots excluídos): {$preview}{$suffix}.",
+            'title' => count($lowTraction) . ' serviço(s) abaixo de 30 consultas comerciais observadas',
+            'detail' => "No recorte até {$activity['coverage_through_brt']} (Brasília): {$preview}{$suffix}.",
             'action' => 'Acompanhe a indexação SEO, descoberta MCP e conversão na aba Audiência e Funil.',
         ];
     }

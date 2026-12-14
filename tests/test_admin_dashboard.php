@@ -538,7 +538,7 @@ try {
     $stripeOrdersFile = GRID402_PRIVATE_DIR . '/stripe_orders.json';
     $visibilityFile = GRID402_PRIVATE_DIR . '/mp_pix_visibility.json';
     $savedFixtureFiles = [];
-    foreach ([$brlOrdersFile, $stripeOrdersFile, GRID402_FILE_METRICS, $walletCacheFile, $visibilityFile, $visibilityFile . '.lock'] as $file) {
+    foreach ([$brlOrdersFile, $stripeOrdersFile, GRID402_FILE_METRICS, GRID402_FILE_PASSES, grid402_get_request_log_path(), $walletCacheFile, $visibilityFile, $visibilityFile . '.lock'] as $file) {
         $savedFixtureFiles[$file] = is_file($file) ? file_get_contents($file) : null;
     }
     $pollFixture = static function () use ($port, $cookieFile): array {
@@ -554,6 +554,11 @@ try {
                 assert(str_contains($html['body'], 'id="' . $id . '">' . $text . '</div>'),
                     'Rendered label differs from polling for ' . $id);
             }
+        }
+        foreach ($model['pass_activity']['labels'] as $id => $label) {
+            $text = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+            assert(preg_match('/id="' . preg_quote($id, '/') . '"[^>]*>' . preg_quote($text, '/') . '<\/div>/u', $html['body']) === 1,
+                'Pass activity differs between HTML and polling for ' . $id);
         }
         // The request cutoff may advance one second between SSR and the poll.
         $withoutCutoff = static fn(string $markup): string => preg_replace(
@@ -728,6 +733,94 @@ try {
         $labels = $poll['cockpit_metrics_v1']['revenue_labels'];
         assert($labels['kpi-arpu-usdc'] === 'N/D' && $labels['kpi-conversion'] === 'N/D');
         assert(str_contains($labels['kpi-paid-share-base'], 'N/D pagos'));
+        file_put_contents(GRID402_FILE_METRICS, '{}');
+
+        // A day with observed QA is zero, an unclassified historical day is N/D.
+        $today = grid402_metrics_today();
+        $past = (new DateTimeImmutable($today))->modify('-1 day')->format('Y-m-d');
+        $inventory = [];
+        foreach ([
+            'commercial' => 'mp_pay_123', 'qa' => 'partner_test_20261214100000_a1b2c3d4',
+            'promotion' => 'promo:contabilidade:1:0123456789abcdef', 'unknown' => 'legacy_import'
+        ] as $class => $reference) {
+            $inventory[$class] = [
+                'mode' => 'production', 'tx_hash' => $reference,
+                'tier' => $class === 'unknown' ? 'promo_partner_test' : 'basic',
+                'expires_epoch' => time() + 3600, 'credits_total' => 20, 'credits_remaining' => 18,
+                'credit_scale' => 'v2_5000',
+            ];
+        }
+        grid402_atomic_write(GRID402_FILE_PASSES, $inventory);
+        grid402_atomic_write(GRID402_FILE_METRICS, [
+            'total_paid_requests' => 100, 'total_revenue_usdc' => 0.5,
+            'classified_activity_v1' => ['from_utc' => gmdate('c'), 'commercial_queries' => 0],
+            'daily' => [$past => ['paid' => 100, 'requests' => 100, 'usdc' => 0.5, 'classified_commercial_queries' => 100]],
+            'recent_events' => [['type' => 'paid', 'service' => 'cnpj', 'payment_source' => 'pass', 'is_paid' => true]],
+        ]);
+        [, $before] = $pollFixture();
+        $beforeActivity = $before['cockpit_metrics_v1']['pass_activity'];
+        assert($beforeActivity['commercial_queries'] === null && $beforeActivity['labels']['kpi-paid-main'] === 'N/D');
+        assert($before['recent_events'][0]['is_paid'] === true && $before['recent_events'][0]['display_type'] === 'unknown');
+        foreach (array_keys($inventory) as $class) {
+            assert($beforeActivity['inventory'][$class]['issued'] === 1);
+            assert($beforeActivity['inventory'][$class]['active'] === 1);
+        }
+
+        $trace = static function (string $entry, string $class): void {
+            $paid = $class === 'commercial';
+            $source = $paid ? 'pass' : 'qa_pass';
+            grid402_record_telemetry('cnpj', 200, $paid, null, '127.0.0.1', 0.0, $paid ? 'paid' : $source, [
+                'payment_source' => $source, 'query_activity_class' => $class, 'pass_activity_class' => $class,
+                'query_activity_entry' => $entry,
+            ]);
+        };
+
+        $trace('api', 'qa');
+        [, $afterQa] = $pollFixture();
+        $activity = $afterQa['cockpit_metrics_v1']['pass_activity'];
+        assert($activity['coverage_status'] === 'partial' && $activity['labels']['kpi-paid-main'] === 'N/D');
+        assert(str_contains($activity['labels']['classified-activity-cutoff'], 'Sem confirmação de MCP'));
+        assert($activity['commercial_queries'] === null && $activity['session_pass_queries'] === null);
+        assert($afterQa['total_paid_requests'] === 100 && $afterQa['total_revenue_usdc'] === 0.5);
+        $dailyRows = array_column($afterQa['daily_history_14d'], null, 'date');
+        assert($dailyRows[$past]['paid'] === 100 && $dailyRows[$past]['commercial_queries'] === null);
+        assert($dailyRows[$today]['commercial_queries'] === null);
+
+        $trace('mcp', 'qa');
+        [, $warmup] = $pollFixture();
+        assert($warmup['cockpit_metrics_v1']['pass_activity']['commercial_queries'] === null);
+        $trace('api', 'qa');
+        $trace('mcp', 'qa');
+        [, $afterBoth] = $pollFixture();
+        $activity = $afterBoth['cockpit_metrics_v1']['pass_activity'];
+        assert($activity['coverage_status'] === 'verified_window' && $activity['labels']['kpi-paid-main'] === '0');
+        assert($activity['commercial_queries'] === 0 && $activity['session_pass_queries']['qa'] === 1);
+        assert(str_contains($activity['labels']['classified-activity-cutoff'], 'Fora do recorte: N/D'));
+
+        $trace('api', 'commercial');
+        [, $unconfirmedTail] = $pollFixture();
+        $activity = $unconfirmedTail['cockpit_metrics_v1']['pass_activity'];
+        assert($activity['commercial_queries'] === 0 && $activity['commercial_by_service'] === []);
+        assert($unconfirmedTail['total_paid_requests'] === 101);
+        $trace('mcp', 'qa');
+        [, $afterCommercial] = $pollFixture();
+        $activity = $afterCommercial['cockpit_metrics_v1']['pass_activity'];
+        assert($activity['commercial_queries'] === 1 && $activity['commercial_by_service']['cnpj'] === 1);
+        assert($afterCommercial['total_paid_requests'] === 101 && $afterCommercial['total_revenue_usdc'] === 0.5);
+        assert($afterCommercial['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-usd']
+            === $before['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-usd']);
+        assert($afterCommercial['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-brl']
+            === $before['cockpit_metrics_v1']['revenue_labels']['kpi-commercial-brl']);
+
+        $paidLogFixture = ['service' => 'cnpj', 'payment_source' => 'pass', 'status' => 200];
+        grid402_log_request($paidLogFixture + ['request_id' => 'legacy_classification_fixture']);
+        grid402_log_request($paidLogFixture + [
+            'request_id' => 'classified_replay_fixture', 'idempotent_replay' => true, 'query_activity_class' => 'replay',
+        ]);
+        $historicalCsv = curl_admin("http://127.0.0.1:{$port}/admin?api=export_csv&scope=paid", [CURLOPT_COOKIEFILE => $cookieFile]);
+        assert($historicalCsv['code'] === 200);
+        assert(str_contains($historicalCsv['body'], 'legacy_classification_fixture'));
+        assert(!str_contains($historicalCsv['body'], 'classified_replay_fixture'));
         file_put_contents(GRID402_FILE_METRICS, '{}');
 
         // A withdrawal changes the wallet snapshot. A pass debit changes activity only.
@@ -1303,6 +1396,31 @@ $mockMetrics['total_paid_requests'] = 10;
 $mockMetrics['total_revenue_usdc'] = 1.5;
 $mockMetrics['daily'][$dayToday] = ['requests' => 150, 'page_views' => 40, 'paid' => 5, 'usdc' => 0.5];
 $mockMetrics['daily'][$dayYesterday] = ['requests' => 100, 'page_views' => 0, 'paid' => 2, 'usdc' => 0.25];
+foreach (['api', 'mcp', 'api', 'mcp'] as $entry) {
+    grid402_record_query_coverage($mockMetrics['daily'], gmdate('c'), $entry, 'qa', 'cnpj', true);
+}
+
+// 03:00 UTC inicia o dia no Brasil. A cobertura de ontem fica no seu próprio recorte.
+$rollover = ['daily' => ['2026-12-14' => ['paid' => 100]], 'total_paid_requests' => 100];
+grid402_record_query_coverage($rollover['daily'], '2026-12-15T02:59:50Z', 'api', 'commercial', 'cnpj', true);
+grid402_record_query_coverage($rollover['daily'], '2026-12-15T02:59:52Z', 'mcp', 'qa', 'cnpj', true);
+grid402_record_query_coverage($rollover['daily'], '2026-12-15T02:59:53Z', 'api', 'qa', 'cnpj', true);
+grid402_record_query_coverage($rollover['daily'], '2026-12-15T02:59:54Z', 'mcp', 'qa', 'cnpj', true);
+$lastNight = grid402_admin_pass_activity($rollover, [], strtotime('2026-12-15T02:59:59Z'));
+assert($lastNight['commercial_queries'] === 0 && $lastNight['coverage_from_brt'] === '14/12/2026 23:59:52');
+assert($lastNight['coverage_through_brt'] === '14/12/2026 23:59:53');
+$midnight = grid402_admin_pass_activity($rollover, [], strtotime('2026-12-15T03:00:00Z'));
+assert($midnight['coverage_status'] === 'unavailable' && $midnight['commercial_queries'] === null);
+grid402_record_query_coverage($rollover['daily'], '2026-12-15T03:00:01Z', 'mcp', 'commercial', 'cnpj', true);
+$newDay = grid402_admin_pass_activity($rollover, [], strtotime('2026-12-15T03:00:02Z'));
+assert($newDay['coverage_status'] === 'partial' && $newDay['commercial_queries'] === null);
+assert(str_contains($newDay['labels']['classified-activity-cutoff'], 'Sem confirmação de API'));
+$rows = array_column(grid402_compute_admin_analytics($rollover, 5.5, strtotime('2026-12-15T03:00:02Z'))['daily_history_14d'], null, 'date');
+assert($rows['2026-12-14']['commercial_queries'] === 0 && $rows['2026-12-14']['paid'] === 100);
+assert($rows['2026-12-14']['commercial_coverage_label'] === '23:59:52–23:59:53 BRT');
+assert($rows['2026-12-15']['commercial_queries'] === null);
+assert($rows['2026-12-15']['commercial_coverage_label'] === 'Cobertura parcial');
+assert(grid402_admin_pass_activity(null, [], strtotime('2026-12-15T03:00:02Z'))['coverage_status'] === 'unavailable');
 $mockGrowth = ['wallets_connected' => 12, 'new_wallets_by_day' => [$dayToday => 1, $dayYesterday => 2]];
 
 $tvsy = grid402_admin_today_vs_yesterday($mockMetrics, $mockGrowth, 5.0);
@@ -1327,7 +1445,7 @@ $mockAnalytics = [
     'technical_success_rate' => 98.5,
     'latency_p50_ms' => 120.0,
     'latency_p95_ms' => 1250.0,
-    'passes_stats' => ['active_passes' => 2, 'total_credits' => 800, 'remaining_credits' => 800, 'active_remaining_credits' => 800],
+    'passes_stats' => ['classified_inventory' => ['commercial' => ['idle_active' => 2]]],
 ];
 $mockHealth = [
     'error_5xx_count' => 2,

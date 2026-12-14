@@ -27,14 +27,29 @@ function grid402_pass_repository(?PassStorageInterface $override = null): PassSt
 }
 
 /**
- * Classifica telemetria pelo passe validado no servidor, sem mudar a origem
- * utilizada pelos contratos de cobrança, saldo e estorno.
+ * Classifica pela referência de emissão persistida pelos emissores do servidor.
+ * Esses formatos identificam a origem do passe, não o valor conciliado da compra.
  */
-function grid402_is_promotional_pass_usage(array $validation): bool {
-    return !empty($validation['valid'])
-        && !empty($validation['session_pass'])
-        && ($validation['source'] ?? null) === 'pass'
-        && str_starts_with(strtolower(trim((string) ($validation['tier'] ?? ''))), 'promo_');
+function grid402_pass_activity_class(array $entry): string {
+    if (($entry['mode'] ?? null) === 'sandbox') {
+        return 'sandbox';
+    }
+    if (($entry['mode'] ?? null) !== 'production' || !is_string($entry['tx_hash'] ?? null)) {
+        return 'unknown';
+    }
+    $ref = $entry['tx_hash'];
+    // admin.php gera a referência com timestamp e entropia, sem o nome do parceiro.
+    if (preg_match('/\Apartner_test_[0-9]{14}_[a-f0-9]{8}\z/i', $ref)) {
+        return 'qa';
+    }
+    // Reservas de cupom e rewards emitidos pelo Growth têm referências próprias.
+    if (preg_match('/\A(?:promo:[a-z0-9_-]+:[1-9][0-9]*:[a-f0-9]{16}|promo_rew_[a-f0-9]{16})\z/i', $ref)) {
+        return 'promotion';
+    }
+    if (preg_match('/\A(?:(?:(?:base|polygon|arbitrum|optimism|ethereum):)?0x[a-f0-9]{64}|solana:[a-z0-9]{64,96}|x402_[a-f0-9]{16}|mp_pay_[0-9]+|mp_sub_init_[a-z0-9_-]+|stripe_sess_cs_live_[a-z0-9_-]+)\z/i', $ref)) {
+        return 'commercial';
+    }
+    return 'unknown';
 }
 
 /**
