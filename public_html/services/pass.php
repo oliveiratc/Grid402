@@ -27,6 +27,17 @@ function grid402_pass_repository(?PassStorageInterface $override = null): PassSt
 }
 
 /**
+ * Classifica telemetria pelo passe validado no servidor, sem mudar a origem
+ * utilizada pelos contratos de cobrança, saldo e estorno.
+ */
+function grid402_is_promotional_pass_usage(array $validation): bool {
+    return !empty($validation['valid'])
+        && !empty($validation['session_pass'])
+        && ($validation['source'] ?? null) === 'pass'
+        && str_starts_with(strtolower(trim((string) ($validation['tier'] ?? ''))), 'promo_');
+}
+
+/**
  * Obtém o segredo criptográfico para assinatura HMAC dos tokens de passe
  */
 function grid402_pass_secret(): string {

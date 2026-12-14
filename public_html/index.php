@@ -3144,7 +3144,8 @@ if ($isValidApiAction) {
     // Pagamento ou Sandbox validado/liquidado com sucesso!
     $isSandbox = !empty($validation['sandbox']);
     $isVerifyOnly = (($validation['source'] ?? '') === 'facilitator_verify_only');
-    $isRealPayment = !$isSandbox && !$isVerifyOnly;
+    $isPromoPass = grid402_is_promotional_pass_usage($validation);
+    $isRealPayment = !$isSandbox && !$isVerifyOnly && !$isPromoPass;
     // Sandbox/demo e verify_only nao sao consulta paga: registra como 'sandbox'/'verify_only'.
     // Consumo de Session Pass conta como chamada paga em total_paid_requests, mas soma 0.0 em total_revenue_usdc
     // porque a receita ja foi contabilizada no ato da compra/emissao do passe (Web3 ou Mercado Pago).
@@ -3153,9 +3154,9 @@ if ($isValidApiAction) {
     $reqUserAgentLower = strtolower(trim((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')));
     $reqChannelHeader = strtolower(trim((string) ($_SERVER['HTTP_X_GRID402_CHANNEL'] ?? '')));
     $isMcpClient = str_starts_with($reqUserAgentLower, 'grid402-mcp-server/') || $reqChannelHeader === 'mcp';
-    $telemetryPaymentSource = ($isRealPayment && $isMcpClient && $paymentSourceVal !== 'rapidapi' && !$isPassEmitir)
+    $telemetryPaymentSource = $isPromoPass ? 'promo_pass' : (($isRealPayment && $isMcpClient && $paymentSourceVal !== 'rapidapi' && !$isPassEmitir)
         ? 'mcp'
-        : null;
+        : null);
 
     if ($isPassEmitir) {
         $isIdempotentTopup = !empty($result['idempotent']);
@@ -3194,7 +3195,7 @@ if ($isValidApiAction) {
                 'amount_usdc' => $revenueUsdcToRecord,
                 'type' => $paymentSourceVal === 'pass' ? 'pass' : ($paymentSourceVal === 'rapidapi' ? 'rapidapi' : 'x402'),
             ]);
-        } else {
+        } elseif (!$isPromoPass) {
             $growthType = $isSandbox ? 'sandbox_request' : 'verify_only';
             grid402_growth_event($growthType, [
                 'service' => $apiParam,
@@ -3209,7 +3210,7 @@ if ($isValidApiAction) {
             $settlementTx ?? $proofForLog,
             null,
             $revenueUsdcToRecord,
-            $isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null),
+            $isPromoPass ? 'promo_pass' : ($isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null)),
             [
                 'payment_source' => $telemetryPaymentSource ?? ($validation['source'] ?? null),
                 'channel' => $isMcpClient ? 'mcp' : null,

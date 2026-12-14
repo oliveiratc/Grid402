@@ -1120,9 +1120,10 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
 
     $isSandbox = !empty($validation['sandbox']);
     $isVerifyOnly = (($validation['source'] ?? '') === 'facilitator_verify_only');
-    $isRealPayment = !$isSandbox && !$isVerifyOnly;
+    $isPromoPass = grid402_is_promotional_pass_usage($validation);
+    $isRealPayment = !$isSandbox && !$isVerifyOnly && !$isPromoPass;
     $paymentSourceVal = (string)($validation['source'] ?? '');
-    $telemetryPaymentSource = $isRealPayment ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : null);
+    $telemetryPaymentSource = $isPromoPass ? 'promo_pass' : ($isRealPayment ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : null));
     $settlementTx = $validation['settlement_tx'] ?? ($proofIsPayload ? null : $effectiveProof);
 
     // Evita dupla contagem de receita quando pagamento é consumo de crédito de Session Pass
@@ -1141,7 +1142,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         $settlementTx,
         $clientIp,
         $revenueUsdc,
-        $isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null),
+        $isPromoPass ? 'promo_pass' : ($isSandbox ? 'sandbox' : ($isVerifyOnly ? 'verify_only' : null)),
         [
             'payment_source' => $telemetryPaymentSource,
             'channel' => 'mcp',
@@ -1154,7 +1155,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         grid402_log_request([
             'service' => $service,
             'status' => 200,
-            'payment_source' => $isRealPayment ? 'mcp' : ($paymentSourceVal !== '' ? $paymentSourceVal : 'unknown'),
+            'payment_source' => $telemetryPaymentSource ?? 'unknown',
             'price_usdc' => $revenueUsdc,
             'country_code' => $mcpCountry,
             'method' => 'POST',
@@ -1196,7 +1197,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'type' => $paymentSourceVal === 'pass' ? 'pass' : 'x402',
                 ]);
             }
-        } else {
+        } elseif (!$isPromoPass) {
             grid402_growth_event($isSandbox ? 'sandbox_request' : 'verify_only', [
                 'service' => $service,
                 'proof' => $proofIsPayload ? '' : $effectiveProof,
