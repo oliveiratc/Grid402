@@ -143,6 +143,34 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         }
     }
 
+    private function statementEntry(array $event): array {
+        $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay', 'topup', 'subscription_renewal'];
+        $outcome = strtolower(trim((string) ($event['outcome'] ?? 'consumed')));
+        if (!in_array($outcome, $allowedOutcomes, true)) {
+            $outcome = 'consumed';
+        }
+
+        $creditsDebited = max(0, (int) ($event['credits_debited'] ?? 0));
+        $creditsCredited = max(0, (int) ($event['credits_credited'] ?? 0));
+        $creditsAfter = max(0, (int) ($event['credits_after'] ?? 0));
+        $usdcBaseCredits = $creditsCredited > 0 ? $creditsCredited : $creditsDebited;
+
+        $sanitizedEntry = [
+            'ts' => gmdate('Y-m-d\TH:i:s\Z', (int) ($event['ts_epoch'] ?? time())),
+            'request_id' => $this->sanitizeRequestId(isset($event['request_id']) ? (string) $event['request_id'] : null),
+            'endpoint' => $this->sanitizeEndpoint($event['endpoint'] ?? 'unknown'),
+            'credits_debited' => $creditsDebited,
+            'credits_after' => $creditsAfter,
+            'usdc_equivalent' => number_format($usdcBaseCredits * 0.005, 4, '.', ''),
+            'http_status' => (int) ($event['http_status'] ?? 200),
+            'outcome' => $outcome,
+        ];
+        if ($creditsCredited > 0) {
+            $sanitizedEntry['credits_credited'] = $creditsCredited;
+        }
+        return $sanitizedEntry;
+    }
+
     private function appendStatementEntry(string $passId, array $event): bool {
         $file = $this->statementsFile();
         $this->ensureDir($file);
@@ -157,30 +185,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             $store = grid402_read_locked_json($fp, []);
             $list = (isset($store[$passId]) && is_array($store[$passId])) ? $store[$passId] : [];
 
-            $allowedOutcomes = ['consumed', 'refunded', 'endpoint_restricted', 'daily_limit_exceeded', 'idempotent_replay', 'topup', 'subscription_renewal'];
-            $outcome = strtolower(trim((string) ($event['outcome'] ?? 'consumed')));
-            if (!in_array($outcome, $allowedOutcomes, true)) {
-                $outcome = 'consumed';
-            }
-
-            $creditsDebited = max(0, (int) ($event['credits_debited'] ?? 0));
-            $creditsCredited = max(0, (int) ($event['credits_credited'] ?? 0));
-            $creditsAfter = max(0, (int) ($event['credits_after'] ?? 0));
-            $usdcBaseCredits = $creditsCredited > 0 ? $creditsCredited : $creditsDebited;
-
-            $sanitizedEntry = [
-                'ts' => gmdate('Y-m-d\TH:i:s\Z', (int) ($event['ts_epoch'] ?? time())),
-                'request_id' => $this->sanitizeRequestId(isset($event['request_id']) ? (string) $event['request_id'] : null),
-                'endpoint' => $this->sanitizeEndpoint($event['endpoint'] ?? 'unknown'),
-                'credits_debited' => $creditsDebited,
-                'credits_after' => $creditsAfter,
-                'usdc_equivalent' => number_format($usdcBaseCredits * 0.005, 4, '.', ''),
-                'http_status' => (int) ($event['http_status'] ?? 200),
-                'outcome' => $outcome,
-            ];
-            if ($creditsCredited > 0) {
-                $sanitizedEntry['credits_credited'] = $creditsCredited;
-            }
+            $sanitizedEntry = $this->statementEntry($event);
 
             $list[] = $sanitizedEntry;
             $maxEntries = defined('GRID402_PASS_STATEMENT_MAX_ENTRIES') ? (int) GRID402_PASS_STATEMENT_MAX_ENTRIES : 200;
@@ -233,6 +238,10 @@ final class JsonFlockPassRepository implements PassStorageInterface {
     }
 
     public function issuePass(string $txHash, int $rawUsdcUnits = 50000, bool $isSandbox = false): array {
+        return $this->issueConfiguredPass($txHash, $rawUsdcUnits, $isSandbox);
+    }
+
+    private function issueConfiguredPass(string $txHash, int $rawUsdcUnits, bool $isSandbox, ?array $exact = null): array {
         $file = $this->passesFile();
         $this->ensureDir($file);
 
@@ -278,6 +287,14 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             }
         }
         $usdcAmount = $isSandbox ? '0.0000 (Sandbox)' : number_format($rawUsdcUnits / 1e6, 4, '.', '');
+        if ($exact !== null) {
+            $credits = $exact['credits'];
+            $validityDays = $exact['validity_days'];
+            $tier = $exact['tier'];
+            if (!$isSandbox) {
+                $usdcAmount = number_format($exact['usdc_amount'], 4, '.', '');
+            }
+        }
         $now = time();
         $expiresAt = $now + (int) round($validityDays * 86400);
 
@@ -373,8 +390,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                             'credits_remaining' => $credits,
                             'credits_used_today' => 0,
                             'usage_day_utc' => gmdate('Y-m-d', $now),
-                            'daily_credit_limit' => $isSandbox ? $credits : null,
-                            'locked_limits' => $isSandbox,
+                            'daily_credit_limit' => $isSandbox && $exact === null ? $credits : null,
+                            'locked_limits' => $isSandbox && $exact === null,
                             'allowed_endpoints' => [],
                             'issued_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
                             'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $expiresAt),
@@ -382,6 +399,17 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                             'usage_count' => 0,
                         ];
 
+                        // The opening statement belongs to the issuance itself, not to each payment notification.
+                        if ($exact !== null && $exact['statement'] !== null) {
+                            $record['opening_statement'] = $this->statementEntry([
+                                'ts_epoch' => $now,
+                                'endpoint' => $exact['statement']['endpoint'],
+                                'outcome' => $exact['statement']['outcome'],
+                                'credits_credited' => $credits,
+                                'credits_after' => $credits,
+                                'http_status' => 200,
+                            ]);
+                        }
                         $cleaned = [];
                         foreach ($store as $k => $v) {
                             if ((int) ($v['expires_epoch'] ?? 0) > ($now - 604800)) {
@@ -420,7 +448,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             'issued_at' => $record['issued_at'],
             'expires_at' => $record['expires_at'],
             'expires_epoch' => $record['expires_epoch'] ?? 0,
-            'validity_days' => $isSandbox ? 0 : (int) round($validityDays),
+            'validity_days' => $exact['requested_validity_days'] ?? ($isSandbox ? 0 : (int) round($validityDays)),
             'usage_instructions' => [
                 'header' => 'X-Payment: ' . $record['pass_token'],
                 'credit_rates' => [
@@ -973,47 +1001,15 @@ final class JsonFlockPassRepository implements PassStorageInterface {
     /**
      * Emite um Session Pass com quantidade exata de créditos e validade (usado por assinaturas/pacotes especiais).
      */
-    public function issueExactPass(string $txHash, int $credits, int $validityDays, string $tier, float $usdcAmount = 0.0, bool $isSandbox = false): array {
-        $issued = $this->issuePass($txHash, 5000, $isSandbox);
-        $passToken = (string) ($issued['pass_token'] ?? '');
-        $passId = grid402_pass_verify_token_format($passToken);
-        if ($passId === null) {
-            return $issued;
-        }
-
-        $file = $this->passesFile();
-        $fp = @fopen($file, 'c+');
-        if ($fp && flock($fp, LOCK_EX)) {
-            $store = grid402_read_locked_json($fp, []);
-            if (isset($store[$passId]) && is_array($store[$passId])) {
-                $now = time();
-                $expEpoch = $now + (max(1, $validityDays) * 86400);
-                $store[$passId]['tier'] = $tier;
-                $store[$passId]['credits_total'] = max(1, $credits);
-                $store[$passId]['credits_remaining'] = max(1, $credits);
-                $store[$passId]['daily_credit_limit'] = null;
-                $store[$passId]['locked_limits'] = false;
-                $store[$passId]['usdc_deposited'] = $isSandbox ? '0.0000 (Sandbox)' : number_format($usdcAmount, 4, '.', '');
-                $store[$passId]['expires_epoch'] = $expEpoch;
-                $store[$passId]['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', $expEpoch);
-                ftruncate($fp, 0);
-                rewind($fp);
-                fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                fflush($fp);
-                $issued['tier'] = $tier;
-                $issued['credits_total'] = $store[$passId]['credits_total'];
-                $issued['credits_remaining'] = $store[$passId]['credits_remaining'];
-                $issued['expires_at'] = $store[$passId]['expires_at'];
-                $issued['expires_epoch'] = $expEpoch;
-                $issued['validity_days'] = $validityDays;
-            }
-            flock($fp, LOCK_UN);
-            fclose($fp);
-        } elseif ($fp) {
-            fclose($fp);
-        }
-
-        return $issued;
+    public function issueExactPass(string $txHash, int $credits, int $validityDays, string $tier, float $usdcAmount = 0.0, bool $isSandbox = false, ?array $openingStatement = null): array {
+        return $this->issueConfiguredPass($txHash, 5000, $isSandbox, [
+            'credits' => max(1, $credits),
+            'validity_days' => max(1, $validityDays),
+            'requested_validity_days' => $validityDays,
+            'tier' => $tier,
+            'usdc_amount' => $usdcAmount,
+            'statement' => $openingStatement,
+        ]);
     }
 
     public function refundPass(string $token, int $creditsToRefund, ?string $endpointId = null, array $auditContext = []): bool {
