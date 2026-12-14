@@ -34,6 +34,11 @@ jobs:
         run: |
           find public_html tests scripts -name "*.php" -print0 | xargs -0 -n1 php -l
 
+      - name: Run Admin Pix Issuance Tests
+        run: |
+          php tests/test_admin_pix_issuance.php
+          php tests/test_admin_pix_issuance_http.php
+
       - name: Run Config Unit Tests
         run: php tests/test_config.php
 
