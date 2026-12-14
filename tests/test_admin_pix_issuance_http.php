@@ -15,8 +15,10 @@ file_put_contents($orders, json_encode(['orders' => ['one' => [
     'mp_payment_id' => $payment, 'tier' => 'micro', 'credits' => 50,
 ]]]));
 file_put_contents($passes, json_encode(['pass-one' => [
-    'tx_hash' => 'mp_pay_' . $payment, 'credits_total' => 50,
-    'credits_remaining' => 13, 'pass_token' => $credential,
+    'tx_hash' => 'mp_pay_' . $payment, 'credits_total' => 450,
+    'credits_remaining' => 413, 'pass_token' => $credential,
+    'opening_statement' => ['endpoint' => 'mercadopago_pix', 'outcome' => 'topup',
+        'credits_debited' => 0, 'credits_credited' => 50, 'credits_after' => 50],
 ]]));
 file_put_contents($dir . '/wallet_balance_cache.json', json_encode([
     'cached_at' => time(), 'usdc_balance' => 0, 'eth_balance' => 0, 'rpc_operational' => true,
@@ -61,6 +63,14 @@ try {
     foreach ([$ref, $payment, $credential] as $secret) {
         $assert(!str_contains($dashboard['body'], $secret), 'Authenticated body leaked identifier');
     }
+    file_put_contents($passes, json_encode(['pass-one' => [
+        'tx_hash' => 'mp_pay_' . $payment, 'credits_total' => 450,
+        'credits_remaining' => 413, 'pass_token' => $credential,
+    ]]));
+    $withoutOpening = $request($url);
+    $assert($withoutOpening['code'] === 200 && str_contains($withoutOpening['body'], 'Vínculo localizado')
+        && preg_match('/<td>micro<\/td><td>50<\/td><td>N\/D<\/td><td>1<\/td><td>Vínculo localizado<\/td>/', $withoutOpening['body']) === 1,
+        'Recharge without opening evidence must show linked pass and unknown original credits');
     file_put_contents($passes, '{invalid');
     $invalid = $request($url);
     $assert($invalid['code'] === 200 && str_contains($invalid['body'], 'pix-issuance-panel') && str_contains($invalid['body'], '>N/D<'), 'Invalid source not N/D');

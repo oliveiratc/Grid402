@@ -20,13 +20,14 @@ function grid402_admin_pix_issuance_rows(string $ordersFile, string $passesFile)
     $passes = grid402_admin_pix_read_store($passesFile);
     $rows = [];
     foreach ($orders['orders'] as $id => $order) {
-        if (!is_array($order) || ($order['method'] ?? '') !== 'pix' || ($order['status'] ?? '') !== 'approved' || !empty($order['sandbox'])) continue;
+        if (!is_array($order) || ($order['method'] ?? '') !== 'pix' || ($order['status'] ?? '') !== 'approved' || !empty($order['sandbox'])
+            || !empty($order['topup_token']) || !empty($order['topup_applied'])) continue;
         $paymentId = trim((string) ($order['mp_payment_id'] ?? ''));
         $expected = filter_var($order['credits'] ?? null, FILTER_VALIDATE_INT);
         $state = 'N/D';
         $found = null;
         $original = null;
-        if ($paymentId !== '' && $expected !== false && $expected > 0 && $passes !== null) {
+        if ($paymentId !== '' && $passes !== null) {
             $matches = [];
             foreach ($passes as $pass) {
                 if (is_array($pass) && ($pass['tx_hash'] ?? null) === 'mp_pay_' . $paymentId) $matches[] = $pass;
@@ -35,8 +36,20 @@ function grid402_admin_pix_issuance_rows(string $ordersFile, string $passesFile)
             if ($found === 0) $state = 'Nenhum passe localizado';
             elseif ($found > 1) $state = 'Divergência';
             else {
-                $original = filter_var($matches[0]['credits_total'] ?? null, FILTER_VALIDATE_INT);
-                $state = $original === false ? 'N/D' : ($original === $expected ? 'Emissão confirmada' : 'Divergência');
+                $state = 'Vínculo localizado';
+                $opening = $matches[0]['opening_statement'] ?? null;
+                if (is_array($opening) && ($opening['endpoint'] ?? null) === 'mercadopago_pix'
+                    && ($opening['outcome'] ?? null) === 'topup'
+                    && filter_var($opening['credits_debited'] ?? null, FILTER_VALIDATE_INT) === 0) {
+                    $credited = filter_var($opening['credits_credited'] ?? null, FILTER_VALIDATE_INT);
+                    $after = filter_var($opening['credits_after'] ?? null, FILTER_VALIDATE_INT);
+                    if ($credited !== false && $credited > 0 && $after === $credited) {
+                        $original = $credited;
+                        if ($expected !== false && $expected > 0) {
+                            $state = $original === $expected ? 'Emissão confirmada' : 'Divergência';
+                        }
+                    }
+                }
             }
         }
         $ref = (string) ($order['order_id'] ?? $id);
