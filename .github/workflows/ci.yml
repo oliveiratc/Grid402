@@ -80,6 +80,9 @@ jobs:
       - name: Install MCP dependencies for retention Node checks
         run: npm --prefix mcp ci
 
+      - name: Run CNPJ CSV and Dossier Regression Tests
+        run: node --test tests/lote_cnpj_queue.cjs tests/lote_cnpj_http.cjs tests/dossier_presentation.cjs
+
       - name: Run Session Pass Statement, Revenue, Bazaar & Phase 1-2 Suites
         run: |
           php tests/test_session_pass_statement.php

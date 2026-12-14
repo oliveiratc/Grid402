@@ -27,13 +27,14 @@ O sistema SHALL disponibilizar `GET /lote-cnpj` (`public_html/lote_cnpj.php`) 10
 ---
 
 ### Requirement: Prévia Gratuita, Saldo e Pix Inline no /lote-cnpj
-Antes de consumir créditos, `/lote-cnpj` SHALL exibir prévia gratuita real dos até **3 primeiros CNPJs válidos** via desafio HTTP 402, consultar o saldo em `GET /api/v1/pass/balance` e, quando faltar saldo, sugerir o menor pacote Pix suficiente (`micro`, `starter`, `pro` ou `fleet`) com checkout **Pix inline** (emissão nova ou `topup_token`).
+Antes de consumir créditos, `/lote-cnpj` SHALL exibir prévia gratuita real dos até **3 primeiros CNPJs válidos** via `POST /api/v1/tools/cnpj-preview`, consultar o saldo em `GET /api/v1/pass/balance` e, quando faltar saldo, sugerir o menor pacote Pix suficiente (`micro`, `starter`, `pro` ou `fleet`) com checkout **Pix inline** (emissão nova ou `topup_token`).
 
 #### Scenario: Prévia gratuita dos 3 primeiros CNPJs sem consumir créditos
 - **GIVEN** um visitante sem Session Pass ou com Session Pass ativo carregando 10 CNPJs válidos em `/lote-cnpj`
 - **WHEN** aciona a geração de prévia gratuita
-- **THEN** a página consulta até os 3 primeiros CNPJs sem enviar pagamento pago (recebendo `preview` real do desafio HTTP 402)
-- **AND** exibe os dados prévios sem debitar créditos
+- **THEN** a página consulta até os 3 primeiros CNPJs sem enviar credenciais de pagamento, recebendo apenas CNPJ, razão social e situação cadastral quando disponíveis
+- **AND** exibe os dados prévios sem debitar créditos e permite tentar novamente quando uma fonte estiver indisponível
+- **AND** o servidor limita a 3 CNPJs distintos por IP por dia UTC, com até 3 tentativas por CNPJ e um teto global de 3.000 tentativas diárias
 
 #### Scenario: Saldo insuficiente sugere pacote mínimo e abre Pix inline
 - **GIVEN** um lote exigindo `250 créditos` e um visitante sem pass (ou com pass contendo `40 créditos`)
@@ -57,6 +58,8 @@ O cliente `/lote-cnpj` SHALL processar consultas no navegador com concorrência 
 - **THEN** a barra de progresso contabiliza `9 sucessos` e `1 falha`, exibe os resultados obtidos em tabela
 - **AND** cada requisição envia `Idempotency-Key` determinístico para evitar cobrança dupla em retentativas
 - **AND** o usuário pode acionar **"Reprocessar falhas"** para tentar novamente apenas o CNPJ que falhou
+- **AND** a interface soma os débitos confirmados pelo gateway por CNPJ e consulta o saldo novamente depois que as requisições terminam, inclusive ao pausar
+- **AND** o mesmo passe e a mesma chave de lote preservam a idempotência financeira por 24 horas, enquanto a resposta assinada continua disponível para replay pelo TTL padrão da API
 
 #### Scenario: Exportação CSV aplica UTF-8 BOM e neutraliza fórmulas OWASP
 - **GIVEN** resultados de lote contendo razão social iniciando com `=`, `+`, `-` ou `@`

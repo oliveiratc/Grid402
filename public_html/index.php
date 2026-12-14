@@ -613,7 +613,37 @@ if ($requestPath === '/agents' || $pageParam === 'agents') {
     exit;
 }
 
-// 1.3. Checkout Mercado Pago (Pix + Checkout Pro) para Session Pass
+// Prévia cadastral com cota própria e sem credencial de pagamento.
+if ($requestPath === '/api/v1/tools/cnpj-preview') {
+    require_once __DIR__ . '/services/cnpj_preview.php';
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($method !== 'POST') {
+        header('Allow: POST');
+        http_response_code(405);
+        echo json_encode(['error' => 'method_not_allowed']);
+        exit;
+    }
+
+    $contentType = strtolower(trim(explode(';', (string) ($_SERVER['CONTENT_TYPE'] ?? ''), 2)[0]));
+    if ($contentType !== 'application/json') {
+        http_response_code(415);
+        echo json_encode(['error' => 'json_required']);
+        exit;
+    }
+
+    $body = json_decode((string) file_get_contents('php://input', false, null, 0, 256), true);
+    $cnpj = is_string($body['cnpj'] ?? null) ? $body['cnpj'] : '';
+    $preview = grid402_cnpj_lote_preview($cnpj, grid402_get_trusted_client_ip());
+    http_response_code($preview['status']);
+    if (isset($preview['retry_after'])) {
+        header('Retry-After: ' . $preview['retry_after']);
+    }
+    echo json_encode($preview['payload'], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
 if ($requestPath === '/api/v1/tools/anbima-calc') {
     grid402_emit_api_cors_headers();
     require_once __DIR__ . '/services/tools_rate_limit.php';
@@ -2386,7 +2416,7 @@ if ($isValidApiAction) {
 
         $errCategory = (string) ($valResult['category'] ?? '');
         $explicitErr = (string) ($valResult['error'] ?? '');
-        if (in_array($explicitErr, ['UnsupportedNetwork', 'SandboxNotAllowedForPass', 'PassCannotPurchasePass'], true)) {
+        if (in_array($explicitErr, ['UnsupportedNetwork', 'SandboxNotAllowedForPass', 'PassCannotPurchasePass', 'BatchRetryWindowExpired', 'BatchOperationAlreadyDebited'], true)) {
             $errCodeLabel = $explicitErr;
         } elseif ($errCategory === 'daily_limit_exceeded') {
             $errCodeLabel = 'PassDailyLimitExceeded';
@@ -2527,6 +2557,26 @@ if ($isValidApiAction) {
     $idempotencyEligible = false;
     $idempotencyScope = '';
     $idempotencyPaymentSource = 'unknown';
+    $loteDebitContext = [];
+
+    // Janela do lote independente do TTL de replay da resposta assinada.
+    if (in_array($apiParam, ['cnpj', 'dossier'], true)
+        && str_starts_with($lowerProof, 'pass_g402_')
+        && preg_match('/^lote-v2-(\d{10})-[a-f0-9-]{36}$/D', $idempotencyKey, $loteKeyMatch)) {
+        $createdAt = (int) $loteKeyMatch[1];
+        $now = time();
+        if ($createdAt > $now + 300 || $createdAt + 86400 <= $now) {
+            $emitPaymentFailure([
+                'code' => 409, 'error' => 'BatchRetryWindowExpired',
+                'reason' => 'A janela de retomada do lote terminou.',
+            ]);
+        }
+        $loteDebitContext = [
+            'request_id' => grid402_get_request_id(),
+            'lote_operation' => grid402_idempotency_composite_key($idempotencyKey, $apiParam, $_GET),
+            'lote_expires_at' => $createdAt + 86400,
+        ];
+    }
 
     if ($idempotencyKey !== '' && !$isPass && !$isPassEmitir) {
         $reqMethodUpper = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -2622,6 +2672,7 @@ if ($isValidApiAction) {
                 header('X-Payment-Status: Accepted');
                 header('X-Idempotent-Replay: true');
                 if ($idempotencyPaymentSource === 'pass' && isset($replayPassStatus) && !empty($replayPassStatus['ok'])) {
+                    header('X-Pass-Credits-Debited: 0');
                     grid402_emit_retention_headers([
                         'mode' => 'session_pass',
                         'credits_remaining' => (int) ($replayPassStatus['credits_remaining'] ?? 0),
@@ -2717,17 +2768,19 @@ if ($isValidApiAction) {
             }
             $endpointIdForValidate = null;
         }
-        $validation = grid402_validate_payment(
-            $paymentProof,
-            $servicePriceRaw,
-            $clientIp,
-            $endpointIdForValidate,
-            $paymentNetworkHeader !== '' ? $paymentNetworkHeader : null,
-            true
-        );
+        $validation = $loteDebitContext !== []
+            ? grid402_consume_session_pass(strtolower($paymentProof), $servicePriceRaw, $endpointIdForValidate, $loteDebitContext)
+            : grid402_validate_payment(
+                $paymentProof,
+                $servicePriceRaw,
+                $clientIp,
+                $endpointIdForValidate,
+                $paymentNetworkHeader !== '' ? $paymentNetworkHeader : null,
+                true
+            );
         // Payload x402 padrao (base64) nunca e gravado em telemetria nem ecoado na resposta
         $proofIsPayload = grid402_classify_payment_proof($paymentProof) === 'x402_payload';
-        $proofForLog = $proofIsPayload ? null : $paymentProof;
+        $proofForLog = $proofIsPayload || $loteDebitContext !== [] ? null : $paymentProof;
         if (empty($validation['valid'])) {
             $emitPaymentFailure($validation);
         }
@@ -3007,7 +3060,13 @@ if ($isValidApiAction) {
             grid402_abort_verified_exact_payment($validation);
         } elseif (!empty($validation['session_pass']) && !$isPassEmitir && !empty($validation['credits_debited']) && function_exists('grid402_refund_session_pass')) {
             // Estorna créditos debitados de Session Pass quando o endpoint falha antes de entregar dados
-            grid402_refund_session_pass($paymentProof, (int) $validation['credits_debited'], $apiParam, ['http_status' => $httpStatus]);
+            $refunded = grid402_refund_session_pass(
+                $paymentProof, (int) $validation['credits_debited'], $apiParam,
+                ['http_status' => $httpStatus] + $loteDebitContext
+            );
+            if ($refunded && $loteDebitContext !== []) {
+                header('X-Pass-Credits-Debited: 0');
+            }
         } elseif (($validation['source'] ?? '') === 'rapidapi' && !empty($validation['rapidapi_guard_consumed']) && function_exists('grid402_refund_rapidapi_endpoint_guard')) {
             // Estorna o contador diario da trava suave RapidAPI quando o endpoint falha (HTTP != 200)
             grid402_refund_rapidapi_endpoint_guard($apiParam);

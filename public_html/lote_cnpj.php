@@ -5,7 +5,7 @@
  * Processamento 100% no navegador (Zero-PII no servidor, sem timeout PHP):
  * - Upload .csv/.txt ou lista colada (até 500 CNPJs válidos únicos)
  * - Validação matemática e deduplicação local
- * - Prévia gratuita real dos 3 primeiros CNPJs (via desafio HTTP 402)
+ * - Prévia cadastral gratuita dos 3 primeiros CNPJs
  * - Modos: Cadastral (/api/v1/cnpj, 2 cr) ou Dossiê 360º KYB (/api/v1/dossier, 10 cr)
  * - Pix inline dimensionado automaticamente (emissão ou top-up no token ativo)
  * - Exportação CSV UTF-8 BOM (anti-CSV-injection OWASP), impressão A4 e PDF individual
@@ -251,7 +251,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             <div class="stat-box"><div class="stat-val" id="stat-valid">0</div><div class="stat-lbl">CNPJs válidos únicos</div></div>
             <div class="stat-box"><div class="stat-val" id="stat-dups">0</div><div class="stat-lbl">Duplicados removidos</div></div>
             <div class="stat-box"><div class="stat-val" id="stat-invalid">0</div><div class="stat-lbl">Inválidos descartados</div></div>
-            <div class="stat-box"><div class="stat-val" id="stat-cost" style="color:var(--cyan);">0 cr</div><div class="stat-lbl" id="stat-cost-brl">Custo total do lote</div></div>
+            <div class="stat-box"><div class="stat-val" id="stat-cost" style="color:var(--cyan);">0 cr</div><div class="stat-lbl" id="stat-cost-brl">Custo estimado do lote</div></div>
         </div>
 
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
@@ -437,11 +437,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     let validCnpjs = [];
     let currentMode = 'cnpj';
     let currentBalance = null;
-    let batchId = 'b_' + Date.now().toString(36);
+    let batchId = '';
+    let batchToken = '';
+    let balanceRequest = 0;
+    let previewRunning = false;
+    const previewRows = new Map();
     let resultsMap = new Map();
     let isRunning = false;
     let isPaused = false;
-    let totalCreditsUsed = 0;
+    const confirmedDebits = new Map();
     let activeOrderId = '';
     let pixPollTimer = null;
 
@@ -496,7 +500,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     function csvSafeCell(value) {
         const str = String(value == null ? '' : value);
-        if (str !== '' && ['=', '+', '-', '@', '\t', '\r'].includes(str[0])) {
+        if (str !== '' && /^(?:\s*[=+\-@]|[\t\r\n])/.test(str)) {
             return "'" + str;
         }
         return str;
@@ -508,9 +512,8 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     }
 
     function parseInputText(raw) {
-        const tokens = String(raw || '').split(/[\r\n,;\t ]+/).filter(Boolean);
-        const matches = String(raw || '').match(/(?:\d[\.\-\/]?){14}/g) || [];
-        const candidates = [...new Set([...tokens, ...matches])];
+        if (isRunning) return;
+        const candidates = String(raw || '').split(/[\r\n,;\t "\uFEFF]+/).filter(Boolean);
 
         const seen = new Set();
         const valid = [];
@@ -520,7 +523,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         for (const item of candidates) {
             const digits = item.replace(/\D/g, '');
             if (digits.length === 0) continue;
-            if (digits.length !== 14 || !validateCnpjDigits(digits)) {
+            if (!/^(?:\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/.test(item) || !validateCnpjDigits(digits)) {
                 invalid++;
                 continue;
             }
@@ -532,6 +535,10 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             valid.push(digits);
         }
 
+        if (valid.join(',') !== validCnpjs.join(',')) {
+            resetBatch();
+            $('preview-section').style.display = 'none';
+        }
         validCnpjs = valid;
         if (valid.length > 0 && valid.length !== lastTrackedBatchCount) {
             lastTrackedBatchCount = valid.length;
@@ -560,23 +567,28 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     function updateCostAndButtons() {
         const count = validCnpjs.length;
-        const needed = count * ratePerCnpj();
-        $('stat-cost').textContent = needed + ' cr';
+        const estimated = count * ratePerCnpj();
+        const needed = (batchId ? validCnpjs.filter((cnpj) => !resultsMap.get(cnpj)?.ok).length : count) * ratePerCnpj();
+        $('stat-cost').textContent = estimated + ' cr';
 
         const withinCap = count > 0 && count <= MAX_VALID_CNPJS;
-        const suggestedForCost = PACKAGES.find((p) => p.credits >= needed) || PACKAGES[PACKAGES.length - 1];
+        const suggestedForCost = PACKAGES.find((p) => p.credits >= estimated) || PACKAGES[PACKAGES.length - 1];
         if (withinCap && needed > 0 && suggestedForCost) {
-            const estBrl = (needed * (suggestedForCost.price / suggestedForCost.credits))
+            const estBrl = (estimated * (suggestedForCost.price / suggestedForCost.credits))
                 .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-            $('stat-cost-brl').textContent = 'Custo total (~' + estBrl + ' no pacote ' + suggestedForCost.tier.charAt(0).toUpperCase() + suggestedForCost.tier.slice(1) + ')';
+            $('stat-cost-brl').textContent = 'Custo estimado (~' + estBrl + ' no pacote ' + suggestedForCost.tier.charAt(0).toUpperCase() + suggestedForCost.tier.slice(1) + ')';
         } else {
-            $('stat-cost-brl').textContent = 'Custo total do lote';
+            $('stat-cost-brl').textContent = 'Custo estimado do lote';
         }
 
-        $('btn-free-preview').disabled = !withinCap;
+        $('btn-free-preview').disabled = !withinCap || previewRunning;
+        $('btn-free-preview').textContent = validCnpjs.slice(0, 3).some((cnpj) => previewRows.get(cnpj)?.retry)
+            ? 'Tentar prévia novamente' : '🔍 Gerar Prévia Grátis (3 primeiros)';
 
-        const hasSufficientBalance = (currentBalance !== null && currentBalance >= needed && needed > 0);
-        $('btn-start-batch').disabled = !(withinCap && (hasSufficientBalance || currentBalance === null && getToken() !== ''));
+        const hasSufficientBalance = currentBalance !== null && currentBalance >= needed;
+        const hasFailures = Array.from(resultsMap.values()).some((item) => !item.ok);
+        $('btn-start-batch').disabled = isRunning || isPaused || hasFailures || !withinCap ||
+            (currentBalance === null ? getToken() === '' : currentBalance < estimated);
 
         if (withinCap && needed > 0 && (currentBalance === null || currentBalance < needed)) {
             const deficit = currentBalance === null ? needed : Math.max(0, needed - currentBalance);
@@ -606,59 +618,91 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     function saveToken(tok) {
         if (!tok) return;
+        if (batchToken && tok !== batchToken && $('lote-pass-token').disabled) return;
         $('lote-pass-token').value = tok;
         if (window.Grid402PassStorage && window.Grid402PassStorage.isValidToken(tok)) {
             window.Grid402PassStorage.save(tok);
         }
     }
 
-    async function refreshBalance() {
-        const tok = getToken();
-        if (!tok) {
-            currentBalance = null;
-            $('lote-pass-balance-msg').textContent = 'Sem token informado.';
-            updateCostAndButtons();
-            return;
-        }
-        try {
-            const r = await fetch('/api/v1/pass/balance?token=' + encodeURIComponent(tok));
-            const d = await r.json();
-            if (r.ok && d.ok) {
-                saveToken(tok);
-                currentBalance = Number(d.credits_remaining ?? 0);
-                $('lote-pass-balance-msg').textContent = '✓ Saldo: ' + currentBalance + ' créditos';
-                $('res-credits-left').textContent = currentBalance + ' cr';
-            } else {
-                currentBalance = null;
-                $('lote-pass-balance-msg').textContent = 'Token inválido ou expirado.';
+    async function refreshBalance(tok = getToken()) {
+        const request = ++balanceRequest;
+        let balance = null;
+        let message = 'Sem token informado.';
+        if (tok) {
+            try {
+                const r = await fetch('/api/v1/pass/balance', {
+                    headers: { 'Accept': 'application/json', 'X-Payment': tok },
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(8000)
+                });
+                const d = await r.json();
+                if (r.ok && d.ok && Number.isSafeInteger(d.credits_remaining) && d.credits_remaining >= 0) {
+                    balance = d.credits_remaining;
+                    message = '✓ Saldo: ' + balance + ' créditos';
+                } else {
+                    message = r.status === 403 || r.status === 404 ? 'Código de saldo inválido ou expirado.' : 'Saldo indisponível.';
+                }
+            } catch (_) {
+                message = 'Saldo indisponível. Tente verificar novamente.';
             }
-        } catch (_) {
-            $('lote-pass-balance-msg').textContent = 'Erro ao consultar saldo.';
         }
+        if (request !== balanceRequest || tok !== getToken()) return;
+        if (balance !== null) saveToken(tok);
+        currentBalance = balance;
+        $('lote-pass-balance-msg').textContent = message;
+        $('res-credits-left').textContent = balance === null ? '—' : balance + ' cr';
         updateCostAndButtons();
     }
 
     async function runFreePreview() {
-        if (validCnpjs.length === 0 || validCnpjs.length > MAX_VALID_CNPJS) return;
+        if (previewRunning || validCnpjs.length === 0 || validCnpjs.length > MAX_VALID_CNPJS) return;
         const sample = validCnpjs.slice(0, 3);
-        const ep = currentMode === 'dossier' ? '/api/v1/dossier' : '/api/v1/cnpj';
+        previewRunning = true;
+        updateCostAndButtons();
         $('preview-section').style.display = 'block';
-        $('preview-tbody').innerHTML = '<tr><td colspan="3">Carregando prévia gratuita...</td></tr>';
 
-        const rows = [];
-        for (const cnpj of sample) {
-            try {
-                const r = await fetch(ep + '?cnpj=' + encodeURIComponent(cnpj), { headers: { 'Accept': 'application/json' } });
-                const d = await r.json();
-                const prev = d.preview || d.data || d;
-                const razao = prev.razao_social || prev.nome || d.message || 'Prévia recebida (HTTP ' + r.status + ')';
-                const sit = prev.situacao_cadastral || prev.uf || 'Bloqueado no 402 até desbloqueio';
-                rows.push('<tr><td><code>' + formatCnpj(cnpj) + '</code></td><td>' + escapeHtml(razao) + '</td><td>' + escapeHtml(String(sit)) + '</td></tr>');
-            } catch (_) {
-                rows.push('<tr><td><code>' + formatCnpj(cnpj) + '</code></td><td colspan="2">Falha de rede na prévia.</td></tr>');
-            }
+        function renderPreview() {
+            if (sample.join(',') !== validCnpjs.slice(0, 3).join(',')) return;
+            $('preview-tbody').innerHTML = sample.map((cnpj) => {
+                const row = previewRows.get(cnpj);
+                const company = '<tr><td><code>' + formatCnpj(cnpj) + '</code></td>';
+                if (row?.data) {
+                    return company + '<td>' + escapeHtml(row.data.razao_social || 'Não informada') +
+                        '</td><td>' + escapeHtml(row.data.situacao_cadastral || 'Não informada') + '</td></tr>';
+                }
+                return company + '<td colspan="2">' + (row?.message || 'Consultando…') + '</td></tr>';
+            }).join('');
         }
-        $('preview-tbody').innerHTML = rows.join('');
+
+        const pending = sample.filter((cnpj) => !previewRows.has(cnpj) || previewRows.get(cnpj).retry);
+        for (const cnpj of pending) previewRows.delete(cnpj);
+        renderPreview();
+        await Promise.all(pending.map(async (cnpj) => {
+            let row = { retry: true, message: 'Consulta temporariamente indisponível. Tente novamente.' };
+            try {
+                const r = await fetch('/api/v1/tools/cnpj-preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ cnpj }),
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    signal: AbortSignal.timeout(18000)
+                });
+                if (r.ok) {
+                    const data = await r.json();
+                    if (data.cnpj === formatCnpj(cnpj)) row = { data };
+                } else if (r.status === 404) {
+                    row = { message: 'CNPJ não encontrado na fonte cadastral.' };
+                } else if (r.status === 429) {
+                    row = { retry: true, message: 'Limite da prévia atingido. Tente novamente após a renovação da cota.' };
+                }
+            } catch (_) {}
+            previewRows.set(cnpj, row);
+            renderPreview();
+        }));
+        previewRunning = false;
+        updateCostAndButtons();
     }
 
     function escapeHtml(s) {
@@ -733,7 +777,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 } catch (_) {}
                 $('lote-pix-status').textContent = 'Aprovado!';
                 saveToken(d.pass_token);
-                showAlert('Pix confirmado! Token ' + d.pass_token + ' carregado com saldo pronto.', 'ok');
+                showAlert('Pix confirmado! O saldo está disponível no seu Session Pass.', 'ok');
                 await refreshBalance();
             }
         } catch (_) {}
@@ -812,7 +856,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 rows.push(
                     '<tr>'
                     + '<td><code>' + formatCnpj(cnpj) + '</code></td>'
-                    + '<td colspan="5" style="color:#FCA5A5;">Não consultado (0 cr cobrados) — ' + escapeHtml(item.error || 'Erro temporário na origem') + '</td>'
+                    + '<td colspan="5" style="color:#FCA5A5;">' + escapeHtml(item.error || 'Consulta temporariamente indisponível.') + '</td>'
                     + '<td class="no-print">—</td>'
                     + '</tr>'
                 );
@@ -825,12 +869,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         $('batch-progress-fill').style.width = (total > 0 ? Math.round((done / total) * 100) : 0) + '%';
         $('res-ok-count').textContent = String(okCount);
         $('res-err-count').textContent = String(errCount);
-        $('res-credits-used').textContent = totalCreditsUsed + ' cr';
+        const debited = Array.from(confirmedDebits.values()).reduce((sum, debit) => sum + debit, 0);
+        $('res-credits-used').textContent = debited + ' cr' +
+            (Array.from(resultsMap.values()).some((item) => item.billingUnconfirmed) ? ' (confirmados)' : '');
         $('results-tbody').innerHTML = rows.join('');
 
         $('btn-export-csv').disabled = okCount === 0;
         $('btn-print-summary').disabled = okCount === 0;
-        if (errCount > 0 && !isRunning) {
+        if (errCount > 0 && !isRunning && !isPaused) {
             $('btn-retry-failed').style.display = 'inline-flex';
             $('failed-count-lbl').textContent = String(errCount);
         } else {
@@ -838,62 +884,121 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         }
     }
 
+    function setBatchInputsDisabled(disabled) {
+        for (const id of ['csv-file-input', 'cnpj-list-input', 'btn-load-sample', 'btn-clear-list']) {
+            $(id).disabled = disabled;
+        }
+        $('lote-pass-token').disabled = disabled || isPaused ||
+            Array.from(resultsMap.values()).some((item) => !item.ok);
+        document.querySelectorAll('input[name="batch_mode"]').forEach((input) => { input.disabled = disabled; });
+    }
+
+    function resetBatch() {
+        batchId = '';
+        batchToken = '';
+        isPaused = false;
+        resultsMap.clear();
+        confirmedDebits.clear();
+        $('results-section').style.display = 'none';
+        $('btn-pause-batch').style.display = 'none';
+        $('btn-retry-failed').style.display = 'none';
+        setBatchInputsDisabled(false);
+    }
+
     async function processQueue(targetList) {
-        const tok = getToken();
+        if (isRunning || targetList.length === 0) return;
+        const tok = batchToken || getToken();
         if (!tok) {
             showAlert('Informe ou compre um Session Pass para processar o lote.', 'err');
             return;
         }
+        if (!batchId) {
+            batchId = 'lote-v2-' + Math.floor(Date.now() / 1000) + '-' + crypto.randomUUID();
+            batchToken = tok;
+        }
         isRunning = true;
         isPaused = false;
+        ++balanceRequest;
+        setBatchInputsDisabled(true);
+        $('btn-check-pass').disabled = true;
+        $('res-credits-left').textContent = 'Atualizando…';
+        $('lote-pass-balance-msg').textContent = 'Saldo em atualização.';
         $('results-section').style.display = 'block';
         $('btn-start-batch').disabled = true;
         $('btn-pause-batch').style.display = 'inline-flex';
         $('btn-pause-batch').textContent = '⏸ Pausar';
+        renderResultsTable();
         trackUmami('batch_csv_start', { count: targetList.length, mode: currentMode });
 
         let idx = 0;
+        let renderScheduled = false;
+        function scheduleRender() {
+            if (renderScheduled) return;
+            renderScheduled = true;
+            requestAnimationFrame(() => {
+                renderScheduled = false;
+                if (isRunning) renderResultsTable();
+            });
+        }
         const endpoint = currentMode === 'dossier' ? '/api/v1/dossier' : '/api/v1/cnpj';
 
         async function worker() {
             while (idx < targetList.length && !isPaused) {
                 const cnpj = targetList[idx++];
-                const idemKey = 'lote_' + batchId + '_' + currentMode + '_' + cnpj;
                 try {
                     const r = await fetch(endpoint + '?cnpj=' + encodeURIComponent(cnpj), {
                         headers: {
                             'Accept': 'application/json',
                             'X-Payment': tok,
-                            'Idempotency-Key': idemKey
-                        }
+                            'Idempotency-Key': batchId
+                        },
+                        cache: 'no-store',
+                        signal: AbortSignal.timeout(45000)
                     });
+                    const header = r.headers.get('X-Pass-Credits-Debited');
                     const shouldPause = r.status === 402 || r.status === 429;
                     if (shouldPause) isPaused = true;
 
-                    const remHdr = r.headers.get('X-Grid402-Credits-Remaining') || r.headers.get('X-Pass-Credits-Remaining');
-                    if (remHdr !== null && remHdr !== '') {
-                        currentBalance = parseInt(remHdr, 10);
-                        $('res-credits-left').textContent = currentBalance + ' cr';
-                        $('lote-pass-balance-msg').textContent = '✓ Saldo: ' + currentBalance + ' créditos';
-                    }
                     if (r.ok) {
-                        const d = await r.json();
-                        const debitedHdr = parseInt(r.headers.get('X-Pass-Credits-Debited') || String(ratePerCnpj()), 10);
-                        if (!r.headers.get('X-Idempotent-Replay')) {
-                            totalCreditsUsed += isNaN(debitedHdr) ? ratePerCnpj() : debitedHdr;
+                        const replay = r.headers.get('X-Idempotent-Replay') === 'true';
+                        // O header do replay é zero. O corpo assinado mantém o débito original.
+                        if (!replay && header !== null && /^\d+$/.test(header) && Number.isSafeInteger(Number(header))) {
+                            confirmedDebits.set(cnpj, Number(header));
                         }
-                        resultsMap.set(cnpj, { ok: true, status: 200, payload: d });
+                        const d = await r.json();
+                        const originalDebit = d._billing?.payment_source === 'pass' ? d._billing.credits_debited : null;
+                        if (Number.isSafeInteger(originalDebit) && originalDebit >= 0) {
+                            confirmedDebits.set(cnpj, originalDebit);
+                        }
+                        resultsMap.set(cnpj, {
+                            ok: true, status: 200, payload: d,
+                            billingUnconfirmed: !confirmedDebits.has(cnpj)
+                        });
                     } else {
                         const d = await r.json().catch(() => null);
-                        resultsMap.set(cnpj, { ok: false, status: r.status, error: d?.message || d?.error || 'Erro HTTP ' + r.status });
+                        let error = 'Consulta temporariamente indisponível. Tente reprocessar.';
+                        if (r.status === 404) error = 'CNPJ não encontrado na fonte cadastral.';
+                        if (r.status === 403) error = 'O código de saldo não autoriza esta consulta.';
+                        if (r.status === 409) error = d?.error === 'BatchRetryWindowExpired'
+                            ? 'A janela de retomada deste lote terminou.'
+                            : 'Resposta anterior indisponível. Nenhum novo débito foi feito nesta tentativa.';
                         if (shouldPause) {
-                            showAlert('Lote pausado (HTTP ' + r.status + '): ' + (d?.message || 'saldo ou limite diário atingido. Recarregue via Pix acima e clique em Retomar.'), 'warn');
+                            error = r.status === 402 ? 'Saldo insuficiente ou código expirado.' : 'Limite de consultas atingido.';
+                            showAlert('Lote pausado. ' + error + ' Verifique o saldo ou o limite do passe antes de retomar.', 'warn');
                         }
+                        if (header === '0') confirmedDebits.delete(cnpj);
+                        const billingUnconfirmed = header !== '0' &&
+                            (r.status === 409 || r.status >= 500 || resultsMap.get(cnpj)?.billingUnconfirmed);
+                        resultsMap.set(cnpj, { ok: false, status: r.status, error, billingUnconfirmed });
                     }
                 } catch (_) {
-                    resultsMap.set(cnpj, { ok: false, status: 0, error: 'Erro de conexão' });
+                    resultsMap.set(cnpj, {
+                        ok: false, status: 0,
+                        error: 'A consulta não respondeu a tempo. Tente reprocessar.',
+                        billingUnconfirmed: !confirmedDebits.has(cnpj)
+                    });
                 }
-                renderResultsTable();
+                scheduleRender();
             }
         }
 
@@ -903,7 +1008,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         }
         await Promise.all(workers);
 
+        $('btn-pause-batch').disabled = true;
+        await refreshBalance(tok);
         isRunning = false;
+        $('btn-pause-batch').disabled = false;
+        $('btn-check-pass').disabled = false;
+        setBatchInputsDisabled(false);
         $('btn-pause-batch').style.display = isPaused ? 'inline-flex' : 'none';
         if (isPaused) {
             $('btn-pause-batch').textContent = '▶ Retomar';
@@ -914,6 +1024,10 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         updateCostAndButtons();
     }
 
+    function cadastroLocal(nested, flat) {
+        return (typeof nested === 'string' && nested.trim()) || (typeof flat === 'string' && flat.trim()) || '';
+    }
+
     function exportCsv() {
         const header = ['CNPJ', 'Razao Social', 'Nome Fantasia', 'Situacao Cadastral', 'CNAE Principal', 'UF', 'Municipio', 'Simples Nacional', 'MEI', 'Sancoes CGU', 'Veredito KYB', 'Score KYB'];
         const lines = [header.map(csvEscape).join(';')];
@@ -921,18 +1035,19 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             const item = resultsMap.get(cnpj);
             if (!item || !item.ok) continue;
             const p = item.payload || {};
-            const emp = p.company || p;
-            const tax = p.tax_regime || {};
+            const emp = currentMode === 'dossier' ? (p.company ?? p.cnpj_data ?? {}) : (p.company || p);
+            const tax = p.tax_regime ?? (currentMode === 'dossier' ? p.simples : null) ?? {};
+            const endereco = emp.endereco ?? {};
             const sanc = p.sanctions || {};
             const verd = p.verdict || {};
             const row = [
                 formatCnpj(cnpj),
                 emp.razao_social || '',
                 emp.nome_fantasia || '',
-                emp.situacao_cadastral || '',
+                emp.situacao_cadastral || (currentMode === 'dossier' ? emp.status : '') || '',
                 emp.cnae_fiscal_descricao || emp.cnae_fiscal || '',
-                emp.uf || '',
-                emp.municipio || '',
+                cadastroLocal(endereco.uf, emp.uf),
+                cadastroLocal(endereco.municipio, emp.municipio),
                 tax.opcao_pelo_simples === true ? 'Sim' : (tax.opcao_pelo_simples === false ? 'Nao' : ''),
                 tax.opcao_pelo_mei === true ? 'Sim' : (tax.opcao_pelo_mei === false ? 'Nao' : ''),
                 sanc.has_sanctions === true ? ('Ativa (' + (sanc.total_sanctions || 1) + ')') : (sanc.has_sanctions === false ? 'Nada Consta' : ''),
@@ -987,6 +1102,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         if (!f) return;
         const reader = new FileReader();
         reader.onload = () => {
+            if (isRunning) return;
             $('cnpj-list-input').value = String(reader.result || '');
             parseInputText($('cnpj-list-input').value);
         };
@@ -1017,8 +1133,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     $('btn-clear-list').addEventListener('click', () => {
         $('cnpj-list-input').value = '';
         $('csv-file-input').value = '';
-        resultsMap.clear();
-        totalCreditsUsed = 0;
+        resetBatch();
         parseInputText('');
         $('results-section').style.display = 'none';
         $('preview-section').style.display = 'none';
@@ -1026,7 +1141,10 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 
     document.querySelectorAll('input[name="batch_mode"]').forEach((rad) => {
         rad.addEventListener('change', () => {
-            currentMode = rad.value === 'dossier' ? 'dossier' : 'cnpj';
+            if (isRunning) return;
+            const mode = rad.value === 'dossier' ? 'dossier' : 'cnpj';
+            if (mode !== currentMode) resetBatch();
+            currentMode = mode;
             $('card-mode-cnpj').classList.toggle('is-selected', currentMode === 'cnpj');
             $('card-mode-dossier').classList.toggle('is-selected', currentMode === 'dossier');
             updateCostAndButtons();
@@ -1034,7 +1152,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     });
 
     $('btn-free-preview').addEventListener('click', runFreePreview);
-    $('btn-check-pass').addEventListener('click', refreshBalance);
+    $('btn-check-pass').addEventListener('click', () => refreshBalance());
+    $('lote-pass-token').addEventListener('input', () => {
+        ++balanceRequest;
+        currentBalance = null;
+        $('res-credits-left').textContent = '—';
+        $('lote-pass-balance-msg').textContent = '';
+        updateCostAndButtons();
+    });
     $('btn-lote-pix').addEventListener('click', generatePixForLote);
     $('btn-copy-lote-pix').addEventListener('click', async () => {
         try {
@@ -1057,9 +1182,8 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     }
 
     $('btn-start-batch').addEventListener('click', () => {
-        batchId = 'b_' + Date.now().toString(36);
-        resultsMap.clear();
-        totalCreditsUsed = 0;
+        if (isRunning || isPaused || $('btn-start-batch').disabled) return;
+        resetBatch();
         processQueue(validCnpjs);
     });
 
@@ -1073,6 +1197,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     });
 
     $('btn-retry-failed').addEventListener('click', () => {
+        if (isRunning || isPaused) return;
         const failed = validCnpjs.filter((c) => resultsMap.has(c) && !resultsMap.get(c).ok);
         if (failed.length > 0) processQueue(failed);
     });
