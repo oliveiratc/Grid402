@@ -201,6 +201,38 @@ suc_assert(
     'checkout.session.completed emite pass unico e replay HTTP 200 e idempotente'
 );
 suc_assert(count($sentEmails) === 1, 'Replay do webhook nao dispara segundo e-mail (count=1)');
+$starterStatement = grid402_pass_repository()->getStatement((string) ($payWh1['pass_token'] ?? ''), ['endpoint' => 'stripe_usd']);
+suc_assert(
+    count($starterStatement['entries'] ?? []) === 1
+    && ($starterStatement['entries'][0]['credits_credited'] ?? null) === 1000,
+    'Primeira compra avulsa aparece uma unica vez no extrato do passe'
+);
+
+$repo = grid402_pass_repository();
+$exactFixture = $repo->issueExactPass('stripe_issuance_contract_fixture', 100, 12, 'starter_usd', 5.0, false, [
+    'endpoint' => 'stripe_usd',
+    'outcome' => 'topup',
+]);
+$exactToken = (string) $exactFixture['pass_token'];
+$repo->updatePassLimits($exactToken, 20);
+$usedFixture = $repo->consumePass($exactToken, 10000, 'cnpj');
+$beforeExact = $repo->getPassStatus($exactToken);
+$beforeStatement = $repo->getStatement($exactToken);
+$retriedExact = $repo->issueExactPass('stripe_issuance_contract_fixture', 100, 12, 'starter_usd', 5.0, false, [
+    'endpoint' => 'stripe_usd',
+    'outcome' => 'topup',
+]);
+$afterExact = $repo->getPassStatus($exactToken);
+suc_assert(
+    !empty($usedFixture['valid']) && $beforeExact['credits_remaining'] === 98
+    && $retriedExact['pass_token'] === $exactToken
+    && $afterExact['credits_remaining'] === $beforeExact['credits_remaining']
+    && $afterExact['daily_credit_limit'] === 20
+    && $afterExact['expires_epoch'] === $beforeExact['expires_epoch']
+    && $repo->getStatement($exactToken)['entries'] === $beforeStatement['entries'],
+    'Repetir operacao de emissao devolve o passe existente sem alterar saldo, validade, limites ou extrato'
+);
+
 $firstEmail = $sentEmails[0] ?? [];
 suc_assert(
     str_contains((string) ($firstEmail['subject'] ?? ''), 'Your Grid402 Session Pass is ready')
@@ -290,6 +322,13 @@ $subPassSt1 = grid402_get_session_pass_status($subToken);
 suc_assert(
     $subToken !== '' && (int) ($subPassSt1['credits_remaining'] ?? 0) === 3500,
     'Assinatura pro_monthly_usd credita 3.500 cr e ignora invoice.paid duplicada (in_stripe_001)'
+);
+
+$subInitialStatement = grid402_pass_repository()->getStatement($subToken, ['endpoint' => 'stripe_subscription']);
+suc_assert(
+    count($subInitialStatement['entries'] ?? []) === 1
+    && ($subInitialStatement['entries'][0]['credits_credited'] ?? null) === 3500,
+    'Primeira emissao da assinatura aparece uma unica vez no extrato'
 );
 
 // Renovacao ciclo 2 (in_stripe_002) adiciona +3.500 cr (total 7.000 cr) no mesmo pass

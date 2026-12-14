@@ -861,14 +861,14 @@ function grid402_stripe_finalize_payment_order(array $session): array {
     } else {
         $txLockKey = 'stripe_sess_' . ($sessionId !== '' ? $sessionId : $orderId);
         $repo = grid402_pass_repository();
-        if (method_exists($repo, 'issueExactPass')) {
+        $opening = ['endpoint' => 'stripe_usd', 'outcome' => 'topup'];
+        if ($repo instanceof JsonFlockPassRepository) {
             $issuedRaw = $repo->issueExactPass(
-                $txLockKey,
-                $credits,
-                $ttlDays,
-                (string) ($orderSnapshot['tier'] ?? 'starter_usd'),
-                $amountUsd,
-                false
+                $txLockKey, $credits, $ttlDays, (string) ($orderSnapshot['tier'] ?? 'starter_usd'), $amountUsd, false, $opening
+            );
+        } elseif (method_exists($repo, 'issueExactPass')) {
+            $issuedRaw = $repo->issueExactPass(
+                $txLockKey, $credits, $ttlDays, (string) ($orderSnapshot['tier'] ?? 'starter_usd'), $amountUsd, false
             );
         } else {
             $issuedRaw = grid402_issue_session_pass($txLockKey, (int) ($orderSnapshot['raw_usdc_units'] ?? 5000000), false);
@@ -876,15 +876,17 @@ function grid402_stripe_finalize_payment_order(array $session): array {
         if (empty($issuedRaw['pass_token'])) {
             return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Failed to issue Session Pass.'];
         }
-        $repo->recordStatementEvent((string) $issuedRaw['pass_token'], [
-            'ts_epoch' => time(),
-            'endpoint' => 'stripe_usd',
-            'credits_debited' => 0,
-            'credits_credited' => $credits,
-            'credits_after' => (int) ($issuedRaw['credits_remaining'] ?? $credits),
-            'http_status' => 200,
-            'outcome' => 'topup',
-        ]);
+        if (!($repo instanceof JsonFlockPassRepository)) {
+            $repo->recordStatementEvent((string) $issuedRaw['pass_token'], [
+                'ts_epoch' => time(),
+                'endpoint' => 'stripe_usd',
+                'credits_debited' => 0,
+                'credits_credited' => $credits,
+                'credits_after' => (int) ($issuedRaw['credits_remaining'] ?? $credits),
+                'http_status' => 200,
+                'outcome' => 'topup',
+            ]);
+        }
         $issued = [
             'pass_token' => (string) $issuedRaw['pass_token'],
             'credits_total' => (int) ($issuedRaw['credits_total'] ?? $credits),
@@ -1230,7 +1232,12 @@ function grid402_stripe_apply_subscription_paid_cycle(
     } else {
         $repo = grid402_pass_repository();
         $initTxKey = 'stripe_sub_init_' . $cleanSubId;
-        if (method_exists($repo, 'issueExactPass')) {
+        if ($repo instanceof JsonFlockPassRepository) {
+            $issued = $repo->issueExactPass($initTxKey, $credits, $ttlDays, $tierName, $amountUsd, false, [
+                'endpoint' => 'stripe_subscription',
+                'outcome' => 'subscription_renewal',
+            ]);
+        } elseif (method_exists($repo, 'issueExactPass')) {
             $issued = $repo->issueExactPass($initTxKey, $credits, $ttlDays, $tierName, $amountUsd, false);
         } else {
             $issued = grid402_issue_session_pass($initTxKey, $credits * 5000, false);
@@ -1243,15 +1250,17 @@ function grid402_stripe_apply_subscription_paid_cycle(
         $creditsTotal = (int) ($issued['credits_total'] ?? $credits);
         $expiresAt = (string) ($issued['expires_at'] ?? '');
 
-        $repo->recordStatementEvent($targetToken, [
-            'ts_epoch' => time(),
-            'endpoint' => 'stripe_subscription',
-            'credits_debited' => 0,
-            'credits_credited' => $credits,
-            'credits_after' => $creditsRemaining,
-            'http_status' => 200,
-            'outcome' => 'subscription_renewal',
-        ]);
+        if (!($repo instanceof JsonFlockPassRepository)) {
+            $repo->recordStatementEvent($targetToken, [
+                'ts_epoch' => time(),
+                'endpoint' => 'stripe_subscription',
+                'credits_debited' => 0,
+                'credits_credited' => $credits,
+                'credits_after' => $creditsRemaining,
+                'http_status' => 200,
+                'outcome' => 'subscription_renewal',
+            ]);
+        }
     }
 
     $saved = grid402_stripe_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanInvRef, $sessionId, $targetToken, $credits, $creditsTotal, $creditsRemaining, $isSandbox): array {
