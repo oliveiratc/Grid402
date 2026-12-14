@@ -791,11 +791,17 @@ try {
         assert($warmup['cockpit_metrics_v1']['pass_activity']['commercial_queries'] === null);
         $trace('api', 'qa');
         $trace('mcp', 'qa');
-        [, $afterBoth] = $pollFixture();
+        [$htmlAfterBoth, $afterBoth] = $pollFixture();
         $activity = $afterBoth['cockpit_metrics_v1']['pass_activity'];
         assert($activity['coverage_status'] === 'verified_window' && $activity['labels']['kpi-paid-main'] === '0');
         assert($activity['commercial_queries'] === 0 && $activity['session_pass_queries']['qa'] === 1);
-        assert(str_contains($activity['labels']['classified-activity-cutoff'], 'Fora do recorte: N/D'));
+        assert($activity['labels']['classified-activity-title'] === 'Consultas comerciais observadas até o corte');
+        assert($activity['labels']['classified-activity-cutoff'] === 'Recorte confirmado pela API e pelo MCP · Após '
+            . $activity['coverage_from_brt'] . ' até ' . $activity['coverage_through_brt'] . ' (horário de Brasília) · Total do dia: N/D');
+        $commercialDay = array_column($afterBoth['daily_history_14d'], null, 'date')[$today];
+        assert($commercialDay['commercial_queries'] === 0);
+        assert(str_contains($htmlAfterBoth, '<small>'
+            . htmlspecialchars($commercialDay['commercial_coverage_label'], ENT_QUOTES, 'UTF-8') . '</small>'));
 
         $trace('api', 'commercial');
         [, $unconfirmedTail] = $pollFixture();
@@ -1409,6 +1415,8 @@ grid402_record_query_coverage($rollover['daily'], '2026-12-15T02:59:54Z', 'mcp',
 $lastNight = grid402_admin_pass_activity($rollover, [], strtotime('2026-12-15T02:59:59Z'));
 assert($lastNight['commercial_queries'] === 0 && $lastNight['coverage_from_brt'] === '14/12/2026 23:59:52');
 assert($lastNight['coverage_through_brt'] === '14/12/2026 23:59:53');
+assert($lastNight['labels']['classified-activity-cutoff'] ===
+    'Recorte confirmado pela API e pelo MCP · Após 14/12/2026 23:59:52 até 14/12/2026 23:59:53 (horário de Brasília) · Total do dia: N/D');
 $midnight = grid402_admin_pass_activity($rollover, [], strtotime('2026-12-15T03:00:00Z'));
 assert($midnight['coverage_status'] === 'unavailable' && $midnight['commercial_queries'] === null);
 grid402_record_query_coverage($rollover['daily'], '2026-12-15T03:00:01Z', 'mcp', 'commercial', 'cnpj', true);
@@ -1417,7 +1425,7 @@ assert($newDay['coverage_status'] === 'partial' && $newDay['commercial_queries']
 assert(str_contains($newDay['labels']['classified-activity-cutoff'], 'Sem confirmação de API'));
 $rows = array_column(grid402_compute_admin_analytics($rollover, 5.5, strtotime('2026-12-15T03:00:02Z'))['daily_history_14d'], null, 'date');
 assert($rows['2026-12-14']['commercial_queries'] === 0 && $rows['2026-12-14']['paid'] === 100);
-assert($rows['2026-12-14']['commercial_coverage_label'] === '23:59:52–23:59:53 BRT');
+assert($rows['2026-12-14']['commercial_coverage_label'] === 'Após 23:59:52 até 23:59:53 (Brasília) · API e MCP · Total do dia: N/D');
 assert($rows['2026-12-15']['commercial_queries'] === null);
 assert($rows['2026-12-15']['commercial_coverage_label'] === 'Cobertura parcial');
 assert(grid402_admin_pass_activity(null, [], strtotime('2026-12-15T03:00:02Z'))['coverage_status'] === 'unavailable');

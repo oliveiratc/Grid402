@@ -181,7 +181,7 @@ const CHART_SERIES_META = {
     requests: { label: 'Requisições', bg: 'rgba(0, 240, 255, 0.55)', border: '#00F0FF' },
     page_views: { label: 'Page Views (HTML)', bg: 'rgba(56, 189, 248, 0.55)', border: '#38BDF8' },
     paid: { label: 'Registros pagos (legado)', bg: 'rgba(148, 163, 184, 0.65)', border: '#94A3B8' },
-    commercial_queries: { label: 'Comerciais no recorte verificado', bg: 'rgba(16, 185, 129, 0.65)', border: '#10B981' },
+    commercial_queries: { label: 'Consultas comerciais observadas até o corte', bg: 'rgba(16, 185, 129, 0.65)', border: '#10B981' },
 };
 
 function setChartMetric(metricKey) {
@@ -261,7 +261,7 @@ function renderDailyChart14d(history) {
                                 'Requisições: ' + Number(d.requests || 0).toLocaleString('pt-BR'),
                                 'Page Views: ' + Number(d.page_views || 0).toLocaleString('pt-BR'),
                                 'Registros pagos (legado): ' + (d.legacy_paid == null ? 'N/D' : Number(d.legacy_paid).toLocaleString('pt-BR')),
-                                'Comerciais no recorte verificado: ' + (d.commercial_queries == null ? 'N/D' : Number(d.commercial_queries).toLocaleString('pt-BR')),
+                                'Consultas comerciais observadas até o corte: ' + (d.commercial_queries == null ? 'N/D' : Number(d.commercial_queries).toLocaleString('pt-BR')),
                                 String(d.commercial_coverage_label || 'Sem cobertura'),
                                 'Receita: US$ ' + Number(d.usdc || 0).toFixed(4),
                             ];

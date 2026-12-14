@@ -153,7 +153,7 @@ function grid402_admin_pass_activity(?array $metrics, array $passes, ?int $cutof
     $from = $brt($window['from_utc']);
     $through = $brt($window['through_utc']);
     $coverageLabel = match ($window['status']) {
-        'verified_window' => "Recorte verificado: {$from} a {$through} (Brasília) · Fora do recorte: N/D",
+        'verified_window' => "Recorte confirmado pela API e pelo MCP · Após {$from} até {$through} (horário de Brasília) · Total do dia: N/D",
         'partial' => $window['missing'] === []
             ? 'Cobertura parcial · Aguardando nova confirmação da API e do MCP no recorte de hoje'
             : 'Cobertura parcial · Sem confirmação de ' . implode(' e ', array_map('strtoupper', $window['missing'])) . ' hoje',
@@ -174,6 +174,7 @@ function grid402_admin_pass_activity(?array $metrics, array $passes, ?int $cutof
         'session_pass_queries' => $passQueries,
         'inventory' => $inventory,
         'labels' => [
+            'classified-activity-title' => 'Consultas comerciais observadas até o corte',
             'kpi-paid-main' => $count($observed['commercial'] ?? null),
             'kpi-paid-reqs' => 'Registros marcados como pagos no acumulado legado: ' . $count($legacy),
             'classified-activity-cutoff' => $coverageLabel,

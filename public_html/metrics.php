@@ -1250,8 +1250,9 @@ function grid402_compute_admin_analytics(array $metrics, float $usdRate = 5.50, 
         $dayData = $rawDaily[$dayStr] ?? ['requests' => 0, 'page_views' => 0, 'paid' => 0, 'usdc' => 0.0];
         $coverage = grid402_query_coverage_window($dayData);
         $coverageLabel = match ($coverage['status']) {
-            'verified_window' => (new DateTimeImmutable($coverage['from_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s')
-                . '–' . (new DateTimeImmutable($coverage['through_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s') . ' BRT',
+            'verified_window' => 'Após ' . (new DateTimeImmutable($coverage['from_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s')
+                . ' até ' . (new DateTimeImmutable($coverage['through_utc']))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('H:i:s')
+                . ' (Brasília) · API e MCP · Total do dia: N/D',
             'partial' => 'Cobertura parcial',
             default => 'Sem cobertura',
         };

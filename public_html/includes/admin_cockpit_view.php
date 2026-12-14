@@ -372,7 +372,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         <button type="button" class="filter-btn active" data-chart-metric="requests" onclick="setChartMetric('requests')">Requisições</button>
                         <button type="button" class="filter-btn" data-chart-metric="page_views" onclick="setChartMetric('page_views')">Page Views</button>
                         <button type="button" class="filter-btn" data-chart-metric="paid" onclick="setChartMetric('paid')">Registros pagos (legado)</button>
-                        <button type="button" class="filter-btn" data-chart-metric="commercial_queries" onclick="setChartMetric('commercial_queries')">Comerciais no recorte verificado</button>
+                        <button type="button" class="filter-btn" data-chart-metric="commercial_queries" onclick="setChartMetric('commercial_queries')">Consultas comerciais observadas até o corte</button>
                     </div>
                 </div>
                 <div class="chart-canvas-wrap" id="chart-14d-wrap">
@@ -390,7 +390,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th>Requisições</th>
                                 <th>Page Views</th>
                                 <th>Registros pagos (legado)</th>
-                                <th>Comerciais no recorte verificado</th>
+                                <th>Consultas comerciais observadas até o corte</th>
                                 <th>Telemetria (USDC)</th>
                             </tr>
                         </thead>
@@ -570,7 +570,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 </div>
                 <div class="kpi-grid" id="growth-kpi-grid" style="margin-bottom: 0;">
                     <div class="kpi-card">
-                        <div class="kpi-title">Consultas comerciais no recorte verificado de hoje</div>
+                        <div class="kpi-title" id="classified-activity-title"><?php echo $passActivityLabel('classified-activity-title'); ?></div>
                         <div class="kpi-value" id="kpi-paid-main" style="color: #34D399;"><?php echo $passActivityLabel('kpi-paid-main'); ?></div>
                         <div class="kpi-sub" id="classified-activity-cutoff"><?php echo $passActivityLabel('classified-activity-cutoff'); ?></div>
                         <div class="kpi-sub" id="kpi-paid-reqs"><?php echo $passActivityLabel('kpi-paid-reqs'); ?></div>
