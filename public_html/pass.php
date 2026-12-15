@@ -538,6 +538,15 @@ let pendingPix = null;
 let stopWatchingQr = null;
 let lastIssuedPassToken = '';
 const MP_PENDING_PIX_KEY = 'g402_pending_mp_pix';
+function saveCheckoutClaim(id, secret) {
+    if (!id || !secret) return;
+    try { sessionStorage.setItem('g402_checkout_claim_' + id, secret); } catch (_) {}
+}
+function checkoutClaimHeaders(id) {
+    let secret = '';
+    try { secret = sessionStorage.getItem('g402_checkout_claim_' + id) || ''; } catch (_) {}
+    return secret ? { 'X-Grid402-Claim': secret } : {};
+}
 
 function isPtPassUi() {
     return (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
@@ -1029,11 +1038,18 @@ async function pollOrderStatus(orderId, paymentId = null) {
     let url = '/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId);
     if (paymentId) url += '&payment_id=' + encodeURIComponent(paymentId);
     try {
-        const res = await fetch(url, {cache: 'no-store'});
+        const res = await fetch(url, {cache: 'no-store', headers: checkoutClaimHeaders(orderId)});
         const data = await res.json();
         if (mpCurrentOrderId !== orderId) return true;
         if (data.status === 'approved' && data.pass_token) {
             showIssuedPass(data);
+            return true;
+        } else if (data.status === 'approved') {
+            clearInterval(mpPollTimer);
+            mpPollTimer = null;
+            stopMpPixCountdown();
+            clearPendingMpPix();
+            showPanel('Pagamento confirmado', 'Seu Session Pass foi enviado ao e-mail informado na compra. Se não chegar, entre em contato com o suporte e informe o número do pedido.');
             return true;
         } else if (data.status === 'rejected' || data.status === 'cancelled' || data.status === 'expired') {
             finishMpOrder(data.status);
@@ -1187,6 +1203,7 @@ async function startStripeUsdCheckout(tier, btn) {
             throw new Error(data.message || data.error || trPass('pass.stripe.err_generic', 'Unable to create Stripe Checkout session.'));
         }
 
+        saveCheckoutClaim(data.session_id, data.claim_secret);
         window.location.href = data.checkout_url;
     } catch (e) {
         const errMsg = (e && e.message) ? e.message : trPass('pass.stripe.err_generic', 'Network error while creating Stripe Checkout session.');
@@ -1204,7 +1221,7 @@ async function startStripeUsdCheckout(tier, btn) {
 
 async function pollStripeSessionStatus(sessionId) {
     stripeCurrentSessionId = sessionId;
-    const res = await fetch('/api/v1/pass/stripe-session-status?session_id=' + encodeURIComponent(sessionId));
+    const res = await fetch('/api/v1/pass/stripe-session-status?session_id=' + encodeURIComponent(sessionId), { headers: checkoutClaimHeaders(sessionId), cache: 'no-store' });
     let sd = {};
     try {
         sd = await res.json();
@@ -1228,6 +1245,10 @@ async function pollStripeSessionStatus(sessionId) {
             sandbox: !!sd.sandbox,
         });
         return 'issued';
+    }
+    if (res.ok && sd.ok && (sd.status === 'approved' || sd.status === 'active')) {
+        showPanel('Payment confirmed', 'Your Session Pass was sent to the email used at checkout. Contact support with your order number if it does not arrive.');
+        return 'terminal';
     }
     if (sd.status === 'canceled' || sd.status === 'expired' || sd.status === 'failed') {
         const spAct = document.getElementById('stripe-pending-actions');
@@ -1444,6 +1465,7 @@ async function startMpPix(tier, btn) {
             throw new Error(data.message || (isPt ? 'Não foi possível gerar a cobrança Pix.' : 'Unable to generate Pix charge.'));
         }
         mpCurrentOrderId = data.order_id;
+        saveCheckoutClaim(data.order_id, data.claim_secret);
         pendingPix = {
             tabName: pendingPix?.tabName,
             order_id: data.order_id, expires_at: data.expires_at, ts: Date.now(),
@@ -1487,6 +1509,7 @@ async function startMpCheckoutPro(tier, btn) {
         if (!res.ok || !data.ok || !data.checkout_url) {
             throw new Error(data.message || 'Unable to start Checkout Pro.');
         }
+        saveCheckoutClaim(data.order_id, data.claim_secret);
         window.location.href = data.checkout_url;
     } catch (e) {
         showPanel('Unable to open Checkout Pro', e.message || String(e));
@@ -1499,7 +1522,7 @@ async function approveSandboxOrder() {
     if (!mpCurrentOrderId) return;
     const res = await fetch('/api/v1/pass/mp-sandbox-approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...checkoutClaimHeaders(mpCurrentOrderId) },
         body: JSON.stringify({ order_id: mpCurrentOrderId })
     });
     const data = await res.json();
@@ -1537,6 +1560,7 @@ async function startMpSubscription(plan, btn) {
             return;
         }
         mpCurrentSubId = data.subscription_id;
+        saveCheckoutClaim(data.subscription_id, data.claim_secret);
         if (data.sandbox) {
             if (fb) { fb.style.color = '#34D399'; fb.textContent = 'Assinatura Sandbox criada (' + data.subscription_id + '). Clique abaixo para simular aprovação do ciclo.'; }
             const sbBox = document.getElementById('mp-sub-sandbox-box');
@@ -1556,7 +1580,7 @@ async function approveSandboxSubscription() {
     if (!mpCurrentSubId) return;
     const res = await fetch('/api/v1/pass/mp-subscription-sandbox-approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...checkoutClaimHeaders(mpCurrentSubId) },
         body: JSON.stringify({ subscription_id: mpCurrentSubId })
     });
     const data = await res.json();
@@ -1671,7 +1695,7 @@ async function initFromQuery() {
         mpCurrentSubId = mpSub;
         showPanel('Checking subscription...', 'Querying Mercado Pago status for ' + mpSub + '...');
         try {
-            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub));
+            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub), { headers: checkoutClaimHeaders(mpSub), cache: 'no-store' });
             const sd = await sr.json();
             if (sr.ok && sd.ok && sd.pass_token) {
                 showIssuedPass({
@@ -1683,6 +1707,10 @@ async function initFromQuery() {
                     ttl_days: 45,
                     sandbox: !!sd.sandbox,
                 });
+                return;
+            }
+            if (sr.ok && sd.ok && sd.status === 'active') {
+                showPanel('Assinatura ativa', 'Seu Session Pass foi enviado ao e-mail informado na compra. Se não chegar, entre em contato com o suporte.');
                 return;
             }
         } catch (_) {}

@@ -60,7 +60,7 @@ require_once __DIR__ . '/growth.php';
 function grid402_emit_api_cors_headers(): void {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, X-Grid402-Channel, x-grid402-channel, Idempotency-Key, X-Request-Id, X-Signature, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, X-Grid402-Channel, x-grid402-channel, X-Grid402-Claim, Idempotency-Key, X-Request-Id, X-Signature, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host');
     header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url, X-Grid402-Savings-Hint, X-Pass-Emit-Url, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'OPTIONS') {
         http_response_code(204);
@@ -849,6 +849,61 @@ if ($requestPath === '/api/v1/pass/pix-measurement') {
     exit;
 }
 
+// A checkout identifier confirms payment, but must never act as a bearer credential.
+function grid402_checkout_claim_issue(string $kind, string $id): string {
+    $claim = bin2hex(random_bytes(32));
+    $hash = hash('sha256', $claim);
+    if ($kind === 'mp_subscription') {
+        grid402_mp_with_subscriptions(static function (array &$store) use ($id, $hash): array {
+            if (!isset($store['subscriptions'][$id])) return [false, false];
+            $store['subscriptions'][$id]['claim_hash'] = $hash;
+            return [true, true];
+        });
+    } elseif ($kind === 'stripe') {
+        $writer = static function (array &$store) use ($id, $hash): array {
+            if (!isset($store['orders'][$id])) return [false, false];
+            $store['orders'][$id]['claim_hash'] = $hash;
+            return [true, true];
+        };
+        grid402_stripe_with_orders($writer);
+        grid402_stripe_with_subscriptions(static function (array &$store) use ($id, $hash): array {
+            if (!isset($store['subscriptions'][$id])) return [false, false];
+            $store['subscriptions'][$id]['claim_hash'] = $hash;
+            return [true, true];
+        });
+    } else {
+        grid402_mp_with_orders(static function (array &$store) use ($id, $hash): array {
+            if (!isset($store['orders'][$id])) return [false, false];
+            $store['orders'][$id]['claim_hash'] = $hash;
+            return [true, true];
+        });
+    }
+    return $claim;
+}
+
+function grid402_checkout_claim_valid(string $kind, string $id): bool {
+    $claim = trim((string) ($_SERVER['HTTP_X_GRID402_CLAIM'] ?? ''));
+    if (!preg_match('/^[a-f0-9]{64}$/D', $claim)) return false;
+    if ($kind === 'mp_subscription') {
+        $record = grid402_mp_with_subscriptions(static function (array &$store) use ($id): array {
+            return [$store['subscriptions'][$id] ?? null, false];
+        });
+    } elseif ($kind === 'stripe') {
+        $record = grid402_stripe_with_orders(static function (array &$store) use ($id): array {
+            return [$store['orders'][$id] ?? null, false];
+        });
+        if (!$record) $record = grid402_stripe_with_subscriptions(static function (array &$store) use ($id): array {
+            return [$store['subscriptions'][$id] ?? null, false];
+        });
+    } else {
+        $record = grid402_mp_with_orders(static function (array &$store) use ($id): array {
+            return [$store['orders'][$id] ?? null, false];
+        });
+    }
+    return is_array($record) && !empty($record['claim_hash'])
+        && hash_equals((string) $record['claim_hash'], hash('sha256', $claim));
+}
+
 if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     grid402_emit_api_cors_headers();
     require_once __DIR__ . '/services/mercadopago.php';
@@ -886,7 +941,10 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
         $payerEmail = (string) ($input['email'] ?? $input['payer_email'] ?? '');
         $res = grid402_mp_sub_cancel($subId, $passTok, $payerEmail);
     } elseif ($requestPath === '/api/v1/pass/mp-subscription-sandbox-approve' && $method === 'POST') {
-        $res = grid402_mp_sub_sandbox_approve((string) ($input['subscription_id'] ?? ''));
+        $subId = (string) ($input['subscription_id'] ?? '');
+        $res = grid402_checkout_claim_valid('mp_subscription', $subId)
+            ? grid402_mp_sub_sandbox_approve($subId)
+            : ['ok' => false, 'code' => 403, 'error' => 'ClaimRequired'];
     } elseif ($requestPath === '/api/v1/pass/mp-webhook' && $method === 'POST') {
         $reqHeaders = function_exists('getallheaders') ? (getallheaders() ?: []) : [];
         if (empty($reqHeaders['x-signature']) && !empty($_SERVER['HTTP_X_SIGNATURE'])) {
@@ -907,11 +965,20 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
         $paymentHint = isset($_GET['payment_id']) ? (string) $_GET['payment_id'] : (isset($_GET['collection_id']) ? (string) $_GET['collection_id'] : null);
         $res = grid402_mp_get_order_status($orderId, $paymentHint);
     } elseif ($requestPath === '/api/v1/pass/mp-sandbox-approve' && $method === 'POST') {
-        $res = grid402_mp_sandbox_approve((string) ($input['order_id'] ?? ''));
+        $orderId = (string) ($input['order_id'] ?? '');
+        $res = grid402_checkout_claim_valid('mp', $orderId)
+            ? grid402_mp_sandbox_approve($orderId)
+            : ['ok' => false, 'code' => 403, 'error' => 'ClaimRequired'];
     } else {
         $res = ['ok' => false, 'code' => 405, 'error' => 'MethodNotAllowed', 'message' => 'Rota ou metodo HTTP nao suportado para checkout Mercado Pago.'];
     }
 
+    if (!empty($res['ok']) && empty($res['reused']) && in_array($requestPath, ['/api/v1/pass/mp-pix', '/api/v1/pass/mp-checkout', '/api/v1/pass/mp-subscribe'], true)) {
+        $claimId = (string) ($res['order_id'] ?? $res['subscription_id'] ?? '');
+        if ($claimId !== '') $res['claim_secret'] = grid402_checkout_claim_issue(
+            $requestPath === '/api/v1/pass/mp-subscribe' ? 'mp_subscription' : 'mp', $claimId
+        );
+    }
     http_response_code((int) ($res['code'] ?? 200));
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -986,6 +1053,12 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
             }
         }
     }
+    if (in_array($requestPath, ['/api/v1/pass/mp-status', '/api/v1/pass/mp-subscription-status'], true)) {
+        $claimId = (string) ($res['order_id'] ?? $res['subscription_id'] ?? '');
+        if ($claimId === '' || !grid402_checkout_claim_valid(
+            $requestPath === '/api/v1/pass/mp-subscription-status' ? 'mp_subscription' : 'mp', $claimId
+        )) unset($res['pass_token']);
+    }
     echo json_encode($res, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -1043,6 +1116,14 @@ if (str_starts_with($requestPath, '/api/v1/pass/stripe-')) {
             'error' => 'MethodNotAllowed',
             'message' => 'Route or HTTP method not supported for Stripe USD checkout.',
         ];
+    }
+
+    if (!empty($res['ok']) && $requestPath === '/api/v1/pass/stripe-checkout' && !empty($res['order_id'])) {
+        $res['claim_secret'] = grid402_checkout_claim_issue('stripe', (string) $res['order_id']);
+    }
+    if ($requestPath === '/api/v1/pass/stripe-session-status') {
+        $claimId = (string) ($res['order_id'] ?? $res['subscription_id'] ?? '');
+        if ($claimId === '' || !grid402_checkout_claim_valid('stripe', $claimId)) unset($res['pass_token']);
     }
 
     $respCode = (int) ($res['code'] ?? 200);
@@ -6887,6 +6968,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     return;
                 }
                 pgInlinePixOrderId = data.order_id;
+                try { sessionStorage.setItem('g402_checkout_claim_' + data.order_id, data.claim_secret); } catch (_) {}
                 const qrBox = document.getElementById('pg-rl-pix-qr-box');
                 const qrImg = document.getElementById('pg-rl-pix-qr-img');
                 const pixCodeInp = document.getElementById('pg-rl-pix-code');
@@ -6927,7 +7009,11 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             if (!orderId) return false;
             const isEn = isPlaygroundEn();
             try {
-                const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId), { cache: 'no-store' });
+                let claim = '';
+                try { claim = sessionStorage.getItem('g402_checkout_claim_' + orderId) || ''; } catch (_) {}
+                const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId), {
+                    cache: 'no-store', headers: claim ? { 'X-Grid402-Claim': claim } : {}
+                });
                 const data = await res.json();
                 if (data && data.status === 'approved' && data.pass_token) {
                     const pixSt = document.getElementById('pg-rl-pix-status');
@@ -6938,6 +7024,13 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                             : '✅ Pix aprovado! Ativando Session Pass e reexecutando consulta...';
                     }
                     activatePlaygroundPassAndRetry(data.pass_token);
+                    return true;
+                }
+                if (data && data.status === 'approved') {
+                    if (pgInlinePixPollTimer) { clearInterval(pgInlinePixPollTimer); pgInlinePixPollTimer = null; }
+                    showPlaygroundRlFeedback(isEn
+                        ? 'Pix approved. Your Session Pass was sent to the email used at checkout.'
+                        : 'Pix aprovado. Seu Session Pass foi enviado ao e-mail informado na compra.', true);
                     return true;
                 }
             } catch (_) {}
