@@ -96,13 +96,34 @@ function grid402_trend_pass_pix_funnel(string $file, int $cutoff): array {
     $startedAt = $snapshot['pix_measurement_started_at'] ?? null;
     $coverage = is_int($startedAt) && $startedAt > 0 && $startedAt <= $cutoff && is_array($snapshot['orders'] ?? null)
         ? (new DateTimeImmutable('@' . $startedAt))->setTimezone($tz) : null;
+    $v2Start = $snapshot['pix_measurement_v2_started_at'] ?? null;
+    $v2Coverage = is_int($v2Start) && $v2Start > 0 && $v2Start <= $cutoff && is_array($snapshot['orders'] ?? null)
+        ? (new DateTimeImmutable('@' . $v2Start))->setTimezone($tz) : null;
     $empty = ['generated' => 0, 'qr_visible' => $visibility === null ? null : 0, 'approved' => 0];
 
     $days = [];
+    $v2Days = [];
     for ($offset = 0; $offset < 7; $offset++) {
         $day = $today->modify("-{$offset} days")->format('Y-m-d');
         $days[$day] = $coverage !== null && $day >= $coverage->format('Y-m-d')
             ? ['open' => $empty, 'closed' => $empty] : null;
+        $v2Days[$day] = $v2Coverage !== null && $day >= $v2Coverage->format('Y-m-d')
+            ? ['confirmed' => 0, 'unclassified' => 0] : null;
+    }
+    foreach ($v2Coverage === null ? [] : $snapshot['orders'] as $order) {
+        if (!is_array($order) || ($order['source'] ?? null) !== 'pass'
+            || ($order['method'] ?? null) !== 'pix' || !empty($order['sandbox'])) {
+            continue;
+        }
+        $createdAt = (int) ($order['created_at'] ?? 0);
+        if ($createdAt < $v2Start || $createdAt > $cutoff) {
+            continue;
+        }
+        $day = (new DateTimeImmutable('@' . $createdAt))->setTimezone($tz)->format('Y-m-d');
+        $class = $order['pix_measurement_class'] ?? null;
+        if (isset($v2Days[$day]) && in_array($class, ['confirmed', 'unclassified'], true)) {
+            $v2Days[$day][$class]++;
+        }
     }
     foreach ($coverage === null ? [] : $snapshot['orders'] as $order) {
         if (!is_array($order) || empty($order['pix_measurement_ref']) || ($order['source'] ?? null) !== 'pass'
@@ -137,6 +158,11 @@ function grid402_trend_pass_pix_funnel(string $file, int $cutoff): array {
             ? $coverage->format('Y-m-d') : null,
         'partial_from' => $coverage?->format('H:i'),
         'days' => $days,
+        'v2_coverage_brt' => $v2Coverage?->format('d/m/Y H:i:s'),
+        'v2_partial_day' => $v2Coverage !== null && $v2Coverage->format('H:i:s') !== '00:00:00'
+            ? $v2Coverage->format('Y-m-d') : null,
+        'v2_partial_from' => $v2Coverage?->format('H:i'),
+        'v2_days' => $v2Days,
     ];
 }
 

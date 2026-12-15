@@ -639,16 +639,24 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
     ];
 
     $measurementRef = null;
-    if ($measurePass && $cleanSource === 'pass' && !$sandbox && ($resp['data']['live_mode'] ?? true) === true) {
+    $classifyPass = $measurePass && $cleanSource === 'pass' && !$sandbox;
+    $providerLiveMode = $resp['data']['live_mode'] ?? null;
+    if ($classifyPass && $providerLiveMode === true) {
+        $orderRecord['pix_measurement_class'] = 'confirmed';
         try {
             $measurementRef = bin2hex(random_bytes(16));
             $orderRecord['pix_measurement_ref'] = $measurementRef;
         } catch (Throwable $e) {
             // A indisponibilidade da medição não afeta a cobrança.
         }
+    } elseif ($classifyPass && $providerLiveMode !== false) {
+        $orderRecord['pix_measurement_class'] = 'unclassified';
     }
-    $stored = grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord, $mpPaymentId, $measurementRef): array {
+    $stored = grid402_mp_with_orders(static function (array &$store) use ($orderId, $orderRecord, $mpPaymentId, $measurementRef, $classifyPass): array {
         $store['orders'][$orderId] = $orderRecord;
+        if ($classifyPass && !isset($store['pix_measurement_v2_started_at'])) {
+            $store['pix_measurement_v2_started_at'] = $orderRecord['created_at'];
+        }
         if ($measurementRef !== null) {
             $store['pix_measurement_refs'][$measurementRef] = $orderId;
             $first = (int) ($store['pix_measurement_started_at'] ?? $orderRecord['created_at']);
