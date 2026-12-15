@@ -845,6 +845,11 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 
     let kybCountdownTimer = null;
     const KYB_PENDING_PIX_KEY = 'g402_pending_kyb_pix';
+    function kybClaimHeaders() {
+        let secret = '';
+        try { secret = sessionStorage.getItem('g402_checkout_claim_' + currentOrderId) || ''; } catch (_) {}
+        return secret ? { 'X-Grid402-Claim': secret } : {};
+    }
 
     function stopKybPixCountdown() {
         if (kybCountdownTimer) {
@@ -891,6 +896,18 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     }
 
     async function generatePixSelected() {
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(KYB_PENDING_PIX_KEY) || 'null');
+            if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+                currentOrderId = pending.order_id;
+                $('pix-panel').classList.add('show');
+                if (pending.qr_code) $('pix-code').value = pending.qr_code;
+                if (pending.qr_code_base64) $('pix-qr-img').src = 'data:' + (pending.qr_mime || 'image/png') + ';base64,' + pending.qr_code_base64;
+                startKybPixCountdown(pending.expires_at);
+                await checkPixStatus(true);
+                return;
+            }
+        } catch (_) {}
         const consentCb = $('kyb-clickwrap-consent');
         const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
         if (consentCb && !consentCb.checked) {
@@ -936,6 +953,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 return;
             }
             currentOrderId = data.order_id;
+            try { if (data.claim_secret) sessionStorage.setItem('g402_checkout_claim_' + data.order_id, data.claim_secret); } catch (_) {}
             $('pix-panel').classList.add('show');
             if ($('pix-qr-content')) $('pix-qr-content').style.display = '';
             if ($('pix-approved-box')) {
@@ -961,6 +979,10 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             try {
                 sessionStorage.setItem(KYB_PENDING_PIX_KEY, JSON.stringify({
                     order_id: data.order_id,
+                    qr_code: data.qr_code || '',
+                    qr_code_base64: data.qr_code_base64 || '',
+                    qr_mime: data.qr_mime || 'image/png',
+                    sandbox: !!data.sandbox,
                     expires_at: data.expires_at || '',
                     tier: selectedPixTier,
                     ts: Date.now()
@@ -981,7 +1003,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         if (!currentOrderId) return;
         const fb = $('kyb-verify-feedback');
         try {
-            const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(currentOrderId));
+            const res = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(currentOrderId), { headers: kybClaimHeaders(), cache: 'no-store' });
             const data = await res.json();
             if (data.status === 'approved' && data.pass_token) {
                 if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
@@ -1033,6 +1055,11 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                 } else if ($('btn-run-with-pass')) {
                     $('btn-run-with-pass').focus();
                 }
+            } else if (data.status === 'approved') {
+                if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+                stopKybPixCountdown();
+                if ($('pix-status-badge')) $('pix-status-badge').textContent = 'Pagamento confirmado — entrega pendente';
+                showAlert('Não pague novamente. Seu pagamento foi confirmado, mas a entrega do passe precisa de atendimento. Contate contato@grid402.online com a referência ' + currentOrderId + '. A referência sozinha não comprova titularidade.');
             } else if (data.status === 'expired' || data.status === 'rejected' || data.status === 'cancelled') {
                 if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
                 stopKybPixCountdown();
@@ -1178,7 +1205,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         if (!currentOrderId) return;
         await fetch('/api/v1/pass/mp-sandbox-approve', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...kybClaimHeaders() },
             body: JSON.stringify({ order_id: currentOrderId })
         });
         await checkPixStatus();
@@ -1263,6 +1290,14 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             const savedPending = JSON.parse(rawPending);
             if (savedPending && savedPending.order_id && (Date.now() - Number(savedPending.ts || 0)) < 35 * 60 * 1000) {
                 currentOrderId = savedPending.order_id;
+                if (savedPending.qr_code && Date.parse(savedPending.expires_at) > Date.now()) {
+                    $('pix-panel').classList.add('show');
+                    $('pix-code').value = savedPending.qr_code;
+                    if (savedPending.qr_code_base64) $('pix-qr-img').src = 'data:' + (savedPending.qr_mime || 'image/png') + ';base64,' + savedPending.qr_code_base64;
+                    if (savedPending.sandbox) $('btn-sandbox-approve').style.display = 'inline-flex';
+                    startKybPixCountdown(savedPending.expires_at);
+                    pollInterval = setInterval(() => checkPixStatus(false), 2000);
+                }
                 checkPixStatus(false);
             } else {
                 clearPendingKybPix();

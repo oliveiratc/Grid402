@@ -322,6 +322,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 <div class="qr-frame"><img id="lote-pix-qr" src="" alt="QR Code Pix para lote Grid402" /></div>
                 <div style="flex:1;min-width:240px;">
                     <div style="font-size:.85rem;color:var(--muted);">Pix Copia e Cola (<strong id="lote-pix-status">Aguardando pagamento...</strong>):</div>
+                    <div id="lote-pix-expiry" style="font-size:.8rem;color:var(--muted);"></div>
                     <div style="display:flex;gap:.5rem;margin:.5rem 0;">
                         <input type="text" id="lote-pix-code" class="input" readonly aria-label="Código Pix Copia e Cola" />
                         <button type="button" class="btn btn-pix" id="btn-copy-lote-pix">Copiar</button>
@@ -448,6 +449,23 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     const confirmedDebits = new Map();
     let activeOrderId = '';
     let pixPollTimer = null;
+    const LOTE_PENDING_PIX_KEY = 'g402_pending_lote_pix';
+    function loteClaimHeaders() {
+        let secret = '';
+        try { secret = sessionStorage.getItem('g402_checkout_claim_' + activeOrderId) || ''; } catch (_) {}
+        return secret ? { 'X-Grid402-Claim': secret } : {};
+    }
+    function showPendingLotePix(pending) {
+        activeOrderId = pending.order_id;
+        $('deficit-box').style.display = 'block';
+        $('lote-pix-qr').src = pending.qr_code_base64 ? 'data:' + (pending.qr_mime || 'image/png') + ';base64,' + pending.qr_code_base64 : '';
+        $('lote-pix-code').value = pending.qr_code || '';
+        $('lote-pix-status').textContent = 'Aguardando pagamento...';
+        $('lote-pix-expiry').textContent = pending.expires_at ? 'Vencimento: ' + new Date(pending.expires_at).toLocaleString('pt-BR') : '';
+        $('lote-pix-box').classList.add('show');
+        if (pixPollTimer) clearInterval(pixPollTimer);
+        pixPollTimer = setInterval(pollPixOrder, 3500);
+    }
 
     let lastTrackedBatchCount = 0;
     function batchBucket(n) {
@@ -608,6 +626,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         } else if (!withinCap) {
             $('deficit-box').style.display = 'none';
         }
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(LOTE_PENDING_PIX_KEY) || 'null');
+            if (pending && pending.order_id === activeOrderId && Date.parse(pending.expires_at) > Date.now()) {
+                $('deficit-box').style.display = 'block';
+            }
+        } catch (_) {}
     }
 
     function getToken() {
@@ -714,6 +738,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     }
 
     async function generatePixForLote() {
+        try {
+            const pending = JSON.parse(sessionStorage.getItem(LOTE_PENDING_PIX_KEY) || 'null');
+            if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+                showPendingLotePix(pending);
+                await pollPixOrder();
+                return;
+            }
+        } catch (_) {}
         const consentCb = $('lote-clickwrap-consent');
         if (consentCb && !consentCb.checked) {
             showAlert('Marque a caixa de aceite dos Termos, Privacidade e ciência CDC Art. 49 / Diretiva UE Art. 16(m) antes de gerar o Pix.', 'err');
@@ -740,13 +772,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 return;
             }
             activeOrderId = d.order_id;
-            const mime = d.qr_mime || 'image/png';
-            $('lote-pix-qr').src = 'data:' + mime + ';base64,' + (d.qr_code_base64 || '');
-            $('lote-pix-code').value = d.qr_code || '';
-            $('lote-pix-status').textContent = 'Aguardando pagamento...';
-            $('lote-pix-box').classList.add('show');
-            if (pixPollTimer) clearInterval(pixPollTimer);
-            pixPollTimer = setInterval(pollPixOrder, 3500);
+            try {
+                if (d.claim_secret) sessionStorage.setItem('g402_checkout_claim_' + d.order_id, d.claim_secret);
+                sessionStorage.setItem(LOTE_PENDING_PIX_KEY, JSON.stringify({
+                    order_id: d.order_id, qr_code: d.qr_code || '', qr_code_base64: d.qr_code_base64 || '',
+                    qr_mime: d.qr_mime || 'image/png', expires_at: d.expires_at || ''
+                }));
+            } catch (_) {}
+            showPendingLotePix(d);
         } catch (_) {
             showAlert('Erro de rede ao gerar Pix.', 'err');
         } finally {
@@ -757,11 +790,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     async function pollPixOrder() {
         if (!activeOrderId) return;
         try {
-            const r = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(activeOrderId));
+            const r = await fetch('/api/v1/pass/mp-status?order_id=' + encodeURIComponent(activeOrderId), { headers: loteClaimHeaders(), cache: 'no-store' });
             const d = await r.json();
             if (r.ok && d.ok && d.status === 'approved' && d.pass_token) {
                 clearInterval(pixPollTimer);
                 pixPollTimer = null;
+                try { sessionStorage.removeItem(LOTE_PENDING_PIX_KEY); } catch (_) {}
                 try {
                     if (window.grid402TrackPurchase) {
                         window.grid402TrackPurchase({
@@ -779,6 +813,14 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 saveToken(d.pass_token);
                 showAlert('Pix confirmado! O saldo está disponível no seu Session Pass.', 'ok');
                 await refreshBalance();
+            } else if (r.ok && d.ok && d.status === 'approved') {
+                if (pixPollTimer) { clearInterval(pixPollTimer); pixPollTimer = null; }
+                $('lote-pix-status').textContent = 'Pagamento confirmado — entrega pendente';
+                showAlert('Não pague novamente. Contate contato@grid402.online com a referência ' + activeOrderId + ' para atendimento assistido. A referência sozinha não comprova titularidade.', 'err');
+            } else if (r.ok && d.ok && ['expired', 'rejected', 'cancelled'].includes(d.status)) {
+                if (pixPollTimer) { clearInterval(pixPollTimer); pixPollTimer = null; }
+                try { sessionStorage.removeItem(LOTE_PENDING_PIX_KEY); } catch (_) {}
+                $('lote-pix-status').textContent = 'Pix ' + d.status;
             }
         } catch (_) {}
     }
@@ -1174,7 +1216,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             if (!activeOrderId) return;
             await fetch('/api/v1/pass/mp-sandbox-approve', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...loteClaimHeaders() },
                 body: JSON.stringify({ order_id: activeOrderId })
             });
             await pollPixOrder();
@@ -1215,6 +1257,15 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         $('lote-pass-token').value = savedTok;
         refreshBalance();
     }
+    try {
+        const pending = JSON.parse(sessionStorage.getItem(LOTE_PENDING_PIX_KEY) || 'null');
+        if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+            showPendingLotePix(pending);
+            pollPixOrder();
+        } else if (pending) {
+            sessionStorage.removeItem(LOTE_PENDING_PIX_KEY);
+        }
+    } catch (_) {}
 })();
 </script>
 </body>

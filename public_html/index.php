@@ -6393,6 +6393,14 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     setPlaygroundMode('pass');
                 }
             }
+            try {
+                const pending = JSON.parse(sessionStorage.getItem(PG_PENDING_PIX_KEY) || 'null');
+                if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+                    restorePlaygroundInlinePix(pending);
+                } else if (pending) {
+                    sessionStorage.removeItem(PG_PENDING_PIX_KEY);
+                }
+            } catch (_) {}
         }
 
         function selectPlaygroundPreset(key) {
@@ -6838,6 +6846,18 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         let pgInlinePixOrderId = null;
         let pgInlinePixPollTimer = null;
         let pgInlinePixCountdownTimer = null;
+        const PG_PENDING_PIX_KEY = 'g402_pending_playground_pix';
+        function restorePlaygroundInlinePix(pending) {
+            pgInlinePixOrderId = pending.order_id;
+            document.getElementById('playground-rate-limit-card').style.display = 'block';
+            document.getElementById('pg-rl-pix-qr-box').style.display = 'block';
+            document.getElementById('pg-rl-pix-code').value = pending.qr_code || '';
+            if (pending.qr_code_base64) document.getElementById('pg-rl-pix-qr-img').src = 'data:' + (pending.qr_mime || 'image/png') + ';base64,' + pending.qr_code_base64;
+            startPlaygroundPixCountdown(pending.expires_at);
+            if (pgInlinePixPollTimer) clearInterval(pgInlinePixPollTimer);
+            pgInlinePixPollTimer = setInterval(() => pollPlaygroundInlinePix(pgInlinePixOrderId), 2000);
+            pollPlaygroundInlinePix(pgInlinePixOrderId);
+        }
 
         function isPlaygroundEn() {
             return (typeof currentLanguage !== 'undefined' && currentLanguage === 'en');
@@ -6942,6 +6962,13 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
 
         async function startPlaygroundInlinePix() {
+            try {
+                const pending = JSON.parse(sessionStorage.getItem(PG_PENDING_PIX_KEY) || 'null');
+                if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+                    restorePlaygroundInlinePix(pending);
+                    return;
+                }
+            } catch (_) {}
             const isEn = isPlaygroundEn();
             try {
                 if (window.umami) {
@@ -6969,6 +6996,10 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 }
                 pgInlinePixOrderId = data.order_id;
                 try { sessionStorage.setItem('g402_checkout_claim_' + data.order_id, data.claim_secret); } catch (_) {}
+                try { sessionStorage.setItem(PG_PENDING_PIX_KEY, JSON.stringify({
+                    order_id: data.order_id, qr_code: data.qr_code || '', qr_code_base64: data.qr_code_base64 || '',
+                    qr_mime: data.qr_mime || 'image/png', expires_at: data.expires_at || ''
+                })); } catch (_) {}
                 const qrBox = document.getElementById('pg-rl-pix-qr-box');
                 const qrImg = document.getElementById('pg-rl-pix-qr-img');
                 const pixCodeInp = document.getElementById('pg-rl-pix-code');
@@ -7016,6 +7047,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 });
                 const data = await res.json();
                 if (data && data.status === 'approved' && data.pass_token) {
+                    try { sessionStorage.removeItem(PG_PENDING_PIX_KEY); } catch (_) {}
                     const pixSt = document.getElementById('pg-rl-pix-status');
                     if (pixSt) {
                         pixSt.style.color = '#34D399';
@@ -7029,8 +7061,8 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 if (data && data.status === 'approved') {
                     if (pgInlinePixPollTimer) { clearInterval(pgInlinePixPollTimer); pgInlinePixPollTimer = null; }
                     showPlaygroundRlFeedback(isEn
-                        ? 'Pix approved. Your Session Pass was sent to the email used at checkout.'
-                        : 'Pix aprovado. Seu Session Pass foi enviado ao e-mail informado na compra.', true);
+                        ? 'Payment confirmed. Do not pay again. Contact contato@grid402.online with your order reference for assisted delivery; the reference alone does not prove ownership.'
+                        : 'Pagamento confirmado. Não pague novamente. Contate contato@grid402.online com a referência do pedido para entrega assistida; a referência sozinha não comprova titularidade.', true);
                     return true;
                 }
             } catch (_) {}
