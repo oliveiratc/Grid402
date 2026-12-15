@@ -859,13 +859,8 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     $input = is_array($jsonBody) ? $jsonBody : $_POST;
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
-        $referer = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''));
-        $refererHost = strtolower((string) ($referer['host'] ?? ''));
-        if (isset($referer['port'])) {
-            $refererHost .= ':' . $referer['port'];
-        }
-        $measurePass = ($referer['path'] ?? '') === '/pass' && $refererHost !== ''
-            && $refererHost === strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        // A origem normalizada atribui apenas a telemetria; nao autoriza o pagamento.
+        $measurePass = grid402_mp_normalize_source((string) ($input['source'] ?? '')) === 'pass';
         $res = grid402_mp_create_pix(
             (string) ($input['tier'] ?? ''),
             (string) ($input['email'] ?? ''),

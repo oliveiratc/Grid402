@@ -700,6 +700,33 @@ try {
         assert($cohort['days'][$cohortToday]['closed'] === ['generated' => 1, 'qr_visible' => 0, 'approved' => 1]);
         assert(str_contains($html, 'id="pass-pix-cohorts"') && str_contains($html, 'Sem cobertura</td><td>N/D'));
         assert(!str_contains($html, $reference) && !str_contains(json_encode($poll, JSON_THROW_ON_ERROR), $reference));
+        $legacyMarkup = explode('<div class="panel-subtitle">Classificação do ambiente desde ',
+            explode('<section class="panel" id="pass-pix-cohorts"', $model['billing_funnel_html'], 2)[1])[0];
+        $mixedStore = json_decode($originalOrders, true, 512, JSON_THROW_ON_ERROR);
+        $mixedStore['pix_measurement_v2_started_at'] = $cohortNow - 5;
+        $mixedStore['orders']['open']['pix_measurement_class'] = 'confirmed';
+        $mixedStore['orders']['unclassified'] = ['method' => 'pix', 'source' => 'pass', 'sandbox' => false,
+            'status' => 'pending', 'created_at' => $cohortNow, 'expires_at' => gmdate('c', $cohortNow + 600),
+            'pix_measurement_class' => 'unclassified'];
+        file_put_contents($brlOrdersFile, json_encode($mixedStore, JSON_THROW_ON_ERROR));
+        [$mixedHtml, $mixedPoll] = $pollFixture();
+        $mixedModel = $mixedPoll['cockpit_metrics_v1'];
+        $mixedCohort = $mixedModel['pass_pix_funnel'];
+        assert($mixedCohort['v2_days'][$cohortToday] === ['confirmed' => 1, 'unclassified' => 1]);
+        assert($mixedCohort['v2_partial_day'] === $cohortToday);
+        assert(str_contains($mixedHtml, 'Parcial desde ' . $mixedCohort['v2_partial_from']));
+        assert(str_contains($mixedModel['billing_funnel_html'], 'Parcial desde ' . $mixedCohort['v2_partial_from']));
+        assert($mixedCohort['days'] === $cohort['days']);
+        $mixedLegacyMarkup = explode('<div class="panel-subtitle">Classificação do ambiente desde ',
+            explode('<section class="panel" id="pass-pix-cohorts"', $mixedModel['billing_funnel_html'], 2)[1])[0];
+        assert($mixedLegacyMarkup === $legacyMarkup);
+        echo "     ✓ Funil Pix misto, recorte parcial e histórico iguais no HTML e polling autenticado!\n";
+        file_put_contents($brlOrdersFile, '{invalid');
+        [$invalidHtml, $invalidPoll] = $pollFixture();
+        assert($invalidPoll['cockpit_metrics_v1']['pass_pix_funnel']['v2_days'][$cohortToday] === null);
+        assert(str_contains($invalidHtml, 'Classificação do ambiente desde N/D'));
+        echo "     ✓ Leitura Pix inválida mantém N/D no HTML e polling!\n";
+        file_put_contents($brlOrdersFile, $originalOrders);
         assert($postMeasurement(['event' => 'pix_qr_visible', 'measurement_ref' => $nextReference], $origin)['code'] === 204);
         $records = json_decode(file_get_contents($visibilityFile), true, 512, JSON_THROW_ON_ERROR);
         assert(count($records) === 2 && is_int($records[hash('sha256', $nextReference)]));

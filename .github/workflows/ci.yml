@@ -39,6 +39,9 @@ jobs:
           php tests/test_admin_pix_issuance.php
           php tests/test_admin_pix_issuance_http.php
 
+      - name: Run Pass Pix Coverage Source HTTP Test
+        run: php tests/test_pass_pix_coverage_source_http.php
+
       - name: Run Config Unit Tests
         run: php tests/test_config.php
 
