@@ -656,6 +656,87 @@ $jsonLd = [
     <h1><?php echo htmlspecialchars($page['h1'], ENT_QUOTES, 'UTF-8'); ?></h1>
     <p style="font-size:1.05rem;max-width:800px;"><?php echo htmlspecialchars($page['lead'], ENT_QUOTES, 'UTF-8'); ?></p>
 
+    <?php if ($slug === 'api-cnpj'): ?>
+    <section class="card" aria-labelledby="cnpj-preview-title">
+        <h2 id="cnpj-preview-title" style="margin-top:0">Confira um fornecedor antes de cadastrá-lo</h2>
+        <p>Recebeu o CNPJ de um novo fornecedor? Confira a razão social e a situação cadastral antes de seguir com o cadastro.</p>
+        <p><strong>Exemplo ilustrativo:</strong> Empresa Exemplo Ltda. · Situação cadastral: Ativa.</p>
+        <form id="cnpj-landing-preview">
+            <label for="cnpj-landing-input">CNPJ do fornecedor</label><br>
+            <input id="cnpj-landing-input" type="text" inputmode="numeric" autocomplete="off"
+                   maxlength="18" placeholder="00.000.000/0000-00"
+                   aria-describedby="cnpj-preview-help" required style="max-width:100%;padding:.65rem;margin:.5rem .5rem .5rem 0">
+            <button class="btn btn-primary" type="submit">Testar consulta sem pagar</button>
+            <p id="cnpj-preview-help">A prévia não exige cadastro nem consome créditos. Sujeita ao limite gratuito.</p>
+            <p id="cnpj-preview-status" role="status" aria-live="polite"></p>
+            <div id="cnpj-preview-next" hidden>
+                <a href="#api-cnpj-integracao">Ver como integrar a API</a> · <a href="/dossie-kyb">Gerar Dossiê 360</a>
+            </div>
+        </form>
+    </section>
+    <script>
+    (() => {
+        const form = document.getElementById('cnpj-landing-preview');
+        const input = document.getElementById('cnpj-landing-input');
+        const submit = form.querySelector('button[type="submit"]');
+        const status = document.getElementById('cnpj-preview-status');
+        const next = document.getElementById('cnpj-preview-next');
+        const track = (event) => {
+            try { window.grid402Track?.(event, { page: 'api-cnpj' }); } catch (_) {}
+        };
+
+        track('cnpj_landing_view');
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (submit.disabled) return;
+            const cnpj = input.value.replace(/[./-]/g, '');
+            next.hidden = true;
+            if (!/^[0-9]{14}$/.test(cnpj)) {
+                status.textContent = 'Informe os 14 dígitos do CNPJ.';
+                return;
+            }
+            track('cnpj_preview_click');
+            submit.disabled = true;
+            status.textContent = 'Consultando a fonte cadastral…';
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 18000);
+            try {
+                const response = await fetch('/api/v1/tools/cnpj-preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ cnpj }),
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    signal: controller.signal
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (!data || typeof data.cnpj !== 'string' ||
+                        data.cnpj.replace(/[./-]/g, '') !== cnpj) throw new Error('Unexpected preview response');
+                    status.textContent = 'Razão social: ' + (data.razao_social || 'Não informada') +
+                        ' · Situação cadastral: ' + (data.situacao_cadastral || 'Não informada');
+                    next.hidden = false;
+                    track('cnpj_preview_success');
+                } else if (response.status === 400 || response.status === 422) {
+                    status.textContent = 'O CNPJ não é válido. Confira os dígitos.';
+                } else if (response.status === 404) {
+                    status.textContent = 'CNPJ não encontrado na fonte cadastral.';
+                } else if (response.status === 429) {
+                    status.textContent = 'O limite gratuito foi atingido. Tente novamente mais tarde.';
+                } else {
+                    throw new Error('Preview unavailable');
+                }
+            } catch (_) {
+                status.textContent = 'Consulta temporariamente indisponível. Tente novamente.';
+            } finally {
+                clearTimeout(timeout);
+                submit.disabled = false;
+            }
+        });
+    })();
+    </script>
+    <?php endif; ?>
+
     <div class="cta-row">
         <?php if ($isEn): ?>
         <a class="btn btn-pix" href="/pass?lang=en&amp;tier=starter_usd"<?php echo $isComparison ? ' data-g402-organic-event="organic_comparison_cta_click" data-g402-organic-context="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>>💳 Buy $5 USD Starter Pass (1,000 credits · Stripe)</a>
@@ -685,7 +766,7 @@ $jsonLd = [
         <strong><?php echo $isEn ? 'Pricing:' : 'Tarifa:'; ?></strong> <span class="ok"><?php echo htmlspecialchars($page['price_usdc'], ENT_QUOTES, 'UTF-8'); ?></span> · <?php echo htmlspecialchars($page['credits'], ENT_QUOTES, 'UTF-8'); ?> · <?php echo $isEn ? 'Free Sandbox:' : 'Sandbox grátis:'; ?> <code>X-Payment: demo</code> (<?php echo $isEn ? '3 req/day per IP' : '3 req/dia por IP'; ?>).
     </div>
 
-    <h2><?php echo $isEn ? 'Ready-to-Run Examples: cURL, Python & MCP / RapidAPI' : 'Exemplos prontos: cURL, Python e n8n'; ?></h2>
+    <h2<?php if ($slug === 'api-cnpj'): ?> id="api-cnpj-integracao"<?php endif; ?>><?php echo $isEn ? 'Ready-to-Run Examples: cURL, Python & MCP / RapidAPI' : 'Exemplos prontos: cURL, Python e n8n'; ?></h2>
     <div class="code-grid">
         <div class="card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;">
