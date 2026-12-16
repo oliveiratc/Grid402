@@ -80,4 +80,3 @@ Allow: /
 
 # Apontamento de Sitemaps e Documentacao de Maquina
 Sitemap: https://grid402.online/sitemap.xml
-Sitemap: https://www.grid402.online/sitemap.xml
