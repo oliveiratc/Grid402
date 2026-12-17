@@ -549,7 +549,7 @@
     {
       "id": "w13-li-kyb-reverso",
       "week": 13,
-      "scheduled_for": "2027-03-01",
+      "scheduled_for": "2026-12-17",
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
@@ -561,7 +561,7 @@
     {
       "id": "w13-x-verificar",
       "week": 13,
-      "scheduled_for": "2027-03-02",
+      "scheduled_for": "2026-12-17",
       "channel": "x",
       "lang": "en",
       "payload": {
@@ -574,7 +574,7 @@
     {
       "id": "w13-devto-domain-audit",
       "week": 13,
-      "scheduled_for": "2027-03-03",
+      "scheduled_for": "2026-12-18",
       "channel": "devto",
       "lang": "en",
       "payload": {
@@ -593,7 +593,7 @@
     {
       "id": "w13-rd-devops-gate",
       "week": 13,
-      "scheduled_for": "2027-03-04",
+      "scheduled_for": "2026-12-21",
       "channel": "reddit",
       "lang": "en",
       "payload": {
@@ -606,7 +606,7 @@
     {
       "id": "w14-li-lote-recorrente",
       "week": 14,
-      "scheduled_for": "2027-03-08",
+      "scheduled_for": "2026-12-22",
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
@@ -616,9 +616,21 @@
       }
     },
     {
+      "id": "w14-li-diagnostico-dominio",
+      "week": 14,
+      "scheduled_for": "2026-12-23",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Agências digitais, e-commerces e times de TI: antes de homologar um fornecedor ou colocar um site no ar, quanto tempo vocês gastam conferindo SSL, MX, SPF e DMARC?\n\nLiberamos o Diagnóstico Express gratuito no Grid402 (3 consultas/dia sem cadastro): score 0-100, alerta de expiração SSL e falha de entregabilidade em segundos.\n\nPrecisa automatizar em lote com zona DNS completa, BGP/ASN e prova ECDSA? O pacote Starter custa R$ 12 no Pix (400 créditos = 133 auditorias completas) ou US$ 5 no cartão.\n\nTeste o seu domínio agora: https://grid402.online/diagnostico-dominio",
+        "article_url": "https://grid402.online/diagnostico-dominio",
+        "article_title": "Diagnóstico Express de Domínio, SSL e Entregabilidade | Grid402"
+      }
+    },
+    {
       "id": "w14-fc-domain-check",
       "week": 14,
-      "scheduled_for": "2027-03-09",
+      "scheduled_for": "2026-12-23",
       "channel": "farcaster",
       "lang": "en",
       "payload": {
@@ -631,7 +643,7 @@
     {
       "id": "w14-hashnode-kyb-verificar",
       "week": 14,
-      "scheduled_for": "2027-03-10",
+      "scheduled_for": "2026-12-24",
       "channel": "hashnode",
       "lang": "pt-BR",
       "payload": {
@@ -650,13 +662,26 @@
     {
       "id": "w14-x-growth-pix",
       "week": 14,
-      "scheduled_for": "2027-03-11",
+      "scheduled_for": "2026-12-28",
       "channel": "x",
       "lang": "en",
       "payload": {
         "posts": [
           "Building n8n, MCP, or AgentKit integrations on Grid402? Test free with X-Payment: demo, verify _oracle_proof at https://grid402.online/verificar, and claim +25 referral or +100 builder credits at https://grid402.online/growth"
         ]
+      }
+    },
+    {
+      "id": "w14-rd-n8n-kit-agencia",
+      "week": 14,
+      "scheduled_for": "2026-12-29",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "n8n",
+        "title": "Native HTTP Request n8n templates for Brazilian KYB (CNPJ + CGU sanctions), Domain/SSL checks, and ANBIMA banking workdays",
+        "body_markdown": "We put together 3 native-node n8n templates (no external community node required, works on n8n Cloud and self-hosted) for agencies and B2B ops teams:\n\n1. Automated KYB due diligence (`GET /api/v1/dossier` with deterministic APPROVED/FLAGGED/REJECTED verdict + ECDSA `_oracle_proof`).\n2. Lead qualification (`email-verify` + `extract` URL to Markdown).\n3. Banking workdays (ANBIMA D+N) + BCB PTAX/Selic financial sync.\n\nYou can test free with `X-Payment: demo` (3 req/day), export a weekly monitoring workflow directly from `https://grid402.online/lote-cnpj`, or run in production with a $5 Stripe Pass (1,000 credits) / R$ 12 Pix Starter Pass.",
+        "note": "Postar manualmente em r/n8n respeitando as regras do subreddit e respondendo comentários técnicos."
       }
     }
   ]
