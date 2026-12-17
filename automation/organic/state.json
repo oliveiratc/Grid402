@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-16T21:10:29.662Z",
+  "updated_at": "2026-12-17T10:05:09.129Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -20,7 +20,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-16T21:10:29.186Z"
+      "updated_at": "2026-12-17T10:05:08.492Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -40,7 +40,7 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-16T21:10:29.186Z"
+      "updated_at": "2026-12-17T10:05:08.492Z"
     },
     "bcb-sgs-li-launch": {
       "id": "bcb-sgs-li-launch",
@@ -60,7 +60,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-16T21:10:29.186Z"
+      "updated_at": "2026-12-17T10:05:08.492Z"
     },
     "bcb-sgs-fc-launch": {
       "id": "bcb-sgs-fc-launch",
@@ -70,17 +70,17 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-16T21:10:29.186Z"
+      "updated_at": "2026-12-17T10:05:08.492Z"
     },
     "bcb-sgs-devto-migration": {
       "id": "bcb-sgs-devto-migration",
       "channel": "devto",
       "scheduled_for": "2026-12-12",
-      "status": "failed",
-      "external_id": null,
-      "external_url": null,
-      "error": "Dev.to HTTP 422: {\"error\":\"Canonical url has already been taken. Email support@dev.to for further details.\",\"status\":422}",
-      "updated_at": "2026-12-16T21:10:29.662Z"
+      "status": "published",
+      "external_id": "5292232",
+      "external_url": "https://dev.to/oliveiratc/migrating-from-bcb-sgs-soap-to-rest-odata-and-mcp-before-jan-15-2027-b8c",
+      "error": null,
+      "updated_at": "2026-12-17T10:05:08.774Z"
     },
     "w02-li-1": {
       "id": "w02-li-1",
@@ -121,6 +121,36 @@
       "external_url": "https://www.reddit.com/r/mcp/submit",
       "error": null,
       "updated_at": "2026-12-16T05:59:33.764Z"
+    },
+    "w02-x-1": {
+      "id": "w02-x-1",
+      "channel": "x",
+      "scheduled_for": "2026-12-17",
+      "status": "skipped_missing_secret",
+      "external_id": null,
+      "external_url": null,
+      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
+      "updated_at": "2026-12-17T10:05:08.492Z"
+    },
+    "w13-li-kyb-reverso": {
+      "id": "w13-li-kyb-reverso",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-17",
+      "status": "published",
+      "external_id": "urn:li:share:7539269446494855170",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7539269446494855170",
+      "error": null,
+      "updated_at": "2026-12-17T10:05:09.129Z"
+    },
+    "w13-x-verificar": {
+      "id": "w13-x-verificar",
+      "channel": "x",
+      "scheduled_for": "2026-12-17",
+      "status": "skipped_missing_secret",
+      "external_id": null,
+      "external_url": null,
+      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
+      "updated_at": "2026-12-17T10:05:09.129Z"
     }
   }
 }
