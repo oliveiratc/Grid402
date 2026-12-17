@@ -675,6 +675,163 @@ function grid402_extract_solana_tx_result(?string $response, int $httpCode = 200
 }
 
 /**
+ * Executa uma chamada JSON-RPC na Solana Mainnet com failover automático entre RPCs configurados.
+ *
+ * @param string $method Método JSON-RPC Solana.
+ * @param array<int, mixed> $params Parâmetros JSON-RPC.
+ * @return array<string, mixed>|null Campo `result` decodificado ou null em caso de falha.
+ */
+function grid402_solana_rpc_call(string $method, array $params): ?array {
+    $networks = grid402_supported_networks();
+    $rpcs = $networks['solana']['rpcs'] ?? [];
+    $payload = json_encode([
+        'jsonrpc' => '2.0',
+        'id' => 1,
+        'method' => $method,
+        'params' => $params,
+    ]);
+    if ($payload === false) {
+        return null;
+    }
+
+    foreach ($rpcs as $rpcUrl) {
+        $ch = curl_init((string) $rpcUrl);
+        if (!$ch) {
+            continue;
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_TIMEOUT => 6,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_USERAGENT => 'Grid402-Solana-Verifier/1.0',
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        ]);
+
+        $response = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200 && is_string($response)) {
+            $json = @json_decode($response, true);
+            if (is_array($json) && isset($json['result']) && is_array($json['result'])) {
+                return $json['result'];
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Resolve o contexto necessário para montar uma transferência SPL USDC na Solana via carteira do navegador.
+ *
+ * @param string $ownerPubkey Chave pública Base58 do pagador.
+ * @return array<string, mixed> Contexto com blockhash, mint, recipient e ATAs.
+ */
+function grid402_rpc_get_solana_checkout_context(string $ownerPubkey): array {
+    $owner = trim($ownerPubkey);
+    if (preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $owner) !== 1) {
+        return [
+            'ok' => false,
+            'code' => 400,
+            'error' => 'InvalidSolanaAddress',
+            'message' => 'Chave pública Solana inválida.',
+        ];
+    }
+
+    $networks = grid402_supported_networks();
+    $solCfg = $networks['solana'] ?? [];
+    $mint = (string) ($solCfg['usdc_contract'] ?? 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+    $recipient = (string) ($solCfg['recipient'] ?? '');
+    if ($recipient === '') {
+        return [
+            'ok' => false,
+            'code' => 503,
+            'error' => 'SolanaRecipientUnconfigured',
+            'message' => 'Carteira Solana recebedora não configurada.',
+        ];
+    }
+
+    $bhRes = grid402_solana_rpc_call('getLatestBlockhash', [['commitment' => 'finalized']]);
+    $blockhash = (string) ($bhRes['value']['blockhash'] ?? '');
+    $lastValidBlockHeight = (int) ($bhRes['value']['lastValidBlockHeight'] ?? 0);
+    if ($blockhash === '') {
+        return [
+            'ok' => false,
+            'code' => 503,
+            'error' => 'SolanaRpcUnavailable',
+            'message' => 'Não foi possível obter blockhash recente da rede Solana.',
+        ];
+    }
+
+    $extractBestAta = static function (?array $tokenAccountsRes): array {
+        $items = $tokenAccountsRes['value'] ?? [];
+        if (!is_array($items) || empty($items)) {
+            return ['ata' => null, 'amount_raw' => 0];
+        }
+        $bestAta = null;
+        $bestAmount = -1;
+        foreach ($items as $item) {
+            $pubkey = (string) ($item['pubkey'] ?? '');
+            $amtRaw = (int) ($item['account']['data']['parsed']['info']['tokenAmount']['amount'] ?? 0);
+            if ($pubkey !== '' && $amtRaw > $bestAmount) {
+                $bestAmount = $amtRaw;
+                $bestAta = $pubkey;
+            }
+        }
+        return ['ata' => $bestAta, 'amount_raw' => max(0, $bestAmount)];
+    };
+
+    $senderRes = grid402_solana_rpc_call('getTokenAccountsByOwner', [
+        $owner,
+        ['mint' => $mint],
+        ['encoding' => 'jsonParsed', 'commitment' => 'confirmed'],
+    ]);
+    $senderInfo = $extractBestAta($senderRes);
+
+    $recipientRes = grid402_solana_rpc_call('getTokenAccountsByOwner', [
+        $recipient,
+        ['mint' => $mint],
+        ['encoding' => 'jsonParsed', 'commitment' => 'confirmed'],
+    ]);
+    $recipientInfo = $extractBestAta($recipientRes);
+
+    if ($senderInfo['ata'] === null) {
+        return [
+            'ok' => false,
+            'code' => 400,
+            'error' => 'SenderUsdcAtaNotFound',
+            'message' => 'Nenhuma conta SPL USDC encontrada para a carteira conectada.',
+        ];
+    }
+
+    if ($recipientInfo['ata'] === null) {
+        return [
+            'ok' => false,
+            'code' => 503,
+            'error' => 'RecipientUsdcAtaNotFound',
+            'message' => 'Conta SPL USDC recebedora ainda não inicializada on-chain.',
+        ];
+    }
+
+    return [
+        'ok' => true,
+        'code' => 200,
+        'blockhash' => $blockhash,
+        'lastValidBlockHeight' => $lastValidBlockHeight,
+        'mint' => $mint,
+        'recipient' => $recipient,
+        'sender_ata' => $senderInfo['ata'],
+        'sender_usdc_raw' => $senderInfo['amount_raw'],
+        'recipient_ata' => $recipientInfo['ata'],
+    ];
+}
+
+/**
  * Consulta getTransaction (jsonParsed) na Solana Mainnet com failover automático de RPC.
  */
 function grid402_rpc_get_solana_transaction(string $signature): ?array {

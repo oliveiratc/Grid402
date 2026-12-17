@@ -741,17 +741,284 @@ function selectPassNetwork(slug) {
     }
 }
 
+function loadSolanaWeb3Script() {
+    if (window.solanaWeb3 && typeof window.solanaWeb3.Transaction === 'function') {
+        return Promise.resolve(window.solanaWeb3);
+    }
+    return new Promise((resolve, reject) => {
+        const existing = document.querySelector('script[data-g402-solana-web3="1"]');
+        if (existing) {
+            existing.addEventListener('load', () => resolve(window.solanaWeb3));
+            existing.addEventListener('error', () => reject(new Error('Failed to load @solana/web3.js')));
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@solana/web3.js@1.95.8/lib/index.iife.min.js';
+        s.async = true;
+        s.setAttribute('data-g402-solana-web3', '1');
+        s.onload = () => {
+            if (window.solanaWeb3 && typeof window.solanaWeb3.Transaction === 'function') {
+                resolve(window.solanaWeb3);
+            } else {
+                reject(new Error('Solana Web3 SDK loaded without global solanaWeb3'));
+            }
+        };
+        s.onerror = () => reject(new Error('Unable to load @solana/web3.js from CDN.'));
+        document.head.appendChild(s);
+    });
+}
+
+async function paySolanaPass1Click(cfg, amountRaw, btn, origText, statusEl, fb, inp) {
+    const solProvider = (window.phantom && window.phantom.solana && window.phantom.solana.isPhantom)
+        ? window.phantom.solana
+        : ((window.solflare && window.solflare.isSolflare) ? window.solflare : (window.solana || null));
+
+    if (!solProvider || typeof solProvider.connect !== 'function') {
+        if (statusEl) {
+            statusEl.style.color = '#F59E0B';
+            statusEl.textContent = 'No Solana wallet detected (Phantom or Solflare). Copy the Solana address below, transfer ' + selectedWeb3Usdc + ' USDC (SPL), then paste the Base58 signature.';
+        }
+        return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Connecting Solana wallet...';
+    if (statusEl) { statusEl.style.color = '#CBD5E1'; statusEl.textContent = '1/4 Loading Solana SDK and connecting wallet...'; }
+
+    try {
+        const [solanaWeb3, connResp] = await Promise.all([
+            loadSolanaWeb3Script(),
+            solProvider.connect(),
+        ]);
+        const pubkeyObj = (connResp && connResp.publicKey) ? connResp.publicKey : solProvider.publicKey;
+        const ownerPubkey = pubkeyObj ? pubkeyObj.toString() : '';
+        if (!ownerPubkey) {
+            throw new Error('No Solana account was connected.');
+        }
+
+        if (statusEl) statusEl.textContent = '2/4 Fetching Solana blockhash and USDC token accounts...';
+        const ctxRes = await fetch('/api/v1/pass/solana-context?owner=' + encodeURIComponent(ownerPubkey));
+        const ctx = await ctxRes.json();
+        if (!ctxRes.ok || !ctx || !ctx.ok) {
+            throw new Error((ctx && ctx.message) || 'Unable to prepare Solana transaction context.');
+        }
+        if (Number(ctx.sender_usdc_raw || 0) < amountRaw) {
+            throw new Error('Insufficient SPL USDC balance in connected Solana wallet.');
+        }
+
+        const ixData = new Uint8Array(9);
+        ixData[0] = 3; // SPL Token Transfer instruction
+        const view = new DataView(ixData.buffer);
+        view.setBigUint64(1, BigInt(amountRaw), true);
+
+        const tokenProgramId = new solanaWeb3.PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+        const ix = new solanaWeb3.TransactionInstruction({
+            programId: tokenProgramId,
+            keys: [
+                { pubkey: new solanaWeb3.PublicKey(ctx.sender_ata), isSigner: false, isWritable: true },
+                { pubkey: new solanaWeb3.PublicKey(ctx.recipient_ata), isSigner: false, isWritable: true },
+                { pubkey: new solanaWeb3.PublicKey(ownerPubkey), isSigner: true, isWritable: false },
+            ],
+            data: ixData,
+        });
+
+        const tx = new solanaWeb3.Transaction({
+            recentBlockhash: ctx.blockhash,
+            feePayer: new solanaWeb3.PublicKey(ownerPubkey),
+        }).add(ix);
+
+        btn.textContent = 'Approve ' + selectedWeb3Usdc + ' USDC in wallet...';
+        if (statusEl) statusEl.textContent = '3/4 Approve the ' + selectedWeb3Usdc + ' USDC (SPL) transfer in your Solana wallet.';
+
+        if (typeof solProvider.signAndSendTransaction !== 'function') {
+            throw new Error('Connected Solana wallet does not support signAndSendTransaction.');
+        }
+        const sent = await solProvider.signAndSendTransaction(tx);
+        const txSig = typeof sent === 'string' ? sent : (sent && sent.signature ? String(sent.signature) : '');
+        if (!txSig) {
+            throw new Error('Wallet did not return a Solana transaction signature.');
+        }
+
+        if (inp) inp.value = txSig;
+        btn.textContent = 'Confirming on Solana...';
+
+        let issued = null;
+        let lastErr = 'Waiting for Solana confirmation...';
+        const maxAttempts = 12;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (statusEl) {
+                statusEl.style.color = '#00F0FF';
+                statusEl.textContent = 'Solana tx sent (' + txSig.slice(0, 12) + '...). Waiting for confirmation (' + attempt + '/' + maxAttempts + ')...';
+            }
+            await new Promise(r => setTimeout(r, attempt === 1 ? 3500 : 3000));
+            const res = await fetch('/api/v1/pass-emitir', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ txHash: txSig, chain: 'solana', topup_token: getSelectedTopupToken() }),
+            });
+            const data = await res.json();
+            if (data && data.ok && data.pass_token) {
+                issued = data;
+                break;
+            }
+            lastErr = (data && (data.message || data.error)) ? (data.message || data.error) : lastErr;
+            if (res.status !== 404) {
+                break;
+            }
+        }
+
+        if (issued) {
+            if (statusEl) { statusEl.style.color = '#10B981'; statusEl.textContent = '✓ Payment confirmed on Solana! Your Session Pass is ready above.'; }
+            if (fb) fb.textContent = '';
+            showIssuedPass({
+                pass_token: issued.pass_token,
+                credits: issued.credits_total,
+                ttl_days: issued.ttl_days || (issued.tier === 'fleet' ? 365 : 180),
+                sandbox: false,
+            });
+            const panel = document.getElementById('mp-status-panel');
+            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+            if (statusEl) {
+                statusEl.style.color = '#F59E0B';
+                statusEl.textContent = 'Solana tx sent (' + txSig.slice(0, 12) + '...) and prefilled below. Wait a few seconds and click Validate Transaction.';
+            }
+            if (fb) fb.textContent = lastErr;
+        }
+    } catch (err) {
+        if (statusEl) {
+            statusEl.style.color = '#F59E0B';
+            statusEl.textContent = 'Solana checkout cancelled or failed: ' + (err && err.message ? err.message : String(err));
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+    }
+}
+
+async function tryEvmGaslessX402(provider, fromAddr, cfg, amountRaw, btn, statusEl) {
+    const gaslessChains = ['base', 'polygon', 'arbitrum'];
+    if (!gaslessChains.includes(selectedPassChain) || !cfg.chain_id || !cfg.caip2) {
+        return { ok: false, cancelled: false };
+    }
+
+    const nonceBytes = new Uint8Array(32);
+    window.crypto.getRandomValues(nonceBytes);
+    const nonceHex = '0x' + Array.from(nonceBytes, b => b.toString(16).padStart(2, '0')).join('');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const validAfter = String(nowSec - 60);
+    const validBefore = String(nowSec + 900);
+
+    const authMessage = {
+        from: fromAddr,
+        to: cfg.recipient,
+        value: String(amountRaw),
+        validAfter,
+        validBefore,
+        nonce: nonceHex,
+    };
+
+    const typedData = {
+        types: {
+            EIP712Domain: [
+                { name: 'name', type: 'string' },
+                { name: 'version', type: 'string' },
+                { name: 'chainId', type: 'uint256' },
+                { name: 'verifyingContract', type: 'address' },
+            ],
+            TransferWithAuthorization: [
+                { name: 'from', type: 'address' },
+                { name: 'to', type: 'address' },
+                { name: 'value', type: 'uint256' },
+                { name: 'validAfter', type: 'uint256' },
+                { name: 'validBefore', type: 'uint256' },
+                { name: 'nonce', type: 'bytes32' },
+            ],
+        },
+        primaryType: 'TransferWithAuthorization',
+        domain: {
+            name: 'USD Coin',
+            version: '2',
+            chainId: Number(cfg.chain_id),
+            verifyingContract: cfg.usdc_contract,
+        },
+        message: authMessage,
+    };
+
+    btn.textContent = 'Sign gasless ' + selectedWeb3Usdc + ' USDC...';
+    if (statusEl) {
+        statusEl.style.color = '#00F0FF';
+        statusEl.textContent = '3/3 Sign the gasless x402 authorization (0 ETH/POL gas) for ' + selectedWeb3Usdc + ' USDC on ' + cfg.display_name + '.';
+    }
+
+    let signature = '';
+    try {
+        signature = await provider.request({
+            method: 'eth_signTypedData_v4',
+            params: [fromAddr, JSON.stringify(typedData)],
+        });
+    } catch (signErr) {
+        const msg = String((signErr && signErr.message) || '');
+        if ((signErr && signErr.code === 4001) || /user rejected|user denied|cancelled/i.test(msg)) {
+            return { ok: false, cancelled: true, error: signErr };
+        }
+        return { ok: false, cancelled: false, error: signErr };
+    }
+
+    const x402Payload = {
+        x402Version: 2,
+        accepted: {
+            scheme: 'exact',
+            network: cfg.caip2,
+            asset: cfg.usdc_contract,
+            payTo: cfg.recipient,
+            amount: String(amountRaw),
+            maxTimeoutSeconds: 900,
+            extra: { name: 'USD Coin', version: '2' },
+        },
+        payload: {
+            signature,
+            authorization: authMessage,
+        },
+    };
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(x402Payload))));
+
+    btn.textContent = 'Settling gasless x402...';
+    if (statusEl) {
+        statusEl.style.color = '#00F0FF';
+        statusEl.textContent = 'Settling gasless x402 payment via facilitator...';
+    }
+
+    const topupToken = getSelectedTopupToken();
+    const res = await fetch('/api/v1/pass', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'PAYMENT-SIGNATURE': b64,
+        },
+        body: JSON.stringify(topupToken ? { topup_token: topupToken } : {}),
+    });
+    const data = await res.json();
+    if (res.ok && data && data.pass_token) {
+        return { ok: true, data };
+    }
+    return {
+        ok: false,
+        cancelled: false,
+        error: new Error((data && (data.message || data.error)) || 'Gasless facilitator settlement unavailable.'),
+    };
+}
+
 async function connectAndPayWeb3Pass(btn) {
     const statusEl = document.getElementById('pass-wallet-status');
     const fb = document.getElementById('pass-mc-feedback');
+    if (!ensurePassClickwrapAccepted(fb)) return;
     const inp = document.getElementById('pass-mc-tx-input');
     const cfg = PASS_MULTICHAIN[selectedPassChain] || PASS_MULTICHAIN.base;
+    const amountRaw = Math.round(selectedWeb3Usdc * 1e6);
 
     if (cfg.type === 'solana') {
-        if (statusEl) {
-            statusEl.style.color = '#F59E0B';
-            statusEl.textContent = 'Solana uses SPL wallets (Phantom/Solflare). Copy the Solana address below, transfer ' + selectedWeb3Usdc + ' USDC (SPL), then paste the Base58 signature to activate.';
-        }
+        await paySolanaPass1Click(cfg, amountRaw, btn, btn.textContent, statusEl, fb, inp);
         return;
     }
 
@@ -807,7 +1074,24 @@ async function connectAndPayWeb3Pass(btn) {
             }
         }
 
-        const amountRaw = Math.round(selectedWeb3Usdc * 1e6);
+        const gaslessAttempt = await tryEvmGaslessX402(provider, fromAddr, cfg, amountRaw, btn, statusEl);
+        if (gaslessAttempt.ok && gaslessAttempt.data) {
+            if (statusEl) { statusEl.style.color = '#10B981'; statusEl.textContent = '✓ Gasless x402 payment settled on ' + cfg.display_name + '! Your Session Pass is ready above.'; }
+            if (fb) fb.textContent = '';
+            showIssuedPass({
+                pass_token: gaslessAttempt.data.pass_token,
+                credits: gaslessAttempt.data.credits_total,
+                ttl_days: gaslessAttempt.data.ttl_days || (gaslessAttempt.data.tier === 'fleet' ? 365 : 180),
+                sandbox: false,
+            });
+            const panel = document.getElementById('mp-status-panel');
+            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (gaslessAttempt.cancelled) {
+            throw gaslessAttempt.error || new Error('Signature cancelled by user.');
+        }
+
         const recipientHex = String(cfg.recipient || '').toLowerCase().replace(/^0x/, '').padStart(64, '0');
         const amountHex = amountRaw.toString(16).padStart(64, '0');
         const callData = '0xa9059cbb' + recipientHex + amountHex;
@@ -833,7 +1117,12 @@ async function connectAndPayWeb3Pass(btn) {
 
         let issued = null;
         let lastErr = 'Waiting for block confirmation...';
-        for (let attempt = 1; attempt <= 5; attempt++) {
+        const maxAttempts = selectedPassChain === 'ethereum' ? 15 : 10;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            if (statusEl) {
+                statusEl.style.color = '#00F0FF';
+                statusEl.textContent = 'Transaction broadcast (' + txHash.slice(0, 12) + '...). Waiting for RPC confirmation (' + attempt + '/' + maxAttempts + ')...';
+            }
             await new Promise(r => setTimeout(r, attempt === 1 ? 3500 : 3000));
             const res = await fetch('/api/v1/pass-emitir', {
                 method: 'POST',

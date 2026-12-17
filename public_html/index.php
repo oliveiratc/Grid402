@@ -160,7 +160,7 @@ if ($requestPath === '') {
 }
 
 $apiParam = (string) ($_GET['api'] ?? '');
-if ($apiParam === '' && preg_match('#^/api/v1/pass/(balance|limits|statement)$#i', $requestPath, $matchesPassSub)) {
+if ($apiParam === '' && preg_match('#^/api/v1/pass/(balance|limits|statement|solana-context)$#i', $requestPath, $matchesPassSub)) {
     $apiParam = 'pass-' . strtolower($matchesPassSub[1]);
 } elseif ($apiParam === '' && preg_match('#^/api/v1/([a-z0-9_-]+)#i', $requestPath, $matches)) {
     $apiParam = strtolower($matches[1]);
@@ -1393,7 +1393,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -1846,6 +1846,19 @@ if ($isValidApiAction) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         echo json_encode($statement, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // 2.0.5. Proxy gratuito de contexto Solana para checkout 1-Click (/api/v1/pass/solana-context)
+    if ($apiParam === 'pass-solana-context') {
+        $ownerPubkey = trim((string) ($_GET['owner'] ?? ''));
+        $ctx = function_exists('grid402_rpc_get_solana_checkout_context')
+            ? grid402_rpc_get_solana_checkout_context($ownerPubkey)
+            : ['ok' => false, 'code' => 503, 'error' => 'SolanaUnavailable', 'message' => 'Suporte Solana indisponível.'];
+        http_response_code((int) ($ctx['code'] ?? 200));
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($ctx, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -3203,6 +3216,38 @@ if ($isValidApiAction) {
             }
             break;
         case 'pass':
+            $rawPassPost = $rawRequestBody !== '' ? $rawRequestBody : (string) @file_get_contents('php://input');
+            $parsedPassPost = @json_decode($rawPassPost, true);
+            $passTopupRaw = trim((string) (
+                $_GET['topup_token']
+                ?? $_GET['topup']
+                ?? (is_array($parsedPassPost) ? ($parsedPassPost['topup_token'] ?? $parsedPassPost['topup'] ?? '') : '')
+            ));
+            $cleanPassTopup = '';
+            if ($passTopupRaw !== '') {
+                $cleanPassTopup = strtolower($passTopupRaw);
+                if (grid402_pass_verify_token_format($cleanPassTopup) === null) {
+                    $result = [
+                        'ok' => false,
+                        'error' => 'InvalidTopupToken',
+                        'message' => 'Token pass_g402_... informado para recarga Web3 é inválido.',
+                        'code' => 400,
+                    ];
+                    break;
+                }
+                $topupLookup = grid402_get_session_pass_status($cleanPassTopup);
+                if (empty($topupLookup['ok'])) {
+                    $result = [
+                        'ok' => false,
+                        'error' => 'TopupPassNotFound',
+                        'message' => 'Session Pass informado para recarga Web3 não foi encontrado.',
+                        'code' => 404,
+                    ];
+                    break;
+                }
+                $cleanPassTopup = (string) ($topupLookup['pass_token'] ?? $cleanPassTopup);
+            }
+
             if (!empty($validation['needs_settle'])) {
                 $validation = grid402_settle_exact_payment($validation);
                 if (empty($validation['valid'])) {
@@ -3219,7 +3264,58 @@ if ($isValidApiAction) {
                 $rawUnitsPaid = $servicePriceRaw;
             }
             $passTxRef = (string) ($validation['lock_key'] ?? $validation['settlement_tx'] ?? ($proofIsPayload ? ('x402_' . bin2hex(random_bytes(8))) : $paymentProof));
-            $result = grid402_issue_session_pass($passTxRef, $rawUnitsPaid, false);
+
+            if ($cleanPassTopup !== '') {
+                $creditUnitRaw = defined('GRID402_CREDIT_UNIT_RAW') ? max(5000, (int) GRID402_CREDIT_UNIT_RAW) : 5000;
+                if ($rawUnitsPaid >= 20000000) {
+                    $creditsToAdd = 6000;
+                    $extendDays = 365;
+                    $topupTier = 'fleet';
+                } elseif ($rawUnitsPaid >= 5000000) {
+                    $creditsToAdd = 1200;
+                    $extendDays = 180;
+                    $topupTier = 'pro';
+                } elseif ($rawUnitsPaid >= 2000000) {
+                    $creditsToAdd = intdiv($rawUnitsPaid, $creditUnitRaw);
+                    $extendDays = 180;
+                    $topupTier = 'starter';
+                } else {
+                    $creditsToAdd = max(1, intdiv($rawUnitsPaid, $creditUnitRaw));
+                    $extendDays = 180;
+                    $topupTier = 'standard';
+                }
+                $topupRes = grid402_topup_session_pass(
+                    $cleanPassTopup,
+                    $creditsToAdd,
+                    $extendDays,
+                    'x402_' . $passTxRef,
+                    ['source' => (string) ($validation['source'] ?? 'facilitator'), 'outcome' => 'topup']
+                );
+                if (empty($topupRes['ok'])) {
+                    $result = [
+                        'ok' => false,
+                        'error' => (string) ($topupRes['error'] ?? 'PassTopupFailed'),
+                        'message' => (string) ($topupRes['message'] ?? 'Falha ao recarregar Session Pass via x402.'),
+                        'code' => (int) ($topupRes['code'] ?? 500),
+                    ];
+                    break;
+                }
+                $result = [
+                    'ok' => true,
+                    'idempotent' => !empty($topupRes['idempotent']),
+                    'topup_applied' => true,
+                    'credits_added' => (int) ($topupRes['credits_added'] ?? $creditsToAdd),
+                    'tier' => $topupRes['tier'] ?? $topupTier,
+                    'pass_token' => $topupRes['pass_token'] ?? $cleanPassTopup,
+                    'mode' => 'production',
+                    'credits_total' => (int) ($topupRes['credits_total'] ?? 0),
+                    'credits_remaining' => (int) ($topupRes['credits_remaining'] ?? 0),
+                    'expires_at' => $topupRes['expires_at'] ?? null,
+                    'ttl_days' => $extendDays,
+                ];
+            } else {
+                $result = grid402_issue_session_pass($passTxRef, $rawUnitsPaid, false);
+            }
             break;
 
         // Web3 One-Click Top-Up Multi-Chain: emite um Session Pass a partir de uma txHash/assinatura USDC
