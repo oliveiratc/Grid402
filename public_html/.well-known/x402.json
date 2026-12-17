@@ -2,7 +2,7 @@
     "x402Version": 2,
     "name": "Grid402 Network Utilities",
     "alias": "grid402",
-    "description": "31 paid M2M open data, Australian ABN/ACN ASIC lookup, SEC EDGAR filings, package/CVE vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch execution, web extraction, email verification, 5-block global sanctions screening (including Australia DFAT entities), Brazilian KYB/compliance and network utility endpoints under HTTP 402 x402 v2 (Base, Polygon and Arbitrum USDC) plus free cryptographic verification.",
+    "description": "34 paid M2M open data, Australian ABN/ACN ASIC lookup, SEC EDGAR filings, package/CVE vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch execution, web extraction, email verification, 5-block global sanctions screening (including Australia DFAT entities), Brazilian KYB/compliance and network utility endpoints under HTTP 402 x402 v2 (Base, Polygon and Arbitrum USDC) plus free cryptographic verification.",
     "website": "https://grid402.online",
     "network": "eip155:8453",
     "networks": [
@@ -76,19 +76,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -132,19 +119,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -190,19 +164,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -246,19 +207,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -304,19 +252,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -360,19 +295,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "2250000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -418,19 +340,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "3750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -474,19 +383,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "7500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -532,19 +428,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "2250000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -588,19 +471,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -646,19 +516,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -703,19 +560,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -723,7 +567,7 @@
             "resource": "https://grid402.online/api/v1/bcb-sgs",
             "type": "http",
             "method": "GET",
-            "description": "Generic time-series lookup for any Banco Central do Brasil SGS code (last up to 120 points or 5-year range) via OData/REST.",
+            "description": "Verifiable public data API 'bcb-sgs' by Grid402 with ECDSA secp256k1 oracle proof and HTTP x402 settlement.",
             "accepts": [
                 {
                     "scheme": "exact",
@@ -759,19 +603,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -780,7 +611,7 @@
             "resource": "https://grid402.online/api/v1/inflation-br",
             "type": "http",
             "method": "GET",
-            "description": "Curated Brazilian inflation and contract indexation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly and 12m compounded rates.",
+            "description": "Verifiable public data API 'inflation-br' by Grid402 with ECDSA secp256k1 oracle proof and HTTP x402 settlement.",
             "accepts": [
                 {
                     "scheme": "exact",
@@ -816,19 +647,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -837,7 +655,7 @@
             "resource": "https://grid402.online/api/v1/macro-br",
             "type": "http",
             "method": "GET",
-            "description": "Curated Brazilian macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency).",
+            "description": "Verifiable public data API 'macro-br' by Grid402 with ECDSA secp256k1 oracle proof and HTTP x402 settlement.",
             "accepts": [
                 {
                     "scheme": "exact",
@@ -873,19 +691,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -931,19 +736,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -987,19 +779,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1045,19 +824,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1101,19 +867,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1159,19 +912,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "4500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1216,28 +956,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
-                },
-                {
-                    "scheme": "incentiv-eoa-tx",
-                    "network": "eip155:24101",
-                    "asset": "0x16e43840d8D79896A389a3De85aB0B0210C05685",
-                    "amount": "10000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 300,
-                    "extra": {}
                 }
             ]
         },
@@ -1281,19 +999,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1339,19 +1044,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "3000000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1395,19 +1087,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1453,19 +1132,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1509,19 +1175,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1567,19 +1220,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1623,19 +1263,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "2250000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1681,19 +1308,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1737,19 +1351,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1795,19 +1396,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "1500000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1851,19 +1439,6 @@
                     "extra": {
                         "name": "USD Coin",
                         "version": "2"
-                    }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
                     }
                 }
             ]
@@ -1909,19 +1484,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "750000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         },
@@ -1966,19 +1528,6 @@
                         "name": "USD Coin",
                         "version": "2"
                     }
-                },
-                {
-                    "scheme": "exact",
-                    "network": "eip155:137",
-                    "asset": "0xB1EF313E3119e13f827E14D7c90E03180ac828ed",
-                    "amount": "300000000",
-                    "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90",
-                    "maxTimeoutSeconds": 120,
-                    "extra": {
-                        "assetTransferMethod": "permit2",
-                        "name": "Cloud AUD",
-                        "decimals": 8
-                    }
                 }
             ]
         }
@@ -1987,5 +1536,5 @@
     "protocol": "x402",
     "scheme": "exact",
     "settlement": "EIP-3009 + Permit2",
-    "updated": "2026-12-02"
+    "updated": "2026-12-17"
 }
