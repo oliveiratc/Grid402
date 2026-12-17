@@ -86,8 +86,14 @@ if ($token !== '' && $chatId !== '' && (string) grid402_env('GRID402_DISABLE_TEL
     $msg .= "💰 *Faturamento:* US$ " . number_format((float) $snapshot['revenue']['today_usdc'], 4) . " (" . $revSign . number_format($revD1, 1) . "%)\n";
     $msg .= "⚡ *Consultas Pagas:* " . (int) $snapshot['revenue']['paid_requests'] . " pagas\n";
     $msg .= "🏦 *Saldo On-Chain Total:* US$ " . number_format((float) $snapshot['revenue']['wallets_balance_total_usdc'], 4) . " (Base: US$ " . number_format((float) $snapshot['revenue']['wallet_base_usdc'], 4) . " · Solana: US$ " . number_format((float) $snapshot['revenue']['wallet_solana_usdc'], 4) . ")\n\n";
-    $msg .= "👥 *Audiência Web (Umami):* " . (int) $snapshot['audience']['umami_visitors'] . " visitantes (" . $visSign . number_format($visD1, 1) . "%) · " . (int) ($snapshot['audience']['human_page_views'] ?? 0) . " views HTML\n";
-    $msg .= "⏱️ *Tempo Médio:* " . gmdate("i\m s\s", (int) ($snapshot['audience']['umami_avg_time_sec'] ?? 0)) . " · Rejeição: " . (float) ($snapshot['audience']['umami_bounce_rate_pct'] ?? 0.0) . "%\n";
+    $umamiLive = (($snapshot['audience']['umami_status'] ?? '') === 'live');
+    $humanViews = (int) ($snapshot['audience']['human_page_views'] ?? 0);
+    if ($umamiLive) {
+        $msg .= "👥 *Audiência Web (Umami):* " . (int) $snapshot['audience']['umami_visitors'] . " visitantes (" . $visSign . number_format($visD1, 1) . "%) · " . $humanViews . " views HTML\n";
+        $msg .= "⏱️ *Tempo Médio:* " . gmdate("i\m s\s", (int) ($snapshot['audience']['umami_avg_time_sec'] ?? 0)) . " · Rejeição: " . (float) ($snapshot['audience']['umami_bounce_rate_pct'] ?? 0.0) . "%\n";
+    } else {
+        $msg .= "👥 *Audiência Web:* " . $humanViews . " views HTML (" . $visSign . number_format($visD1, 1) . "%)\n";
+    }
     $msg .= "🌐 *x402scan (30d):* " . (int) $snapshot['revenue']['x402scan_txs_d30'] . " txs · US$ " . number_format((float) $snapshot['revenue']['x402scan_volume_d30_usdc'], 4) . "\n\n";
     $msg .= "🔗 [Abrir Cockpit Admin](https://grid402.online/admin)";
 
