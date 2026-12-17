@@ -5199,6 +5199,9 @@ grid402_log_public_visit('/');
             <p style="margin-top: .7rem; font-size: .82rem; color: var(--text-muted);" data-i18n-html="hero.subnote">
                 No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: Stripe USD Card / Apple Pay (from $5), gasless x402 (Base, Polygon, Arbitrum, Solana), RapidAPI (USD Card) or Pix (from R$ 4.90).
             </p>
+            <p style="margin-top: .45rem; font-size: .84rem; color: var(--text-muted);">
+                Precisa validar rapidamente um CNPJ brasileiro? <a href="/api-cnpj" style="color: var(--accent); text-decoration: underline;">Consultar CNPJ de fornecedor</a>
+            </p>
         </section>
 
         <!-- Grid dos Servicos Publicos (Flagship KYB, Compliance, SEC & RAG priorizados no topo) -->

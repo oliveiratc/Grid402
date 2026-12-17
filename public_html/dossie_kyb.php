@@ -341,6 +341,9 @@ $cleanSolicitante = trim($cleanSolicitante);
             <button type="button" class="chip" data-sample="33000167000101">Petrobras (33.000.167/0001-01)</button>
             <button type="button" class="chip" data-sample="60701190000104">Itaú Unibanco (60.701.190/0001-04)</button>
         </div>
+        <p style="margin:.7rem 0 0;font-size:.84rem;color:var(--muted);">
+            Quer apenas conferir razão social e situação cadastral antes de gerar o dossiê? <a href="/api-cnpj" style="color:var(--cyan);">Consultar CNPJ de fornecedor</a>
+        </p>
     </section>
 
     <div id="alert-box" class="alert" role="alert"></div>
