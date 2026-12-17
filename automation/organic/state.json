@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T10:05:09.129Z",
+  "updated_at": "2026-12-17T17:56:55.311Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -20,7 +20,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T10:05:08.492Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -40,7 +40,7 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-17T10:05:08.492Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     },
     "bcb-sgs-li-launch": {
       "id": "bcb-sgs-li-launch",
@@ -60,7 +60,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T10:05:08.492Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     },
     "bcb-sgs-fc-launch": {
       "id": "bcb-sgs-fc-launch",
@@ -70,7 +70,7 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-17T10:05:08.492Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     },
     "bcb-sgs-devto-migration": {
       "id": "bcb-sgs-devto-migration",
@@ -130,7 +130,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T10:05:08.492Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     },
     "w13-li-kyb-reverso": {
       "id": "w13-li-kyb-reverso",
@@ -150,7 +150,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T10:05:09.129Z"
+      "updated_at": "2026-12-17T17:56:55.311Z"
     }
   }
 }
