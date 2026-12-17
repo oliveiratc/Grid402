@@ -929,6 +929,23 @@ function grid402_admin_render_pass_pix_funnel(array $funnel): string {
                 . '</td><td>' . ($counts['qr_visible'] ?? 'N/D') . '</td><td>' . $counts['approved'] . '</td></tr>';
         }
     }
+    $html .= '</tbody></table></div>'
+        . '<div class="panel-subtitle">Classificação do ambiente desde ' . ($funnel['v2_coverage_brt'] ?? 'N/D')
+        . ' · Pedidos anteriores preservados na tabela acima.</div>'
+        . '<div class="table-wrap"><table><thead><tr><th>Criação</th><th>Pix com ambiente live confirmado</th>'
+        . '<th>Ambiente não classificado</th></tr></thead><tbody>';
+    foreach ($funnel['v2_days'] ?? [] as $day => $counts) {
+        $label = substr($day, 8, 2) . '/' . substr($day, 5, 2);
+        if ($counts === null) {
+            $html .= '<tr><td>' . $label . '</td><td>N/D</td><td>N/D</td></tr>';
+            continue;
+        }
+        if ($day === ($funnel['v2_partial_day'] ?? null)) {
+            $label .= ' · Parcial desde ' . $funnel['v2_partial_from'];
+        }
+        $html .= '<tr><td>' . $label . '</td><td>' . $counts['confirmed']
+            . '</td><td>' . $counts['unclassified'] . '</td></tr>';
+    }
     return $html . '</tbody></table></div></section>';
 }
 

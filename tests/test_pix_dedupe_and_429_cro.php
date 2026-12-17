@@ -49,6 +49,7 @@ $GLOBALS['grid402_mp_http_transport'] = static function (string $method, string 
         'data' => [
             'id' => $pid,
             'status' => 'pending',
+            'live_mode' => true,
             'date_of_expiration' => $body['date_of_expiration'] ?? gmdate('Y-m-d\TH:i:s.000\Z', time() + 1800),
             'point_of_interaction' => [
                 'transaction_data' => [

@@ -914,13 +914,8 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     $input = is_array($jsonBody) ? $jsonBody : $_POST;
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
-        $referer = parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''));
-        $refererHost = strtolower((string) ($referer['host'] ?? ''));
-        if (isset($referer['port'])) {
-            $refererHost .= ':' . $referer['port'];
-        }
-        $measurePass = ($referer['path'] ?? '') === '/pass' && $refererHost !== ''
-            && $refererHost === strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''));
+        // A origem normalizada atribui apenas a telemetria; nao autoriza o pagamento.
+        $measurePass = grid402_mp_normalize_source((string) ($input['source'] ?? '')) === 'pass';
         $res = grid402_mp_create_pix(
             (string) ($input['tier'] ?? ''),
             (string) ($input['email'] ?? ''),
@@ -3533,8 +3528,8 @@ grid402_log_public_visit('/');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Grid402 - Global Open-Data &amp; Network Utilities M2M Hub (HTTP x402 on Base)</title>
-    <meta name="description" content="Grid402: Global M2M public data and network utilities oracle (GLEIF LEI, OFAC SDN, Web3 AML, CNPJ, CEP, Forex, Crypto, DNS, SSL, ASN) for AI agents and developers, settled via HTTP x402 in USDC on Base.">
+    <title>Grid402 | Public Data APIs &amp; KYB for AI Agents (HTTP x402)</title>
+    <meta name="description" content="Grid402 offers public data, KYB, CNPJ, sanctions and network utility APIs for AI agents. Pay per call via HTTP x402 on Base, Polygon, Arbitrum or Solana.">
     <link rel="canonical" href="https://grid402.online/">
     <link rel="service-desc" type="application/vnd.oai.openapi+json" href="/openapi.json">
     <link rel="help" type="text/markdown" href="/llms.txt">
@@ -3619,8 +3614,8 @@ grid402_log_public_visit('/');
     }
     </script>
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Grid402 - Global Open-Data & Network Utilities M2M Hub (HTTP x402 on Base)',
-    'description' => 'Grid402: Global M2M public data and network utilities oracle (GLEIF LEI, OFAC SDN, Web3 AML, CNPJ, CEP, Forex, Crypto, DNS, SSL, ASN) for AI agents and developers, settled via HTTP x402 in USDC on Base.',
+    'title' => 'Grid402 | Public Data APIs & KYB for AI Agents (HTTP x402)',
+    'description' => 'Grid402 offers public data, KYB, CNPJ, sanctions and network utility APIs for AI agents. Pay per call via HTTP x402 on Base, Polygon, Arbitrum or Solana.',
     'path' => '/',
     'card' => 'global',
     'locale' => 'en_US',
