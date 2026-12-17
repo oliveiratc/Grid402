@@ -915,8 +915,10 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
         ];
     }
 
-    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) restrita ao /api/v1/lei (opt-in via GRID402_INCENTIV_X402_ENABLED=true)
-    if (grid402_is_incentiv_x402_enabled() && strtolower(trim((string) $serviceName)) === 'lei') {
+    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) para todos os endpoints pagos de dados
+    // (opt-in via GRID402_INCENTIV_X402_ENABLED=true; bloqueada em /pass e /pass-emitir por seguranca)
+    $incentivSvcNorm = strtolower(trim((string) $serviceName));
+    if (grid402_is_incentiv_x402_enabled() && !in_array($incentivSvcNorm, ['pass', 'pass-emitir'], true)) {
         $accepts[] = [
             'scheme' => 'incentiv-eoa-tx',
             'network' => 'eip155:24101',

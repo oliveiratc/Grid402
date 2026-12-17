@@ -1473,12 +1473,12 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
     }
 
     if ($authType === 'incentiv_eoa_tx') {
-        if ($serviceSlug !== 'lei') {
+        if (in_array($serviceSlug, ['pass', 'pass-emitir'], true)) {
             return [
                 'valid' => false,
                 'code' => 402,
                 'category' => 'payment_rejected',
-                'reason' => 'O esquema incentiv-eoa-tx (eip155:24101) esta habilitado exclusivamente para o endpoint /api/v1/lei.',
+                'reason' => 'O esquema incentiv-eoa-tx (eip155:24101) nao e aceito para compra/emissao de Session Pass (/api/v1/pass e /api/v1/pass-emitir).',
             ];
         }
         $nonceKey = 'incentiv:' . hash('sha256', strtolower((string) ($decoded['signed_transaction'] ?? '')));

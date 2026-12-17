@@ -75,11 +75,20 @@ inc_assert(
 $otherAccepts = grid402_build_accepts(5000, 'extract');
 $hasIncOther = false;
 foreach ($otherAccepts as $offer) {
-    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx') {
+    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx' && ($offer['network'] ?? '') === 'eip155:24101') {
         $hasIncOther = true;
     }
 }
-inc_assert('accepts[] de outros servicos (extract) NAO inclui incentiv-eoa-tx', !$hasIncOther);
+inc_assert('accepts[] de outros servicos de dados (extract) tambem inclui incentiv-eoa-tx quando opt-in ativo', $hasIncOther);
+
+$passAccepts = grid402_build_accepts(2000000, 'pass');
+$hasIncPass = false;
+foreach ($passAccepts as $offer) {
+    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx') {
+        $hasIncPass = true;
+    }
+}
+inc_assert('accepts[] de /api/v1/pass NAO inclui incentiv-eoa-tx (trava de seguranca)', !$hasIncPass);
 
 // 2. Roteamento de facilitador para eip155:24101
 $cands = grid402_resolve_facilitator_candidates('eip155:24101');
@@ -112,18 +121,18 @@ $incPayload = base64_encode((string) json_encode([
     ],
 ]));
 
-// Bloqueio estrito fora de /api/v1/lei (ex.: /api/v1/pass ou /api/v1/cnpj)
+// Bloqueio estrito em /api/v1/pass e /api/v1/pass-emitir (trava contra emissao de Session Pass via facilitador externo)
 $callsOutside = 0;
 $GLOBALS['grid402_facilitator_transport'] = static function () use (&$callsOutside): array {
     $callsOutside++;
     return ['status' => 200, 'body' => '{"isValid":true}', 'error' => null];
 };
 $resPass = grid402_verify_exact_payment($incPayload, 10000, 'https://grid402.online/api/v1/pass');
-$resCnpj = grid402_verify_exact_payment($incPayload, 10000, 'https://grid402.online/api/v1/cnpj');
+$resPassEmitir = grid402_verify_exact_payment($incPayload, 10000, 'https://grid402.online/api/v1/pass-emitir');
 inc_assert(
-    'Bloqueia incentiv-eoa-tx em /api/v1/pass e /api/v1/cnpj antes de chamar facilitador',
+    'Bloqueia incentiv-eoa-tx em /api/v1/pass e /api/v1/pass-emitir antes de chamar facilitador',
     empty($resPass['valid']) && ($resPass['code'] ?? 0) === 402
-    && empty($resCnpj['valid']) && ($resCnpj['code'] ?? 0) === 402
+    && empty($resPassEmitir['valid']) && ($resPassEmitir['code'] ?? 0) === 402
     && $callsOutside === 0,
     "callsOutside={$callsOutside}"
 );
