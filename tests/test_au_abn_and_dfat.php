@@ -338,8 +338,8 @@ try {
             $hasCaud15m = true;
         }
     }
-    au_assert($r402['code'] === 402 && $hasUsdc10k && $hasCaud15m, 'HTTP 402 em /api/v1/abn anuncia 10000 raw USDC e 1500000 CAUD Permit2');
-    au_assert(str_contains((string) ($r402['headers']['x-accept-payment'] ?? ''), 'polygon:caud:'), 'Header X-Accept-Payment inclui polygon:caud em /api/v1/abn');
+    au_assert($r402['code'] === 402 && $hasUsdc10k && !$hasCaud15m, 'HTTP 402 em /api/v1/abn anuncia 10000 raw USDC sem CAUD Permit2 por padrao');
+    au_assert(!str_contains((string) ($r402['headers']['x-accept-payment'] ?? ''), 'polygon:caud:'), 'Header X-Accept-Payment nao anuncia polygon:caud por padrao em /api/v1/abn');
 
     $batchBody = json_encode([
         'items' => [

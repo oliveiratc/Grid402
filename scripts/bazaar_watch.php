@@ -3,11 +3,15 @@
  * Grid402 // Bazaar Watch — verifica periodicamente o catálogo PayAI (x402 Bazaar)
  * para a carteira canônica do Grid402 com controle de estado anti-spam.
  *
- * Uso: php scripts/bazaar_watch.php
+ * Uso: php scripts/bazaar_watch.php [--dry-run]
  *
  * Comportamento:
  *  - Persiste o último estado/contagem em `scripts/bazaar_watch_state.json`;
  *  - Grava no log `scripts/bazaar_watch.log` o estado atual (0 itens / N itens);
+ *  - Compara o catálogo indexado no PayAI Bazaar (EVM + Solana, com limit=100)
+ *    contra os 34 endpoints pagos de `grid402_get_utility_services()` (excluindo
+ *    `/api/v1/verify` gratuito) e reporta faltantes e eventuais rotas gratuitas;
+ *  - Em `--dry-run`, apenas imprime o diagnóstico JSON/texto sem gravar estado, log ou Telegram;
  *  - Envia alerta no Telegram SOMENTE quando houver mudança real (expansão, atualização
  *    da lista de recursos, queda de contagem ou queda/recuperação do endpoint discovery),
  *    eliminando alertas repetidos 2x/dia quando nada mudou;
@@ -29,7 +33,43 @@ if (is_file($configFile)) {
 }
 
 const PAY_TO = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
-const DISCOVERY_URL = 'https://facilitator.payai.network/discovery/resources?payTo=' . PAY_TO;
+const PAY_TO_SOLANA = defined('GRID402_SOLANA_WALLET_ADDRESS')
+    ? (string) GRID402_SOLANA_WALLET_ADDRESS
+    : 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C';
+const DISCOVERY_URL = 'https://facilitator.payai.network/discovery/resources?limit=100&payTo=' . PAY_TO;
+const DISCOVERY_URL_SOLANA = 'https://facilitator.payai.network/discovery/resources?limit=100&payTo=' . PAY_TO_SOLANA;
+
+function bazaar_watch_expected_paid_slugs(): array {
+    if (function_exists('grid402_get_utility_services')) {
+        $slugs = [];
+        foreach (grid402_get_utility_services() as $slug => $svc) {
+            $priceStr = strtolower((string) ($svc['price_usdc'] ?? '0'));
+            if ($slug === 'verify' || $priceStr === 'gratuito' || (float) $priceStr <= 0.0) {
+                continue;
+            }
+            $slugs[] = (string) $slug;
+        }
+        sort($slugs, SORT_STRING);
+        return $slugs;
+    }
+
+    $fallback = [
+        'abn', 'asn', 'batch', 'bcb-sgs', 'cep', 'chain-telemetry', 'cnpj', 'compliance',
+        'crypto', 'dns', 'domain-audit', 'dossier', 'email-verify', 'extract', 'forex',
+        'global-markets', 'holidays', 'indicators', 'inflation-br', 'kyb-audit', 'lei',
+        'macro-br', 'market-snapshot', 'notarize', 'ofac', 'pass', 'prediction-markets',
+        'sanctions', 'sec-company', 'simples', 'ssl', 'token-safety', 'vuln-audit', 'workdays',
+    ];
+    sort($fallback, SORT_STRING);
+    return $fallback;
+}
+
+function bazaar_watch_extract_slug(string $resourceUrl): string {
+    if (preg_match('#/api/v1/([a-z0-9-]+)$#i', rtrim($resourceUrl, '/'), $m)) {
+        return strtolower($m[1]);
+    }
+    return '';
+}
 
 function bazaar_watch_state_file(): string {
     $custom = trim((string) getenv('GRID402_BAZAAR_STATE_FILE'));
@@ -177,61 +217,109 @@ function bazaar_watch_send_telegram(string $text): bool {
     return ($http >= 200 && $http < 300);
 }
 
-// ---------------------------------------------------------------- estado anterior
+// ---------------------------------------------------------------- flags e estado anterior
+$dryRun = in_array('--dry-run', $argv ?? [], true);
 $nowIso = gmdate('Y-m-d\TH:i:s\Z');
 $prevState = bazaar_watch_read_state();
 $prevCount = array_key_exists('last_count', $prevState) ? (int) $prevState['last_count'] : null;
 $prevHash = (string) ($prevState['last_resources_hash'] ?? '');
 $prevStatus = (string) ($prevState['last_status'] ?? 'unknown');
 
-// ---------------------------------------------------------------- fetch
+// ---------------------------------------------------------------- fetch EVM + Solana
 $body = bazaar_watch_http_get(DISCOVERY_URL);
 if ($body === null) {
-    bazaar_watch_log('error: discovery indisponivel (curl falhou)');
+    if (!$dryRun) {
+        bazaar_watch_log('error: discovery indisponivel (curl falhou)');
+    } else {
+        echo "[DRY-RUN] error: discovery EVM indisponivel\n";
+    }
     $shouldAlertOutage = ($prevStatus === 'ok');
-    if ($shouldAlertOutage) {
+    if (!$dryRun && $shouldAlertOutage) {
         bazaar_watch_send_telegram("⚠️ Grid402 BAZAAR: endpoint discovery indisponível (antes havia " . ($prevCount ?? 0) . " item(s)).\n\nhttps://grid402.online");
     }
-    $prevState['last_status'] = 'error';
-    $prevState['last_checked_at'] = $nowIso;
-    if ($shouldAlertOutage) {
-        $prevState['last_alert_at'] = $nowIso;
+    if (!$dryRun) {
+        $prevState['last_status'] = 'error';
+        $prevState['last_checked_at'] = $nowIso;
+        if ($shouldAlertOutage) {
+            $prevState['last_alert_at'] = $nowIso;
+        }
+        bazaar_watch_write_state($prevState);
     }
-    bazaar_watch_write_state($prevState);
-    exit(0);
+    exit($dryRun ? 1 : 0);
 }
 
 $json = json_decode($body, true);
 if (!is_array($json) || !isset($json['items']) || !is_array($json['items'])) {
-    bazaar_watch_log('error: payload inesperado da discovery: ' . substr($body, 0, 120));
+    if (!$dryRun) {
+        bazaar_watch_log('error: payload inesperado da discovery: ' . substr($body, 0, 120));
+    } else {
+        echo "[DRY-RUN] error: payload inesperado da discovery\n";
+    }
     $shouldAlertBadPayload = ($prevStatus === 'ok');
-    if ($shouldAlertBadPayload) {
+    if (!$dryRun && $shouldAlertBadPayload) {
         bazaar_watch_send_telegram("⚠️ Grid402 BAZAAR: discovery retornou payload inesperado.\n\nhttps://grid402.online");
     }
-    $prevState['last_status'] = 'error';
-    $prevState['last_checked_at'] = $nowIso;
-    if ($shouldAlertBadPayload) {
-        $prevState['last_alert_at'] = $nowIso;
+    if (!$dryRun) {
+        $prevState['last_status'] = 'error';
+        $prevState['last_checked_at'] = $nowIso;
+        if ($shouldAlertBadPayload) {
+            $prevState['last_alert_at'] = $nowIso;
+        }
+        bazaar_watch_write_state($prevState);
     }
-    bazaar_watch_write_state($prevState);
-    exit(0);
+    exit($dryRun ? 1 : 0);
 }
+
+$solBody = bazaar_watch_http_get(DISCOVERY_URL_SOLANA);
+$solJson = ($solBody !== null) ? json_decode($solBody, true) : null;
+$solItems = (is_array($solJson) && isset($solJson['items']) && is_array($solJson['items'])) ? $solJson['items'] : [];
 
 $items = $json['items'];
 $count = count($items);
+$solanaCount = count($solItems);
 $titles = [];
 $signatureParts = [];
+$evmSlugs = [];
 foreach ($items as $item) {
     $res = is_array($item['resource'] ?? null) ? $item['resource'] : [];
     $resUrl = is_string($item['resource'] ?? null) ? (string) $item['resource'] : (string) ($res['url'] ?? ($item['url'] ?? ''));
     $title = (string) ($res['title'] ?? ($resUrl !== '' ? $resUrl : ($item['title'] ?? '?')));
     $titles[] = '• ' . $title;
     $signatureParts[] = $resUrl !== '' ? $resUrl : $title;
+    $slug = bazaar_watch_extract_slug($resUrl);
+    if ($slug !== '') {
+        $evmSlugs[] = $slug;
+    }
 }
+
+$solanaSlugs = [];
+foreach ($solItems as $item) {
+    $res = is_array($item['resource'] ?? null) ? $item['resource'] : [];
+    $resUrl = is_string($item['resource'] ?? null) ? (string) $item['resource'] : (string) ($res['url'] ?? ($item['url'] ?? ''));
+    $slug = bazaar_watch_extract_slug($resUrl);
+    if ($slug !== '') {
+        $solanaSlugs[] = $slug;
+    }
+}
+
+$evmSlugs = array_values(array_unique($evmSlugs));
+$solanaSlugs = array_values(array_unique($solanaSlugs));
+$indexedPaidPool = array_values(array_unique(array_merge($evmSlugs, $solanaSlugs)));
+$expectedPaidSlugs = bazaar_watch_expected_paid_slugs();
+$indexedPaidSlugs = array_values(array_intersect($expectedPaidSlugs, $indexedPaidPool));
+$missingPaidSlugs = array_values(array_diff($expectedPaidSlugs, $indexedPaidPool));
+$unexpectedFreeOrLegacySlugs = array_values(array_diff($indexedPaidPool, $expectedPaidSlugs));
+sort($indexedPaidSlugs, SORT_STRING);
+sort($missingPaidSlugs, SORT_STRING);
+sort($unexpectedFreeOrLegacySlugs, SORT_STRING);
+
 sort($signatureParts, SORT_STRING);
 $resourcesHash = sha1(implode('|', $signatureParts));
 
-bazaar_watch_log("discovery ok: $count item(s) catalogado(s) (anterior: " . ($prevCount === null ? 'n/a' : (string) $prevCount) . ")");
+$coverageMsg = count($indexedPaidSlugs) . '/' . count($expectedPaidSlugs) . ' pagos indexados (EVM: ' . $count . ', Solana: ' . $solanaCount . ', faltantes: ' . count($missingPaidSlugs) . ')';
+if (!$dryRun) {
+    bazaar_watch_log("discovery ok: $count item(s) EVM, $solanaCount Solana | $coverageMsg (anterior: " . ($prevCount === null ? 'n/a' : (string) $prevCount) . ")");
+}
 
 // ------------------------------------------------------------ deteccao de mudanca / queda
 $countChanged = ($prevCount === null) ? ($count > 0) : ($count !== $prevCount);
@@ -242,12 +330,32 @@ $shouldNotify = $countChanged || $catalogChanged || $recoveredFromError;
 
 $newState = [
     'pay_to' => PAY_TO,
+    'pay_to_solana' => PAY_TO_SOLANA,
     'last_count' => $count,
+    'last_solana_count' => $solanaCount,
+    'expected_paid_count' => count($expectedPaidSlugs),
+    'indexed_paid_count' => count($indexedPaidSlugs),
+    'missing_paid_slugs' => $missingPaidSlugs,
+    'unexpected_slugs' => $unexpectedFreeOrLegacySlugs,
     'last_resources_hash' => $resourcesHash,
     'last_status' => 'ok',
     'last_checked_at' => $nowIso,
     'last_alert_at' => (string) ($prevState['last_alert_at'] ?? ''),
 ];
+
+if ($dryRun) {
+    echo json_encode([
+        'dry_run' => true,
+        'evm_count' => $count,
+        'solana_count' => $solanaCount,
+        'expected_paid_count' => count($expectedPaidSlugs),
+        'indexed_paid_count' => count($indexedPaidSlugs),
+        'missing_paid_slugs' => $missingPaidSlugs,
+        'unexpected_slugs' => $unexpectedFreeOrLegacySlugs,
+        'would_notify' => $shouldNotify,
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    exit(0);
+}
 
 if (!$shouldNotify) {
     bazaar_watch_log("sem alteracao (mantido em $count item(s); alerta Telegram suprimido)");
@@ -267,8 +375,11 @@ if ($prevCount !== null && $count < $prevCount) {
     $headline = "🎉 Grid402 BAZAAR: discovery passou para {$count} item(s)!";
 }
 
-$bodyList = !empty($titles) ? ("\n\n" . implode("\n", array_slice($titles, 0, 30))) : '';
-$text = $headline . $bodyList . "\n\nhttps://grid402.online";
+$missingSummary = !empty($missingPaidSlugs)
+    ? ("\n\nCobertura paga: " . count($indexedPaidSlugs) . '/' . count($expectedPaidSlugs) . "\nFaltantes (" . count($missingPaidSlugs) . "): " . implode(', ', $missingPaidSlugs))
+    : ("\n\nCobertura paga completa: " . count($indexedPaidSlugs) . '/' . count($expectedPaidSlugs) . '!');
+$bodyList = !empty($titles) ? ("\n\n" . implode("\n", array_slice($titles, 0, 35))) : '';
+$text = $headline . $missingSummary . $bodyList . "\n\nhttps://grid402.online";
 
 bazaar_watch_send_telegram($text);
 $newState['last_alert_at'] = $nowIso;

@@ -33,15 +33,18 @@ $promoCampaign = (is_array($promoStatus) && !empty($promoStatus['ok'])) ? $promo
 $reqTierParam = strtolower(trim((string) ($_GET['tier'] ?? '')));
 $reqMethodParam = strtolower(trim((string) ($_GET['method'] ?? '')));
 $reqLangParam = strtolower(trim((string) ($_GET['lang'] ?? '')));
+$reqModeParam = strtolower(trim((string) ($_GET['mode'] ?? '')));
+$isTopupMode = ($requestedTopup !== '' || $reqModeParam === 'topup');
 $isUsdExplicit = ($reqLangParam === 'en' || in_array($reqTierParam, ['starter_usd', 'pro_monthly_usd', 'fleet_monthly_usd'], true));
 $preferBrlFirst = !$isUsdExplicit && (
     in_array($reqMethodParam, ['pix', 'card'], true)
     || in_array($reqTierParam, ['micro', 'starter', 'pro', 'fleet', 'finance_pack'], true)
     || $reqLangParam === 'pt'
 );
+$initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-BR' : 'en';
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<?php echo $initialHtmlLang; ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -98,9 +101,11 @@ $preferBrlFirst = !$isUsdExplicit && (
         .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.8rem; font-weight:700; background:rgba(245,158,11,.15); color:var(--warn); border:1px solid rgba(245,158,11,.35); }
         .status-pill.ok { background:rgba(16,185,129,.15); color:var(--green); border-color:rgba(16,185,129,.35); }
         .token-box { background:#050914; border:1px solid var(--green); border-radius:10px; padding:1rem; margin-top:.75rem; word-break:break-all; font-family:'JetBrains Mono',monospace; font-size:1rem; color:var(--cyan); }
-        .g402-clickwrap-box { position:sticky; top:8px; z-index:30; backdrop-filter:blur(10px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
-        .g402-clickwrap-box.clickwrap-ok { border-color:rgba(16,185,129,.7) !important; background:rgba(6,78,59,.45) !important; }
-        .g402-clickwrap-box.clickwrap-warn { border-color:#F59E0B !important; box-shadow:0 0 0 3px rgba(245,158,11,.25); background:rgba(120,53,15,.48) !important; }
+        .g402-clickwrap-box { position:sticky; top:var(--g402-nav-h, 72px); z-index:45; background:rgba(11,19,43,.95) !important; backdrop-filter:blur(10px); scroll-margin-top:calc(var(--g402-nav-h, 72px) + 16px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+        .g402-clickwrap-box.clickwrap-ok { border-color:rgba(16,185,129,.7) !important; background:rgba(6,78,59,.92) !important; }
+        .g402-clickwrap-box.clickwrap-warn { border-color:#F59E0B !important; box-shadow:0 0 0 3px rgba(245,158,11,.28); background:rgba(120,53,15,.94) !important; }
+        .g402-clickwrap-alert { display:none; margin-top:.5rem; padding:.45rem .65rem; border-radius:7px; background:rgba(245,158,11,.18); border:1px solid rgba(245,158,11,.55); color:#FDE68A; font-size:.82rem; font-weight:600; line-height:1.4; }
+        .g402-clickwrap-box.clickwrap-warn .g402-clickwrap-alert { display:block; }
         .pix-meta-bar { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; padding:.5rem .75rem; border-radius:8px; background:rgba(6,11,25,.75); border:1px solid var(--border); margin-bottom:.75rem; font-size:.82rem; }
         .pix-live-status { display:inline-flex; align-items:center; gap:.45rem; color:#CBD5E1; }
         .pix-live-dot { width:8px; height:8px; border-radius:999px; background:#10B981; box-shadow:0 0 0 0 rgba(16,185,129,.7); animation:g402Pulse 1.6s infinite; flex-shrink:0; }
@@ -121,7 +126,7 @@ $preferBrlFirst = !$isUsdExplicit && (
         'idle_passes' => $userIdleStats['idle_passes'],
         'idle_usdc'   => $userIdleStats['idle_usdc'],
         'expires_in'  => $userIdleStats['expires_min_days'],
-        'lang'        => 'en',
+        'lang'        => ($initialHtmlLang === 'pt-BR' || $preferBrlFirst) ? 'pt' : 'en',
     ]); ?>
     <?php endif; ?>
 
@@ -162,21 +167,21 @@ $preferBrlFirst = !$isUsdExplicit && (
     <?php endif; ?>
 
     <!-- Seletor: Novo Session Pass vs Recarregar mesmo token (Top-Up) -->
-    <section id="pass-mode-selector" aria-label="Session Pass purchase or top-up mode" style="margin:1.1rem 0;background:var(--surface);border:1px solid <?php echo $requestedTopup !== '' ? 'var(--cyan)' : 'var(--border)'; ?>;border-radius:12px;padding:1rem 1.25rem;">
+    <section id="pass-mode-selector" aria-label="Session Pass purchase or top-up mode" style="margin:1.1rem 0;background:var(--surface);border:1px solid <?php echo $isTopupMode ? 'var(--cyan)' : 'var(--border)'; ?>;border-radius:12px;padding:1rem 1.25rem;">
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;justify-content:space-between;">
             <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
                 <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:#fff;">
-                    <input type="radio" name="pass_order_mode" id="mode-new-pass" value="new" <?php echo $requestedTopup === '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
+                    <input type="radio" name="pass_order_mode" id="mode-new-pass" value="new" <?php echo !$isTopupMode ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
                     <span data-i18n="pass.mode.new">Create new Session Pass</span>
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.92rem;font-weight:700;color:var(--cyan);">
-                    <input type="radio" name="pass_order_mode" id="mode-topup-pass" value="topup" <?php echo $requestedTopup !== '' ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
+                    <input type="radio" name="pass_order_mode" id="mode-topup-pass" value="topup" <?php echo $isTopupMode ? 'checked' : ''; ?> onchange="toggleTopupMode()" />
                     <span data-i18n="pass.mode.topup">⚡ Top up existing token (keep same key)</span>
                 </label>
             </div>
             <span id="topup-balance-badge" style="font-size:.82rem;color:var(--muted);"></span>
         </div>
-        <div id="topup-token-row" style="display:<?php echo $requestedTopup !== '' ? 'flex' : 'none'; ?>;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
+        <div id="topup-token-row" style="display:<?php echo $isTopupMode ? 'flex' : 'none'; ?>;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
             <label for="pass-topup-input" style="font-size:.84rem;color:var(--muted);" data-i18n="pass.mode.target_label">Target token:</label>
             <input type="text" id="pass-topup-input" class="input" style="min-width:260px;" placeholder="pass_g402_..." data-i18n-placeholder="pass.mode.target_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()" data-i18n="pass.mode.check_btn">Check Balance</button>
@@ -235,7 +240,7 @@ $preferBrlFirst = !$isUsdExplicit && (
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer" data-i18n="pass.success.github">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 32 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 35 APIs</a>
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard" data-i18n="pass.success.statement">Open Usage Statement</a>
             </div>
         </div>
@@ -604,12 +609,29 @@ function finishMpOrder(status) {
     document.getElementById('mp-status-pill').textContent = title;
 }
 
-function startMpPixCountdown(expiresAtIso) {
+function resolvePixExpiryMs(expiresAtIso, isFresh = false) {
+    const nowMs = Date.now();
+    const parsedMs = Date.parse(expiresAtIso);
+    if (!Number.isFinite(parsedMs)) {
+        return nowMs + 30 * 60 * 1000;
+    }
+    if (isFresh && parsedMs <= nowMs + 30 * 1000) {
+        return nowMs + 30 * 60 * 1000;
+    }
+    return parsedMs;
+}
+
+function isPixExpiredIso(expiresAtIso) {
+    const parsedMs = Date.parse(expiresAtIso);
+    return Number.isFinite(parsedMs) && parsedMs <= Date.now();
+}
+
+function startMpPixCountdown(expiresAtIso, isFresh = false) {
     stopMpPixCountdown();
     const el = document.getElementById('mp-pix-countdown');
     const liveEl = document.getElementById('mp-pix-live-text');
     if (!el) return;
-    const expMs = Date.parse(expiresAtIso);
+    const expMs = resolvePixExpiryMs(expiresAtIso, isFresh);
     const tick = () => {
         const remSec = Math.max(0, Math.ceil((expMs - Date.now()) / 1000));
         const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
@@ -1091,7 +1113,7 @@ async function pollOrderStatus(orderId, paymentId = null, restored = false) {
             finishMpOrder(data.status);
             return true;
         } else if (pendingPix && !mpPixCountdownTimer && data.status === 'pending' && res.ok && data.ok) {
-            if (!(Date.parse(pendingPix.expires_at) > Date.now())) {
+            if (isPixExpiredIso(pendingPix.expires_at)) {
                 finishMpOrder('expired');
                 return true;
             }
@@ -1133,12 +1155,38 @@ function startPolling(orderId) {
     mpPollTimer = setInterval(() => pollOrderStatus(orderId), 2000);
 }
 
-function syncPassClickwrapUi(warn = false) {
+function updateClickwrapStickyOffset() {
+    const navEl = document.querySelector('.g402-nav-header');
+    const navH = navEl ? Math.ceil(navEl.getBoundingClientRect().height) : 64;
+    const offset = Math.max(60, navH + 8);
+    document.documentElement.style.setProperty('--g402-nav-h', offset + 'px');
+    return navH;
+}
+
+function getClickwrapAlertEl(box) {
+    if (!box) return null;
+    let alertEl = document.getElementById('pass-clickwrap-inline-alert');
+    if (!alertEl) {
+        alertEl = document.createElement('div');
+        alertEl.id = 'pass-clickwrap-inline-alert';
+        alertEl.className = 'g402-clickwrap-alert';
+        alertEl.setAttribute('role', 'alert');
+        box.appendChild(alertEl);
+    }
+    return alertEl;
+}
+
+function syncPassClickwrapUi(warn = false, warnMsg = '') {
     const cb = document.getElementById('pass-clickwrap-consent');
     const box = cb ? cb.closest('.g402-clickwrap-box') : null;
     if (!box || !cb) return;
+    const showWarn = !cb.checked && warn;
     box.classList.toggle('clickwrap-ok', !!cb.checked);
-    box.classList.toggle('clickwrap-warn', !cb.checked && warn);
+    box.classList.toggle('clickwrap-warn', showWarn);
+    const alertEl = getClickwrapAlertEl(box);
+    if (alertEl) {
+        alertEl.textContent = showWarn ? warnMsg : '';
+    }
 }
 
 function ensurePassClickwrapAccepted(feedbackEl) {
@@ -1147,9 +1195,11 @@ function ensurePassClickwrapAccepted(feedbackEl) {
         const isPt = (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
         const title = isPt ? 'Confirmação obrigatória' : 'Confirmation required';
         const msg = isPt
-            ? 'Marque a caixa fixa de aceite no topo da área de pagamento (Termos, Privacidade e CDC Art. 49 / UE Art. 16(m)) para liberar o checkout.'
-            : 'Please check the sticky Terms, Privacy, and digital execution consent box (CDC Art. 49 / EU Art. 16(m)) before continuing.';
-        syncPassClickwrapUi(true);
+            ? 'Marque a caixa de aceite dos Termos, Privacidade e CDC Art. 49 / UE Art. 16(m) acima para liberar o checkout.'
+            : 'Please check the Terms, Privacy, and digital execution consent box (CDC Art. 49 / EU Art. 16(m)) above before continuing.';
+        const navH = updateClickwrapStickyOffset();
+        const box = cb.closest('.g402-clickwrap-box');
+        syncPassClickwrapUi(true, '⚠ ' + msg);
         showPanel(title, msg);
         if (feedbackEl) {
             feedbackEl.style.color = '#F59E0B';
@@ -1160,9 +1210,10 @@ function ensurePassClickwrapAccepted(feedbackEl) {
         } catch (_) {
             cb.focus();
         }
-        const rect = cb.getBoundingClientRect();
-        if (rect.top < 0 || rect.bottom > window.innerHeight) {
-            cb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const targetEl = box || cb;
+        const rect = targetEl.getBoundingClientRect();
+        if (rect.top < (navH + 6) || rect.bottom > window.innerHeight) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
         return false;
     }
@@ -1425,7 +1476,7 @@ function watchPixQr(img, pix, resumed) {
     let inView = false;
     const record = () => {
         if (!inView || document.visibilityState !== 'visible' || !img.complete || !img.naturalWidth
-            || pendingPix !== pix || pix.visible || Date.parse(pix.expires_at) <= Date.now()) return;
+            || pendingPix !== pix || pix.visible || isPixExpiredIso(pix.expires_at)) return;
         pix.visible = true;
         savePendingPix(pix);
         stopWatchingQr();
@@ -1457,7 +1508,7 @@ function displayMpPix(pix, resumed) {
     img.src = pix.qr_code_base64 ? `data:${pix.qr_mime};base64,${pix.qr_code_base64}` : '';
     document.getElementById('mp-pix-code').value = pix.qr_code;
     document.getElementById('mp-sandbox-actions').style.display = pix.sandbox ? 'block' : 'none';
-    startMpPixCountdown(pix.expires_at);
+    startMpPixCountdown(pix.expires_at, !resumed);
     if (!pendingPix) return;
     watchPixQr(img, pix, resumed);
     sendPixVisibility(pix);
@@ -1703,13 +1754,16 @@ function copyToken(btn) {
 async function initFromQuery() {
     const params = new URLSearchParams(window.location.search);
     const topupParam = (params.get('topup') || '').trim();
-    if (topupParam) {
+    const modeParam = (params.get('mode') || '').trim().toLowerCase();
+    if (topupParam || modeParam === 'topup') {
         const radTopup = document.getElementById('mode-topup-pass');
         const inpTopup = document.getElementById('pass-topup-input');
         const stripeTopup = document.getElementById('stripe-starter-topup');
         if (radTopup) radTopup.checked = true;
-        if (inpTopup) inpTopup.value = topupParam;
-        if (stripeTopup) stripeTopup.value = topupParam;
+        if (topupParam) {
+            if (inpTopup) inpTopup.value = topupParam;
+            if (stripeTopup) stripeTopup.value = topupParam;
+        }
         toggleTopupMode();
     }
 
@@ -1732,26 +1786,42 @@ async function initFromQuery() {
         if (typeof applyLang === 'function') applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
         mpCurrentSubId = mpSub;
         showPanel('Checking subscription...', 'Querying Mercado Pago status for ' + mpSub + '...');
-        try {
-            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub), { headers: checkoutClaimHeaders(mpSub), cache: 'no-store' });
-            const sd = await sr.json();
-            if (sr.ok && sd.ok && sd.pass_token) {
-                showIssuedPass({
-                    pass_token: sd.pass_token,
-                    credits: sd.credits_remaining ?? sd.credits_per_cycle,
-                    credits_added: sd.credits_per_cycle,
-                    credits_remaining: sd.credits_remaining ?? sd.credits_per_cycle,
-                    topup_applied: true,
-                    ttl_days: 45,
-                    sandbox: !!sd.sandbox,
-                });
-                return;
+        for (let subAttempt = 1; subAttempt <= 4; subAttempt++) {
+            try {
+                const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub), { headers: checkoutClaimHeaders(mpSub), cache: 'no-store' });
+                const sd = await sr.json();
+                if (sr.ok && sd.ok && sd.pass_token) {
+                    showIssuedPass({
+                        pass_token: sd.pass_token,
+                        credits: sd.credits_remaining ?? sd.credits_per_cycle,
+                        credits_added: sd.credits_per_cycle,
+                        credits_remaining: sd.credits_remaining ?? sd.credits_per_cycle,
+                        topup_applied: true,
+                        ttl_days: 45,
+                        sandbox: !!sd.sandbox,
+                    });
+                    return;
+                }
+                if (sr.ok && sd.ok && sd.status === 'active' && Number(sd.cycles_paid || 0) > 0) {
+                    showAssistedPassRecovery(mpSub);
+                    return;
+                }
+                if (sr.ok && sd.ok && (sd.status === 'cancelled' || sd.status === 'paused')) {
+                    showPanel(isPtPassUi() ? 'Assinatura não ativa' : 'Subscription not active', 'Status: ' + sd.status);
+                    return;
+                }
+            } catch (_) {}
+            if (subAttempt < 4) {
+                await new Promise(r => setTimeout(r, 2500));
             }
-            if (sr.ok && sd.ok && sd.status === 'active') {
-                showAssistedPassRecovery(mpSub);
-                return;
-            }
-        } catch (_) {}
+        }
+        showPanel(
+            isPtPassUi() ? 'Assinatura autorizada — processando 1º ciclo' : 'Subscription authorized — processing first cycle',
+            isPtPassUi()
+                ? 'O Mercado Pago está finalizando a cobrança do primeiro ciclo. Recarregue esta página em alguns instantes ou confira seu e-mail.'
+                : 'Mercado Pago is still finalizing your first billing cycle. Refresh this page in a few moments or check your email.'
+        );
+        return;
     }
 
     const mpOrder = params.get('mp_order');
@@ -1832,7 +1902,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copiar cURL + MCP',
         'pass.success.test_btn': '⚡ Testar Pass Agora (1 crédito)',
         'pass.success.github': '⭐ Favoritar Grid402 no GitHub (receitas MCP e n8n)',
-        'pass.success.catalog': 'Explorar todas as 32 APIs',
+        'pass.success.catalog': 'Explorar todas as 35 APIs',
         'pass.success.statement': 'Abrir Extrato de Consumo',
         'pass.pix_banner.title': '⚡ Ativação Instantânea via Pix BRL (Sem Cadastro / Zero-PII):',
         'pass.pix_banner.desc': ' Comece a partir de <strong>R$ 4,90 (50 créditos / 5 dossiês KYB)</strong> ou escolha <strong>Starter R$ 12 (400 créditos = R$ 0,30/dossiê, melhor custo-benefício)</strong>. Clique em <em>Pagar com Pix</em> — sem cadastro nem e-mail obrigatório.',
@@ -1959,7 +2029,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copy cURL + MCP',
         'pass.success.test_btn': '⚡ Test Pass Now (1 credit)',
         'pass.success.github': '⭐ Star Grid402 on GitHub (MCP & n8n recipes)',
-        'pass.success.catalog': 'Browse all 32 APIs',
+        'pass.success.catalog': 'Browse all 35 APIs',
         'pass.success.statement': 'Open Usage Statement',
         'pass.pix_banner.title': '⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):',
         'pass.pix_banner.desc': ' Start from <strong>R$ 4.90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0.30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.',
@@ -2156,14 +2226,21 @@ document.addEventListener('DOMContentLoaded', () => {
         cw.addEventListener('change', () => syncPassClickwrapUi(false));
         syncPassClickwrapUi(false);
     }
-    applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
+    updateClickwrapStickyOffset();
+    window.addEventListener('resize', updateClickwrapStickyOffset);
+    const resolvedInitialLang = (qLang === 'pt' || qLang === 'pt-br')
+        ? 'pt'
+        : ((qLang === 'en' || qLang === 'en-us')
+            ? 'en'
+            : (typeof currentLanguage !== 'undefined' ? currentLanguage : (window.__g402PreferBrlFirst ? 'pt' : 'en')));
+    applyLang(resolvedInitialLang);
     initFromQuery();
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && mpCurrentOrderId && mpPollTimer) {
             pollOrderStatus(mpCurrentOrderId);
         }
     });
-    if (!['order_id', 'stripe_session_id', 'mp_sub'].some(key => qParams.get(key))) {
+    if (!['order_id', 'mp_order', 'stripe_session_id', 'mp_sub'].some(key => qParams.get(key))) {
         try {
             const rawPending = sessionStorage.getItem(MP_PENDING_PIX_KEY);
             if (rawPending) {
@@ -2174,7 +2251,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     mpCurrentOrderId = saved.order_id;
                     pendingPix = saved;
                     sendPixVisibility(saved);
-                    if (saved.qr_code && Date.parse(saved.expires_at) > Date.now()) startPolling(saved.order_id);
+                    if (saved.qr_code && !isPixExpiredIso(saved.expires_at)) startPolling(saved.order_id);
                     pollOrderStatus(saved.order_id);
                 } else {
                     clearPendingMpPix();

@@ -1954,3 +1954,45 @@ function grid402_stripe_get_session_status(string $sessionId): array {
         'message' => 'Stripe checkout session not found.',
     ];
 }
+
+/**
+ * Busca assinatura Stripe USD vinculada a um Session Pass para exibicao no /payment-dashboard (Zero-PII).
+ *
+ * @return array<string, mixed>|null
+ */
+function grid402_stripe_sub_find_by_pass_token(string $passToken): ?array {
+    $clean = strtolower(trim($passToken));
+    if ($clean === '' || !function_exists('grid402_pass_verify_token_format') || grid402_pass_verify_token_format($clean) === null) {
+        return null;
+    }
+
+    $found = grid402_stripe_with_subscriptions(static function (array &$store) use ($clean): array {
+        $match = null;
+        foreach (($store['subscriptions'] ?? []) as $sub) {
+            if (!is_array($sub)) {
+                continue;
+            }
+            if (strtolower(trim((string) ($sub['pass_token'] ?? ''))) !== $clean) {
+                continue;
+            }
+            $match = [
+                'provider' => 'stripe_usd',
+                'subscription_id' => (string) ($sub['subscription_id'] ?? ''),
+                'tier' => (string) ($sub['tier'] ?? ''),
+                'label' => (string) ($sub['label'] ?? $sub['tier'] ?? 'Stripe USD Subscription'),
+                'amount_usd' => (float) ($sub['amount_usd'] ?? 0),
+                'currency' => strtoupper((string) ($sub['currency'] ?? 'usd')),
+                'credits_per_cycle' => (int) ($sub['credits_per_cycle'] ?? 0),
+                'status' => (string) ($sub['status'] ?? 'pending'),
+                'cycles_paid' => (int) ($sub['cycles_paid'] ?? 0),
+                'last_payment_at' => $sub['last_payment_at'] ?? null,
+            ];
+            if ($match['status'] === 'active') {
+                break;
+            }
+        }
+        return [$match, false];
+    });
+
+    return is_array($found) ? $found : null;
+}

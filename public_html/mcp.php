@@ -62,7 +62,7 @@ const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
 const MCP_SERVER_VERSION = '2.3.0';
-const MCP_AUTO_TRIAL_DAILY_LIMIT = 1;
+const MCP_AUTO_TRIAL_DAILY_LIMIT = 0;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
 
 /**
@@ -148,11 +148,14 @@ switch ($method) {
                 ? $requestedVersion
                 : '2025-03-26';
         }
+        $solanaInst = (function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled())
+            ? 'Base/Polygon/Arbitrum/Solana'
+            : 'Base/Polygon/Arbitrum';
         mcp_result($responseId, [
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (37 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) when unpaid; pay via x402 v2 USDC (Base/Polygon/Arbitrum/Solana), Session Pass (Stripe USD / Pix BRL / Web3 USDC at https://grid402.online/pass), RapidAPI USD, or explicit sandbox payment_tx_hash="demo" (3 req/day per IP).',
+            'instructions' => 'Grid402 hosted MCP (37 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
         ]);
         break;
 
@@ -345,7 +348,7 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
         'required_raw_units' => $rawUnits,
         'x402Version' => 2,
         'resource' => $resource,
-        'accepts' => grid402_build_accepts($rawUnits),
+        'accepts' => grid402_build_accepts($rawUnits, $service),
         'facilitator' => $primaryFacilitator,
         'payTo' => GRID402_ORACLE_WALLET,
         'network' => 'base-mainnet',
@@ -357,7 +360,7 @@ function mcp_accepts_unpaid(string $service, ?int $requiredRawUnits = null, ?str
             'pix_brl' => $domain . '/pass?tier=starter&method=pix (Micro R$ 4.90 = 50 cr | Starter R$ 12 = 400 cr, <15ms)',
             'session_pass_url' => $domain . '/pass',
             'rapidapi_credit_card_usd' => [
-                'all_25_apis' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
+                'all_35_apis' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
                 'web_markdown_email_network' => 'https://rapidapi.com/oliveiratc/api/grid402-web-to-markdown-email-verify-network-utilities',
                 'brazil_kyb_cnpj_anbima' => 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
             ],
@@ -420,8 +423,8 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
     $domain = mcp_canonical_domain();
     $reasonLine = ($reason !== null && $reason !== '') ? "Reason: {$reason}\n\n" : '';
     $sandboxLine = $service === 'pass'
-        ? "Note: Sandbox/demo mode and existing Session Pass tokens are NOT accepted to issue a new pass. Use real USDC or Pix/Card checkout.\n"
-        : "4) Free Sandbox Trial (3 req/day per IP): pass payment_tx_hash=\"demo\" for testing.\n";
+        ? "Note: Existing Session Pass tokens are NOT accepted to issue a new pass. Use real USDC (x402) or Stripe USD / Pix checkout.\n"
+        : '';
 
     $solanaOn = function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled();
     $chainsText = $solanaOn ? 'Base, Polygon, Arbitrum, Solana' : 'Base, Polygon, Arbitrum';
@@ -729,7 +732,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     $mcpAuthProof = '';
     if (preg_match('/^(?:x402|payment)\s+(.+)$/is', $mcpAuthHeader, $am)) {
         $mcpAuthProof = trim($am[1]);
-    } elseif (preg_match('/^bearer\s+((?:pass_g402_|0x[a-f0-9]{40,}|eyJ|\{).+)$/is', $mcpAuthHeader, $bm)) {
+    } elseif (preg_match('/^bearer\s+((?:pass_g402_|0x[a-f0-9]{40,}|ey[A-Za-z0-9_-]|ew[A-Za-z0-9_-]|\{).+)$/is', $mcpAuthHeader, $bm)) {
         $mcpAuthProof = trim($bm[1]);
     }
     $mcpNetHeader = trim((string) ($_SERVER['HTTP_X_PAYMENT_NETWORK'] ?? $mcpHdrMap['x-payment-network'] ?? ''));

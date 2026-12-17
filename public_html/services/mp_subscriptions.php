@@ -263,8 +263,46 @@ function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $payment
         }
         $sub = $store['subscriptions'][$cleanSubId];
 
-        if (isset($store['processed_payments'][$cleanPayRef])) {
-            $prev = $store['processed_payments'][$cleanPayRef];
+        $mpPreId = trim((string) ($sub['mp_preapproval_id'] ?? ''));
+        $initKey = $mpPreId !== '' ? ('preapproval_init_' . $mpPreId) : '';
+        $cyclesPaidNow = (int) ($sub['cycles_paid'] ?? 0);
+
+        $isUnboundCycle1Payment = false;
+        if ($initKey !== ''
+            && $cleanPayRef !== $initKey
+            && !str_starts_with($cleanPayRef, 'preapproval_init_')
+            && !str_starts_with($cleanPayRef, 'sbx_cycle_')
+            && isset($store['processed_payments'][$initKey])
+            && empty($sub['first_cycle_payment_bound'])
+            && $cyclesPaidNow === 1
+        ) {
+            $initTsRaw = (string) ($store['processed_payments'][$initKey]['ts'] ?? $sub['last_payment_at'] ?? '');
+            $initEpoch = $initTsRaw !== '' ? strtotime($initTsRaw) : false;
+            // O 1o authorized_payment do MP chega logo apos a autorizacao; renovacao mensal ocorre ~30 dias depois.
+            $withinCycle1Window = ($initEpoch === false) || (abs(time() - $initEpoch) < (20 * 86400));
+            if ($withinCycle1Window) {
+                $isUnboundCycle1Payment = true;
+            }
+        }
+
+        $isLatePreapprovalInit = str_starts_with($cleanPayRef, 'preapproval_init_') && $cyclesPaidNow >= 1;
+
+        if (isset($store['processed_payments'][$cleanPayRef]) || $isUnboundCycle1Payment || $isLatePreapprovalInit) {
+            $dirtyBind = false;
+            if ($isUnboundCycle1Payment) {
+                $store['subscriptions'][$cleanSubId]['first_cycle_payment_bound'] = $cleanPayRef;
+                $store['processed_payments'][$cleanPayRef] = $store['processed_payments'][$initKey];
+                $dirtyBind = true;
+            } elseif ($isLatePreapprovalInit && !isset($store['processed_payments'][$cleanPayRef])) {
+                $store['processed_payments'][$cleanPayRef] = [
+                    'subscription_id' => $cleanSubId,
+                    'credited' => (int) ($sub['credits_per_cycle'] ?? 0),
+                    'ts' => (string) ($sub['last_payment_at'] ?? gmdate('Y-m-d\TH:i:s\Z')),
+                    'bound_to_existing_cycle1' => true,
+                ];
+                $dirtyBind = true;
+            }
+            $prev = $store['processed_payments'][$cleanPayRef] ?? ($initKey !== '' ? ($store['processed_payments'][$initKey] ?? []) : []);
             return [['done' => true, 'response' => [
                 'ok' => true,
                 'code' => 200,
@@ -276,7 +314,7 @@ function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $payment
                 'credits_added' => (int) ($prev['credited'] ?? $sub['credits_per_cycle'] ?? 0),
                 'cycles_paid' => (int) ($sub['cycles_paid'] ?? 1),
                 'sandbox' => (bool) ($sub['sandbox'] ?? false),
-            ]], false];
+            ]], $dirtyBind];
         }
 
         $subStatus = strtolower((string) ($sub['status'] ?? 'pending'));
@@ -392,10 +430,14 @@ function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $payment
         }
 
         $nowIso = gmdate('Y-m-d\TH:i:s\Z');
+        $newCycles = (int) ($store['subscriptions'][$cleanSubId]['cycles_paid'] ?? 0) + 1;
         $store['subscriptions'][$cleanSubId]['status'] = 'active';
         $store['subscriptions'][$cleanSubId]['pass_token'] = $targetToken;
         $store['subscriptions'][$cleanSubId]['pass_token_id'] = $targetPassId;
-        $store['subscriptions'][$cleanSubId]['cycles_paid'] = (int) ($store['subscriptions'][$cleanSubId]['cycles_paid'] ?? 0) + 1;
+        $store['subscriptions'][$cleanSubId]['cycles_paid'] = $newCycles;
+        if ($newCycles === 1 && !str_starts_with($cleanPayRef, 'preapproval_init_') && empty($store['subscriptions'][$cleanSubId]['first_cycle_payment_bound'])) {
+            $store['subscriptions'][$cleanSubId]['first_cycle_payment_bound'] = $cleanPayRef;
+        }
         $store['subscriptions'][$cleanSubId]['last_payment_at'] = $nowIso;
         $store['subscriptions'][$cleanSubId]['updated_at'] = $nowIso;
         $store['processed_payments'][$cleanPayRef] = [
@@ -617,18 +659,53 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
     }
 
     $chargedQty = (int) ($pre['summarized']['charged_quantity'] ?? 0);
-    if ($mpStatus === 'authorized' && $chargedQty >= 1 && (int) ($syncInfo['cycles_paid'] ?? 0) === 0) {
-        $amt = (float) ($pre['summarized']['last_charged_amount'] ?? $pre['auto_recurring']['transaction_amount'] ?? $syncInfo['amount_brl'] ?? 0);
-        $preEmail = trim((string) ($pre['payer_email'] ?? $pre['payer']['email'] ?? ''));
-        $preName = trim((string) ($pre['payer_first_name'] ?? $pre['payer']['first_name'] ?? ''));
-        return grid402_mp_sub_apply_paid_cycle(
-            (string) $syncInfo['subscription_id'],
-            'preapproval_init_' . $dataId,
-            $amt,
-            grid402_mp_is_sandbox(),
-            $preEmail !== '' ? $preEmail : null,
-            $preName !== '' ? $preName : null
-        );
+    if ($mpStatus === 'authorized' && (int) ($syncInfo['cycles_paid'] ?? 0) === 0) {
+        if ($chargedQty >= 1) {
+            $amt = (float) ($pre['summarized']['last_charged_amount'] ?? $pre['auto_recurring']['transaction_amount'] ?? $syncInfo['amount_brl'] ?? 0);
+            $preEmail = trim((string) ($pre['payer_email'] ?? $pre['payer']['email'] ?? ''));
+            $preName = trim((string) ($pre['payer_first_name'] ?? $pre['payer']['first_name'] ?? ''));
+            $isPreSbx = isset($pre['live_mode']) ? !$pre['live_mode'] : (!empty($syncInfo['sandbox']) || grid402_mp_is_sandbox());
+            return grid402_mp_sub_apply_paid_cycle(
+                (string) $syncInfo['subscription_id'],
+                'preapproval_init_' . $dataId,
+                $amt,
+                $isPreSbx,
+                $preEmail !== '' ? $preEmail : null,
+                $preName !== '' ? $preName : null
+            );
+        }
+
+        // Fallback quando MP autoriza o preapproval mas summarized.charged_quantity ainda retorna 0:
+        // tenta localizar o 1o authorized_payment ja aprovado sem falhar caso o endpoint nao retorne resultados.
+        $authSearch = grid402_mp_http('GET', '/authorized_payments/search?preapproval_id=' . rawurlencode($dataId));
+        $authResults = is_array($authSearch['data']['results'] ?? null) ? $authSearch['data']['results'] : [];
+        if ($authSearch['status'] >= 200 && $authSearch['status'] < 300 && !empty($authResults)) {
+            foreach ($authResults as $cand) {
+                if (!is_array($cand)) {
+                    continue;
+                }
+                $cStatus = strtolower(trim((string) ($cand['status'] ?? '')));
+                $cPayDetail = strtolower(trim((string) ($cand['payment']['status'] ?? '')));
+                if (in_array($cStatus, ['processed', 'approved', 'accredited'], true) || $cPayDetail === 'approved') {
+                    $cId = trim((string) ($cand['id'] ?? ''));
+                    if ($cId === '') {
+                        continue;
+                    }
+                    $cAmt = (float) ($cand['transaction_amount'] ?? $cand['payment']['transaction_amount'] ?? $syncInfo['amount_brl'] ?? 0);
+                    $cSbx = isset($cand['live_mode']) ? !$cand['live_mode'] : (!empty($syncInfo['sandbox']) || grid402_mp_is_sandbox());
+                    $cEmail = trim((string) ($cand['payer']['email'] ?? $cand['payment']['payer']['email'] ?? $pre['payer_email'] ?? ''));
+                    $cName = trim((string) ($cand['payer']['first_name'] ?? $cand['payment']['payer']['first_name'] ?? $pre['payer_first_name'] ?? ''));
+                    return grid402_mp_sub_apply_paid_cycle(
+                        (string) $syncInfo['subscription_id'],
+                        $cId,
+                        $cAmt,
+                        $cSbx,
+                        $cEmail !== '' ? $cEmail : null,
+                        $cName !== '' ? $cName : null
+                    );
+                }
+            }
+        }
     }
 
     return [
@@ -657,7 +734,9 @@ function grid402_mp_sub_get_status(string $subscriptionId): array {
     }
 
     $hasTransport = is_callable($GLOBALS['grid402_mp_http_transport'] ?? null);
-    if (($sub['status'] ?? '') === 'pending' && !empty($sub['mp_preapproval_id']) && ($hasTransport || empty($sub['sandbox']))) {
+    $needsInitialCycleSync = (($sub['status'] ?? '') === 'pending')
+        || (($sub['status'] ?? '') === 'active' && (int) ($sub['cycles_paid'] ?? 0) === 0);
+    if ($needsInitialCycleSync && !empty($sub['mp_preapproval_id']) && ($hasTransport || empty($sub['sandbox']))) {
         $sync = grid402_mp_sub_handle_webhook_event('subscription_preapproval', (string) $sub['mp_preapproval_id'], []);
         if (!empty($sync['ok']) && !empty($sync['subscription_id'])) {
             $sub = grid402_mp_with_subscriptions(static function (array &$store) use ($cleanId): array {
@@ -719,7 +798,8 @@ function grid402_mp_sub_cancel(string $subscriptionId, string $passToken = '', s
     $boundToken = strtolower(trim((string) ($sub['pass_token'] ?? '')));
     $boundEmailHash = strtolower(trim((string) ($sub['payer_email_hash'] ?? '')));
     $tokenMatches = ($hasValidPassFormat && $boundToken !== '' && hash_equals($boundToken, $cleanPass));
-    $emailMatches = ($hasValidEmailFormat && $boundEmailHash !== '' && hash_equals($boundEmailHash, hash('sha256', $cleanEmail)));
+    $expectedEmailHash = $hasValidEmailFormat ? strtolower(grid402_mp_sub_hash_email($cleanEmail)) : '';
+    $emailMatches = ($hasValidEmailFormat && $boundEmailHash !== '' && hash_equals($boundEmailHash, $expectedEmailHash));
 
     if (!$tokenMatches && !$emailMatches) {
         return ['ok' => false, 'code' => 403, 'error' => 'Forbidden', 'message' => 'O Session Pass ou e-mail informado nao corresponde ao titular desta assinatura.'];

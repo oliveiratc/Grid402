@@ -147,8 +147,8 @@ $initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCal
                 Libere <strong>10.000 cálculos financeiros</strong> por apenas <strong>R$ 29,90 no Pix</strong> (<code>R$ 0,003</code>/cálculo, validade 365 dias) para usar na API, ERP ou n8n, ou comece no Starter Pix por R$ 12 (400 cálculos).
             </p>
             <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
-                <a href="/pass?tier=finance_pack&method=pix" class="btn btn-pix">⚡ Liberar 10.000 cálculos por R$ 29,90 no Pix</a>
-                <a href="/pass?tier=starter&method=pix" class="btn btn-outline">Starter Pix (R$ 12 · 400 cr)</a>
+                <a href="/pass?tier=finance_pack&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Liberar 10.000 cálculos por R$ 29,90 no Pix</a>
+                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-outline">Starter Pix (R$ 12 · 400 cr)</a>
             </div>
         </div>
 
@@ -182,7 +182,7 @@ $initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCal
             Com o <strong>Passe Financeiro &amp; Automação (<code>finance_pack</code>)</strong> você paga apenas <strong>R$ 29,90 no Pix</strong> e libera <strong>10.000 chamadas</strong> válidas por 365 dias (<code>R$ 0,003</code> por cálculo) para usar em <code>/api/v1/workdays</code>, <code>/api/v1/holidays</code>, <code>/api/v1/indicators</code> (Selic, CDI, IPCA) e <code>/api/v1/forex</code> (PTAX).
         </p>
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
-            <a href="/pass?tier=finance_pack&method=pix" class="btn btn-pix">⚡ Ativar Passe Financeiro (R$ 29,90 · 10.000 cr)</a>
+            <a href="/pass?tier=finance_pack&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Ativar Passe Financeiro (R$ 29,90 · 10.000 cr)</a>
             <a href="/api-dias-uteis-anbima" class="btn btn-outline">Ver documentação da API ANBIMA →</a>
         </div>
     </section>

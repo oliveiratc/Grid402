@@ -12,6 +12,9 @@ require_once __DIR__ . '/services/pass.php';
 if (is_file(__DIR__ . '/services/mp_subscriptions.php')) {
     require_once __DIR__ . '/services/mp_subscriptions.php';
 }
+if (is_file(__DIR__ . '/services/stripe.php')) {
+    require_once __DIR__ . '/services/stripe.php';
+}
 
 $rawSubmittedToken = trim((string) ($_POST['token'] ?? $_GET['token'] ?? ''));
 $hasGetToken = isset($_GET['token']) && trim((string) $_GET['token']) !== '';
@@ -180,7 +183,7 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
             $legacyThreshold = (int) ($growthCfg['low_balance_threshold'] ?? 10);
             $lowBalanceThreshold = max($legacyThreshold, 20, (int) ceil($totalCredits * 0.15));
             $isLow = $remaining <= $lowBalanceThreshold;
-            $topupUrl = '/pass?method=pix';
+            $topupUrl = '/pass?method=pix&mode=topup';
         ?>
         <?php if ($isLow): ?>
             <div class="card" style="margin-top:1rem;border-color:#F59E0B;background:#241A06;">
@@ -202,15 +205,28 @@ $jsonUrl = '/api/v1/pass/statement?' . http_build_query(array_merge($baseQuery, 
                 $linkedSub = ($token !== '' && function_exists('grid402_mp_sub_find_by_pass_token'))
                     ? grid402_mp_sub_find_by_pass_token($token)
                     : null;
+                $linkedStripeSub = ($token !== '' && function_exists('grid402_stripe_sub_find_by_pass_token'))
+                    ? grid402_stripe_sub_find_by_pass_token($token)
+                    : null;
             ?>
             <?php if ($linkedSub): ?>
             <div class="card" id="linked-subscription-card">
-                <h3 style="margin-top:0;">Monthly Subscription</h3>
+                <h3 style="margin-top:0;">Monthly Subscription (BRL / Mercado Pago)</h3>
                 <p><strong>Plan:</strong> <?php echo htmlspecialchars((string) ($linkedSub['label'] ?? $linkedSub['plan']), ENT_QUOTES, 'UTF-8'); ?> (R$ <?php echo number_format((float) ($linkedSub['amount_brl'] ?? 0), 2, ',', '.'); ?>/mo)</p>
                 <p><strong>Status:</strong> <span id="sub-status-text"><?php echo htmlspecialchars((string) ($linkedSub['status'] ?? 'pending'), ENT_QUOTES, 'UTF-8'); ?></span> • <strong>Cycles paid:</strong> <?php echo (int) ($linkedSub['cycles_paid'] ?? 0); ?></p>
                 <?php if (($linkedSub['status'] ?? '') !== 'cancelled'): ?>
                 <button type="button" class="btn-outline" style="background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.45);color:#FCA5A5;" onclick="cancelLinkedSub('<?php echo htmlspecialchars((string) $linkedSub['subscription_id'], ENT_QUOTES, 'UTF-8'); ?>', this)">Cancel Subscription</button>
                 <div id="sub-cancel-feedback" style="font-size:.82rem;margin-top:.45rem;color:var(--muted);"></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
+            <?php if ($linkedStripeSub): ?>
+            <div class="card" id="linked-stripe-subscription-card">
+                <h3 style="margin-top:0;">Monthly Subscription (USD / Stripe)</h3>
+                <p><strong>Plan:</strong> <?php echo htmlspecialchars((string) ($linkedStripeSub['label'] ?? $linkedStripeSub['tier']), ENT_QUOTES, 'UTF-8'); ?> ($<?php echo number_format((float) ($linkedStripeSub['amount_usd'] ?? 0), 2, '.', ','); ?>/mo <?php echo htmlspecialchars((string) ($linkedStripeSub['currency'] ?? 'USD'), ENT_QUOTES, 'UTF-8'); ?>)</p>
+                <p><strong>Status:</strong> <span><?php echo htmlspecialchars((string) ($linkedStripeSub['status'] ?? 'pending'), ENT_QUOTES, 'UTF-8'); ?></span> • <strong>Cycles paid:</strong> <?php echo (int) ($linkedStripeSub['cycles_paid'] ?? 0); ?> (<?php echo (int) ($linkedStripeSub['credits_per_cycle'] ?? 0); ?> cr/mo)</p>
+                <?php if (!in_array((string) ($linkedStripeSub['status'] ?? ''), ['canceled', 'cancelled'], true)): ?>
+                <p style="font-size:.84rem;color:var(--muted);margin-bottom:0;">To cancel or update your Stripe USD subscription, use your Stripe receipt link or email <a href="mailto:contato@grid402.online?subject=Cancel%20Stripe%20Subscription%20<?php echo rawurlencode((string) ($linkedStripeSub['subscription_id'] ?? '')); ?>">contato@grid402.online</a> with ref <code><?php echo htmlspecialchars((string) ($linkedStripeSub['subscription_id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></code>.</p>
                 <?php endif; ?>
             </div>
             <?php endif; ?>

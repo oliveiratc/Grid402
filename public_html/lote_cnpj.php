@@ -310,6 +310,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                         <option value="pro">Pro (R$ 29,00 · 1.200 cr)</option>
                         <option value="fleet">Fleet (R$ 115,00 · 6.000 cr)</option>
                     </select>
+                    <input type="email" id="lote-pix-email" class="input" style="width:auto;min-width:210px;" placeholder="E-mail p/ recibo (opcional)" autocomplete="email" aria-label="E-mail para envio opcional do Session Pass" />
                     <button type="button" class="btn btn-pix" id="btn-lote-pix" <?php echo !$mpConfigured ? 'disabled' : ''; ?>>⚡ Pagar via Pix agora</button>
                 </div>
             </div>
@@ -738,9 +739,20 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
     }
 
     async function generatePixForLote() {
+        const tier = $('pix-tier-select').value || 'starter';
+        const existingTok = getToken();
+        const currentTopup = (existingTok && window.Grid402PassStorage && window.Grid402PassStorage.isValidToken(existingTok))
+            ? existingTok
+            : '';
+        const email = ($('lote-pix-email') ? $('lote-pix-email').value : '').trim();
         try {
             const pending = JSON.parse(sessionStorage.getItem(LOTE_PENDING_PIX_KEY) || 'null');
-            if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+            if (pending
+                && pending.order_id
+                && pending.tier === tier
+                && (pending.topup_token || '') === currentTopup
+                && Date.parse(pending.expires_at) > Date.now()
+            ) {
                 showPendingLotePix(pending);
                 await pollPixOrder();
                 return;
@@ -752,11 +764,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
             consentCb.focus();
             return;
         }
-        const tier = $('pix-tier-select').value || 'starter';
-        const existingTok = getToken();
         const body = { tier: tier, source: 'lote_cnpj' };
-        if (existingTok && window.Grid402PassStorage && window.Grid402PassStorage.isValidToken(existingTok)) {
-            body.topup_token = existingTok;
+        if (email) {
+            body.email = email;
+        }
+        if (currentTopup) {
+            body.topup_token = currentTopup;
         }
         trackUmami('pix_checkout_started', { page: 'lote_cnpj', tier: tier, currency: 'BRL', payment_method: 'pix' });
         $('btn-lote-pix').disabled = true;
@@ -776,7 +789,8 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 if (d.claim_secret) sessionStorage.setItem('g402_checkout_claim_' + d.order_id, d.claim_secret);
                 sessionStorage.setItem(LOTE_PENDING_PIX_KEY, JSON.stringify({
                     order_id: d.order_id, qr_code: d.qr_code || '', qr_code_base64: d.qr_code_base64 || '',
-                    qr_mime: d.qr_mime || 'image/png', expires_at: d.expires_at || ''
+                    qr_mime: d.qr_mime || 'image/png', expires_at: d.expires_at || '',
+                    tier: tier, topup_token: currentTopup
                 }));
             } catch (_) {}
             showPendingLotePix(d);
@@ -800,7 +814,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                     if (window.grid402TrackPurchase) {
                         window.grid402TrackPurchase({
                             page: 'lote_cnpj',
-                            tier: d.tier || ($('lote-tier') ? $('lote-tier').value : 'starter'),
+                            tier: d.tier || ($('pix-tier-select') ? $('pix-tier-select').value : 'starter'),
                             credits: d.credits || null,
                             value: d.amount_brl || null,
                             currency: 'BRL',

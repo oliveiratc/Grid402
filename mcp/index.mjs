@@ -2,13 +2,13 @@
 
 /**
  * Grid402 Official Model Context Protocol (MCP) Server
- * Exposes 34 tools for real-time open data, SEC EDGAR, vulnerability audits, chain telemetry, token security, prediction markets and batch orchestration with Multi-Chain x402 USDC settlement.
+ * Exposes 37 tools for real-time open data, SEC EDGAR, vulnerability audits, chain telemetry, token security, prediction markets and batch orchestration with Multi-Chain x402 USDC settlement.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { MCP_TOOLS_DEFINITIONS, executeGrid402Request, DEFAULT_ENDPOINT } from './tools.mjs';
+import { MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveAutoTrialEnabled, DEFAULT_ENDPOINT } from './tools.mjs';
 
 export const GRID402_MCP_INSTRUCTIONS = [
   'Grid402 is a verifiable public-data and network utility M2M oracle settled via HTTP x402 (gasless PayAI exact on Base, Polygon, Arbitrum, and Solana; plus Optimism and Ethereum Session Pass top-ups).',
@@ -160,7 +160,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         throw new Error(`Ferramenta MCP desconhecida: ${toolName}`);
     }
 
-    const autoTrial = process.env.GRID402_AUTO_TRIAL !== 'false' && process.env.GRID402_AUTO_TRIAL !== '0';
+    const autoTrial = resolveAutoTrialEnabled(process.env);
     const result = await executeGrid402Request(service, args, { autoTrial });
 
     return {

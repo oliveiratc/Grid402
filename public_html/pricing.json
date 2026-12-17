@@ -36,7 +36,7 @@
       "credits": 0,
       "unit": "call",
       "endpoint": "https://grid402.online/status",
-      "notes": "Free health, 30-day uptime and catalog metadata across all 32 microservices."
+      "notes": "Free health, 30-day uptime and catalog metadata across all 35 microservices."
     },
     {
       "id": "verify",

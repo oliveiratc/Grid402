@@ -901,16 +901,26 @@ export async function settleX402Payment(challenge, privateKey, preferredRpc = nu
     throw new Error('Chave privada inválida. Deve iniciar com 0x e conter 64 caracteres hexadecimais.');
   }
 
-  const rawUnits = BigInt(challenge?.price_raw_units || REQUIRED_RAW_UNITS);
+  const netAccept = findChallengeAcceptForNetwork(challenge, networkSlug);
+  const rawUnits = BigInt(netAccept?.amount || netAccept?.maxAmountRequired || challenge?.price_raw_units || REQUIRED_RAW_UNITS);
   const formattedUsdc = (Number(rawUnits) / 1e6).toFixed(4);
   const envGaslessDisabled = process.env.GRID402_X402_GASLESS === 'false' || process.env.GRID402_X402_GASLESS === '0';
-  const netAccept = findChallengeAcceptForNetwork(challenge, networkSlug);
   const challengeSupportsGasless = !Array.isArray(challenge?.accepts) || challenge.accepts.length === 0
     ? true
     : Boolean(netAccept && netAccept.scheme === 'exact');
   const useGasless = options.gasless !== undefined
     ? Boolean(options.gasless)
     : (!envGaslessDisabled && challengeSupportsGasless);
+
+  const recipient = (netAccept?.payTo || challenge?.recipient_wallet || net.recipient).toLowerCase();
+  const tokenContract = (
+    netAccept?.asset ||
+    (networkSlug === 'base'
+      ? (challenge?.token_contract || net.usdcContract)
+      : net.usdcContract)
+  ).toLowerCase();
+
+  validatePaymentSafeguards(rawUnits, networkSlug, recipient, tokenContract);
 
   if (useGasless && net.eip3009) {
     const eip3009 = await buildEip3009PaymentPayload(challenge, trimmedKey, networkSlug);
@@ -927,15 +937,6 @@ export async function settleX402Payment(challenge, privateKey, preferredRpc = nu
       amountUsdc: formattedUsdc,
     };
   }
-
-  const recipient = (challenge?.recipient_wallet || net.recipient).toLowerCase();
-  const tokenContract = (
-    networkSlug === 'base'
-      ? (challenge?.token_contract || net.usdcContract)
-      : net.usdcContract
-  ).toLowerCase();
-
-  validatePaymentSafeguards(rawUnits, networkSlug, recipient, tokenContract);
 
   const rawUnitsFormatted = (Number(rawUnits) / 1e6).toFixed(4);
 

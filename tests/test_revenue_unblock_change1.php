@@ -130,10 +130,10 @@ echo "\n=== 2. Ocultacao consistente de Solana quando desabilitada ===\n";
 $acceptsOff = grid402_build_accepts(5000);
 $acceptNetsOff = array_column($acceptsOff, 'network');
 g402_assert(
-    count($acceptNetsOff) === 4 &&
+    count($acceptNetsOff) === 3 &&
     count(array_unique($acceptNetsOff)) === 3 &&
     !in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $acceptNetsOff, true),
-    'accepts[] com Solana desligada expoe 4 ofertas EVM (3 USDC + CAUD Permit2) em 3 redes EVM distintas'
+    'accepts[] com Solana desligada expoe 3 ofertas USDC em 3 redes EVM distintas (CAUD opt-in)'
 );
 $pubNetsOff = grid402_public_networks();
 g402_assert(!isset($pubNetsOff['solana']) && count($pubNetsOff) === 5, 'grid402_public_networks() omite Solana e mantem 5 redes EVM');
@@ -146,7 +146,7 @@ $solOnOut = trim(g402_run_php_isolated(
     'define("GRID402_EXEC", true); require ' . var_export($publicDir . '/x402.php', true) . '; echo count(grid402_build_accepts(5000)) . ":" . (isset(grid402_public_networks()["solana"]) ? "1" : "0");',
     ['GRID402_SOLANA_X402_ENABLED' => 'true', 'GRID402_STORAGE_DIR' => $tmpDir]
 ));
-g402_assert($solOnOut === '5:1', 'Com GRID402_SOLANA_X402_ENABLED=true, accepts[] volta a expor 5 ofertas (4 EVM + Solana) e public_networks inclui solana (' . $solOnOut . ')');
+g402_assert($solOnOut === '4:1', 'Com GRID402_SOLANA_X402_ENABLED=true, accepts[] volta a expor 4 ofertas (3 EVM + Solana) e public_networks inclui solana (' . $solOnOut . ')');
 
 foreach (['pricing.json', 'openapi.json', 'llms.txt', 'llms-full.txt', '.well-known/ai-agent.json', '.well-known/ai-plugin.json', '.well-known/mcp.json', '.well-known/mcp/server-card.json'] as $manifestRel) {
     $mContent = (string) file_get_contents($publicDir . '/' . $manifestRel);
@@ -311,7 +311,7 @@ if ($ready) {
         && !array_key_exists('promo_url', $j429)
         && !str_contains($sb2['body'], 'MCPTRY50')
         && !str_contains($sb2['body'], 'promo-claim')
-        && !empty($j429['upgrade_to_production']['rapidapi_credit_card_usd']['all_25_apis_url'])
+        && !empty($j429['upgrade_to_production']['rapidapi_credit_card_usd']['all_35_apis_url'])
         && !in_array('solana', $chains429, true),
         'Resposta HTTP 429 expoe required_raw_units/accepts, RapidAPI USD e /pass sem MCPTRY50 e sem Solana'
     );

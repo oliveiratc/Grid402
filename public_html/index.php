@@ -61,7 +61,7 @@ function grid402_emit_api_cors_headers(): void {
     header('Access-Control-Allow-Origin: *');
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
     header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, X-Grid402-Channel, x-grid402-channel, X-Grid402-Claim, Idempotency-Key, X-Request-Id, X-Signature, X-RapidAPI-Proxy-Secret, X-RapidAPI-Key, X-RapidAPI-Host');
-    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url, X-Grid402-Savings-Hint, X-Pass-Emit-Url, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
+    header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Pass-Remaining, X-Pass-Credits-Remaining, X-Pass-Credits-Debited, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url, X-Grid402-Savings-Hint, X-Pass-Emit-Url, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
     if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'OPTIONS') {
         http_response_code(204);
         exit;
@@ -319,7 +319,10 @@ if (
 // Cabeçalhos Globais de IA, Protocolo, Segurança e Conformidade de Dados
 header('Vary: Accept, User-Agent');
 header('Link: </openapi.json>; rel="service-desc"; type="application/vnd.oai.openapi+json", </llms.txt>; rel="help"; type="text/markdown", </.well-known/ai-agent.json>; rel="describedby"; type="application/json", </.well-known/trust.json>; rel="describedby"; type="application/json", </.well-known/agent-card.json>; rel="agent-card"; type="application/json", </.well-known/mcp.json>; rel="mcp"; type="application/json", </.well-known/mcp/server-card.json>; rel="service-meta"; type="application/json", </pricing.json>; rel="pricing"; type="application/json", </sitemap.xml>; rel="sitemap"; type="application/xml", </terms>; rel="terms-of-service"; type="text/html", </privacy>; rel="privacy-policy"; type="text/html", </cookies>; rel="cookies-policy"; type="text/html", </dpa>; rel="dpa"; type="text/html"');
-header('X-Agent-Protocol: x402; networks=base,polygon,arbitrum,solana; default_chain_id=8453');
+$agentProtocolNets = (function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled())
+    ? 'base,polygon,arbitrum,solana'
+    : 'base,polygon,arbitrum';
+header('X-Agent-Protocol: x402; networks=' . $agentProtocolNets . '; default_chain_id=8453');
 header('X-Micropayment-Pricing: 0.0050-0.0500 USDC; token=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913; pricing=/catalog');
 header('X-Data-Protection-Policy: Minimized-PII; Corporate-OpenData; LGPD-GDPR-Aligned; Policy=/privacy; Cookies=/cookies; DPA=/dpa');
 header('X-Open-Data-Licenses: CC0-1.0, US-Public-Domain-17USC105, BR-LAI-12527, EU-Open-Data-2019-1024, IETF-Public-Standards');
@@ -850,7 +853,98 @@ if ($requestPath === '/api/v1/pass/pix-measurement') {
 }
 
 // A checkout identifier confirms payment, but must never act as a bearer credential.
-function grid402_checkout_claim_issue(string $kind, string $id): string {
+const GRID402_CHECKOUT_CLAIM_COOKIE = 'g402_checkout_claims';
+const GRID402_CHECKOUT_CLAIM_COOKIE_MAX = 12;
+const GRID402_CHECKOUT_CLAIM_COOKIE_TTL = 604800; // 7 dias
+
+function grid402_checkout_claim_is_https(): bool {
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    if ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+        return true;
+    }
+    $fwdProto = strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
+    return $fwdProto === 'https';
+}
+
+function grid402_checkout_claim_cookie_read(): array {
+    $raw = (string) ($_COOKIE[GRID402_CHECKOUT_CLAIM_COOKIE] ?? '');
+    if ($raw === '' && !empty($_SERVER['HTTP_COOKIE'])) {
+        foreach (explode(';', (string) $_SERVER['HTTP_COOKIE']) as $cookiePart) {
+            $kv = explode('=', trim($cookiePart), 2);
+            if (count($kv) === 2 && trim($kv[0]) === GRID402_CHECKOUT_CLAIM_COOKIE) {
+                $raw = urldecode(trim($kv[1]));
+                break;
+            }
+        }
+    }
+    if ($raw === '' || strlen($raw) > 3500) {
+        return [];
+    }
+    $b64 = strtr($raw, '-_', '+/');
+    $pad = strlen($b64) % 4;
+    if ($pad > 0) {
+        $b64 .= str_repeat('=', 4 - $pad);
+    }
+    $decodedJson = base64_decode($b64, true);
+    if (!is_string($decodedJson) || $decodedJson === '') {
+        return [];
+    }
+    $map = @json_decode($decodedJson, true);
+    if (!is_array($map)) {
+        return [];
+    }
+    $clean = [];
+    foreach ($map as $k => $v) {
+        if (!is_string($k) || !is_string($v)) {
+            continue;
+        }
+        $kTrim = trim($k);
+        $vTrim = trim($v);
+        if (preg_match('/^[a-zA-Z0-9_-]{4,128}$/', $kTrim) === 1 && preg_match('/^[a-f0-9]{64}$/D', $vTrim) === 1) {
+            $clean[$kTrim] = $vTrim;
+        }
+    }
+    if (count($clean) > GRID402_CHECKOUT_CLAIM_COOKIE_MAX) {
+        $clean = array_slice($clean, -GRID402_CHECKOUT_CLAIM_COOKIE_MAX, null, true);
+    }
+    return $clean;
+}
+
+function grid402_checkout_claim_cookie_set(string $id, string $claim, ?string $aliasId = null): void {
+    $id = trim($id);
+    $claim = trim($claim);
+    if ($id === '' || preg_match('/^[a-f0-9]{64}$/D', $claim) !== 1) {
+        return;
+    }
+    $map = grid402_checkout_claim_cookie_read();
+    unset($map[$id]);
+    $map[$id] = $claim;
+    if ($aliasId !== null) {
+        $aliasId = trim($aliasId);
+        if ($aliasId !== '' && $aliasId !== $id && preg_match('/^[a-zA-Z0-9_-]{4,128}$/', $aliasId) === 1) {
+            unset($map[$aliasId]);
+            $map[$aliasId] = $claim;
+        }
+    }
+    if (count($map) > GRID402_CHECKOUT_CLAIM_COOKIE_MAX) {
+        $map = array_slice($map, -GRID402_CHECKOUT_CLAIM_COOKIE_MAX, null, true);
+    }
+    $encoded = rtrim(strtr(base64_encode((string) json_encode($map, JSON_UNESCAPED_SLASHES)), '+/', '-_'), '=');
+    $_COOKIE[GRID402_CHECKOUT_CLAIM_COOKIE] = $encoded;
+    if (!headers_sent()) {
+        setcookie(GRID402_CHECKOUT_CLAIM_COOKIE, $encoded, [
+            'expires' => time() + GRID402_CHECKOUT_CLAIM_COOKIE_TTL,
+            'path' => '/',
+            'secure' => grid402_checkout_claim_is_https(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+}
+
+function grid402_checkout_claim_issue(string $kind, string $id, ?string $aliasId = null): string {
     $claim = bin2hex(random_bytes(32));
     $hash = hash('sha256', $claim);
     if ($kind === 'mp_subscription') {
@@ -878,12 +972,26 @@ function grid402_checkout_claim_issue(string $kind, string $id): string {
             return [true, true];
         });
     }
+    grid402_checkout_claim_cookie_set($id, $claim, $aliasId);
     return $claim;
 }
 
-function grid402_checkout_claim_valid(string $kind, string $id): bool {
-    $claim = trim((string) ($_SERVER['HTTP_X_GRID402_CLAIM'] ?? ''));
-    if (!preg_match('/^[a-f0-9]{64}$/D', $claim)) return false;
+function grid402_checkout_claim_valid(string $kind, string $id, ?string $aliasId = null): bool {
+    $candidates = [];
+    $hdrClaim = trim((string) ($_SERVER['HTTP_X_GRID402_CLAIM'] ?? ''));
+    if (preg_match('/^[a-f0-9]{64}$/D', $hdrClaim) === 1) {
+        $candidates[] = $hdrClaim;
+    }
+    $cookieMap = grid402_checkout_claim_cookie_read();
+    if (isset($cookieMap[$id]) && !in_array($cookieMap[$id], $candidates, true)) {
+        $candidates[] = $cookieMap[$id];
+    }
+    if ($aliasId !== null && $aliasId !== '' && isset($cookieMap[$aliasId]) && !in_array($cookieMap[$aliasId], $candidates, true)) {
+        $candidates[] = $cookieMap[$aliasId];
+    }
+    if (empty($candidates)) {
+        return false;
+    }
     if ($kind === 'mp_subscription') {
         $record = grid402_mp_with_subscriptions(static function (array &$store) use ($id): array {
             return [$store['subscriptions'][$id] ?? null, false];
@@ -900,8 +1008,16 @@ function grid402_checkout_claim_valid(string $kind, string $id): bool {
             return [$store['orders'][$id] ?? null, false];
         });
     }
-    return is_array($record) && !empty($record['claim_hash'])
-        && hash_equals((string) $record['claim_hash'], hash('sha256', $claim));
+    if (!is_array($record) || empty($record['claim_hash'])) {
+        return false;
+    }
+    $expectedHash = (string) $record['claim_hash'];
+    foreach ($candidates as $cand) {
+        if (hash_equals($expectedHash, hash('sha256', $cand))) {
+            return true;
+        }
+    }
+    return false;
 }
 
 if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
@@ -915,14 +1031,19 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
 
     if ($requestPath === '/api/v1/pass/mp-pix' && $method === 'POST') {
         // A origem normalizada atribui apenas a telemetria; nao autoriza o pagamento.
-        $measurePass = grid402_mp_normalize_source((string) ($input['source'] ?? '')) === 'pass';
-        $res = grid402_mp_create_pix(
-            (string) ($input['tier'] ?? ''),
-            (string) ($input['email'] ?? ''),
-            (string) ($input['topup_token'] ?? ''),
-            (string) ($input['source'] ?? ''),
-            $measurePass
-        );
+        $pixTier = (string) ($input['tier'] ?? '');
+        $pixEmail = (string) ($input['email'] ?? '');
+        $pixTopup = (string) ($input['topup_token'] ?? '');
+        $pixSource = (string) ($input['source'] ?? '');
+        $measurePass = grid402_mp_normalize_source($pixSource) === 'pass';
+        $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass);
+        // P0-2: Nunca reutilizar ordem Pix pendente sem posse verificada do navegador (evita pagador ficar sem pass_token)
+        if (!empty($res['ok']) && !empty($res['reused'])) {
+            $reusedOrderId = (string) ($res['order_id'] ?? '');
+            if ($reusedOrderId === '' || !grid402_checkout_claim_valid('mp', $reusedOrderId)) {
+                $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass, false);
+            }
+        }
     } elseif ($requestPath === '/api/v1/pass/mp-checkout' && $method === 'POST') {
         $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-subscribe' && $method === 'POST') {
@@ -1114,11 +1235,19 @@ if (str_starts_with($requestPath, '/api/v1/pass/stripe-')) {
     }
 
     if (!empty($res['ok']) && $requestPath === '/api/v1/pass/stripe-checkout' && !empty($res['order_id'])) {
-        $res['claim_secret'] = grid402_checkout_claim_issue('stripe', (string) $res['order_id']);
+        $stripeSessionAlias = (string) ($res['session_id'] ?? '');
+        $res['claim_secret'] = grid402_checkout_claim_issue(
+            'stripe',
+            (string) $res['order_id'],
+            $stripeSessionAlias !== '' ? $stripeSessionAlias : null
+        );
     }
     if ($requestPath === '/api/v1/pass/stripe-session-status') {
         $claimId = (string) ($res['order_id'] ?? $res['subscription_id'] ?? '');
-        if ($claimId === '' || !grid402_checkout_claim_valid('stripe', $claimId)) unset($res['pass_token']);
+        $stripeSessionAlias = (string) ($res['session_id'] ?? $_GET['session_id'] ?? $_GET['stripe_session_id'] ?? '');
+        if ($claimId === '' || !grid402_checkout_claim_valid('stripe', $claimId, $stripeSessionAlias !== '' ? $stripeSessionAlias : null)) {
+            unset($res['pass_token']);
+        }
     }
 
     $respCode = (int) ($res['code'] ?? 200);
@@ -1805,8 +1934,10 @@ if ($isValidApiAction) {
 
     $passTierSelected = 'starter';
     if ($isBatch) {
+        $hasBatchPayCred = ($paymentProof !== '')
+            || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
         if ($reqMethodUpperApi !== 'POST') {
-            if ($paymentProof !== '' || $rawRequestBody !== '') {
+            if ($hasBatchPayCred || trim($rawRequestBody) !== '') {
                 http_response_code(405);
                 header('Content-Type: application/json; charset=utf-8');
                 echo json_encode([
@@ -1817,6 +1948,10 @@ if ($isValidApiAction) {
                 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $servicePriceDisplay = GRID402_PRICE_DISPLAY;
+            $servicePriceRaw = GRID402_USDC_REQUIRED_RAW;
+        } elseif (!$hasBatchPayCred && trim($rawRequestBody) === '') {
+            // Preflight CDP Bazaar: POST /api/v1/batch sem credencial e body vazio retorna HTTP 402
             $servicePriceDisplay = GRID402_PRICE_DISPLAY;
             $servicePriceRaw = GRID402_USDC_REQUIRED_RAW;
         } else {
@@ -2468,17 +2603,22 @@ if ($isValidApiAction) {
         header('Content-Type: application/json; charset=utf-8');
         if ($includeChallenge) {
             header('X-Authenticate: x402');
-            $caudDisplay = number_format((float) $servicePriceDisplay * 1.5, 4, '.', '');
-            $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay
-                . ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+            $acceptNets = (function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled())
+                ? 'base,polygon,arbitrum,solana'
+                : 'base,polygon,arbitrum';
+            $acceptPaymentHdr = $acceptNets . ':usdc:' . GRID402_WALLET_ADDRESS . ':' . $servicePriceDisplay;
+            $caudEnabled = function_exists('grid402_env')
+                && in_array(strtolower(trim((string) grid402_env('GRID402_POLYGON_CAUD_ENABLED', 'false'))), ['1', 'true', 'yes', 'on'], true);
+            if ($caudEnabled) {
+                $caudDisplay = number_format((float) $servicePriceDisplay * 1.5, 4, '.', '');
+                $acceptPaymentHdr .= ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+            }
             header('X-Accept-Payment: ' . $acceptPaymentHdr);
             $prBundle = grid402_emit_payment_required_header(
                 $serviceLabel,
                 $servicePriceDisplay,
                 (int) $servicePriceRaw,
-                (string) ($valResult['reason'] ?? 'Payment required'),
-                null,
-                (string) ($valResult['reason'] ?? '')
+                (string) ($valResult['reason'] ?? 'Payment required')
             );
         }
         if ($statusCode === 429 || $statusCode === 503) {
@@ -3070,7 +3210,14 @@ if ($isValidApiAction) {
                 }
             }
             // Proteção contra inflação: garante que os créditos correspondam estritamente ao preço tabelado do tier liquidado
-            $rawUnitsPaid = (int) ($validation['settled_amount'] ?? $servicePriceRaw);
+            $rawUnitsPaid = 0;
+            if (isset($validation['raw_amount']) && is_numeric($validation['raw_amount']) && (int) $validation['raw_amount'] > 0) {
+                $rawUnitsPaid = (int) $validation['raw_amount'];
+            } elseif (isset($validation['settled_amount']) && is_numeric($validation['settled_amount']) && (int) $validation['settled_amount'] > 0) {
+                $rawUnitsPaid = (int) $validation['settled_amount'];
+            } else {
+                $rawUnitsPaid = $servicePriceRaw;
+            }
             $passTxRef = (string) ($validation['lock_key'] ?? $validation['settlement_tx'] ?? ($proofIsPayload ? ('x402_' . bin2hex(random_bytes(8))) : $paymentProof));
             $result = grid402_issue_session_pass($passTxRef, $rawUnitsPaid, false);
             break;
@@ -4921,7 +5068,7 @@ grid402_log_public_visit('/');
                 </a>
                 <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);border-radius:999px;padding:0.3rem 0.75rem;font-size:0.75rem;font-family:var(--font-mono);font-weight:700;color:#BEF264;transition:all 0.2s;" onmouseover="this.style.background='rgba(163,230,53,0.22)'" onmouseout="this.style.background='rgba(163,230,53,0.12)'">
                     <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#A3E635;box-shadow:0 0 6px #A3E635;"></span>
-                    <span>mcprush • Grade A (30 Tools)</span>
+                    <span>mcprush • Grade A (37 Tools)</span>
                 </a>
                 <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(0,82,255,0.15);border:1px solid rgba(0,240,255,0.4);border-radius:999px;padding:0.3rem 0.75rem;font-size:0.75rem;font-family:var(--font-mono);font-weight:700;color:#00F0FF;transition:all 0.2s;" onmouseover="this.style.background='rgba(0,82,255,0.28)'" onmouseout="this.style.background='rgba(0,82,255,0.15)'">
                     <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00F0FF;box-shadow:0 0 6px #00F0FF;"></span>
@@ -4938,22 +5085,46 @@ grid402_log_public_visit('/');
         <section class="hero">
             <div class="hero-tag" data-i18n="hero.tag">Global Microservices and M2M Oracle Hub for Autonomous AI Agents</div>
             <h1 data-i18n="hero.title">Grid402: Global Open-Data and Network Utilities Infrastructure for AI Agents</h1>
-            <p data-i18n="hero.desc">Access 35 global and regional endpoints: BCB SGS OData/REST Time-Series (/bcb-sgs), Brazil Inflation (/inflation-br), Macro (/macro-br), Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon (USDC + CAUD), Arbitrum, and Solana — or Prepaid Session Pass via Pix from R$ 4.90 / RapidAPI USD (&lt;15ms).</p>
+            <p data-i18n="hero.desc">Access 35 global and regional endpoints: BCB SGS OData/REST Time-Series (/bcb-sgs), Brazil Inflation (/inflation-br), Macro (/macro-br), Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon, Arbitrum, and Solana — or Prepaid Session Pass via Stripe USD ($5 = 1,000 credits), Pix from R$ 4.90, or RapidAPI USD (&lt;15ms).</p>
             <div class="cta-group">
-                <a href="/pass?tier=starter&amp;method=pix" class="btn btn-primary" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #04120D; font-weight: 800; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 créditos)</a>
-                <a href="/dossie-kyb" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); font-weight: 800; box-shadow: 0 4px 15px rgba(0, 82, 255, 0.4);" data-i18n="hero.btn.dossier">📄 Gerar Dossiê KYB</a>
+                <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); color: #041024; font-weight: 800; box-shadow: 0 4px 18px rgba(0, 240, 255, 0.35);">💳 Stripe USD $5 (1,000 credits)</a>
+                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-primary" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #04120D; font-weight: 800; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 credits)</a>
+                <a href="/dossie-kyb" class="btn btn-outline" style="border-color: rgba(0, 240, 255, 0.5); color: #00F0FF; font-weight: 700;" data-i18n="hero.btn.dossier">📄 KYB 360º Dossier</a>
                 <a href="#playground" class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); font-weight: 700;" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
                 <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
-                <a href="/agents" class="btn btn-outline" data-i18n="hero.btn.agents">🤖 AI Agents Hub</a>
+                <a href="/agents" class="btn btn-outline" data-i18n="hero.btn.agents">🤖 AI Agents Hub (x402)</a>
             </div>
             <p style="margin-top: .7rem; font-size: .82rem; color: var(--text-muted);" data-i18n-html="hero.subnote">
-                No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: gasless x402 (Base, Polygon, Arbitrum, Solana), RapidAPI (USD Card) or Pix (from R$ 4.90).
+                No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: Stripe USD Card / Apple Pay (from $5), gasless x402 (Base, Polygon, Arbitrum, Solana), RapidAPI (USD Card) or Pix (from R$ 4.90).
             </p>
         </section>
 
-        <!-- Grid dos Servicos Publicos -->
+        <!-- Grid dos Servicos Publicos (Flagship KYB, Compliance, SEC & RAG priorizados no topo) -->
+        <?php
+        $homePriorityIds = [
+            'dossier', 'kyb-audit', 'cnpj', 'compliance', 'ofac', 'lei', 'sec-company', 'extract',
+            'sanctions', 'abn', 'email-verify', 'vuln-audit', 'token-safety', 'prediction-markets',
+            'batch', 'bcb-sgs', 'inflation-br', 'macro-br',
+        ];
+        $homePriorityRank = array_flip($homePriorityIds);
+        $homeServicesCatalog = $servicesCatalog;
+        $homeOriginalIndex = [];
+        foreach (array_keys($homeServicesCatalog) as $idx => $svcKey) {
+            $homeOriginalIndex[$svcKey] = $idx;
+        }
+        uasort($homeServicesCatalog, static function (array $a, array $b) use ($homePriorityRank, $homeOriginalIndex): int {
+            $idA = (string) ($a['id'] ?? '');
+            $idB = (string) ($b['id'] ?? '');
+            $rankA = $homePriorityRank[$idA] ?? 999;
+            $rankB = $homePriorityRank[$idB] ?? 999;
+            if ($rankA !== $rankB) {
+                return $rankA <=> $rankB;
+            }
+            return ($homeOriginalIndex[$idA] ?? 0) <=> ($homeOriginalIndex[$idB] ?? 0);
+        });
+        ?>
         <div id="services" class="grid-services">
-            <?php foreach ($servicesCatalog as $svc): ?>
+            <?php foreach ($homeServicesCatalog as $svc): ?>
             <div class="card" data-service-card="<?php echo htmlspecialchars($svc['id']); ?>">
                 <div class="card-header">
                     <span class="card-title" data-i18n="svc.<?php echo $svc['id']; ?>.name"><?php echo htmlspecialchars($svc['name']); ?></span>
@@ -5783,20 +5954,20 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         <!-- Selos Oficiais Verificados (Diretórios MCP, x402 & API Hubs) -->
         <section aria-label="Verified MCP Directory Listings" style="display:flex; flex-direction:column; align-items:center; gap:1rem; margin:2rem 0 2.5rem;">
             <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="display:inline-block; line-height:0; border-radius:12px; transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (30 tools, v2.1.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
+                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (37 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
             </a>
             <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.65rem;">
                 <a href="https://sealkeeper.run/agents/grid402.online/grid402-online" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(30_Tools)-10B981" alt="SealKeeper Verified Owner (30 Tools)" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(37_Tools)-10B981" alt="SealKeeper Verified Owner (37 Tools)" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981" alt="PayCensus Trust Multi-Chain Verified" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(30_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(37_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(27_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(35_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/RapidAPI-3_Live_APIs-0055DA?logo=rapidapi" alt="RapidAPI 3 Live APIs" loading="lazy" style="height:22px;">
@@ -6843,6 +7014,9 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         let pgInlinePixCountdownTimer = null;
         const PG_PENDING_PIX_KEY = 'g402_pending_playground_pix';
         function restorePlaygroundInlinePix(pending) {
+            if (pending && pending.tier) {
+                selectPlaygroundPixTier(pending.tier);
+            }
             pgInlinePixOrderId = pending.order_id;
             document.getElementById('playground-rate-limit-card').style.display = 'block';
             document.getElementById('pg-rl-pix-qr-box').style.display = 'block';
@@ -6959,7 +7133,8 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         async function startPlaygroundInlinePix() {
             try {
                 const pending = JSON.parse(sessionStorage.getItem(PG_PENDING_PIX_KEY) || 'null');
-                if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+                const pendingTier = pending && pending.tier ? String(pending.tier) : '';
+                if (pending && pending.order_id && pendingTier === pgInlinePixTier && Date.parse(pending.expires_at) > Date.now()) {
                     restorePlaygroundInlinePix(pending);
                     return;
                 }
@@ -6990,9 +7165,11 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     return;
                 }
                 pgInlinePixOrderId = data.order_id;
-                try { sessionStorage.setItem('g402_checkout_claim_' + data.order_id, data.claim_secret); } catch (_) {}
+                if (data.claim_secret) {
+                    try { sessionStorage.setItem('g402_checkout_claim_' + data.order_id, data.claim_secret); } catch (_) {}
+                }
                 try { sessionStorage.setItem(PG_PENDING_PIX_KEY, JSON.stringify({
-                    order_id: data.order_id, qr_code: data.qr_code || '', qr_code_base64: data.qr_code_base64 || '',
+                    order_id: data.order_id, tier: data.tier || pgInlinePixTier, qr_code: data.qr_code || '', qr_code_base64: data.qr_code_base64 || '',
                     qr_mime: data.qr_mime || 'image/png', expires_at: data.expires_at || ''
                 })); } catch (_) {}
                 const qrBox = document.getElementById('pg-rl-pix-qr-box');
@@ -8482,7 +8659,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Objeto e Fornecimento AS-IS</h3>
                 <p>O <strong>Grid402</strong> é uma infraestrutura global de micro-serviços de dados públicos e utilitários M2M para agentes autônomos e desenvolvedores, fornecida "NO ESTADO EM QUE SE ENCONTRA" (AS-IS).</p>
                 <h3>2. Direito de Uso de Informações Públicas e Licenças Abertas</h3>
-                <p>Todas as 32 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>Todas as 35 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. Pagamentos x402 e Session Passes</h3>
                 <p>Os micropagamentos e passes pré-pagos em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) remuneram exclusivamente o processamento computacional e a assinatura criptográfica ECDSA do Oráculo, sendo definitivos e irreversíveis.</p>
                 <h3>4. Direitos Autorais e Propriedade Intelectual Reservados</h3>

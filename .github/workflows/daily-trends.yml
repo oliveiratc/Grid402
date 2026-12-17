@@ -9,22 +9,69 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: daily-trends
+  cancel-in-progress: false
+
 jobs:
   run-daily-trends:
     name: Trigger Production Daily Trend Snapshot & Telegram Dispatch
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
 
     steps:
+      - name: Check GRID402_CRON_SECRET configuration
+        id: check-secret
+        env:
+          GRID402_CRON_SECRET: ${{ secrets.GRID402_CRON_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$GRID402_CRON_SECRET" ]; then
+            echo "::error::Secret GRID402_CRON_SECRET ausente em Settings > Secrets and variables > Actions. Configure o mesmo valor definido no .env da Hostinger."
+            if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+              curl --silent --show-error --max-time 10 -X POST \
+                "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+                -d "chat_id=${TELEGRAM_CHAT_ID}" \
+                --data-urlencode "text=⚠️ Grid402 Daily Trends: GitHub Secret GRID402_CRON_SECRET nao configurado. Adicione em Settings > Secrets > Actions com o mesmo valor do .env da Hostinger." >/dev/null || true
+            fi
+            exit 1
+          fi
+
       - name: Trigger Production Daily Trend Snapshot
         env:
           GRID402_CRON_SECRET: ${{ secrets.GRID402_CRON_SECRET }}
         run: |
-          if [ -z "$GRID402_CRON_SECRET" ]; then
-            echo "Erro: secret GRID402_CRON_SECRET não configurado no GitHub Actions."
-            exit 1
-          fi
-          curl --fail-with-body --silent --show-error --max-time 30 \
+          RESP_FILE=$(mktemp)
+          HTTP_CODE=$(curl --silent --show-error --max-time 30 \
+            -o "$RESP_FILE" -w "%{http_code}" \
             -X POST \
             -H "Authorization: Bearer ${GRID402_CRON_SECRET}" \
             -H "Accept: application/json" \
-            "https://grid402.online/cron/daily_trend_report.php"
+            "https://grid402.online/cron/daily_trend_report.php") || CURL_EXIT=$?
+          CURL_EXIT=${CURL_EXIT:-0}
+
+          if [ "$CURL_EXIT" -ne 0 ]; then
+            echo "::error::Falha de rede/curl ao chamar daily_trend_report.php (exit=$CURL_EXIT)."
+            rm -f "$RESP_FILE"
+            exit "$CURL_EXIT"
+          fi
+
+          echo "HTTP_STATUS=$HTTP_CODE"
+          if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+            cat "$RESP_FILE"
+            rm -f "$RESP_FILE"
+            exit 0
+          fi
+
+          if [ "$HTTP_CODE" -eq 503 ]; then
+            echo "::error::HTTP 503 (CronSecretDefaultForbidden): GRID402_CRON_SECRET em producao ainda esta com valor padrao ou vazio no .env da Hostinger."
+          elif [ "$HTTP_CODE" -eq 403 ]; then
+            echo "::error::HTTP 403 (Forbidden): GRID402_CRON_SECRET do GitHub Actions diverge do .env em producao."
+          else
+            echo "::error::daily_trend_report.php retornou HTTP $HTTP_CODE."
+          fi
+
+          head -c 500 "$RESP_FILE" || true
+          rm -f "$RESP_FILE"
+          exit 1

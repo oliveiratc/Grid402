@@ -69,6 +69,12 @@ if ($normalizedUri === '/workdays') {
     exit;
 }
 
+// 4b. Redirect 301 canonico /verificador-email -> /verificador-email-b2b
+if ($normalizedUri === '/verificador-email') {
+    header('Location: /verificador-email-b2b', true, 301);
+    exit;
+}
+
 // 5. Rotas dedicadas de paginas publicas e Hosted MCP
 $directRoutes = [
     '/catalog' => 'catalog.php',

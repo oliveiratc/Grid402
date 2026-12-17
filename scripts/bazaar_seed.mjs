@@ -2,8 +2,9 @@
 /**
  * Grid402 // Bazaar Batch Seeder (Multi-Chain x402 v2: Polygon/Arbitrum/Solana -> PayAI Bazaar; Base -> CDP)
  *
- * Descobre os endpoints pagos de `/.well-known/x402.json`, verifica quais ja estao
- * indexados no PayAI Bazaar (EVM e Solana) e executa 1 liquidacao gasless x402 v2
+ * Descobre os 34 endpoints pagos de `/.well-known/x402.json` (com fallback canonico),
+ * verifica quais ja estao indexados no Bazaar alvo (PayAI para Polygon/Arbitrum/Solana
+ * ou Coinbase CDP `/v2/x402/validate` para Base) e executa 1 liquidacao gasless x402 v2
  * real por rota faltante (EIP-3009 em EVM ou SPL USDC TransferChecked em Solana)
  * para popular o catalogo publico.
  *
@@ -14,11 +15,12 @@
  * - Por padrao roda em `--dry-run` (nao gasta nada). Passe `--execute` para assinar.
  * - A chave privada vem APENAS de `process.env.GRID402_SOLANA_PRIVATE_KEY` (Solana) ou
  *   `process.env.GRID402_BUYER_PRIVATE_KEY` (EVM/Solana) em memoria.
- * - Pula `/api/v1/pass` (2.0000 USDC) por padrao; inclua `--include-pass` se desejar.
+ * - Pula `/api/v1/pass` (2.0000 USDC) por padrao; inclua `--include-pass` ou `--endpoints=pass`.
  *
  * Uso:
- *   node scripts/bazaar_seed.mjs --network=solana
- *   node scripts/bazaar_seed.mjs --network=polygon --only=abn,batch,token-safety
+ *   node scripts/bazaar_seed.mjs --dry-run --only-missing --network=polygon
+ *   node scripts/bazaar_seed.mjs --dry-run --only-missing --network=base --include-pass
+ *   node scripts/bazaar_seed.mjs --network=polygon --endpoints=bcb-sgs,inflation-br,macro-br,abn,batch
  *   $env:GRID402_SOLANA_PRIVATE_KEY='SUA_CHAVE_BASE58'; node scripts/bazaar_seed.mjs --network=solana --execute
  *   $env:GRID402_BUYER_PRIVATE_KEY='0x...'; node scripts/bazaar_seed.mjs --network=polygon --execute
  */
@@ -40,6 +42,14 @@ const PAY_TO = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
 const PAY_TO_SOLANA = GRID402_SOLANA_RECIPIENT_WALLET;
 const DISCOVERY_URL_EVM = `https://facilitator.payai.network/discovery/resources?limit=100&payTo=${encodeURIComponent(PAY_TO)}`;
 const DISCOVERY_URL_SOLANA = `https://facilitator.payai.network/discovery/resources?limit=100&payTo=${encodeURIComponent(PAY_TO_SOLANA)}`;
+const CDP_VALIDATE_URL = 'https://api.cdp.coinbase.com/platform/v2/x402/validate';
+const CANONICAL_PAID_SLUGS = [
+  'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier',
+  'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br',
+  'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac',
+  'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety',
+  'prediction-markets', 'batch', 'sec-company', 'vuln-audit', 'chain-telemetry', 'pass',
+];
 const NETWORK_CONFIGS = {
   polygon: {
     label: 'Polygon Mainnet',
@@ -85,6 +95,7 @@ const QUERY_DEFAULTS = {
   'asn': { ip: '1.1.1.1' },
   'cep': { code: '01310100' },
   'cnpj': { cnpj: '00000000000191' },
+  'bcb-sgs': { series: '432', last: '12' },
   'sanctions': { cnpj: '00000000000191' },
   'simples': { cnpj: '00000000000191' },
   'compliance': { cnpj: '00000000000191' },
@@ -97,16 +108,19 @@ const QUERY_DEFAULTS = {
   'notarize': { content: 'Grid402-M2M-Contract-v1' },
   'global-markets': { market: 'US', base: 'USD' },
   'extract': { url: 'https://example.com' },
-  'email-verify': { email: 'contato@grid402.online' },
   'token-safety': { chain: 'base', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' },
   'prediction-markets': { q: 'bitcoin', limit: '5' },
   'sec-company': { ticker: 'AAPL', forms: '10-K,10-Q', limit: '5' },
   'vuln-audit': { id: 'CVE-2021-44228' },
   'chain-telemetry': { chain: 'base' },
   'abn': { abn: '53004085616' },
+  'pass': { tier: 'starter' },
 };
 
 const POST_BODIES = {
+  'email-verify': {
+    email: 'contato@grid402.online',
+  },
   'batch': {
     items: [
       { service: 'dns', params: { domain: 'base.org' } },
@@ -116,9 +130,19 @@ const POST_BODIES = {
 };
 
 function parseFlags(argv) {
+  const execute = argv.includes('--execute');
+  const dryRunFlag = argv.includes('--dry-run');
+  if (execute && dryRunFlag) {
+    throw new Error('Nao combine --execute e --dry-run na mesma execucao.');
+  }
+  const onlyMissingFlag = argv.includes('--only-missing');
+  const includeExistingFlag = argv.includes('--include-existing');
+  if (onlyMissingFlag && includeExistingFlag) {
+    throw new Error('Nao combine --only-missing e --include-existing na mesma execucao.');
+  }
   const flags = {
-    execute: argv.includes('--execute'),
-    includeExisting: argv.includes('--include-existing'),
+    execute,
+    includeExisting: includeExistingFlag,
     includePass: argv.includes('--include-pass'),
     network: 'polygon',
     only: null,
@@ -131,10 +155,16 @@ function parseFlags(argv) {
     }
     flags.network = netVal;
   }
-  const onlyArg = argv.find((a) => a.startsWith('--only='));
-  if (onlyArg) {
+  const endpointsArg = argv.find((a) => a.startsWith('--endpoints=')) || argv.find((a) => a.startsWith('--only='));
+  if (endpointsArg) {
+    const rawList = endpointsArg.includes('--endpoints=')
+      ? endpointsArg.slice('--endpoints='.length)
+      : endpointsArg.slice('--only='.length);
     flags.only = new Set(
-      onlyArg.slice('--only='.length).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+      rawList
+        .split(',')
+        .map((s) => s.trim().toLowerCase().replace(/^\/?api\/v1\//, '').replace(/\/+$/, ''))
+        .filter(Boolean)
     );
   }
   return flags;
@@ -241,6 +271,47 @@ async function fetchBazaarStatus() {
   return { evmUrls, solanaUrls, allUrls };
 }
 
+async function fetchCdpIndexedUrls(slugs) {
+  const indexed = new Set();
+  await Promise.all(slugs.map(async (slug) => {
+    const resourceUrl = `${BASE_URL}/api/v1/${slug}`;
+    const methods = slug === 'batch' ? ['POST'] : (slug === 'email-verify' ? ['POST', 'GET'] : ['GET']);
+    for (const method of methods) {
+      try {
+        const res = await fetch(CDP_VALIDATE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ resource: resourceUrl, method }),
+        });
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (data?.index?.active === true) {
+          indexed.add(resourceUrl);
+          break;
+        }
+      } catch {
+        // segue para fallback/proximo metodo sem abortar o dry-run
+      }
+    }
+  }));
+  return indexed;
+}
+
+function collectPaidSlugs(manifest) {
+  const slugSet = new Set();
+  for (const entry of manifest?.resources || []) {
+    const cleanUrl = String(entry.resource || '').replace(/\/+$/, '');
+    const m = cleanUrl.match(/\/api\/v1\/([a-z0-9-]+)$/i);
+    if (!m) continue;
+    const slug = m[1].toLowerCase();
+    if (slug !== 'verify') slugSet.add(slug);
+  }
+  for (const slug of CANONICAL_PAID_SLUGS) {
+    slugSet.add(slug);
+  }
+  return Array.from(slugSet);
+}
+
 async function resolveSolanaTokenAccount(ownerPubkey, mint, rpcUrl) {
   const accountsRes = await callSolanaRpc(
     'getTokenAccountsByOwner',
@@ -266,26 +337,32 @@ async function resolveSolanaTokenAccount(ownerPubkey, mint, rpcUrl) {
 async function main() {
   const flags = parseFlags(process.argv.slice(2));
   const netCfg = NETWORK_CONFIGS[flags.network];
-  const [{ json: manifest }, bazaarBefore] = await Promise.all([
-    fetchJson(`${BASE_URL}/.well-known/x402.json`),
-    fetchBazaarStatus(),
-  ]);
+  const manifestRes = await fetchJson(`${BASE_URL}/.well-known/x402.json`);
+  const allPaidSlugs = collectPaidSlugs(manifestRes.json);
+  const isCdpTarget = flags.network === 'base';
 
-  const indexedUrls = bazaarBefore.allUrls;
-  console.log(
-    `PayAI Bazaar atual: ${indexedUrls.size} unico(s) (EVM: ${bazaarBefore.evmUrls.size} | Solana: ${bazaarBefore.solanaUrls.size}) | Rede alvo: ${netCfg.label} (${netCfg.caip2})`
-  );
+  let indexedUrls;
+  if (isCdpTarget) {
+    const slugsToCheck = flags.only ? allPaidSlugs.filter((s) => flags.only.has(s)) : allPaidSlugs;
+    indexedUrls = await fetchCdpIndexedUrls(slugsToCheck);
+    console.log(
+      `Coinbase CDP Bazaar atual (amostra verificada): ${indexedUrls.size}/${slugsToCheck.length} ativo(s) | Rede alvo: ${netCfg.label} (${netCfg.caip2})`
+    );
+  } else {
+    const bazaarBefore = await fetchBazaarStatus();
+    indexedUrls = flags.network === 'solana' ? bazaarBefore.solanaUrls : bazaarBefore.evmUrls;
+    console.log(
+      `PayAI Bazaar atual: ${bazaarBefore.allUrls.size} unico(s) (EVM: ${bazaarBefore.evmUrls.size} | Solana: ${bazaarBefore.solanaUrls.size}) | Rede alvo: ${netCfg.label} (${netCfg.caip2})`
+    );
+  }
 
   const candidates = [];
-  for (const entry of manifest.resources || []) {
-    const cleanUrl = String(entry.resource || '').replace(/\/+$/, '');
-    const m = cleanUrl.match(/\/api\/v1\/([a-z0-9-]+)$/i);
-    if (!m) continue;
-    const slug = m[1].toLowerCase();
+  for (const slug of allPaidSlugs) {
+    const cleanUrl = `${BASE_URL}/api/v1/${slug}`;
     if (flags.only && !flags.only.has(slug)) continue;
-    if (!flags.includePass && slug === 'pass') continue;
+    if (!flags.includePass && slug === 'pass' && !(flags.only && flags.only.has('pass'))) continue;
     if (!flags.includeExisting && indexedUrls.has(cleanUrl)) {
-      console.log(`  [SKIP] ${slug.padEnd(16)} ja indexado (${cleanUrl})`);
+      console.log(`  [SKIP] ${slug.padEnd(18)} ja indexado (${cleanUrl})`);
       continue;
     }
     candidates.push(slug);
@@ -492,10 +569,17 @@ async function main() {
     }
   }
 
-  const bazaarAfter = await fetchBazaarStatus();
-  console.log(
-    `\nConcluido: ${okCount}/${ready.length} liquidados. PayAI Bazaar agora lista ${bazaarAfter.allUrls.size} unico(s) (EVM: ${bazaarAfter.evmUrls.size} | Solana: ${bazaarAfter.solanaUrls.size}).`
-  );
+  if (isCdpTarget) {
+    const cdpAfter = await fetchCdpIndexedUrls(ready.map((r) => r.slug));
+    console.log(
+      `\nConcluido: ${okCount}/${ready.length} liquidados. CDP Bazaar agora confirma ${cdpAfter.size}/${ready.length} recem-testados ativos (crawling CDP pode levar alguns minutos).`
+    );
+  } else {
+    const bazaarAfter = await fetchBazaarStatus();
+    console.log(
+      `\nConcluido: ${okCount}/${ready.length} liquidados. PayAI Bazaar agora lista ${bazaarAfter.allUrls.size} unico(s) (EVM: ${bazaarAfter.evmUrls.size} | Solana: ${bazaarAfter.solanaUrls.size}).`
+    );
+  }
 }
 
 main().catch((err) => {

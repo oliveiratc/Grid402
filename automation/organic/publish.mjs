@@ -32,7 +32,33 @@ const ADAPTERS = {
   reddit: redditAdapter,
 };
 
-const TERMINAL_STATUSES = new Set(['published', 'dispatched_telegram']);
+const TERMINAL_STATUSES = new Set(['published', 'dispatched_telegram', 'failed_permanent']);
+
+function isDevtoCanonicalTakenError(res) {
+  if (!res || res.status !== 'failed') return false;
+  const err = String(res.error || '');
+  return /dev\.to\s+http\s+422/i.test(err) && /canonical\s+url.*already\s+been\s+taken/i.test(err);
+}
+
+function isDevtoPermanent422Error(res) {
+  if (!res || res.status !== 'failed') return false;
+  const err = String(res.error || '');
+  return /dev\.to\s+http\s+422/i.test(err);
+}
+
+function buildUniqueCanonicalUrl(rawUrl, itemId) {
+  const safeId = String(itemId || 'post').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  try {
+    const parsed = new URL(String(rawUrl || ''));
+    if (parsed.searchParams.get('article') === safeId) {
+      return null;
+    }
+    parsed.searchParams.set('article', safeId);
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 function todayIsoUtc() {
   return new Date().toISOString().slice(0, 10);
@@ -68,7 +94,7 @@ export async function runPublish(options = {}) {
     if (channel && channel !== 'all' && item.channel !== channel) return false;
     if (item.scheduled_for > date) return false;
     const prev = state.items[item.id];
-    if (prev && TERMINAL_STATUSES.has(prev.status)) return false;
+    if (prev && (TERMINAL_STATUSES.has(prev.status) || prev.non_retryable === true)) return false;
     return true;
   });
 
@@ -78,10 +104,48 @@ export async function runPublish(options = {}) {
   for (const item of dueItems) {
     const adapter = ADAPTERS[item.channel];
     let res;
+    let canonicalFallbackUrl = null;
     try {
       res = await adapter.publish(item, { env, endpoints, dryRun });
     } catch (err) {
       res = { status: 'failed', error: String(err?.message || err) };
+    }
+
+    // Resiliência Dev.to HTTP 422: tenta 1 fallback de canonical_url única;
+    // se persistir HTTP 422 (não transitório), marca como failed_permanent para impedir loop diário e 429.
+    if (!dryRun && item.channel === 'devto' && isDevtoCanonicalTakenError(res)) {
+      const originalCanonical = String(item.payload?.canonical_url || '').trim();
+      const candidateCanonical = buildUniqueCanonicalUrl(originalCanonical, item.id);
+      if (candidateCanonical && candidateCanonical !== originalCanonical) {
+        const retryItem = {
+          ...item,
+          payload: {
+            ...(item.payload || {}),
+            canonical_url: candidateCanonical,
+          },
+        };
+        try {
+          const retryRes = await adapter.publish(retryItem, { env, endpoints, dryRun });
+          if (retryRes && retryRes.status === 'published') {
+            res = retryRes;
+            canonicalFallbackUrl = candidateCanonical;
+          } else {
+            res = retryRes || res;
+          }
+        } catch (err) {
+          res = { status: 'failed', error: String(err?.message || err) };
+        }
+      }
+    }
+
+    let nonRetryable = false;
+    if (!dryRun && item.channel === 'devto' && isDevtoPermanent422Error(res)) {
+      nonRetryable = true;
+      res = {
+        ...res,
+        status: 'failed_permanent',
+        error: `${res.error} [marcado como nao-retentavel para evitar loop diario e HTTP 429]`,
+      };
     }
 
     const record = {
@@ -92,6 +156,8 @@ export async function runPublish(options = {}) {
       external_id: res.external_id || null,
       external_url: res.external_url || null,
       error: res.error || null,
+      ...(canonicalFallbackUrl ? { canonical_url_used: canonicalFallbackUrl } : {}),
+      ...(nonRetryable ? { non_retryable: true } : {}),
       updated_at: new Date().toISOString(),
     };
     results.push(record);

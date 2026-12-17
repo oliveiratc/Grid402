@@ -2,32 +2,38 @@ startCommand:
   type: stdio
   configSchema:
     type: object
+    required: []
     properties:
       sessionPass:
         type: string
-        description: Prepaid Session Pass token (pass_g402_...) purchased via Stripe USD ($5 Card/Apple Pay), Pix BRL, or Multi-Chain USDC for sub-15ms calls.
+        description: Prepaid Session Pass token (pass_g402_...) purchased via Stripe USD ($5 Card or Apple Pay), Pix BRL, or Multi-Chain USDC for sub-15ms calls across 37 MCP tools and 35 APIs.
       privateKey:
         type: string
-        description: Chave privada EVM (0x...) ou Solana (Base58) com saldo em USDC para auto-liquidacao x402 de consultas.
+        description: Optional EVM (0x...) or Solana (Base58) private key with USDC balance for automatic HTTP x402 settlement.
       solanaPrivateKey:
         type: string
-        description: Chave privada Solana Ed25519 (Base58 ou JSON byte array) opcional para liquidacao SPL USDC.
+        description: Optional Solana Ed25519 private key (Base58 or JSON byte array) for gasless SPL USDC settlement.
       paymentNetwork:
         type: string
-        description: Rede preferencial para liquidacao automatica x402 (base, polygon, arbitrum, solana, optimism ou ethereum).
+        description: Preferred network for automatic HTTP x402 settlement (base, polygon, arbitrum, solana, optimism, or ethereum).
         default: base
       gasless:
         type: boolean
-        description: Ativa liquidacao gasless x402 EIP-3009 via facilitador PayAI (zero ETH gas em Base, Polygon e Arbitrum).
+        description: Enable gasless HTTP x402 EIP-3009 settlement via PayAI facilitator (zero ETH gas on Base, Polygon, and Arbitrum).
         default: true
       sandbox:
         type: boolean
-        description: Ativa o Modo Sandbox gratuito de testes (3 consultas por dia por IP) sem necessidade de carteira.
+        description: Enable free opt-in Sandbox Mode (3 queries per day per IP, no wallet required).
         default: false
       apiUrl:
         type: string
-        description: URL base da API do Grid402.
+        description: Grid402 API base URL.
         default: https://grid402.online
+  exampleConfig:
+    paymentNetwork: base
+    gasless: true
+    sandbox: true
+    apiUrl: https://grid402.online
   commandFunction: |-
     (config) => {
       const env = {};

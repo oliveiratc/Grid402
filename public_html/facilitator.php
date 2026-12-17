@@ -997,12 +997,13 @@ function grid402_facilitator_auth_mode(?array $profile = null): string {
 /**
  * Resolve a lista ordenada de facilitadores elegiveis para uma rede CAIP-2.
  * Em producao com routing=auto:
- * - Base Mainnet (eip155:8453): CDP primario (quando configurado) com fallback PayAI apenas pre-settle.
+ * - Base Mainnet (eip155:8453): CDP primario (x402 v2, quando configurado) com fallback PayAI apenas pre-settle;
+ *   para x402Version=1 na Base, roteia diretamente para PayAI (CDP /v2/x402/verify rejeita v1 com invalid_payload).
  * - Polygon, Arbitrum e Solana: PayAI diretamente.
  *
  * @return array<int, array<string, string>>
  */
-function grid402_resolve_facilitator_candidates(string $networkV2): array {
+function grid402_resolve_facilitator_candidates(string $networkV2, int $x402Version = 2): array {
     $net = strtolower(trim($networkV2));
     if ($net === 'eip155:24101' || $net === 'incentiv') {
         $incentivUrl = function_exists('grid402_env')
@@ -1069,6 +1070,9 @@ function grid402_resolve_facilitator_candidates(string $networkV2): array {
 
     $net = strtolower(trim($networkV2));
     if ($net === 'eip155:8453' && $hasCdp) {
+        if ($x402Version === 1) {
+            return [$payaiProfile];
+        }
         return [$cdpProfile, $payaiProfile];
     }
 
@@ -1244,6 +1248,12 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
             }
         } elseif (is_array($acceptedExtra) && isset($acceptedExtra['assetTransferMethod']) && is_string($acceptedExtra['assetTransferMethod']) && strtolower(trim($acceptedExtra['assetTransferMethod'])) === 'eip3009') {
             $extra['assetTransferMethod'] = 'eip3009';
+        }
+        if (is_array($acceptedExtra) && isset($acceptedExtra['decimals']) && is_numeric($acceptedExtra['decimals'])) {
+            $decInt = (int) $acceptedExtra['decimals'];
+            if ($decInt >= 0 && $decInt <= 18 && ($isCaudPolygon || $decInt !== 6)) {
+                $extra['decimals'] = $decInt;
+            }
         }
         if (is_array($acceptedExtra) && isset($acceptedExtra['eip2612GasSponsoring']) && is_bool($acceptedExtra['eip2612GasSponsoring'])) {
             $extra['eip2612GasSponsoring'] = $acceptedExtra['eip2612GasSponsoring'];
@@ -1548,7 +1558,7 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
     ];
 
     // 1) Verificacao com suporte Dual-Facilitator e fallback seguro pre-settle
-    $candidates = grid402_resolve_facilitator_candidates($netSpec['v2']);
+    $candidates = grid402_resolve_facilitator_candidates($netSpec['v2'], (int) $decoded['version']);
     $verify = null;
     $chosenProfile = $candidates[0] ?? [
         'name' => 'default',

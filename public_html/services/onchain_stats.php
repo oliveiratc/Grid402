@@ -12,7 +12,7 @@
  *
  * Execução:
  *   CLI:  php services/onchain_stats.php [window_blocks]
- *   HTTP: /services/onchain_stats.php?token=CRON_SECRET&blocks=200000
+ *   HTTP: /services/onchain_stats.php?token=CRON_SECRET&blocks=432000
  */
 
 declare(strict_types=1);
@@ -401,7 +401,7 @@ function grid402_onchain_fetch_multichain_balances(): array {
  * Atualiza o snapshot on-chain via balanceOf multi-chain + eth_getLogs (Base). Read-only.
  * Base opera a ~5 blocos/s (~18.000 blocos/h, ~432.000 blocos/24h).
  */
-function grid402_onchain_stats_refresh(int $blockWindow = 200000): array {
+function grid402_onchain_stats_refresh(int $blockWindow = 432000): array {
     $blockWindow = max(1000, min(1000000, $blockWindow));
     $cached = grid402_onchain_stats_read();
 
@@ -619,7 +619,7 @@ if ($isDirect) {
         exit;
     }
 
-    $window = 200000;
+    $window = 432000;
     if (php_sapi_name() === 'cli' && isset($argv[1]) && is_numeric($argv[1])) {
         $window = (int) $argv[1];
     } elseif (isset($_GET['blocks']) && is_numeric($_GET['blocks'])) {

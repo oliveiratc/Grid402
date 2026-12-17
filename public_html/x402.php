@@ -782,6 +782,44 @@ function grid402_validate_payment(
 }
 
 /**
+ * Indica se a oferta opcional Polygon CAUD Permit2 esta habilitada em accepts[] (opt-in; padrao false).
+ */
+if (!function_exists('grid402_is_polygon_caud_enabled')) {
+    function grid402_is_polygon_caud_enabled(): bool {
+        if (defined('GRID402_POLYGON_CAUD_ENABLED')) {
+            $v = GRID402_POLYGON_CAUD_ENABLED;
+            if (is_bool($v)) {
+                return $v;
+            }
+            return in_array(strtolower(trim((string) $v)), ['1', 'true', 'yes', 'on'], true);
+        }
+        $envVal = function_exists('grid402_env')
+            ? (string) grid402_env('GRID402_POLYGON_CAUD_ENABLED', '')
+            : (string) (getenv('GRID402_POLYGON_CAUD_ENABLED') ?: '');
+        return in_array(strtolower(trim($envVal)), ['1', 'true', 'yes', 'on'], true);
+    }
+}
+
+/**
+ * Indica se a oferta opcional Incentiv Mainnet (incentiv-eoa-tx) no /api/v1/lei esta habilitada (opt-in; padrao false para conformidade CDP Bazaar).
+ */
+if (!function_exists('grid402_is_incentiv_x402_enabled')) {
+    function grid402_is_incentiv_x402_enabled(): bool {
+        if (defined('GRID402_INCENTIV_X402_ENABLED')) {
+            $v = GRID402_INCENTIV_X402_ENABLED;
+            if (is_bool($v)) {
+                return $v;
+            }
+            return in_array(strtolower(trim((string) $v)), ['1', 'true', 'yes', 'on'], true);
+        }
+        $envVal = function_exists('grid402_env')
+            ? (string) grid402_env('GRID402_INCENTIV_X402_ENABLED', '')
+            : (string) (getenv('GRID402_INCENTIV_X402_ENABLED') ?: '');
+        return in_array(strtolower(trim($envVal)), ['1', 'true', 'yes', 'on'], true);
+    }
+}
+
+/**
  * Monta a lista `accepts` padrão do fluxo x402 exact (usada no desafio 402 e na rejeição).
  * Em produção (Base Mainnet), expõe as redes gasless saudáveis do PayAI Facilitator:
  * Base (eip155:8453), Polygon (eip155:137), Arbitrum (eip155:42161) e, quando habilitada via
@@ -860,23 +898,25 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
         ];
     }
 
-    $caudAmount = (string) ($priceRawUnits * 150);
-    $accepts[] = [
-        'scheme' => 'exact',
-        'network' => 'eip155:137',
-        'asset' => '0xB1EF313E3119e13f827E14D7c90E03180ac828ed',
-        'amount' => $caudAmount,
-        'payTo' => GRID402_WALLET_ADDRESS,
-        'maxTimeoutSeconds' => 120,
-        'extra' => [
-            'assetTransferMethod' => 'permit2',
-            'name' => 'Cloud AUD',
-            'decimals' => 8,
-        ],
-    ];
+    if (grid402_is_polygon_caud_enabled()) {
+        $caudAmount = (string) ($priceRawUnits * 150);
+        $accepts[] = [
+            'scheme' => 'exact',
+            'network' => 'eip155:137',
+            'asset' => '0xB1EF313E3119e13f827E14D7c90E03180ac828ed',
+            'amount' => $caudAmount,
+            'payTo' => GRID402_WALLET_ADDRESS,
+            'maxTimeoutSeconds' => 120,
+            'extra' => [
+                'assetTransferMethod' => 'permit2',
+                'name' => 'Cloud AUD',
+                'decimals' => 8,
+            ],
+        ];
+    }
 
-    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) restrita ao /api/v1/lei
-    if (strtolower(trim((string) $serviceName)) === 'lei') {
+    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) restrita ao /api/v1/lei (opt-in via GRID402_INCENTIV_X402_ENABLED=true)
+    if (grid402_is_incentiv_x402_enabled() && strtolower(trim((string) $serviceName)) === 'lei') {
         $accepts[] = [
             'scheme' => 'incentiv-eoa-tx',
             'network' => 'eip155:24101',
@@ -1167,12 +1207,13 @@ function grid402_build_bazaar_extension(?array $exampleOutput = null, ?string $s
         $method = 'GET';
     }
 
+    $slugLower = strtolower(trim((string) $serviceName));
     $inputInfo = [
         'type' => 'http',
         'method' => $method,
     ];
     $querySchemaProps = [];
-    if (!empty($queryDefaults)) {
+    if ($method !== 'POST' && !empty($queryDefaults)) {
         $inputInfo['queryParams'] = $queryDefaults;
         foreach ($queryDefaults as $paramName => $_val) {
             $querySchemaProps[$paramName] = ['type' => 'string'];
@@ -1185,7 +1226,7 @@ function grid402_build_bazaar_extension(?array $exampleOutput = null, ?string $s
     ];
     if ($method === 'POST') {
         $inputInfo['bodyType'] = 'json';
-        if (strtolower(trim((string) $serviceName)) === 'batch') {
+        if ($slugLower === 'batch') {
             $inputInfo['body'] = [
                 'items' => [
                     ['service' => 'dns', 'params' => ['domain' => 'base.org']],
@@ -1213,7 +1254,18 @@ function grid402_build_bazaar_extension(?array $exampleOutput = null, ?string $s
                     ],
                 ],
             ];
+        } elseif ($slugLower === 'email-verify') {
+            $inputInfo['body'] = ['email' => 'contact@example.com'];
+            $inputSchemaProps['bodyType'] = ['type' => 'string', 'enum' => ['json']];
+            $inputSchemaProps['body'] = [
+                'type' => 'object',
+                'required' => ['email'],
+                'properties' => [
+                    'email' => ['type' => 'string'],
+                ],
+            ];
         } else {
+            $inputInfo['body'] = !empty($queryDefaults) ? $queryDefaults : (object) [];
             $inputSchemaProps['bodyType'] = ['type' => 'string', 'enum' => ['json', 'form-data', 'text']];
             $inputSchemaProps['body'] = ['type' => 'object'];
         }
@@ -1299,7 +1351,7 @@ function grid402_402_wants_html_paywall(): bool {
         return false;
     }
     $secFetchMode = strtolower(trim((string) ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '')));
-    if ($secFetchMode !== '' && $secFetchMode !== 'navigate') {
+    if ($secFetchMode !== 'navigate') {
         return false;
     }
 
@@ -1435,9 +1487,15 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         grid402_emit_request_id_header();
     }
     header('X-Authenticate: x402');
-    $caudDisplay = number_format((float) $priceDisplay * 1.5, 4, '.', '');
-    $acceptPaymentHdr = 'base,polygon,arbitrum,solana:usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay
-        . ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+    $usdcChains = ['base', 'polygon', 'arbitrum'];
+    if (function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled()) {
+        $usdcChains[] = 'solana';
+    }
+    $acceptPaymentHdr = implode(',', $usdcChains) . ':usdc:' . GRID402_WALLET_ADDRESS . ':' . $priceDisplay;
+    if (grid402_is_polygon_caud_enabled()) {
+        $caudDisplay = number_format((float) $priceDisplay * 1.5, 4, '.', '');
+        $acceptPaymentHdr .= ', polygon:caud:' . GRID402_WALLET_ADDRESS . ':' . $caudDisplay;
+    }
     header('X-Accept-Payment: ' . $acceptPaymentHdr);
     header('Access-Control-Expose-Headers: WWW-Authenticate, X-Authenticate, X-Accept-Payment, X-Payment-Status, X-Payment-Amount, X-Payment-Network, PAYMENT-REQUIRED, Payment-Required, payment-required, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Idempotent-Replay, X-Request-Id, X-Grid402-Credits-Remaining, X-Grid402-Low-Balance, X-Grid402-Topup-Url');
 
@@ -1446,7 +1504,8 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         ? "Access to Grid402 '{$serviceName}' API requires a {$priceDisplay} USDC micropayment via HTTP x402 (or a prepaid Session Pass)."
         : 'Query requires on-demand micropayment via HTTP x402 protocol.');
 
-    $prBundle = grid402_emit_payment_required_header($serviceName, $priceDisplay, (int) $priceRawUnits, 'Payment required', $preview, $errorMessage);
+    $prErrorText = ($errorMessage !== null && trim($errorMessage) !== '') ? trim($errorMessage) : 'Payment required';
+    $prBundle = grid402_emit_payment_required_header($serviceName, $priceDisplay, (int) $priceRawUnits, $prErrorText, $preview, null);
     $acceptsList = $prBundle['accepts'];
     $resourceInfo = $prBundle['resource'];
     $bazaarInfo = $prBundle['bazaar'];
@@ -1478,7 +1537,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         ],
         'rapidapi_credit_card_usd' => [
             'plans' => 'BASIC Free (25/mo) | PRO $9.90/mo (1,500 std calls) | ULTRA $29.00/mo (6,000 std calls) | MEGA $79.00/mo (25,000 std calls; dedicated KYB quotas for /dossier and /compliance)',
-            'all_25_apis_url' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
+            'all_35_apis_url' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
             'web_markdown_email_network_url' => 'https://rapidapi.com/oliveiratc/api/grid402-web-to-markdown-email-verify-network-utilities',
             'brazil_kyb_cnpj_anbima_url' => 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
         ],
@@ -1495,7 +1554,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
             'stripe_usd_url' => $canonicalBase . '/pass?tier=starter_usd&lang=en',
             'pix_starter_url' => $canonicalBase . '/pass?tier=starter&method=pix',
         ],
-        'rapidapi_url' => $fiatAndCardCheckout['rapidapi_credit_card_usd']['all_25_apis_url'],
+        'rapidapi_url' => $fiatAndCardCheckout['rapidapi_credit_card_usd']['all_35_apis_url'],
         'catalog_url' => $canonicalBase . '/catalog',
     ];
 
@@ -1511,7 +1570,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
             'description' => 'Test the full response schema for free by sending header X-Payment: demo (' . GRID402_SANDBOX_RATE_LIMIT . ' req/day per IP). For production traffic, pay via x402 v2, Session Pass (Stripe USD Card / Pix / USDC) at ' . $canonicalBase . '/pass, or RapidAPI.',
         ];
     $actionRequiredText = $isPassEndpoint
-        ? "1) Session Pass via Stripe USD Card / Apple Pay (from $5 Starter = 1,000 credits) or Pix BRL (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 32 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
+        ? "1) Session Pass via Stripe USD Card / Apple Pay (from $5 Starter = 1,000 credits) or Pix BRL (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 35 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
         : "1) Sign x402 v2 PAYMENT-SIGNATURE (gasless on " . ((function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled()) ? 'Base/Polygon/Arbitrum/Solana' : 'Base/Polygon/Arbitrum') . ") or send {$priceDisplay} USDC ({$priceRawUnits} raw units) and retry with X-Payment: <tx_hash>. 2) Sub-15ms Session Pass (Stripe USD Card / Apple Pay from $5, Pix from R$ 4.90 / Starter R$ 12, or USDC) at {$canonicalBase}/pass -> X-Payment: pass_g402_<token>. 3) Credit Card (USD) on RapidAPI. 4) Free Sandbox (" . GRID402_SANDBOX_RATE_LIMIT . " req/day): X-Payment: demo.";
 
     $payload = [

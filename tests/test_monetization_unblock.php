@@ -139,6 +139,7 @@ try {
     echo "\n=== [3] HTTP 402 HTML Paywall para navegadores vs JSON para agentes/cURL ===\n";
     $rHtml402 = mu_http('GET', "{$baseUrl}/api/v1/forex", [
         'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Sec-Fetch-Mode: navigate',
         'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
     ]);
     mu_assert(

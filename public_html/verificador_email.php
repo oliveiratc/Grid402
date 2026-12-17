@@ -129,7 +129,7 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
                 Continue validando leads e cadastros no n8n, Python ou Node por apenas <strong>R$ 0,03 por e-mail</strong> com o Starter Pass via Pix (R$ 12 = 400 validações).
             </p>
             <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
-                <a href="/pass?tier=starter&method=pix" class="btn btn-pix">⚡ Liberar 400 validações por R$ 12 no Pix</a>
+                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Liberar 400 validações por R$ 12 no Pix</a>
                 <a href="/zero-pii-email-verification-api" class="btn btn-outline">Ver documentação da API →</a>
             </div>
         </div>
@@ -152,7 +152,7 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
             Integre <code>POST /api/v1/email-verify</code> (JSON body) no <strong>n8n, Make, CRM ou MCP</strong> por apenas <strong>1 crédito</strong> por verificação (R$ 12 no Pix = 400 leads auditados).
         </p>
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
-            <a href="/pass?tier=starter&method=pix" class="btn btn-pix">⚡ Comprar Starter Pass Pix (R$ 12 = 400 créditos)</a>
+            <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Comprar Starter Pass Pix (R$ 12 = 400 créditos)</a>
             <a href="/zero-pii-email-verification-api" class="btn btn-outline">Documentação API &amp; n8n →</a>
         </div>
     </section>

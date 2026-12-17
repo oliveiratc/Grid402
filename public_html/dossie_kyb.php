@@ -667,31 +667,37 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         }
         try {
             let previewData = null;
-            const res = await fetch('/api/v1/dossier?cnpj=' + encodeURIComponent(cnpjDigits), {
-                headers: { 'Accept': 'application/json' }
+            let previewRateLimited = false;
+            const prevRes = await fetch('/api/v1/tools/cnpj-preview', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ cnpj: cnpjDigits }),
+                credentials: 'omit',
+                cache: 'no-store'
             });
-            const data = await res.json().catch(() => ({}));
-            if (res.ok && (data.cnpj_data || data.company || data.razao_social)) {
-                lastDossierPayload = data;
-                renderFullReport(data, res.headers.get('X-Pass-Credits-Remaining'));
+            if (prevRes.ok) {
+                previewData = await prevRes.json().catch(() => null);
+            } else if (prevRes.status === 404) {
+                showAlert('CNPJ não encontrado na base oficial da Receita Federal.');
                 return;
+            } else if (prevRes.status === 429) {
+                previewRateLimited = true;
             }
-            previewData = data.preview || data.company || data.cnpj_data || null;
-            if (!previewData || (!previewData.razao_social && !previewData.legal_name)) {
-                const cnpjRes = await fetch('/api/v1/cnpj?cnpj=' + encodeURIComponent(cnpjDigits), {
-                    headers: { 'Accept': 'application/json' }
-                });
-                const cnpjJson = await cnpjRes.json().catch(() => ({}));
-                previewData = cnpjJson.preview || cnpjJson.data || cnpjJson;
-            }
+
             const rawRazao = String(previewData?.razao_social || previewData?.legal_name || '');
             const rawSituacao = String(previewData?.situacao_cadastral || previewData?.status || '');
             const rawUf = String(previewData?.uf || previewData?.endereco?.uf || '');
-            const isLockedSample = data?.preview_mode === 'static_schema_sample' || rawRazao.includes('[LOCKED') || rawSituacao.includes('[LOCKED');
+            const hasRealPreview = !!rawRazao;
 
-            const razao = (!isLockedSample && rawRazao) ? rawRazao : '🔒 Razão Social, QSA e Capital Social — pronto para liberação';
-            const situacao = (!isLockedSample && rawSituacao) ? rawSituacao : '🔒 Situação Cadastral e Simples Nacional/MEI';
-            const uf = (!isLockedSample && rawUf && !rawUf.includes('[LOCKED')) ? rawUf : 'BR (Receita Federal)';
+            const razao = hasRealPreview
+                ? rawRazao
+                : (previewRateLimited
+                    ? '🔒 Limite diário de prévia gratuita atingido — libere o Dossiê 360º completo abaixo'
+                    : '🔒 Razão Social, Capital Social e CNAE — pronto para liberação');
+            const situacao = (rawSituacao && !rawSituacao.includes('[LOCKED'))
+                ? rawSituacao
+                : '🔒 Situação Cadastral e Simples Nacional/MEI';
+            const uf = (rawUf && !rawUf.includes('[LOCKED')) ? rawUf : 'BR (Receita Federal)';
             renderKv('preview-kv', [
                 ['CNPJ Consultado', formatCnpj(cnpjDigits) + ' (válido)'],
                 ['Razão Social', razao],
@@ -700,9 +706,9 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
             ]);
             $('preview-locked').innerHTML =
                 '<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;">' +
-                '<span class="lock-pill">🔒 Sanções CGU (CEIS/CNEP) + Classificação Determinística + PDF</span>' +
-                '<span class="lock-pill">🔒 Simples Nacional / MEI</span>' +
-                '<span class="lock-pill">🔒 Assinatura Criptográfica (_oracle_proof)</span>' +
+                '<span class="locked-pill">🔒 Sanções CGU (CEIS/CNEP) + Classificação Determinística + PDF</span>' +
+                '<span class="locked-pill">🔒 Simples Nacional / MEI + Capital Social + Endereço</span>' +
+                '<span class="locked-pill">🔒 Assinatura Criptográfica (_oracle_proof)</span>' +
                 '</div>' +
                 '<button type="button" id="btn-unlock-preview-pix" class="btn btn-pix" style="width:auto;">⚡ Desbloquear Dossiê Completo via Pix (R$ 4,90 = 5 dossiês)</button>';
             const unlockPreviewBtn = $('btn-unlock-preview-pix');
@@ -712,19 +718,21 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                     const genPixBtn = $('btn-gen-pix');
                     const consentCb = $('kyb-clickwrap-consent');
                     const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
-                    if (genPixBtn) {
-                        genPixBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
                     if (consentCb && consentCb.checked) {
                         generatePixSelected();
                     } else if (consentCb) {
-                        if (consentBox) consentBox.classList.add('clickwrap-warn');
-                        showAlert('Marque o aceite dos Termos/Privacidade destacado abaixo e clique em "Gerar QR Code Pix" para exibir o QR Code.', 'ok');
-                        consentCb.focus();
+                        if (consentBox) {
+                            consentBox.classList.add('clickwrap-warn');
+                            consentBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        } else if (genPixBtn) {
+                            genPixBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                        showAlert('Marque a caixa de aceite destacada abaixo para liberar o QR Code Pix instantaneamente.', 'ok');
+                        consentCb.focus({ preventScroll: true });
                     }
                 });
             }
-            $('preview-card').style.display = 'block';
+            $('preview-card').classList.add('show');
             $('preview-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (_) {
             showAlert('Prévia carregada para ' + formatCnpj(cnpjDigits) + '. Escolha Micro (R$ 4,90 = 5 dossiês) ou Starter (R$ 12 = 40 dossiês) abaixo para emitir o Dossiê 360º via Pix.', 'ok');
@@ -896,14 +904,24 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
     }
 
     async function generatePixSelected() {
+        const activeTok = getActiveToken();
+        const currentTopup = (activeTok && activeTok.startsWith('pass_g402_')) ? activeTok : '';
         try {
             const pending = JSON.parse(sessionStorage.getItem(KYB_PENDING_PIX_KEY) || 'null');
-            if (pending && pending.order_id && Date.parse(pending.expires_at) > Date.now()) {
+            if (pending
+                && pending.order_id
+                && pending.tier === selectedPixTier
+                && (pending.topup_token || '') === currentTopup
+                && Date.parse(pending.expires_at) > Date.now()
+            ) {
                 currentOrderId = pending.order_id;
                 $('pix-panel').classList.add('show');
                 if (pending.qr_code) $('pix-code').value = pending.qr_code;
                 if (pending.qr_code_base64) $('pix-qr-img').src = 'data:' + (pending.qr_mime || 'image/png') + ';base64,' + pending.qr_code_base64;
+                if (pending.sandbox && $('btn-sandbox-approve')) $('btn-sandbox-approve').style.display = 'inline-flex';
                 startKybPixCountdown(pending.expires_at);
+                if (pollInterval) clearInterval(pollInterval);
+                pollInterval = setInterval(() => checkPixStatus(false), 2000);
                 await checkPixStatus(true);
                 return;
             }
@@ -911,9 +929,12 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         const consentCb = $('kyb-clickwrap-consent');
         const consentBox = consentCb ? consentCb.closest('.g402-clickwrap-box') : null;
         if (consentCb && !consentCb.checked) {
-            if (consentBox) consentBox.classList.add('clickwrap-warn');
+            if (consentBox) {
+                consentBox.classList.add('clickwrap-warn');
+                consentBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
             showAlert('Marque a caixa de aceite dos Termos, Privacidade e ciência CDC Art. 49 / Diretiva UE Art. 16(m) antes de gerar o Pix.');
-            consentCb.focus();
+            consentCb.focus({ preventScroll: true });
             return;
         }
         if (consentBox && consentCb && consentCb.checked) {
@@ -942,10 +963,12 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         btn.disabled = true;
         btn.textContent = 'Gerando QR Code Pix...';
         try {
+            const payload = { tier: selectedPixTier, email, source: 'dossie_kyb' };
+            if (currentTopup) payload.topup_token = currentTopup;
             const res = await fetch('/api/v1/pass/mp-pix', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tier: selectedPixTier, email, source: 'dossie_kyb' })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (!res.ok || !data.ok) {
@@ -985,6 +1008,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
                     sandbox: !!data.sandbox,
                     expires_at: data.expires_at || '',
                     tier: selectedPixTier,
+                    topup_token: currentTopup,
                     ts: Date.now()
                 }));
             } catch (_) {}

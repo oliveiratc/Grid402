@@ -277,20 +277,17 @@ try {
         'HTTP 429 sandbox inclui required_raw_units, accepts[], Retry-After, canais pagos e zero mencao a MCPTRY50/promo-claim'
     );
 
-    // 3.5 Hosted MCP: 33 tools e respostas pagas sem promocao gratuita
+    // 3.5 Hosted MCP: 37 tools (34 pagas + 3 gratuitas) e desafio @x402/mcp imediato na 1a chamada sem prova
     $mcpList = cb_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list', 'params' => [],
     ]));
     $mcpTools = $mcpList['json']['result']['tools'] ?? [];
     $mcpToolNames = array_column($mcpTools, 'name');
     cb_assert(
-        count($mcpTools) === 34 && !in_array('grid402_promo_claim', $mcpToolNames, true),
-        'POST /mcp tools/list mantem exatamente 34 ferramentas pagas sem adicionar tool gratuita'
+        count($mcpTools) === 37 && !in_array('grid402_promo_claim', $mcpToolNames, true),
+        'POST /mcp tools/list mantem exatamente 37 ferramentas sem adicionar tool promocional gratuita'
     );
 
-    cb_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
-        'jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026]],
-    ]));
     $mcpBlocked = cb_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'grid402_holidays', 'arguments' => ['year' => 2026]],
     ]));

@@ -16,9 +16,10 @@ import {
   parseSolanaKeypair,
   buildSolanaX402PaymentPayload,
   buildEip3009PaymentPayload,
+  resetSessionSpentUsdc,
 } from './x402_payer.mjs';
 
-async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoint) {
+async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveAutoTrialEnabled }, endpoint) {
   console.log('=== Testando Servidor MCP Grid402 ===\n');
 
   // 1. Validação de Schemas das Ferramentas
@@ -91,7 +92,11 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoi
   assert.equal(dnsChallenge.challenge.price_raw_units, 5000);
   assert.equal(dnsChallenge.challenge.accepts[0].scheme, 'exact');
   assert.ok(dnsChallenge.checkout_options?.pix_instant_brl?.starter_400_credits?.includes('autopix=1'), 'Desafio 402 deve incluir link de Pix instantaneo (autopix=1)');
-  assert.ok(dnsChallenge.checkout_options?.rapidapi_credit_card_usd?.all_25_apis?.includes('rapidapi.com'), 'Desafio 402 deve incluir links das 3 APIs no RapidAPI Hub');
+  assert.ok(dnsChallenge.checkout_options?.rapidapi_credit_card_usd?.all_35_apis?.includes('rapidapi.com'), 'Desafio 402 deve incluir links das 3 APIs no RapidAPI Hub');
+  assert.strictEqual(resolveAutoTrialEnabled({}), false, 'autoTrial deve ser false por padrao quando variaveis nao estao definidas');
+  assert.strictEqual(resolveAutoTrialEnabled({ GRID402_AUTO_TRIAL: '1' }), true, 'autoTrial deve ativar via GRID402_AUTO_TRIAL=1');
+  assert.strictEqual(resolveAutoTrialEnabled({ GRID402_DEMO: '1' }), true, 'autoTrial deve ativar via GRID402_DEMO=1');
+  assert.strictEqual(resolveAutoTrialEnabled({ GRID402_AUTO_TRIAL: 'false' }), false, 'autoTrial=false deve permanecer desativado');
   assert.strictEqual(
     (dnsChallenge.challenge.recipient_wallet || '').toLowerCase(),
     GRID402_RECIPIENT_WALLET,
@@ -184,10 +189,15 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoi
   assert.deepStrictEqual(solSelfX402.payload.resource, customResource, 'Campo resource deve ser propagado para o Bazaar');
   assert.deepStrictEqual(solSelfX402.payload.extensions, customExtensions, 'Campo extensions deve ser propagado para o Bazaar');
 
-  // 4.3 Teste de assinatura Gasless EIP-3009 (Base, Polygon e Arbitrum) ATIVO POR PADRÃO via settleX402Payment
+  // 4.3 Teste de assinatura Gasless EIP-3009 (Base, Polygon e Arbitrum) ATIVO POR PADRÃO via settleX402Payment + Spend Controls
   const testEvmKey = '0x' + crypto.randomBytes(32).toString('hex');
   const prevGaslessEnv = process.env.GRID402_X402_GASLESS;
+  const prevMaxTxEnv = process.env.GRID402_MAX_TX_USDC;
+  const prevMaxSessionEnv = process.env.GRID402_MAX_SESSION_USDC;
   delete process.env.GRID402_X402_GASLESS;
+  delete process.env.GRID402_MAX_TX_USDC;
+  delete process.env.GRID402_MAX_SESSION_USDC;
+  resetSessionSpentUsdc();
   try {
     for (const evmNet of ['base', 'polygon', 'arbitrum']) {
       const gaslessRes = await settleX402Payment({ price_raw_units: 5000 }, testEvmKey, null, {
@@ -200,8 +210,46 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoi
       assert.strictEqual(decodedPayload.network, SUPPORTED_X402_NETWORKS[evmNet].caip2);
       assert.strictEqual(decodedPayload.accepted.payTo, GRID402_RECIPIENT_WALLET);
     }
+
+    // 4.3b Spend Controls e allowlist canônica DEVEM bloquear também no modo gasless EVM
+    await assert.rejects(
+      () => settleX402Payment({ price_raw_units: 250000 }, testEvmKey, null, { network: 'base' }),
+      /excede o teto de segurança/,
+      'Modo gasless EVM deve bloquear transação acima do teto GRID402_MAX_TX_USDC'
+    );
+    await assert.rejects(
+      () => settleX402Payment({
+        price_raw_units: 5000,
+        recipient_wallet: '0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c',
+      }, testEvmKey, null, { network: 'base' }),
+      /não corresponde à carteira canônica/,
+      'Modo gasless EVM deve bloquear destinatário não canônico (incluindo carteira legada)'
+    );
+    await assert.rejects(
+      () => settleX402Payment({
+        price_raw_units: 5000,
+        accepts: [{
+          scheme: 'exact',
+          network: 'eip155:8453',
+          amount: '5000',
+          asset: '0x000000000000000000000000000000000000dead',
+          payTo: GRID402_RECIPIENT_WALLET,
+        }],
+      }, testEvmKey, null, { network: 'base' }),
+      /não corresponde ao contrato oficial de USDC/,
+      'Modo gasless EVM deve bloquear contrato asset não canônico'
+    );
+    process.env.GRID402_MAX_SESSION_USDC = '0.02';
+    await assert.rejects(
+      () => settleX402Payment({ price_raw_units: 10000 }, testEvmKey, null, { network: 'base' }),
+      /Gasto acumulado da sessão/,
+      'Modo gasless EVM deve respeitar o teto acumulado GRID402_MAX_SESSION_USDC'
+    );
   } finally {
+    resetSessionSpentUsdc();
     if (prevGaslessEnv !== undefined) process.env.GRID402_X402_GASLESS = prevGaslessEnv;
+    if (prevMaxTxEnv !== undefined) process.env.GRID402_MAX_TX_USDC = prevMaxTxEnv; else delete process.env.GRID402_MAX_TX_USDC;
+    if (prevMaxSessionEnv !== undefined) process.env.GRID402_MAX_SESSION_USDC = prevMaxSessionEnv; else delete process.env.GRID402_MAX_SESSION_USDC;
   }
 
   // 4.4 Bloqueio de demo e pass-por-pass em grid402_pass
@@ -248,7 +296,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request }, endpoi
     const preload = new URL('./test_mcp_http_fixture.mjs', import.meta.url).href;
     const child = spawn(process.execPath, ['--import', preload, join(mcpDir, 'index.mjs')], {
       cwd: mcpDir,
-      env: { ...process.env, GRID402_AUTO_TRIAL: 'false', GRID402_TEST_FIXTURE_ORIGIN: endpoint },
+      env: { ...process.env, GRID402_TEST_FIXTURE_ORIGIN: endpoint },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdoutBuf = '';

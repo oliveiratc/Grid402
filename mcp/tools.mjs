@@ -7,12 +7,12 @@ import { settleX402Payment } from './x402_payer.mjs';
 export const DEFAULT_ENDPOINT = process.env.GRID402_ENDPOINT || process.env.GRID402_API_URL || 'https://grid402.online';
 
 /**
- * Definições formais das 33 ferramentas no padrão MCP (31 serviços Grid402 + summary + pass_balance)
+ * Definições formais das 37 ferramentas no padrão MCP (35 serviços Grid402 + summary + pass_balance)
  */
 export const MCP_TOOLS_DEFINITIONS = [
   {
     name: 'grid402_summary',
-    description: 'Get consolidated live health, latency and 30-day uptime summary for all 31 Grid402 public-data services (free, no x402 charge).',
+    description: 'Get consolidated live health, latency and 30-day uptime summary for all 35 Grid402 public-data services (free, no x402 charge).',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -764,11 +764,25 @@ export const CHECKOUT_OPTIONS = {
   rapidapi_credit_card_usd: {
     note: 'RapidAPI marketplace alternative (prefer direct credit_card_usd at https://grid402.online/pass).',
     plans: 'PRO $9.90/mo (1,500 calls) | ULTRA $29.00/mo (6,000 calls) | MEGA $79.00/mo (25,000 calls)',
-    all_25_apis: 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
+    all_35_apis: 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
     web_markdown_email_network: 'https://rapidapi.com/oliveiratc/api/grid402-web-to-markdown-email-verify-network-utilities',
     brazil_kyb_cnpj_anbima: 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
   },
 };
+
+export function isTruthyEnvFlag(value) {
+  return ['1', 'true', 'yes', 'on'].includes(String(value || '').trim().toLowerCase());
+}
+
+/**
+ * Resolve autoTrial (default: false; opt-in explícito via options.autoTrial, GRID402_AUTO_TRIAL=1 ou GRID402_DEMO=1).
+ */
+export function resolveAutoTrialEnabled(env = process.env, options = {}) {
+  if (options.autoTrial !== undefined) {
+    return Boolean(options.autoTrial);
+  }
+  return isTruthyEnvFlag(env?.GRID402_AUTO_TRIAL) || isTruthyEnvFlag(env?.GRID402_DEMO);
+}
 
 /**
  * Extrai aviso legível de saldo baixo do Session Pass a partir dos headers HTTP da API.
@@ -1053,10 +1067,11 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
 
   const isPassService = service === 'pass';
   const isExplicitlyNotSandbox = process.env.GRID402_SANDBOX === 'false' || process.env.GRID402_SANDBOX === '0';
-  const isExplicitSandbox = process.env.GRID402_SANDBOX === 'true' || process.env.GRID402_SANDBOX === '1';
+  const isExplicitSandbox = isTruthyEnvFlag(process.env.GRID402_SANDBOX) || isTruthyEnvFlag(process.env.GRID402_DEMO);
+  const autoTrialEnabled = resolveAutoTrialEnabled(process.env, options);
   const useAutoTrial = Boolean(
     !isPassService &&
-    options.autoTrial &&
+    autoTrialEnabled &&
     !params.payment_tx_hash &&
     !process.env.GRID402_SESSION_PASS &&
     !privateKey &&
@@ -1102,7 +1117,7 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
           remaining_free_queries_today: rem,
           upgrade_credit_card_usd: CHECKOUT_OPTIONS.credit_card_usd.starter_1000_credits,
           upgrade_instant_pix_brl: CHECKOUT_OPTIONS.pix_instant_brl.starter_400_credits,
-          upgrade_rapidapi_usd: CHECKOUT_OPTIONS.rapidapi_credit_card_usd.all_25_apis,
+          upgrade_rapidapi_usd: CHECKOUT_OPTIONS.rapidapi_credit_card_usd.all_35_apis,
           upgrade_session_pass_portal: 'https://grid402.online/pass',
         };
       }

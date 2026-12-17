@@ -37,7 +37,22 @@ function inc_assert(string $name, bool $cond, string $details = ''): void {
     }
 }
 
-// 1. accepts[] inclui incentiv-eoa-tx apenas no /api/v1/lei
+// 1. Por padrao (sem GRID402_INCENTIV_X402_ENABLED), accepts[] de lei NAO inclui incentiv-eoa-tx (conformidade CDP Bazaar)
+$leiDefaultAccepts = grid402_build_accepts(10000, 'lei');
+$hasIncDefault = false;
+foreach ($leiDefaultAccepts as $offer) {
+    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx') {
+        $hasIncDefault = true;
+    }
+}
+inc_assert(
+    'accepts[] padrao de lei NAO inclui incentiv-eoa-tx (compatibilidade CDP Bazaar)',
+    !$hasIncDefault && count($leiDefaultAccepts) === 3,
+    json_encode($leiDefaultAccepts)
+);
+
+// 1b. Com GRID402_INCENTIV_X402_ENABLED=true, accepts[] inclui incentiv-eoa-tx apenas no /api/v1/lei
+putenv('GRID402_INCENTIV_X402_ENABLED=true');
 $leiAccepts = grid402_build_accepts(10000, 'lei');
 $leiInc = null;
 foreach ($leiAccepts as $offer) {

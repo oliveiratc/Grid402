@@ -63,7 +63,6 @@ function grid402_solana_readiness_rpc_urls(?string $overrideRpc = null): array {
     foreach ([
         'https://api.mainnet-beta.solana.com',
         'https://solana-rpc.publicnode.com',
-        'https://solana.drpc.org',
         'https://rpc.ankr.com/solana',
     ] as $def) {
         $urls[] = $def;

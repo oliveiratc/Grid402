@@ -369,13 +369,13 @@ function grid402_mp_client_ip_hmac(): string {
 }
 
 /**
- * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token e source).
+ * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token, source e controle de reuso).
  */
-function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = '', bool $measurePass = false): array {
+function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = '', bool $measurePass = false, bool $allowReuse = true): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
-        return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro ou fleet.'];
+        return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro, fleet ou finance_pack.'];
     }
     $pkg = $packages[$tierKey];
 
@@ -442,12 +442,13 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         $ipHmac,
         $normEmailKey,
         $cleanSource,
-        $measurePass
+        $measurePass,
+        $allowReuse
     ): array {
         $orders = is_array($store['orders'] ?? null) ? $store['orders'] : [];
 
-        // 1. Reaproveita Pix pendente equivalente ainda valido
-        if ($dedupeWindow > 0) {
+        // 1. Reaproveita Pix pendente equivalente ainda valido (quando permitido pelo chamador)
+        if ($allowReuse && $dedupeWindow > 0) {
             $bestMatch = null;
             $bestCreated = -1;
             foreach ($orders as $o) {
@@ -835,7 +836,7 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
-        return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro ou fleet.'];
+        return ['ok' => false, 'code' => 400, 'error' => 'InvalidTier', 'message' => 'Pacote invalido. Escolha micro, starter, pro, fleet ou finance_pack.'];
     }
     $pkg = $packages[$tierKey];
 
@@ -1160,7 +1161,24 @@ function grid402_mp_finalize_approved_order(
         ];
     } else {
         // Passo 2 (fora do lock de mp_orders.json): emite Session Pass idempotente em session_passes.json
-        $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
+        $orderTier = strtolower(trim((string) ($orderSnapshot['tier'] ?? '')));
+        if (!$isSandbox && $orderTier === 'micro' && function_exists('grid402_pass_repository')) {
+            $repo = grid402_pass_repository();
+            if (method_exists($repo, 'issueExactPass')) {
+                $issued = $repo->issueExactPass(
+                    'mp_pay_' . $mpPaymentId,
+                    max(1, (int) ($orderSnapshot['credits'] ?? 50)),
+                    max(1, (int) ($orderSnapshot['ttl_days'] ?? 90)),
+                    'micro',
+                    ((int) ($orderSnapshot['raw_usdc_units'] ?? 250000)) / 1000000.0,
+                    false
+                );
+            } else {
+                $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], false);
+            }
+        } else {
+            $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
+        }
         if (empty($issued['pass_token'])) {
             return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Falha ao emitir Session Pass.'];
         }

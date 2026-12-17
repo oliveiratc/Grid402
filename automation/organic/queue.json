@@ -511,7 +511,7 @@
         "channel_id": "base",
         "posts": [
           "Grid402 just expanded to 35 APIs & 37 MCP tools ahead of Brazil Central Bank (BCB) SGS OData launch (Dec 15) and SOAP sunset (Jan 15, 2027).",
-          "New at 0.0050 USDC: /bcb-sgs, /inflation-br & /macro-br with ECDSA _oracle_proof + Dec 15 OData driver ready. Try via x402 or  Stripe Pass: https://grid402.online/catalog"
+          "New at 0.0050 USDC: /bcb-sgs, /inflation-br & /macro-br with ECDSA _oracle_proof + Dec 15 OData driver ready. Try via x402 or $5 Stripe Pass: https://grid402.online/catalog"
         ]
       }
     },
@@ -530,8 +530,8 @@
           "ai",
           "mcp"
         ],
-        "canonical_url": "https://grid402.online/catalog",
-        "body_markdown": "On December 9, 2026, the Central Bank of Brazil (BCB) announced Communiqué 46,468: the legacy SGS SOAP web service (FachadaWSSGS.wsdl) will be permanently retired on **January 15, 2027**, replaced by a new **OData API** launching **December 15, 2026**.\n\nTo give developers, ERPs, and autonomous AI agents an immediate migration path, **Grid402** now offers **35 verifiable APIs** and **37 MCP tools**, including 3 dedicated BCB SGS endpoints priced at **0.0050 USDC (1 credit)** per call:\n\n1. GET /api/v1/bcb-sgs?series=432&last=12 — Query any SGS time-series (up to 120 points or a 5-year date window) with atomic disk caching.\n2. GET /api/v1/inflation-br — Curated inflation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly variation and compounded 12-month accumulation.\n3. GET /api/v1/macro-br — Macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency).\n\n### Ready for Dec 15 OData Rollout\nUnder the hood, Grid402 uses an Adapter Pattern (\bcb_sgs_client.php): our **Primary OData Driver** is ready to activate as soon as BCB publishes odata-docs on **December 15, 2026**, backed by automatic REST fallback, fail-closed HTTP 503 with zero billing on outages, and ECDSA secp256k1 _oracle_proof signatures.\n\nExplore all 35 endpoints at https://grid402.online/catalog."
+        "canonical_url": "https://grid402.online/catalog?service=bcb-sgs",
+        "body_markdown": "On December 9, 2026, the Central Bank of Brazil (BCB) announced Communiqué 46,468: the legacy SGS SOAP web service (FachadaWSSGS.wsdl) will be permanently retired on **January 15, 2027**, replaced by a new **OData API** launching **December 15, 2026**.\n\nTo give developers, ERPs, and autonomous AI agents an immediate migration path, **Grid402** now offers **35 verifiable APIs** and **37 MCP tools**, including 3 dedicated BCB SGS endpoints priced at **0.0050 USDC (1 credit)** per call:\n\n1. GET /api/v1/bcb-sgs?series=432&last=12 — Query any SGS time-series (up to 120 points or a 5-year date window) with atomic disk caching.\n2. GET /api/v1/inflation-br — Curated inflation bundle (IPCA, INPC, IGP-M, IGP-DI) with monthly variation and compounded 12-month accumulation.\n3. GET /api/v1/macro-br — Macro and credit bundle (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency).\n\n### Ready for Dec 15 OData Rollout\nUnder the hood, Grid402 uses an Adapter Pattern (`bcb_sgs_client.php`): our **Primary OData Driver** is ready to activate as soon as BCB publishes odata-docs on **December 15, 2026**, backed by automatic REST fallback, fail-closed HTTP 503 with zero billing on outages, and ECDSA secp256k1 _oracle_proof signatures.\n\nExplore all 35 endpoints at https://grid402.online/catalog?service=bcb-sgs."
       }
     },
     {
