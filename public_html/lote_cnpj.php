@@ -349,8 +349,10 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 <span class="sub-plan-pill"><strong>Pro Mensal</strong> R$ 29/mês · 1.500 cr (até 750 CNPJs ou 150 dossiês)</span>
                 <span class="sub-plan-pill"><strong>Fleet Mensal</strong> R$ 99/mês · 6.000 cr (até 3.000 CNPJs ou 600 dossiês)</span>
             </div>
+            <div id="lote-sub-dynamic-hint" style="margin-top:.75rem;padding:.65rem .85rem;border-radius:9px;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#A7F3D0;font-size:.85rem;display:none;"></div>
         </div>
-        <div style="display:flex;align-items:center;">
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
+            <button type="button" id="btn-export-n8n-monitor" class="btn btn-outline" disabled>⚙ Exportar JSON Monitoramento (n8n/cron)</button>
             <a href="/pass#monthly-subscriptions" class="btn btn-primary" aria-label="Ver planos de assinatura mensal Pro e Fleet em /pass">Assinar Plano Mensal →</a>
         </div>
     </section>
@@ -603,6 +605,32 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         $('btn-free-preview').disabled = !withinCap || previewRunning;
         $('btn-free-preview').textContent = validCnpjs.slice(0, 3).some((cnpj) => previewRows.get(cnpj)?.retry)
             ? 'Tentar prévia novamente' : '🔍 Gerar Prévia Grátis (3 primeiros)';
+
+        const n8nBtn = $('btn-export-n8n-monitor');
+        if (n8nBtn) n8nBtn.disabled = !withinCap;
+
+        const subHint = $('lote-sub-dynamic-hint');
+        if (subHint && subHint.style) {
+            if (withinCap && estimated > 0) {
+                const useFleet = estimated > 1500;
+                const planName = useFleet ? 'Fleet Mensal (R$ 99/mês · 6.000 cr)' : 'Pro Mensal (R$ 29/mês · 1.500 cr)';
+                const planCredits = useFleet ? 6000 : 1500;
+                const planPrice = useFleet ? 99 : 29;
+                const runsPerMonth = Math.max(1, Math.floor(planCredits / estimated));
+                const monthlyCost = (estimated * (planPrice / planCredits)).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                const starterCost = (estimated * 0.03).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                const extraNote = useFleet
+                    ? 'Economia direta de R$ 16,00 por ciclo frente ao pacote Fleet avulso (R$ 115) e ~45% menor que o Starter.'
+                    : '+300 créditos extras por mês (+25%) frente ao Pro avulso pelo mesmo valor de R$ 29.';
+                subHint.textContent = 'Para sua carteira de ' + count + ' CNPJ(s) (' + estimated + ' cr/execução), recomendamos o '
+                    + planName + ': cobre até ' + runsPerMonth + ' execução(ões)/mês (custo equivalente de ' + monthlyCost
+                    + ' por lote vs ' + starterCost + ' no Starter). ' + extraNote;
+                subHint.style.display = 'block';
+            } else {
+                subHint.style.display = 'none';
+                subHint.textContent = '';
+            }
+        }
 
         const hasSufficientBalance = currentBalance !== null && currentBalance >= needed;
         const hasFailures = Array.from(resultsMap.values()).some((item) => !item.ok);
@@ -1258,7 +1286,59 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
         if (failed.length > 0) processQueue(failed);
     });
 
+    function exportN8nMonitorJson() {
+        if (validCnpjs.length === 0 || validCnpjs.length > MAX_VALID_CNPJS) return;
+        const endpointPath = currentMode === 'dossier' ? '/api/v1/dossier' : '/api/v1/cnpj';
+        const perItemCredits = ratePerCnpj();
+        const estimated = validCnpjs.length * perItemCredits;
+        const recommendedPlan = estimated > 1500 ? 'fleet_monthly' : 'pro_monthly';
+        const items = validCnpjs.map((cnpj) => {
+            const entry = resultsMap.get(cnpj);
+            const payload = entry && entry.ok && entry.payload ? entry.payload : null;
+            return {
+                cnpj: cnpj,
+                formatted_cnpj: formatCnpj(cnpj),
+                last_status: payload ? (payload.verdict && payload.verdict.status ? payload.verdict.status : 'OK') : 'PENDING'
+            };
+        });
+        const exportObj = {
+            schema: 'grid402-n8n-monitor/v1',
+            generated_at: new Date().toISOString(),
+            mode: currentMode,
+            endpoint: 'https://grid402.online' + endpointPath,
+            credits_per_cnpj: perItemCredits,
+            total_cnpjs: validCnpjs.length,
+            estimated_credits_per_run: estimated,
+            recommended_subscription_plan: recommendedPlan,
+            subscription_url: 'https://grid402.online/pass#monthly-subscriptions',
+            n8n_http_request_template: {
+                method: 'GET',
+                url: 'https://grid402.online' + endpointPath + '?cnpj={{$json.cnpj}}',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Payment': '={{$env.GRID402_SESSION_PASS}}'
+                }
+            },
+            cron_curl_example: 'curl -sS -H "X-Payment: $GRID402_SESSION_PASS" "https://grid402.online' + endpointPath + '?cnpj=' + validCnpjs[0] + '"',
+            cnpjs: items
+        };
+        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'grid402-monitoramento-n8n-' + currentMode + '.json';
+        document.body.appendChild(a);
+        a.click();
+        trackUmami('lote_n8n_monitor_exported', { page: 'lote_cnpj', mode: currentMode, batch_bucket: batchBucket(validCnpjs.length) });
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
     $('btn-export-csv').addEventListener('click', exportCsv);
+    const exportN8nEl = $('btn-export-n8n-monitor');
+    if (exportN8nEl && typeof exportN8nEl.addEventListener === 'function') {
+        exportN8nEl.addEventListener('click', exportN8nMonitorJson);
+    }
     $('btn-print-summary').addEventListener('click', () => window.print());
     $('results-tbody').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-pdf-cnpj]');

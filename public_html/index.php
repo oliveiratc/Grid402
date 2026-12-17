@@ -817,6 +817,12 @@ if ($requestPath === '/api/v1/tools/email-check') {
     exit;
 }
 
+if ($requestPath === '/api/v1/tools/domain-check' || $apiParam === 'tools/domain-check') {
+    require_once __DIR__ . '/services/domain_health_tool.php';
+    grid402_handle_tools_domain_check();
+    exit;
+}
+
 if ($requestPath === '/api/v1/pass/pix-measurement') {
     header('Cache-Control: no-store');
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {

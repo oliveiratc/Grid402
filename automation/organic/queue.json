@@ -545,6 +545,119 @@
         "article_url": "https://grid402.online/catalog",
         "article_title": "Virada BCB SGS OData + Migração SOAP sem Atrito | Grid402"
       }
+    },
+    {
+      "id": "w13-li-kyb-reverso",
+      "week": 13,
+      "scheduled_for": "2027-03-01",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Homologar fornecedores não precisa custar tempo nem assinatura fixa para o time de Compras.\n\nNo Grid402 lançamos dois fluxos gratuitos de entrada para B2B:\n- Homologação Reversa em /dossie-kyb: gere um link para o próprio fornecedor emitir o Dossiê 360º KYB em PDF por R$ 4,90 no Pix (Receita Federal + Simples/MEI + CGU CEIS/CNEP, Zero-PII).\n- Verificador Público em /verificar: qualquer pessoa escaneia o QR Code do PDF e valida a assinatura ECDSA secp256k1 sem cadastro.\n\nTeste agora mesmo: https://grid402.online/dossie-kyb",
+        "article_url": "https://grid402.online/dossie-kyb",
+        "article_title": "Homologação Reversa e Dossiê 360º KYB | Grid402"
+      }
+    },
+    {
+      "id": "w13-x-verificar",
+      "week": 13,
+      "scheduled_for": "2027-03-02",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "1/ Every Grid402 PDF and HTTP 200 payload ships an ECDSA secp256k1 _oracle_proof. Anyone can now verify JSON payloads and PDF QR hashes in-browser with Zero-DB storage at https://grid402.online/verificar",
+          "2/ Need fast B2B domain hygiene? Run 3 free Domain + SSL + SPF/DMARC checks/day at https://grid402.online/diagnostico-dominio or unlock 333 full /api/v1/domain-audit calls with a $5 Stripe Starter Pass."
+        ]
+      }
+    },
+    {
+      "id": "w13-devto-domain-audit",
+      "week": 13,
+      "scheduled_for": "2027-03-03",
+      "channel": "devto",
+      "lang": "en",
+      "payload": {
+        "title": "Zero-DB Domain, SSL, and DMARC Health Checks + Offline ECDSA Payload Verification",
+        "description": "How Grid402 pairs an SSRF-hardened free domain health checker with ECDSA secp256k1 payload verification and $5 Stripe Session Passes.",
+        "tags": [
+          "security",
+          "devops",
+          "api",
+          "webdev"
+        ],
+        "canonical_url": "https://grid402.online/diagnostico-dominio",
+        "body_markdown": "Before onboarding a B2B vendor or shipping a client site, checking SSL expiration, MX records, SPF, and DMARC usually means bouncing between three ad-heavy tools.\n\nWe just shipped two stateless Zero-DB tools on **Grid402**:\n\n1. **Express Domain, SSL and Deliverability Check (`/diagnostico-dominio`):** runs 3 free checks/day per HMAC-hashed IP via `GET /api/v1/tools/domain-check`, validating all resolved A and AAAA records against private/loopback ranges before touching the quota.\n2. **Public ECDSA Verifier (`/verificar`):** lets any counterparty verify `_oracle_proof` secp256k1 signatures and PDF QR Code hashes without server-side dossier storage.\n\nNeed full BGP/ASN routing, raw DNS zones, and ECDSA-signed audit trails? Grab a **$5 USD Stripe Starter Pass** (1,000 credits, no crypto wallet required) or pay per call via HTTP x402 USDC.\n\nTry the live diagnostic at https://grid402.online/diagnostico-dominio."
+      }
+    },
+    {
+      "id": "w13-rd-devops-gate",
+      "week": 13,
+      "scheduled_for": "2027-03-04",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "devops",
+        "title": "Pay-per-call ($0.005/pkg) OSV + CISA KEV vulnerability PR gate and SSRF-safe domain/SSL/DMARC check",
+        "body_markdown": "Sharing a lightweight alternative for lean teams that do not want $49-$200/seat/month SCA subscriptions for occasional PR checks:\n\n- `examples/github_action_vuln_audit.yml` calls `GET /api/v1/vuln-audit` (OSV.dev + CISA KEV) and fails PRs only on `CRITICAL_KEV` or `CRITICAL` verdicts, at $0.0050 per package ($5 Stripe Pass = 1,000 checks, no crypto wallet needed).\n- We also added a free public Domain/SSL/SPF/DMARC checker (`https://grid402.online/diagnostico-dominio`, 3 checks/day) that resolves all A/AAAA records against RFC1918/loopback before counting quota, plus an in-browser ECDSA signature verifier (`https://grid402.online/verificar`).\n\nHappy to get feedback on the SSRF DNS-check pattern and fail-closed HTTP 503 handling.",
+        "note": "Postar manualmente em r/devops respeitando as regras da comunidade e respondendo dúvidas técnicas."
+      }
+    },
+    {
+      "id": "w14-li-lote-recorrente",
+      "week": 14,
+      "scheduled_for": "2027-03-08",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Duas novidades no Grid402 para contabilidades, BPOs financeiros e agências digitais:\n\n1) No /lote-cnpj você sobe seu CSV (100% no navegador, Zero-PII), vê na hora a economia mensal para o tamanho exato da sua carteira e exporta um JSON pronto de monitoramento semanal no n8n (Pro Mensal R$ 29/mês ou Fleet Mensal R$ 99/mês).\n2) No /diagnostico-dominio você checa saúde SSL, MX, SPF e DMARC de qualquer domínio B2B gratuitamente (3 testes/dia) antes de fechar com fornecedores ou clientes.\n\nAcesse: https://grid402.online/lote-cnpj",
+        "article_url": "https://grid402.online/lote-cnpj",
+        "article_title": "Monitoramento de Carteira CNPJ em Lote e Diagnóstico de Domínio | Grid402"
+      }
+    },
+    {
+      "id": "w14-fc-domain-check",
+      "week": 14,
+      "scheduled_for": "2027-03-09",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "dev",
+        "posts": [
+          "Shipped two Zero-DB web funnels on Grid402: free Domain + SSL + SPF/DMARC diagnostics (https://grid402.online/diagnostico-dominio) and a public ECDSA secp256k1 _oracle_proof verifier for PDFs and JSON payloads (https://grid402.online/verificar). Upgrade anytime via $5 Stripe Pass or x402 USDC."
+        ]
+      }
+    },
+    {
+      "id": "w14-hashnode-kyb-verificar",
+      "week": 14,
+      "scheduled_for": "2027-03-10",
+      "channel": "hashnode",
+      "lang": "pt-BR",
+      "payload": {
+        "title": "Homologação Reversa de Fornecedores e Verificação Pública ECDSA Zero-DB no Grid402",
+        "description": "Como empresas compradoras transferem a entrega do Dossiê 360º KYB para o fornecedor (R$ 4,90 no Pix) com auditoria pública via QR Code em /verificar.",
+        "tags": [
+          "compliance",
+          "kyb",
+          "security",
+          "brasil"
+        ],
+        "canonical_url": "https://grid402.online/verificar",
+        "body_markdown": "Na homologação tradicional de fornecedores, a equipe de Compras ou Compliance gasta tempo e orçamento consultando dezenas de CNPJs manualmente.\n\nCom a **Homologação Reversa** no `/dossie-kyb` do Grid402, o fluxo se inverte:\n1. O comprador gera gratuitamente um link de solicitação personalizado.\n2. O fornecedor paga R$ 4,90 no Pix (Micro Pass = 5 dossiês) e emite o PDF oficial com Receita Federal, Simples/MEI e sanções CGU (CEIS/CNEP), 100% Zero-PII sem expor dados pessoais de sócios.\n3. Quem recebe o PDF escaneia o QR Code e valida a integridade criptográfica ECDSA `secp256k1` em `/verificar` sem nenhum armazenamento de dossiês no servidor.\n\nValide um arquivo ou teste a amostra assinada agora em https://grid402.online/verificar."
+      }
+    },
+    {
+      "id": "w14-x-growth-pix",
+      "week": 14,
+      "scheduled_for": "2027-03-11",
+      "channel": "x",
+      "lang": "en",
+      "payload": {
+        "posts": [
+          "Building n8n, MCP, or AgentKit integrations on Grid402? Test free with X-Payment: demo, verify _oracle_proof at https://grid402.online/verificar, and claim +25 referral or +100 builder credits at https://grid402.online/growth"
+        ]
+      }
     }
   ]
 }

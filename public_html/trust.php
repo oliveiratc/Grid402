@@ -47,6 +47,11 @@ $availabilityHttp = $total > 0 ? round((($total - $error5xx) / $total) * 100, 2)
 $error4xx = (int)($statusCounts['402'] ?? 0) + (int)($statusCounts['403'] ?? 0);
 $checkedAt = $summary['timestamp'] ?? gmdate('Y-m-d\TH:i:s\Z');
 $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402_sanctions_index_summary() : ['available' => false, 'freshness_status' => 'MISSING'];
+$rawVerifyParam = trim((string) ($_GET['verify'] ?? ''));
+$verifyHash = (preg_match('/^[a-fA-F0-9]{8,64}$/', $rawVerifyParam) === 1) ? strtolower($rawVerifyParam) : '';
+$oracleWallet = defined('GRID402_ORACLE_WALLET')
+    ? strtolower((string) GRID402_ORACLE_WALLET)
+    : (defined('GRID402_WALLET_ADDRESS') ? strtolower((string) GRID402_WALLET_ADDRESS) : '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -94,6 +99,35 @@ $sanctionsSummary = function_exists('grid402_sanctions_index_summary') ? grid402
 <div class="container">
     <h1 data-i18n="trust.title">Trust Center, Governance &amp; Provenance</h1>
     <p data-i18n-html="trust.subtitle">Institutional transparency, verifiable historical availability (30 days), matrix of official public sources, scope boundaries, and security policy of the <strong>Grid402</strong> M2M oracle (<code>grid402.online</code>).</p>
+
+    <?php if ($verifyHash !== ''): ?>
+    <section id="trust-verify-banner" class="notice-box" role="region" aria-label="PDF QR Code Verification / Verificação de QR Code" style="border-color:rgba(16,185,129,.55);background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(0,240,255,.08));margin:1.35rem 0;">
+        <div style="font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:#34D399;font-weight:700;margin-bottom:.25rem;">
+            PDF QR Code Verification · Verificação Criptográfica Zero-DB
+        </div>
+        <h2 style="margin:0 0 .5rem;font-size:1.18rem;color:#F8FAFC;">
+            Rastreio do Dossiê KYB / Dossier Proof Prefix: <code>0x<?php echo htmlspecialchars($verifyHash, ENT_QUOTES, 'UTF-8'); ?>...</code>
+        </h2>
+        <p style="margin:0 0 .65rem;color:#E2E8F0;font-size:.92rem;">
+            <strong>Política Zero-DB / Zero-PII (LGPD):</strong> O Grid402 nunca armazena PDFs, JSONs de dossiês ou hashes de clientes em servidores.
+            A autenticidade matemática é auditada em tempo real via assinatura <strong>ECDSA secp256k1</strong> da carteira oficial
+            <code><?php echo htmlspecialchars($oracleWallet, ENT_QUOTES, 'UTF-8'); ?></code> utilizando o arquivo <code>.json</code> assinado entregue com o PDF.
+        </p>
+        <p style="margin:0 0 .9rem;color:#CBD5E1;font-size:.86rem;">
+            <strong>Zero-DB Policy (EN):</strong> Grid402 never stores third-party dossier PDFs or JSON files on its servers. Validate the signed <code>.json</code> payload against ECDSA <code>secp256k1</code> and confirm its <code>data_hash</code> matches <code>0x<?php echo htmlspecialchars($verifyHash, ENT_QUOTES, 'UTF-8'); ?>...</code>.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;">
+            <a href="/verificar?hash=<?php echo htmlspecialchars($verifyHash, ENT_QUOTES, 'UTF-8'); ?>"
+               style="display:inline-flex;align-items:center;padding:.68rem 1.15rem;border-radius:9px;background:linear-gradient(135deg,#0052FF,#00F0FF);color:#041024;font-weight:800;font-size:.9rem;text-decoration:none;">
+                🔐 Validar Arquivo .JSON / Verify Proof →
+            </a>
+            <a href="/dossie-kyb"
+               style="display:inline-flex;align-items:center;padding:.65rem 1.05rem;border-radius:9px;border:1px solid rgba(16,185,129,.55);background:rgba(16,185,129,.12);color:#6EE7B7;font-weight:700;font-size:.88rem;text-decoration:none;">
+                📄 Emitir Novo Dossiê KYB (Pix R$ 4,90)
+            </a>
+        </div>
+    </section>
+    <?php endif; ?>
 
     <div class="cards">
         <div class="card"><div class="value ok"><?php echo number_format($uptimePct30d, 2); ?>%</div><div data-i18n="trust.kpi1">Historical Uptime (30 days) · Best-Effort Target: 99.5%</div></div>

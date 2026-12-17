@@ -77,6 +77,8 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 
 - [Trust and Governance Manifest](https://grid402.online/.well-known/trust.json): Machine-readable Privacy by Design, Fail-Closed SLA, and upstream provenance guarantees
 - [Trust Center (Human)](https://grid402.online/trust): Security, ECDSA Oracle Proof, compliance architecture, and version changelog
+- [Public ECDSA Proof Verifier](https://grid402.online/verificar): Free human and QR Code verification tool backed by POST /api/v1/verify (Zero-DB, Zero-PII)
+- [Express Domain, SSL and Deliverability Check](https://grid402.online/diagnostico-dominio): Free web diagnostic tool (SSL/TLS, DNS A/MX, SPF, DMARC) backed by GET /api/v1/tools/domain-check
 - [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, Session Pass, and x402 payment header examples
 - [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 37 tools
 - [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract

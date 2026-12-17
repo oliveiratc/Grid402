@@ -32,6 +32,22 @@ $isSandboxMp = grid402_mp_is_sandbox();
 $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 $rapidApiKybUrl = 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api';
 $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
+$isSolicitarMode = (trim((string) ($_GET['solicitar'] ?? '')) === '1');
+$rawSolicitante = (string) ($_GET['solicitante'] ?? '');
+$cleanSolicitante = strip_tags($rawSolicitante);
+$cleanSolicitante = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $cleanSolicitante) ?? '';
+// Remove esquemas/pseudo-URIs perigosos (http, https, ftp, javascript, data, vbscript, file), prefixos www. e dominios/encurtadores nus
+$cleanSolicitante = preg_replace('#\b(?:https?|ftp|javascript|data|vbscript|file)\s*:\S*#iu', '', $cleanSolicitante) ?? '';
+$cleanSolicitante = preg_replace('#\bwww\.[a-z0-9-]+(?:\.[a-z0-9-]+)*(?:/\S*)?#iu', '', $cleanSolicitante) ?? '';
+$cleanSolicitante = preg_replace('#\b(?:[a-z0-9-]+\.)+(?:com|net|org|br|io|co|ly|me|app|dev|xyz|info|biz|top|site|online|link|click|club|shop|store|vip|tk|ml|ga|cf|gq|gg|to|cc|tv|ai|uk|us|de|fr|es|pt|gov|edu|mil)(?:\.[a-z]{2,3})?(?:[/?\#]\S*)?#iu', '', $cleanSolicitante) ?? '';
+$cleanSolicitante = preg_replace('#\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}(?::\d{1,5})?/\S*#iu', '', $cleanSolicitante) ?? '';
+$cleanSolicitante = trim((string) preg_replace('/\s+/u', ' ', $cleanSolicitante));
+if (function_exists('mb_substr')) {
+    $cleanSolicitante = mb_substr($cleanSolicitante, 0, 80, 'UTF-8');
+} else {
+    $cleanSolicitante = substr($cleanSolicitante, 0, 80);
+}
+$cleanSolicitante = trim($cleanSolicitante);
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -264,6 +280,32 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         </p>
     </div>
 
+    <?php if ($isSolicitarMode): ?>
+    <section id="solicitar-homologacao-banner" class="card no-print" role="region" aria-labelledby="solicitar-banner-title" style="border-color:rgba(16,185,129,.55);background:linear-gradient(135deg,rgba(16,185,129,.12),rgba(0,240,255,.07));">
+        <div style="font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:#34D399;font-weight:700;margin-bottom:.25rem;">
+            Homologação Reversa · Link Compartilhado
+        </div>
+        <h2 id="solicitar-banner-title" style="margin:0 0 .45rem;font-size:1.2rem;color:#F8FAFC;">
+            Solicitação de Homologação Cadastral (KYB)
+        </h2>
+        <?php if ($cleanSolicitante !== ''): ?>
+        <p style="margin:0 0 .45rem;color:#E2E8F0;font-size:.94rem;">
+            Solicitante informado: <strong><?php echo htmlspecialchars($cleanSolicitante, ENT_QUOTES, 'UTF-8'); ?></strong>
+            <span style="display:block;font-size:.79rem;color:#FCD34D;margin-top:.2rem;">
+                Aviso de segurança: o nome acima é um campo declarativo informado no link compartilhado (sem validação cadastral prévia).
+            </span>
+        </p>
+        <?php else: ?>
+        <p style="margin:0 0 .45rem;color:#CBD5E1;font-size:.86rem;">
+            Você recebeu uma solicitação para emitir seu Dossiê 360º KYB oficial e enviá-lo ao solicitante.
+        </p>
+        <?php endif; ?>
+        <p style="margin:0;color:#CBD5E1;font-size:.9rem;">
+            Confira o CNPJ abaixo e clique em <strong>Gerar QR Code Pix (Micro — R$ 4,90 = 5 Dossiês)</strong> para baixar o PDF oficial com QR Code de autenticidade e o JSON assinado. Sem cadastro nem mensalidade.
+        </p>
+    </section>
+    <?php endif; ?>
+
     <!-- Passo 1: Formulário de CNPJ + Amostra Real Completa -->
     <section id="lookup-card" class="card card-highlight no-print" aria-labelledby="titulo-busca">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
@@ -423,6 +465,45 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         </div>
     </section>
 
+    <section id="reverse-kyb-card" class="card no-print" aria-labelledby="reverse-kyb-title" style="border-color:rgba(0,240,255,.32);background:rgba(11,19,43,.92);">
+        <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--cyan);font-weight:700;">Para Compras, Contabilidade, BPOs e Imobiliárias (B2B2B)</div>
+        <h2 id="reverse-kyb-title" style="margin:.2rem 0 .35rem;font-size:1.16rem;">🔄 Pedir Dossiê ao Fornecedor (Homologação Reversa)</h2>
+        <p style="margin:0 0 .9rem;font-size:.88rem;color:var(--muted);">
+            Não quer pagar a consulta de cada novo parceiro? Gere um link direto para que o próprio fornecedor emita o Dossiê 360º KYB oficial dele via Pix (<strong>R$ 4,90</strong>) e envie o PDF autenticado para sua equipe.
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;align-items:end;">
+            <div>
+                <label for="rev-supplier-cnpj">CNPJ do fornecedor (14 dígitos)</label>
+                <input type="text" id="rev-supplier-cnpj" class="input" inputmode="numeric" maxlength="18" placeholder="00.000.000/0001-91" autocomplete="off" />
+            </div>
+            <div>
+                <label for="rev-requester-name">Nome da sua empresa (opcional, até 80 caracteres)</label>
+                <input type="text" id="rev-requester-name" class="input" maxlength="80" placeholder="Ex.: Construtora Horizonte Ltda" style="font-family:inherit;" autocomplete="organization" />
+            </div>
+            <div>
+                <button type="button" id="btn-gen-reverse-link" class="btn btn-primary" style="width:100%;">🔗 Gerar Link e Convite</button>
+            </div>
+        </div>
+        <div id="rev-error" style="display:none;margin-top:.65rem;color:#FCA5A5;font-size:.85rem;" role="alert"></div>
+        <div id="rev-output" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+            <div style="margin-bottom:.75rem;">
+                <label for="rev-share-url">Link direto de Homologação Reversa (Zero-DB):</label>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                    <input type="text" id="rev-share-url" class="input" readonly style="flex:1;min-width:220px;font-size:.82rem;" />
+                    <button type="button" id="btn-copy-rev-url" class="btn btn-outline">📋 Copiar Link</button>
+                </div>
+            </div>
+            <div>
+                <label for="rev-share-message">Mensagem pronta para WhatsApp ou E-mail (com aviso LGPD / opt-out):</label>
+                <textarea id="rev-share-message" rows="5" class="input" readonly style="font-family:inherit;font-size:.85rem;line-height:1.5;"></textarea>
+                <div style="display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.55rem;align-items:center;">
+                    <button type="button" id="btn-copy-rev-msg" class="btn btn-pix">💬 Copiar Mensagem Completa</button>
+                    <span id="rev-copy-feedback" style="font-size:.82rem;color:#6EE7B7;"></span>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section class="card no-print" aria-label="Garantias Transparentes de Cobrança" style="border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.06);">
         <div style="font-size:.82rem;text-transform:uppercase;letter-spacing:.06em;color:#34D399;font-weight:700;margin-bottom:.65rem;">Garantias Transparentes de Cobrança</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.85rem;font-size:.86rem;color:var(--muted);">
@@ -528,6 +609,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
 <script>
 (function () {
     const STORAGE_KEY = 'grid402_active_pass_token';
+    const IS_SOLICITAR_MODE = <?php echo $isSolicitarMode ? 'true' : 'false'; ?>;
     let selectedPixTier = 'starter';
     let lastDossierPayload = null;
     let currentOrderId = null;
@@ -651,7 +733,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         $('credits-after-badge').textContent = '👁️ AMOSTRA REAL ILUSTRATIVA (Banco do Brasil) — Teste o botão "Baixar PDF Oficial (A4)" ao lado ou desbloqueie seu CNPJ acima por R$ 4,90 ou R$ 12.';
     }
 
-    async function loadPreview(cnpjDigits) {
+    async function loadPreview(cnpjDigits, options = {}) {
         try {
             if (window.grid402Track) {
                 window.grid402Track('preview_cnpj_searched', { page: 'dossie_kyb' });
@@ -661,7 +743,7 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         } catch (_) {}
         hideAlert();
         const activeTok = getActiveToken();
-        if (activeTok && activeTok.startsWith('pass_g402_')) {
+        if (!options.skipAutoFull && !IS_SOLICITAR_MODE && activeTok && activeTok.startsWith('pass_g402_')) {
             await fetchFullDossier(cnpjDigits, activeTok);
             return;
         }
@@ -1295,13 +1377,98 @@ $initialCnpj = preg_replace('/\D/', '', (string) ($_GET['cnpj'] ?? ''));
         URL.revokeObjectURL(url);
     });
 
-    // Inicialização: restaura Session Pass salvo e formata CNPJ da querystring
+    function sanitizeRequesterInput(raw) {
+        return String(raw || '')
+            .replace(/<[^>]*>/g, '')
+            .replace(/[\x00-\x1F\x7F]+/g, ' ')
+            .replace(/\b(?:https?|ftp|javascript|data|vbscript|file)\s*:\S*/gi, '')
+            .replace(/\bwww\.[a-z0-9-]+(?:\.[a-z0-9-]+)*(?:\/\S*)?/gi, '')
+            .replace(/\b(?:[a-z0-9-]+\.)+(?:com|net|org|br|io|co|ly|me|app|dev|xyz|info|biz|top|site|online|link|click|club|shop|store|vip|tk|ml|ga|cf|gq|gg|to|cc|tv|ai|uk|us|de|fr|es|pt|gov|edu|mil)(?:\.[a-z]{2,3})?(?:[/?#]\S*)?/gi, '')
+            .replace(/\b[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}(?::\d{1,5})?\/\S*/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 80);
+    }
+
+    if ($('rev-supplier-cnpj')) {
+        $('rev-supplier-cnpj').addEventListener('input', (e) => {
+            e.target.value = formatCnpj(e.target.value);
+        });
+    }
+
+    if ($('btn-gen-reverse-link')) {
+        $('btn-gen-reverse-link').addEventListener('click', () => {
+            const errEl = $('rev-error');
+            const outEl = $('rev-output');
+            if (errEl) {
+                errEl.style.display = 'none';
+                errEl.textContent = '';
+            }
+            const cnpjDigits = onlyDigits($('rev-supplier-cnpj') ? $('rev-supplier-cnpj').value : '');
+            if (cnpjDigits.length !== 14) {
+                if (outEl) outEl.style.display = 'none';
+                if (errEl) {
+                    errEl.textContent = 'Informe um CNPJ válido do fornecedor com 14 dígitos.';
+                    errEl.style.display = 'block';
+                }
+                return;
+            }
+            const reqName = sanitizeRequesterInput($('rev-requester-name') ? $('rev-requester-name').value : '');
+            const baseOrigin = (window.location && window.location.origin && window.location.origin.startsWith('http'))
+                ? window.location.origin
+                : 'https://grid402.online';
+            let shareUrl = baseOrigin + '/dossie-kyb?cnpj=' + encodeURIComponent(cnpjDigits) + '&solicitar=1';
+            if (reqName) {
+                shareUrl += '&solicitante=' + encodeURIComponent(reqName);
+            }
+            const formattedCnpj = formatCnpj(cnpjDigits);
+            const requesterLabel = reqName ? (' para ' + reqName) : '';
+            const inviteMsg = 'Olá! Para concluirmos sua homologação cadastral' + requesterLabel + ', por favor emita o Dossiê 360º KYB oficial do CNPJ '
+                + formattedCnpj + ' neste link direto:\n' + shareUrl + '\n\n'
+                + 'O processo é instantâneo, sem cadastro (Pix R$ 4,90), e gera o PDF oficial com QR Code de autenticidade + arquivo .json assinado para nos enviar.\n'
+                + 'Aviso de privacidade (LGPD): a ferramenta consulta exclusivamente dados públicos corporativos em arquitetura Zero-DB (sem retenção no servidor). Caso prefira não utilizar o link, você pode enviar suas certidões diretamente por este canal.';
+
+            if ($('rev-share-url')) $('rev-share-url').value = shareUrl;
+            if ($('rev-share-message')) $('rev-share-message').value = inviteMsg;
+            if (outEl) outEl.style.display = 'block';
+            if ($('rev-copy-feedback')) $('rev-copy-feedback').textContent = '';
+        });
+    }
+
+    async function copyInputText(el, feedbackText) {
+        if (!el || !el.value) return;
+        const fb = $('rev-copy-feedback');
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(el.value);
+                if (fb) fb.textContent = feedbackText;
+                return;
+            }
+        } catch (_) {}
+        try {
+            el.focus();
+            el.select();
+            if (document.execCommand('copy') && fb) fb.textContent = feedbackText;
+        } catch (_) {}
+    }
+
+    if ($('btn-copy-rev-url')) {
+        $('btn-copy-rev-url').addEventListener('click', () => copyInputText($('rev-share-url'), '✓ Link copiado!'));
+    }
+    if ($('btn-copy-rev-msg')) {
+        $('btn-copy-rev-msg').addEventListener('click', () => copyInputText($('rev-share-message'), '✓ Mensagem copiada para WhatsApp/E-mail!'));
+    }
+
+    // Inicialização: restaura Session Pass salvo, sincroniza modo solicitar=1 e formata CNPJ da querystring
+    if (IS_SOLICITAR_MODE) {
+        selectPixTier('micro');
+    }
     const saved = getActiveToken();
     if (saved) saveToken(saved);
     if ($('cnpj-input').value) {
         const d = onlyDigits($('cnpj-input').value);
         $('cnpj-input').value = formatCnpj(d);
-        if (d.length === 14) loadPreview(d);
+        if (d.length === 14) loadPreview(d, { skipAutoFull: IS_SOLICITAR_MODE });
     }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && currentOrderId && pollInterval) {
