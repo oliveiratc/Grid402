@@ -33,11 +33,14 @@ if (is_file($configFile)) {
 }
 
 const PAY_TO = '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90';
-const PAY_TO_SOLANA = defined('GRID402_SOLANA_WALLET_ADDRESS')
-    ? (string) GRID402_SOLANA_WALLET_ADDRESS
-    : 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C';
+define(
+    'PAY_TO_SOLANA',
+    defined('GRID402_SOLANA_WALLET_ADDRESS')
+        ? (string) GRID402_SOLANA_WALLET_ADDRESS
+        : 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C'
+);
 const DISCOVERY_URL = 'https://facilitator.payai.network/discovery/resources?limit=100&payTo=' . PAY_TO;
-const DISCOVERY_URL_SOLANA = 'https://facilitator.payai.network/discovery/resources?limit=100&payTo=' . PAY_TO_SOLANA;
+define('DISCOVERY_URL_SOLANA', 'https://facilitator.payai.network/discovery/resources?limit=100&payTo=' . PAY_TO_SOLANA);
 
 function bazaar_watch_expected_paid_slugs(): array {
     if (function_exists('grid402_get_utility_services')) {
