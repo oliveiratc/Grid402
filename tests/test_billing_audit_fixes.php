@@ -910,6 +910,26 @@ try {
         "linesDelta=" . ($mpLinesAfter - $mpLinesBefore) . " res1=" . json_encode($moRes1)
     );
 
+    // O identificador da ordem mostra o pagamento, mas não pode resgatar o token.
+    $claimOrderId = (string) $prefAudit['order_id'];
+    $claimStatusUrl = "{$baseUrl}/api/v1/pass/mp-status?order_id=" . urlencode($claimOrderId);
+    t_assert('Status de ordem legada confirma pagamento sem expor pass_token',
+        ($rMpStatusPoll1['json']['status'] ?? '') === 'approved'
+        && !isset($rMpStatusPoll1['json']['pass_token'])
+    );
+    $claimSecret = bin2hex(random_bytes(32));
+    grid402_mp_with_orders(static function (array &$store) use ($claimOrderId, $claimSecret): array {
+        $store['orders'][$claimOrderId]['claim_hash'] = hash('sha256', $claimSecret);
+        return [true, true];
+    });
+    $wrongClaim = $httpReq('GET', $claimStatusUrl, ['X-Grid402-Claim: ' . str_repeat('0', 64)]);
+    $validClaim = $httpReq('GET', $claimStatusUrl, ['X-Grid402-Claim: ' . $claimSecret]);
+    t_assert('Somente a credencial do checkout entrega pass_token no status HTTP',
+        $wrongClaim['code'] === 200 && !isset($wrongClaim['json']['pass_token'])
+        && $validClaim['code'] === 200
+        && ($validClaim['json']['pass_token'] ?? null) === ($moRes1['pass_token'] ?? null)
+    );
+
     // V-17: pass_purchase em growth.php soma paid_revenue_usdc e deduplica por proof
     $gBefore = grid402_growth_metrics();
     $revGBefore = (float) ($gBefore['paid_revenue_usdc'] ?? 0.0);

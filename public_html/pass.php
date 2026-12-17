@@ -538,6 +538,35 @@ let pendingPix = null;
 let stopWatchingQr = null;
 let lastIssuedPassToken = '';
 const MP_PENDING_PIX_KEY = 'g402_pending_mp_pix';
+const MP_APPROVED_PIX_KEY = 'g402_approved_mp_order';
+function saveCheckoutClaim(id, secret) {
+    if (!id || !secret) return;
+    try { sessionStorage.setItem('g402_checkout_claim_' + id, secret); } catch (_) {}
+}
+function checkoutClaimHeaders(id) {
+    let secret = '';
+    try { secret = sessionStorage.getItem('g402_checkout_claim_' + id) || ''; } catch (_) {}
+    return secret ? { 'X-Grid402-Claim': secret } : {};
+}
+function clearApprovedMpOrder() {
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(MP_APPROVED_PIX_KEY) || 'null');
+        if (saved?.tabName && window.name === saved.tabName) window.name = '';
+        sessionStorage.removeItem(MP_APPROVED_PIX_KEY);
+    } catch (_) { try { sessionStorage.removeItem(MP_APPROVED_PIX_KEY); } catch (_) {} }
+}
+function rememberApprovedMpOrder(orderId) {
+    try {
+        const entryKey = window.navigation?.currentEntry?.key;
+        if (!pendingPix || pendingPix.order_id !== orderId || !entryKey ||
+            pendingPix.entryKey !== entryKey || !pendingPix.tabName ||
+            pendingPix.tabName !== window.name) return '';
+        sessionStorage.setItem(MP_APPROVED_PIX_KEY, JSON.stringify({
+            order_id: orderId, tabName: pendingPix.tabName, entryKey
+        }));
+        return pendingPix.tabName;
+    } catch (_) { return ''; }
+}
 
 function isPtPassUi() {
     return (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
@@ -878,9 +907,16 @@ function showPanel(title, msg, isOk = false) {
     pill.textContent = isOk ? 'Active' : 'Awaiting payment...';
     pill.className = 'status-pill' + (isOk ? ' ok' : '');
 }
+function showAssistedPassRecovery(orderId = '') {
+    const reference = orderId ? ' Informe a referência ' + orderId + '.' : '';
+    showPanel('Pagamento confirmado — entrega pendente',
+        'O pagamento foi confirmado, mas não conseguimos confirmar a entrega do Session Pass neste navegador ou por e-mail.' +
+        ' Não pague novamente. Contate contato@grid402.online para atendimento assistido.' + reference +
+        ' A referência do pedido ou um e-mail informado agora, isoladamente, não comprovam titularidade.');
+}
 
-function showIssuedPass(data) {
-    try {
+function showIssuedPass(data, restored = false) {
+    if (!restored) try {
         if (window.grid402TrackPurchase) {
             window.grid402TrackPurchase({
                 page: 'pass',
@@ -900,7 +936,9 @@ function showIssuedPass(data) {
     } catch (_) {}
     if (mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
     stopMpPixCountdown();
+    const approvedTabName = !restored && data.order_id ? rememberApprovedMpOrder(data.order_id) : '';
     clearPendingMpPix();
+    if (approvedTabName) window.name = approvedTabName;
     lastIssuedPassToken = data.pass_token || '';
     const stripePendingEl = document.getElementById('stripe-pending-actions');
     if (stripePendingEl) stripePendingEl.style.display = 'none';
@@ -913,7 +951,7 @@ function showIssuedPass(data) {
     document.getElementById('mp-success-area').style.display = 'block';
     document.getElementById('mp-token-value').textContent = data.pass_token;
     const extraCap = data.daily_credit_limit ? ` • Daily cap ${data.daily_credit_limit} cr/day` : '';
-    const creditsDisplay = data.topup_applied
+    const creditsDisplay = restored && data.sandbox ? 'Sandbox demo pass' : data.topup_applied
         ? `+${data.credits_added || data.credits} added (Balance: ${data.credits_remaining ?? data.credits} cr)`
         : `${data.credits} credits`;
     document.getElementById('mp-token-meta').textContent = `${creditsDisplay} • Valid ${data.ttl_days || 180} days${extraCap}` + (data.sandbox ? ' • SANDBOX' : '');
@@ -929,6 +967,7 @@ function showIssuedPass(data) {
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas
+    if (restored) return;
     if (window.Grid402PassStorage && typeof window.Grid402PassStorage.save === 'function') {
         window.Grid402PassStorage.save(data.pass_token);
     } else {
@@ -1025,15 +1064,28 @@ async function claimPromoPass(btn) {
     }
 }
 
-async function pollOrderStatus(orderId, paymentId = null) {
+async function pollOrderStatus(orderId, paymentId = null, restored = false) {
     let url = '/api/v1/pass/mp-status?order_id=' + encodeURIComponent(orderId);
     if (paymentId) url += '&payment_id=' + encodeURIComponent(paymentId);
     try {
-        const res = await fetch(url, {cache: 'no-store'});
+        const res = await fetch(url, {cache: 'no-store', headers: checkoutClaimHeaders(orderId)});
         const data = await res.json();
         if (mpCurrentOrderId !== orderId) return true;
         if (data.status === 'approved' && data.pass_token) {
-            showIssuedPass(data);
+            showIssuedPass(data, restored);
+            return true;
+        } else if (data.status === 'approved') {
+            if (restored) clearApprovedMpOrder();
+            clearInterval(mpPollTimer);
+            mpPollTimer = null;
+            stopMpPixCountdown();
+            clearPendingMpPix();
+            if (restored) {
+                showPanel('Recuperação não confirmada',
+                    'O pagamento está confirmado, mas este navegador não comprovou acesso ao passe. Não pague novamente. Procure o atendimento assistido.');
+            } else {
+                showAssistedPassRecovery(orderId);
+            }
             return true;
         } else if (data.status === 'rejected' || data.status === 'cancelled' || data.status === 'expired') {
             finishMpOrder(data.status);
@@ -1187,6 +1239,7 @@ async function startStripeUsdCheckout(tier, btn) {
             throw new Error(data.message || data.error || trPass('pass.stripe.err_generic', 'Unable to create Stripe Checkout session.'));
         }
 
+        saveCheckoutClaim(data.session_id, data.claim_secret);
         window.location.href = data.checkout_url;
     } catch (e) {
         const errMsg = (e && e.message) ? e.message : trPass('pass.stripe.err_generic', 'Network error while creating Stripe Checkout session.');
@@ -1204,7 +1257,7 @@ async function startStripeUsdCheckout(tier, btn) {
 
 async function pollStripeSessionStatus(sessionId) {
     stripeCurrentSessionId = sessionId;
-    const res = await fetch('/api/v1/pass/stripe-session-status?session_id=' + encodeURIComponent(sessionId));
+    const res = await fetch('/api/v1/pass/stripe-session-status?session_id=' + encodeURIComponent(sessionId), { headers: checkoutClaimHeaders(sessionId), cache: 'no-store' });
     let sd = {};
     try {
         sd = await res.json();
@@ -1228,6 +1281,10 @@ async function pollStripeSessionStatus(sessionId) {
             sandbox: !!sd.sandbox,
         });
         return 'issued';
+    }
+    if (res.ok && sd.ok && (sd.status === 'approved' || sd.status === 'active')) {
+        showAssistedPassRecovery(sessionId);
+        return 'terminal';
     }
     if (sd.status === 'canceled' || sd.status === 'expired' || sd.status === 'failed') {
         const spAct = document.getElementById('stripe-pending-actions');
@@ -1409,6 +1466,8 @@ function displayMpPix(pix, resumed) {
 
 async function startMpPix(tier, btn) {
     if (!ensurePassClickwrapAccepted(null)) return;
+    clearApprovedMpOrder();
+    mpCurrentOrderId = null;
     const topupToken = getSelectedTopupToken();
     if (window.grid402Track) {
         window.grid402Track('pix_checkout_started', {
@@ -1444,6 +1503,7 @@ async function startMpPix(tier, btn) {
             throw new Error(data.message || (isPt ? 'Não foi possível gerar a cobrança Pix.' : 'Unable to generate Pix charge.'));
         }
         mpCurrentOrderId = data.order_id;
+        saveCheckoutClaim(data.order_id, data.claim_secret);
         pendingPix = {
             tabName: pendingPix?.tabName,
             order_id: data.order_id, expires_at: data.expires_at, ts: Date.now(),
@@ -1487,6 +1547,7 @@ async function startMpCheckoutPro(tier, btn) {
         if (!res.ok || !data.ok || !data.checkout_url) {
             throw new Error(data.message || 'Unable to start Checkout Pro.');
         }
+        saveCheckoutClaim(data.order_id, data.claim_secret);
         window.location.href = data.checkout_url;
     } catch (e) {
         showPanel('Unable to open Checkout Pro', e.message || String(e));
@@ -1499,7 +1560,7 @@ async function approveSandboxOrder() {
     if (!mpCurrentOrderId) return;
     const res = await fetch('/api/v1/pass/mp-sandbox-approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...checkoutClaimHeaders(mpCurrentOrderId) },
         body: JSON.stringify({ order_id: mpCurrentOrderId })
     });
     const data = await res.json();
@@ -1537,6 +1598,7 @@ async function startMpSubscription(plan, btn) {
             return;
         }
         mpCurrentSubId = data.subscription_id;
+        saveCheckoutClaim(data.subscription_id, data.claim_secret);
         if (data.sandbox) {
             if (fb) { fb.style.color = '#34D399'; fb.textContent = 'Assinatura Sandbox criada (' + data.subscription_id + '). Clique abaixo para simular aprovação do ciclo.'; }
             const sbBox = document.getElementById('mp-sub-sandbox-box');
@@ -1556,7 +1618,7 @@ async function approveSandboxSubscription() {
     if (!mpCurrentSubId) return;
     const res = await fetch('/api/v1/pass/mp-subscription-sandbox-approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...checkoutClaimHeaders(mpCurrentSubId) },
         body: JSON.stringify({ subscription_id: mpCurrentSubId })
     });
     const data = await res.json();
@@ -1671,7 +1733,7 @@ async function initFromQuery() {
         mpCurrentSubId = mpSub;
         showPanel('Checking subscription...', 'Querying Mercado Pago status for ' + mpSub + '...');
         try {
-            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub));
+            const sr = await fetch('/api/v1/pass/mp-subscription-status?subscription_id=' + encodeURIComponent(mpSub), { headers: checkoutClaimHeaders(mpSub), cache: 'no-store' });
             const sd = await sr.json();
             if (sr.ok && sd.ok && sd.pass_token) {
                 showIssuedPass({
@@ -1683,6 +1745,10 @@ async function initFromQuery() {
                     ttl_days: 45,
                     sandbox: !!sd.sandbox,
                 });
+                return;
+            }
+            if (sr.ok && sd.ok && sd.status === 'active') {
+                showAssistedPassRecovery(mpSub);
                 return;
             }
         } catch (_) {}
@@ -2112,6 +2178,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     pollOrderStatus(saved.order_id);
                 } else {
                     clearPendingMpPix();
+                }
+            } else {
+                const approved = JSON.parse(sessionStorage.getItem(MP_APPROVED_PIX_KEY) || 'null');
+                const sameEntry = approved?.entryKey && approved.entryKey === window.navigation?.currentEntry?.key;
+                if (sameEntry && approved.tabName && approved.tabName === window.name && approved.order_id) {
+                    mpCurrentOrderId = approved.order_id;
+                    pollOrderStatus(approved.order_id, null, true);
+                } else if (approved) {
+                    clearApprovedMpOrder();
                 }
             }
         } catch (_) {}
