@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T17:56:55.311Z",
+  "updated_at": "2026-12-18T11:53:25.800Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -151,6 +151,16 @@
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
       "updated_at": "2026-12-17T17:56:55.311Z"
+    },
+    "bcb-sgs-li-odata-live": {
+      "id": "bcb-sgs-li-odata-live",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-18",
+      "status": "published",
+      "external_id": "urn:li:share:7539659083059113984",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7539659083059113984",
+      "error": null,
+      "updated_at": "2026-12-18T11:53:25.800Z"
     }
   }
 }
