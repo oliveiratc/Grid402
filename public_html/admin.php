@@ -1353,7 +1353,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'uk_ofsi' => 'UK OFSI',
                 default => (string) $srcKey,
             };
-            $degradedLabels[] = $label . ': ' . (string) $srcReason;
+            $shortReason = (string) (preg_replace('/^Upstream indisponivel para https?:\/\/\S+:\s*/i', '', (string) $srcReason) ?? $srcReason);
+            $shortReason = (string) (preg_replace('/https?:\/\/\S+/i', '[upstream]', $shortReason) ?? $shortReason);
+            $degradedLabels[] = $label . ': ' . trim($shortReason);
         }
         $baseMessage = $dfatEntitiesImported !== null
             ? "XLSX DFAT importado ({$dfatEntitiesImported} entidades) e índice consolidado ({$totalEntities} ent. · {$totalAddresses} wallets)."

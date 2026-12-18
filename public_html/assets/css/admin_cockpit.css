@@ -263,6 +263,9 @@ h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: -0.4px; }
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.85rem 1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 .health-label { font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.4px; }
 .health-val { font-size: 1.15rem; font-weight: 800; font-family: var(--font-mono); margin-top: 0.3rem; }

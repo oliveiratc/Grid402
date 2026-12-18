@@ -1097,7 +1097,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                         </div>
                         <div style="margin-top:0.3rem;">
                             <a href="https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list" target="_blank" rel="noopener noreferrer" style="font-size:0.7rem; color:#38BDF8; text-decoration:none;">Baixar XLSX oficial (dfat.gov.au) ↗</a>
-                            <div id="sync-sanctions-feedback" role="status" aria-live="polite" style="font-size:0.72rem; margin-top:0.25rem; color:#94A3B8; display:none;"></div>
+                            <div id="sync-sanctions-feedback" role="status" aria-live="polite" style="font-size:0.72rem; margin-top:0.25rem; color:#94A3B8; display:none; overflow-wrap:anywhere; word-break:break-word; line-height:1.35;"></div>
                         </div>
                     </div>
                     <div class="health-tile">
