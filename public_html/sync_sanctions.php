@@ -70,33 +70,89 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
 }
 
 if (!function_exists('grid402_sanctions_download_to_file')) {
-    function grid402_sanctions_download_to_file(string $url, string $destPath, int $timeoutSec = 300): void {
-        $fp = @fopen($destPath, 'wb');
-        if (!$fp) {
-            throw new RuntimeException("Falha ao criar arquivo temporario de download: {$destPath}");
-        }
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_FILE => $fp,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 5,
-            CURLOPT_CONNECTTIMEOUT => 15,
-            CURLOPT_TIMEOUT => max(5, $timeoutSec),
-            CURLOPT_ENCODING => '',
-            CURLOPT_USERAGENT => 'Grid402-Sanctions-Sync/1.0 (+https://grid402.online)',
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
-        $ok = curl_exec($ch);
-        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err = curl_error($ch);
-        curl_close($ch);
-        fclose($fp);
+    function grid402_sanctions_download_to_file(string $url, string $destPath, int $timeoutSec = 300, string $expectedType = '', int $maxRetries = 1): void {
+        $attempts = max(0, $maxRetries) + 1;
+        $lastError = 'Erro desconhecido ao baixar ' . $url;
 
-        if ($ok === false || $httpCode < 200 || $httpCode >= 300 || !is_file($destPath) || filesize($destPath) === 0) {
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             @unlink($destPath);
-            throw new RuntimeException("Falha ao baixar {$url} (HTTP {$httpCode}): {$err}");
+            $fp = @fopen($destPath, 'wb');
+            if (!$fp) {
+                throw new RuntimeException("Falha ao criar arquivo temporario de download: {$destPath}");
+            }
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_FILE => $fp,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_MAXREDIRS => 5,
+                CURLOPT_CONNECTTIMEOUT => 15,
+                CURLOPT_TIMEOUT => max(5, $timeoutSec),
+                CURLOPT_ENCODING => '',
+                CURLOPT_USERAGENT => 'Grid402-Sanctions-Sync/1.0 (+https://grid402.online)',
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ]);
+            $ok = curl_exec($ch);
+            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $contentType = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+            $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+            $err = curl_error($ch);
+            curl_close($ch);
+            fclose($fp);
+
+            if ($ok === false || $httpCode < 200 || $httpCode >= 300 || !is_file($destPath) || filesize($destPath) === 0) {
+                @unlink($destPath);
+                $lastError = "Falha ao baixar {$url} (HTTP {$httpCode}): {$err}";
+            } else {
+                $validationErr = null;
+                $htmlReason = grid402_sanctions_detect_html_response($destPath, $contentType, $effectiveUrl);
+                if ($expectedType === 'xml') {
+                    if ($htmlReason !== null) {
+                        $validationErr = "Upstream indisponivel para {$url}: {$htmlReason}";
+                    } else {
+                        $fh = @fopen($destPath, 'rb');
+                        $head = $fh ? (string) @fread($fh, 1024) : '';
+                        if ($fh) {
+                            fclose($fh);
+                        }
+                        $trimmed = ltrim($head);
+                        if (str_starts_with($trimmed, "\xEF\xBB\xBF")) {
+                            $trimmed = ltrim(substr($trimmed, 3));
+                        }
+                        if ($trimmed === '' || $trimmed[0] !== '<') {
+                            $validationErr = "Resposta invalida para {$url}: esperado XML, recebido conteudo nao-XML";
+                        }
+                    }
+                } elseif ($expectedType === 'xlsx') {
+                    if ($htmlReason !== null) {
+                        $validationErr = "Upstream indisponivel para {$url}: {$htmlReason}";
+                    } else {
+                        $magic = @file_get_contents($destPath, false, null, 0, 4);
+                        if ($magic !== "PK\x03\x04") {
+                            $validationErr = "Arquivo XLSX invalido recebido de {$url}";
+                        }
+                    }
+                } elseif ($expectedType === 'csv') {
+                    if ($htmlReason !== null) {
+                        $validationErr = "Upstream indisponivel para {$url}: {$htmlReason}";
+                    }
+                }
+
+                if ($validationErr === null) {
+                    return;
+                }
+                @unlink($destPath);
+                $lastError = $validationErr;
+            }
+
+            if ($attempt < $attempts) {
+                if (!(defined('GRID402_TESTING') && GRID402_TESTING === true)) {
+                    sleep(1);
+                }
+            }
         }
+
+        throw new RuntimeException($lastError);
     }
 }
 
@@ -140,8 +196,14 @@ if (!function_exists('grid402_run_sanctions_sync')) {
         }
 
         try {
+            $isLiveMode = ($fromDir === null || trim($fromDir) === '');
+            $existingManifest = $isLiveMode ? grid402_sanctions_read_manifest($targetDir) : null;
             $parsedBySource = [];
             $dfatSyncStatus = 'not_configured';
+            $freshRequiredCount = 0;
+            $degradedSources = [];
+            $sourceStatuses = [];
+
             foreach ($feeds as $sourceKey => $meta) {
                 $isOptional = !empty($meta['optional']);
                 $localFile = null;
@@ -149,77 +211,86 @@ if (!function_exists('grid402_run_sanctions_sync')) {
 
                 $lowerUrl = strtolower($meta['url']);
                 $ext = str_ends_with($lowerUrl, '.xlsx') ? '.xlsx' : (str_ends_with($lowerUrl, '.csv') ? '.csv' : '.xml');
+                $expectedType = ($ext === '.xlsx') ? 'xlsx' : (($ext === '.csv') ? 'csv' : 'xml');
                 $lastGood = dirname($targetDir) . '/' . $sourceKey . '_last_good' . $ext;
 
-                if ($isOptional && $sourceKey === 'au_dfat' && $preferLocalDfat && is_file($lastGood) && is_readable($lastGood)) {
-                    $localFile = $lastGood;
-                    $usedFallbackCopy = true;
-                    $dfatSyncStatus = 'uploaded_local';
-                } elseif ($fromDir !== null && trim($fromDir) !== '') {
-                    $baseFrom = rtrim(trim($fromDir), '/\\');
-                    foreach ($meta['fixture_candidates'] as $cand) {
-                        $p = $baseFrom . '/' . $cand;
-                        if (is_file($p) && is_readable($p)) {
-                            $localFile = $p;
-                            break;
-                        }
-                    }
-                    if ($localFile === null) {
-                        if ($isOptional) {
-                            if ($sourceKey === 'au_dfat' && is_file($lastGood) && is_readable($lastGood)) {
-                                $localFile = $lastGood;
-                                $usedFallbackCopy = true;
-                                $dfatSyncStatus = 'local_cached';
-                            } else {
-                                if ($sourceKey === 'au_dfat') {
-                                    $dfatSyncStatus = 'skipped_missing_fixture';
-                                }
-                                continue;
-                            }
-                        } else {
-                            throw new RuntimeException("Fixture nao encontrada para {$sourceKey} em {$baseFrom}");
-                        }
-                    }
-                } else {
-                    $localFile = $tmpWorkDir . '/' . $sourceKey . $ext;
-                    $dlTimeout = ($sourceKey === 'au_dfat') ? 15 : 300;
-                    try {
-                        grid402_sanctions_download_to_file($meta['url'], $localFile, $dlTimeout);
-                    } catch (Throwable $dlErr) {
-                        if ($isOptional) {
-                            if (is_file($lastGood) && is_readable($lastGood)) {
-                                $localFile = $lastGood;
-                                $usedFallbackCopy = true;
-                                if ($sourceKey === 'au_dfat') {
-                                    $dfatSyncStatus = 'local_cached';
-                                }
-                            } else {
-                                if ($sourceKey === 'au_dfat') {
-                                    $dfatSyncStatus = 'unavailable';
-                                }
-                                continue;
-                            }
-                        } else {
-                            throw $dlErr;
-                        }
-                    }
-                }
-
                 try {
+                    if ($isOptional && $sourceKey === 'au_dfat' && $preferLocalDfat && is_file($lastGood) && is_readable($lastGood)) {
+                        $localFile = $lastGood;
+                        $usedFallbackCopy = true;
+                        $dfatSyncStatus = 'uploaded_local';
+                    } elseif (!$isLiveMode) {
+                        $baseFrom = rtrim(trim((string) $fromDir), '/\\');
+                        foreach ($meta['fixture_candidates'] as $cand) {
+                            $p = $baseFrom . '/' . $cand;
+                            if (is_file($p) && is_readable($p)) {
+                                $localFile = $p;
+                                break;
+                            }
+                        }
+                        if ($localFile === null) {
+                            if ($isOptional) {
+                                if ($sourceKey === 'au_dfat' && is_file($lastGood) && is_readable($lastGood)) {
+                                    $localFile = $lastGood;
+                                    $usedFallbackCopy = true;
+                                    $dfatSyncStatus = 'local_cached';
+                                } else {
+                                    if ($sourceKey === 'au_dfat') {
+                                        $dfatSyncStatus = 'skipped_missing_fixture';
+                                    }
+                                    continue;
+                                }
+                            } else {
+                                throw new RuntimeException("Fixture nao encontrada para {$sourceKey} em {$baseFrom}");
+                            }
+                        }
+                    } else {
+                        $localFile = $tmpWorkDir . '/' . $sourceKey . $ext;
+                        $dlTimeout = ($sourceKey === 'au_dfat') ? 15 : 300;
+                        $maxRetries = $isOptional ? 0 : 1;
+                        try {
+                            grid402_sanctions_download_to_file($meta['url'], $localFile, $dlTimeout, $expectedType, $maxRetries);
+                        } catch (Throwable $dlErr) {
+                            if ($isOptional) {
+                                if (is_file($lastGood) && is_readable($lastGood)) {
+                                    $localFile = $lastGood;
+                                    $usedFallbackCopy = true;
+                                    if ($sourceKey === 'au_dfat') {
+                                        $dfatSyncStatus = 'local_cached';
+                                    }
+                                } else {
+                                    if ($sourceKey === 'au_dfat') {
+                                        $dfatSyncStatus = 'unavailable';
+                                    }
+                                    continue;
+                                }
+                            } else {
+                                throw $dlErr;
+                            }
+                        }
+                    }
+
                     $parserFn = $meta['parser'];
                     $parsed = $parserFn($localFile);
+                    if (empty($parsed['records'])) {
+                        throw new RuntimeException("Nenhum registro valido extraido da fonte {$sourceKey}");
+                    }
                     $sha = hash_file('sha256', $localFile) ?: '';
-                    if ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && $fromDir === null) {
+                    if ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && $isLiveMode) {
                         $lastGoodDir = dirname($targetDir);
                         if (!is_dir($lastGoodDir)) {
                             @mkdir($lastGoodDir, 0700, true);
                         }
                         @copy($localFile, $lastGoodDir . '/' . $sourceKey . '_last_good.xlsx');
                         $dfatSyncStatus = 'synced';
-                    } elseif ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && $fromDir !== null) {
+                    } elseif ($isOptional && $sourceKey === 'au_dfat' && !$usedFallbackCopy && !$isLiveMode) {
                         $dfatSyncStatus = 'synced';
                     }
 
+                    if (!$isOptional) {
+                        $freshRequiredCount++;
+                    }
+                    $sourceStatuses[$sourceKey] = 'synced';
                     $parsedBySource[$sourceKey] = [
                         'records' => $parsed['records'],
                         'addresses' => $parsed['addresses'],
@@ -228,16 +299,38 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                         'url' => $meta['url'],
                         'source_sha256' => $sha,
                         'fetched_at' => $syncedAt ?? gmdate('Y-m-d\TH:i:s\Z'),
+                        'sync_status' => 'synced',
                     ];
-                } catch (Throwable $parseErr) {
+                } catch (Throwable $srcErr) {
                     if ($isOptional) {
-                        if ($sourceKey === 'au_dfat') {
+                        if ($sourceKey === 'au_dfat' && $dfatSyncStatus === 'not_configured') {
                             $dfatSyncStatus = 'parse_error';
                         }
                         continue;
                     }
-                    throw $parseErr;
+
+                    if ($isLiveMode && $existingManifest !== null) {
+                        $cachedBlock = grid402_sanctions_extract_source_from_index($targetDir, $sourceKey, $existingManifest);
+                        if ($cachedBlock !== null && !empty($cachedBlock['records'])) {
+                            $cachedBlock['sync_status'] = 'cached_fallback';
+                            $cachedBlock['fallback_reason'] = $srcErr->getMessage();
+                            $parsedBySource[$sourceKey] = $cachedBlock;
+                            $degradedSources[$sourceKey] = $srcErr->getMessage();
+                            $sourceStatuses[$sourceKey] = 'cached_fallback';
+                            error_log('[Grid402][sync_sanctions] Usando fallback do indice anterior para ' . $sourceKey . ': ' . $srcErr->getMessage());
+                            continue;
+                        }
+                    }
+
+                    throw $srcErr;
                 }
+            }
+
+            if ($isLiveMode && $freshRequiredCount === 0) {
+                $details = !empty($degradedSources)
+                    ? implode('; ', array_map(static fn(string $k, string $v): string => "{$k}: {$v}", array_keys($degradedSources), $degradedSources))
+                    : 'nenhuma fonte obrigatoria respondeu';
+                throw new RuntimeException("Todas as fontes obrigatorias de sancoes falharam; indice anterior preservado ({$details}).");
             }
 
             $manifest = grid402_sanctions_build_index($parsedBySource, $targetDir, $syncedAt);
@@ -283,6 +376,8 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                 'ok' => true,
                 'target_dir' => $targetDir,
                 'dfat_sync_status' => $dfatSyncStatus,
+                'degraded_sources' => $degradedSources,
+                'source_statuses' => $sourceStatuses,
                 'cgu_sync' => $cguSyncResult,
                 'manifest' => $manifest,
             ];
@@ -335,6 +430,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
                 echo "[OK] Indice de sancoes sincronizado em {$res['target_dir']}\n";
                 echo "     synced_at={$m['synced_at']} | sha256={$m['dataset_sha256']}\n";
                 echo "     total_entities={$m['total_entities']} | total_addresses={$m['total_addresses']}\n";
+                if (!empty($res['degraded_sources']) && is_array($res['degraded_sources'])) {
+                    fwrite(STDERR, "[WARN] Fontes em fallback (cache anterior preservado): " . json_encode($res['degraded_sources'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n");
+                }
                 $cguResCli = is_array($res['cgu_sync'] ?? null) ? $res['cgu_sync'] : [];
                 if (empty($cguResCli['ok'])) {
                     fwrite(STDERR, "[WARN] cgu_sync falhou (indice anterior preservado se existente): " . json_encode($cguResCli['errors'] ?? ($cguResCli['error'] ?? 'unknown')) . "\n");
@@ -402,6 +500,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
                 'records_count' => (int) ($src['records_count'] ?? 0),
                 'addresses_count' => (int) ($src['addresses_count'] ?? 0),
                 'source_sha256' => (string) ($src['source_sha256'] ?? ''),
+                'sync_status' => (string) ($src['sync_status'] ?? 'synced'),
             ];
         }
         echo json_encode([
@@ -410,6 +509,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
             'dataset_sha256' => $m['dataset_sha256'],
             'total_entities' => (int) $m['total_entities'],
             'total_addresses' => (int) $m['total_addresses'],
+            'degraded_sources' => $res['degraded_sources'] ?? [],
             'sources' => $publicSources,
             'cgu_sync' => $res['cgu_sync'] ?? null,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

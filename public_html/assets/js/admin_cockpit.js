@@ -1282,15 +1282,20 @@ async function triggerSanctionsSync() {
         if (data && data.success) {
             const sanV = document.getElementById('health-sanctions-val');
             const sanS = document.getElementById('health-sanctions-sub');
+            const hasDegraded = Boolean(data.degraded_sources && Object.keys(data.degraded_sources).length > 0);
+            const freshness = (data.sanctions_index && data.sanctions_index.freshness_status) ? data.sanctions_index.freshness_status : 'FRESH';
+            const ageHours = (data.sanctions_index && data.sanctions_index.age_hours !== null && data.sanctions_index.age_hours !== undefined)
+                ? Number(data.sanctions_index.age_hours).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'h'
+                : '0,0h';
             if (sanV) {
-                sanV.textContent = 'FRESH';
-                sanV.style.color = '#10B981';
+                sanV.textContent = freshness;
+                sanV.style.color = (freshness === 'FRESH' && !hasDegraded) ? '#10B981' : '#F59E0B';
             }
             if (sanS) {
-                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · ' + ageHours;
             }
             if (fb) {
-                fb.style.color = '#10B981';
+                fb.style.color = hasDegraded ? '#F59E0B' : '#10B981';
                 fb.textContent = data.message || 'Índice sincronizado com sucesso.';
             }
             if (typeof fetchLiveStats === 'function') fetchLiveStats(true);
@@ -1344,15 +1349,20 @@ async function uploadDfatXlsx(inputEl) {
         if (data && data.success) {
             const sanV = document.getElementById('health-sanctions-val');
             const sanS = document.getElementById('health-sanctions-sub');
+            const hasDegraded = Boolean(data.degraded_sources && Object.keys(data.degraded_sources).length > 0);
+            const freshness = (data.sanctions_index && data.sanctions_index.freshness_status) ? data.sanctions_index.freshness_status : 'FRESH';
+            const ageHours = (data.sanctions_index && data.sanctions_index.age_hours !== null && data.sanctions_index.age_hours !== undefined)
+                ? Number(data.sanctions_index.age_hours).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'h'
+                : '0,0h';
             if (sanV) {
-                sanV.textContent = 'FRESH';
-                sanV.style.color = '#10B981';
+                sanV.textContent = freshness;
+                sanV.style.color = (freshness === 'FRESH' && !hasDegraded) ? '#10B981' : '#F59E0B';
             }
             if (sanS) {
-                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · 0,0h';
+                sanS.textContent = Number(data.total_entities || 0).toLocaleString('pt-BR') + ' ent. · ' + Number(data.total_addresses || 0).toLocaleString('pt-BR') + ' wallets · ' + ageHours;
             }
             if (fb) {
-                fb.style.color = '#10B981';
+                fb.style.color = hasDegraded ? '#F59E0B' : '#10B981';
                 fb.textContent = data.message || 'XLSX DFAT importado com sucesso.';
             }
             if (typeof fetchLiveStats === 'function') fetchLiveStats(true);

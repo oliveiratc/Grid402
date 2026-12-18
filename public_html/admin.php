@@ -1340,20 +1340,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $manifest = is_array($syncRes['manifest'] ?? null) ? $syncRes['manifest'] : [];
         $dfatStatus = (string) ($syncRes['dfat_sync_status'] ?? 'unknown');
+        $degradedSources = is_array($syncRes['degraded_sources'] ?? null) ? $syncRes['degraded_sources'] : [];
         $totalEntities = (int) ($manifest['total_entities'] ?? ($summary['total_entities'] ?? 0));
         $totalAddresses = (int) ($manifest['total_addresses'] ?? ($summary['total_addresses'] ?? 0));
         $listsCounts = is_array($summary['lists_counts'] ?? null) ? $summary['lists_counts'] : [];
+        $degradedLabels = [];
+        foreach ($degradedSources as $srcKey => $srcReason) {
+            $label = match ($srcKey) {
+                'ofac_sdn' => 'OFAC SDN',
+                'un_consolidated' => 'ONU',
+                'eu_fsfi' => 'EU FSFi',
+                'uk_ofsi' => 'UK OFSI',
+                default => (string) $srcKey,
+            };
+            $degradedLabels[] = $label . ': ' . (string) $srcReason;
+        }
+        $baseMessage = $dfatEntitiesImported !== null
+            ? "XLSX DFAT importado ({$dfatEntitiesImported} entidades) e índice consolidado ({$totalEntities} ent. · {$totalAddresses} wallets)."
+            : "Índice sincronizado com sucesso ({$totalEntities} ent. · {$totalAddresses} wallets · DFAT: {$dfatStatus}).";
+        if (!empty($degradedLabels)) {
+            $baseMessage .= ' Aviso: cache anterior preservado para fonte(s) indisponível(is) — ' . implode('; ', $degradedLabels);
+        }
         $payload = [
             'success' => true,
             'synced_at' => (string) ($manifest['synced_at'] ?? ($summary['last_synced_at'] ?? gmdate('c'))),
             'dfat_sync_status' => $dfatStatus,
+            'degraded_sources' => $degradedSources,
             'total_entities' => $totalEntities,
             'total_addresses' => $totalAddresses,
             'lists_counts' => $listsCounts,
             'sanctions_index' => $summary,
-            'message' => $dfatEntitiesImported !== null
-                ? "XLSX DFAT importado ({$dfatEntitiesImported} entidades) e índice consolidado ({$totalEntities} ent. · {$totalAddresses} wallets)."
-                : "Índice sincronizado com sucesso ({$totalEntities} ent. · {$totalAddresses} wallets · DFAT: {$dfatStatus}).",
+            'message' => $baseMessage,
         ];
         if ($dfatEntitiesImported !== null) {
             $payload['dfat_entities_imported'] = $dfatEntitiesImported;

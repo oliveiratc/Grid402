@@ -201,21 +201,42 @@ function grid402_sanctions_index_summary(?string $dir = null, ?int $now = null):
 
     $listsCounts = [];
     $publicSources = [];
+    $degradedSources = [];
+    $requiredKeys = ['ofac_sdn', 'un_consolidated', 'eu_fsfi', 'uk_ofsi'];
     foreach ($manifest['sources'] as $k => $src) {
         if (!is_array($src)) {
             continue;
+        }
+        $syncStatus = (string) ($src['sync_status'] ?? 'synced');
+        $fetchedAt = (string) ($src['fetched_at'] ?? $manifest['synced_at']);
+        $fallbackReason = (string) ($src['fallback_reason'] ?? '');
+        if ($syncStatus === 'cached_fallback') {
+            $degradedSources[$k] = $fallbackReason !== '' ? $fallbackReason : 'cached_fallback';
+            if (in_array($k, $requiredKeys, true)) {
+                $srcTs = strtotime($fetchedAt);
+                $srcAgeHours = ($srcTs !== false) ? round(max(0, $nowTs - $srcTs) / 3600, 2) : null;
+                if ($srcAgeHours === null || $srcAgeHours > $staleHours) {
+                    $isStale = true;
+                }
+            }
         }
         $listsCounts[$k] = [
             'records' => (int) ($src['records_count'] ?? 0),
             'addresses' => (int) ($src['addresses_count'] ?? 0),
         ];
-        $publicSources[$k] = [
+        $srcEntry = [
             'authority' => (string) ($src['authority'] ?? ''),
             'license' => (string) ($src['license'] ?? ''),
             'records_count' => (int) ($src['records_count'] ?? 0),
             'addresses_count' => (int) ($src['addresses_count'] ?? 0),
             'source_sha256' => (string) ($src['source_sha256'] ?? ''),
+            'fetched_at' => $fetchedAt,
+            'sync_status' => $syncStatus,
         ];
+        if ($fallbackReason !== '') {
+            $srcEntry['fallback_reason'] = $fallbackReason;
+        }
+        $publicSources[$k] = $srcEntry;
     }
 
     return [
@@ -230,6 +251,7 @@ function grid402_sanctions_index_summary(?string $dir = null, ?int $now = null):
         'total_entities' => (int) ($manifest['total_entities'] ?? 0),
         'lists_counts' => $listsCounts,
         'sources' => $publicSources,
+        'degraded_sources' => $degradedSources,
     ];
 }
 
@@ -377,6 +399,164 @@ function grid402_sanctions_extract_asset_from_label(string $label): string {
 }
 
 /**
+ * Detecta se um arquivo baixado e uma pagina HTML (ex.: portal em manutencao/WAF) em vez de XML/XLSX/CSV.
+ * Retorna uma descricao objetiva do HTML detectado ou null se nao for HTML.
+ */
+function grid402_sanctions_detect_html_response(string $filePath, string $contentType = '', string $effectiveUrl = ''): ?string {
+    $fh = @fopen($filePath, 'rb');
+    $head = $fh ? (string) @fread($fh, 4096) : '';
+    if ($fh) {
+        fclose($fh);
+    }
+
+    $trimmed = ltrim($head);
+    if (str_starts_with($trimmed, "\xEF\xBB\xBF")) {
+        $trimmed = ltrim(substr($trimmed, 3));
+    }
+
+    $isHtmlByHeader = ($contentType !== '' && stripos($contentType, 'text/html') !== false);
+    $isHtmlByBody = (preg_match('/^(?:<!doctype\s+html\b|<html\b)/i', $trimmed) === 1);
+    if (!$isHtmlByHeader && !$isHtmlByBody) {
+        return null;
+    }
+
+    $title = '';
+    if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $head, $tm) === 1) {
+        $title = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($tm[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        if (strlen($title) > 120) {
+            $title = substr($title, 0, 120);
+        }
+    }
+    $host = $effectiveUrl !== '' ? (string) (parse_url($effectiveUrl, PHP_URL_HOST) ?? '') : '';
+
+    $details = [];
+    if ($host !== '') {
+        $details[] = $host;
+    }
+    if ($title !== '') {
+        $details[] = $title;
+    }
+
+    return 'pagina HTML recebida em vez de XML' . (!empty($details) ? ' (' . implode(': ', $details) . ')' : '');
+}
+
+/**
+ * Garante que um arquivo XML de sancoes nao e uma pagina HTML de erro/manutencao.
+ */
+function grid402_sanctions_assert_xml_not_html(string $filePath, string $sourceLabel): void {
+    $htmlReason = grid402_sanctions_detect_html_response($filePath);
+    if ($htmlReason !== null) {
+        throw new RuntimeException("Upstream {$sourceLabel} temporariamente indisponivel ({$htmlReason}).");
+    }
+}
+
+/**
+ * Reconstroi os registros e enderecos de uma fonte especifica a partir de um indice ja gravado em disco.
+ * Permite preservar 100% dos dados anteriores de uma fonte quando seu upstream estiver em manutencao.
+ *
+ * @return array{records: array<int, array<string, mixed>>, addresses: array<int, array<string, mixed>>, authority: string, license: string, url: string, source_sha256: string, fetched_at: string}|null
+ */
+function grid402_sanctions_extract_source_from_index(string $indexDir, string $sourceKey, ?array $manifest = null): ?array {
+    $baseDir = rtrim($indexDir, '/\\');
+    $manifest = $manifest ?? grid402_sanctions_read_manifest($baseDir);
+    if (!is_array($manifest) || empty($manifest['sources'][$sourceKey]) || !is_array($manifest['sources'][$sourceKey])) {
+        return null;
+    }
+    $srcMeta = $manifest['sources'][$sourceKey];
+
+    $records = [];
+    $seenRecords = [];
+    foreach (glob($baseDir . '/ent_*.json') ?: [] as $entFile) {
+        $raw = @file_get_contents($entFile);
+        $list = is_string($raw) ? @json_decode($raw, true) : null;
+        if (!is_array($list)) {
+            continue;
+        }
+        foreach ($list as $rec) {
+            if (!is_array($rec) || ($rec['source'] ?? '') !== $sourceKey) {
+                continue;
+            }
+            $uid = trim((string) ($rec['uid'] ?? ''));
+            $name = trim((string) ($rec['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $dedupKey = ($uid !== '' ? $uid : hash('sha256', $name)) . '|' . $name;
+            if (isset($seenRecords[$dedupKey])) {
+                continue;
+            }
+            $seenRecords[$dedupKey] = true;
+            $records[] = [
+                'uid' => $uid,
+                'source' => $sourceKey,
+                'source_label' => (string) ($rec['source_label'] ?? ($srcMeta['authority'] ?? $sourceKey)),
+                'name' => $name,
+                'aliases' => is_array($rec['aliases'] ?? null) ? $rec['aliases'] : [],
+                'program' => (string) ($rec['program'] ?? ''),
+                'listed_date' => $rec['listed_date'] ?? null,
+                'jurisdiction' => (string) ($rec['jurisdiction'] ?? 'GLOBAL'),
+            ];
+        }
+    }
+
+    if (empty($records)) {
+        return null;
+    }
+
+    $addresses = [];
+    $seenAddrs = [];
+    foreach (glob($baseDir . '/addr_*.json') ?: [] as $addrFile) {
+        $raw = @file_get_contents($addrFile);
+        $map = is_string($raw) ? @json_decode($raw, true) : null;
+        if (!is_array($map)) {
+            continue;
+        }
+        foreach ($map as $normAddr => $entries) {
+            if (!is_array($entries)) {
+                continue;
+            }
+            foreach ($entries as $entry) {
+                if (!is_array($entry) || ($entry['source'] ?? '') !== $sourceKey) {
+                    continue;
+                }
+                $origAddr = trim((string) ($entry['original_address'] ?? $normAddr));
+                if ($origAddr === '') {
+                    continue;
+                }
+                $uid = trim((string) ($entry['uid'] ?? ''));
+                $asset = (string) ($entry['asset'] ?? 'CRYPTO');
+                $dedupKey = $uid . '|' . $origAddr . '|' . $asset;
+                if (isset($seenAddrs[$dedupKey])) {
+                    continue;
+                }
+                $seenAddrs[$dedupKey] = true;
+                $addresses[] = [
+                    'uid' => $uid,
+                    'source' => $sourceKey,
+                    'source_label' => (string) ($entry['source_label'] ?? ($srcMeta['authority'] ?? $sourceKey)),
+                    'entity' => (string) ($entry['entity'] ?? ''),
+                    'program' => (string) ($entry['program'] ?? ''),
+                    'asset' => $asset,
+                    'address' => $origAddr,
+                    'listed_date' => $entry['listed_date'] ?? null,
+                    'jurisdiction' => (string) ($entry['jurisdiction'] ?? 'GLOBAL'),
+                ];
+            }
+        }
+    }
+
+    return [
+        'records' => $records,
+        'addresses' => $addresses,
+        'authority' => (string) ($srcMeta['authority'] ?? $sourceKey),
+        'license' => (string) ($srcMeta['license'] ?? 'Official Public Data'),
+        'url' => (string) ($srcMeta['url'] ?? ''),
+        'source_sha256' => (string) ($srcMeta['source_sha256'] ?? ''),
+        'fetched_at' => (string) ($srcMeta['fetched_at'] ?? ($manifest['synced_at'] ?? gmdate('Y-m-d\TH:i:s\Z'))),
+    ];
+}
+
+/**
  * Faz parse em streaming do XML oficial US Treasury OFAC (sdn_advanced.xml ou sdnList).
  *
  * @return array{records: array<int, array<string, mixed>>, addresses: array<int, array<string, mixed>>}
@@ -385,6 +565,7 @@ function grid402_sanctions_parse_ofac_xml(string $filePath): array {
     if (!is_file($filePath) || !class_exists('XMLReader')) {
         throw new RuntimeException('Arquivo OFAC ausente ou XMLReader indisponivel.');
     }
+    grid402_sanctions_assert_xml_not_html($filePath, 'OFAC SDN');
     $reader = new XMLReader();
     $prevErrors = libxml_use_internal_errors(true);
     if (!$reader->open($filePath, null, LIBXML_NONET | LIBXML_COMPACT)) {
@@ -680,6 +861,7 @@ function grid402_sanctions_parse_un_xml(string $filePath): array {
     if (!is_file($filePath) || !class_exists('XMLReader')) {
         throw new RuntimeException('Arquivo ONU ausente ou XMLReader indisponivel.');
     }
+    grid402_sanctions_assert_xml_not_html($filePath, 'ONU Consolidated');
     $reader = new XMLReader();
     $prevErrors = libxml_use_internal_errors(true);
     if (!$reader->open($filePath, null, LIBXML_NONET | LIBXML_COMPACT)) {
@@ -762,6 +944,7 @@ function grid402_sanctions_parse_eu_xml(string $filePath): array {
     if (!is_file($filePath) || !class_exists('XMLReader')) {
         throw new RuntimeException('Arquivo EU FSFi ausente ou XMLReader indisponivel.');
     }
+    grid402_sanctions_assert_xml_not_html($filePath, 'EU FSFi');
     $reader = new XMLReader();
     $prevErrors = libxml_use_internal_errors(true);
     if (!$reader->open($filePath, null, LIBXML_NONET | LIBXML_COMPACT)) {
@@ -854,6 +1037,7 @@ function grid402_sanctions_parse_uk_ofsi(string $filePath): array {
 
     // Detecta se e XML ou CSV
     if (str_contains($peek, '<')) {
+        grid402_sanctions_assert_xml_not_html($filePath, 'UK OFSI');
         if (!class_exists('XMLReader')) {
             throw new RuntimeException('XMLReader indisponivel para UK OFSI.');
         }
@@ -1402,7 +1586,11 @@ function grid402_sanctions_build_index(array $parsedBySource, string $targetDir,
                 'addresses_count' => count($addrs),
                 'source_sha256' => (string) ($block['source_sha256'] ?? ''),
                 'fetched_at' => (string) ($block['fetched_at'] ?? gmdate('Y-m-d\TH:i:s\Z')),
+                'sync_status' => (string) ($block['sync_status'] ?? 'synced'),
             ];
+            if (!empty($block['fallback_reason'])) {
+                $sourcesMeta[$sourceKey]['fallback_reason'] = (string) $block['fallback_reason'];
+            }
             $hashSeedParts[] = $sourceKey . ':' . $sourcesMeta[$sourceKey]['source_sha256'] . ':' . count($records) . ':' . count($addrs);
 
             foreach ($addrs as $addrEntry) {
