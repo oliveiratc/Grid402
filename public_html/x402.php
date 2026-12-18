@@ -910,6 +910,13 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
             'extra' => [
                 'assetTransferMethod' => 'permit2',
                 'name' => 'Cloud AUD',
+                // x402 v2 clients build the EIP-712 domain from accepts[].extra; the Cloud AUD
+                // token (0xB1EF...C828eD) exposes name() but not eip712Domain()/version(), so the
+                // domain version has to be stated here. EIP-2612's conventional default is "1";
+                // override with GRID402_POLYGON_CAUD_TOKEN_VERSION if the token signs otherwise.
+                'version' => defined('GRID402_POLYGON_CAUD_TOKEN_VERSION')
+                    ? (string) GRID402_POLYGON_CAUD_TOKEN_VERSION
+                    : '1',
                 'decimals' => 8,
             ],
         ];
