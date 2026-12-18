@@ -68,20 +68,35 @@ bcb_assert(count($services) === 35, 'Catalogo expoe exatamente 35 servicos');
 bcb_assert(($services['bcb-sgs']['price_usdc'] ?? '') === '0.0050', 'bcb-sgs custa 0.0050 USDC (1 credito)');
 bcb_assert(($services['inflation-br']['price_usdc'] ?? '') === '0.0050', 'inflation-br custa 0.0050 USDC (1 credito)');
 bcb_assert(($services['macro-br']['price_usdc'] ?? '') === '0.0050', 'macro-br custa 0.0050 USDC (1 credito)');
+bcb_assert(grid402_bcb_sgs_odata_enabled() === true, 'Driver OData vem habilitado por padrao');
+
+$expectedOdataLastUrl = 'https://www3.bcb.gov.br/sgspub/rest/odata/Valores?$filter=CodigoSerie%20eq%20432&$orderby=Data%20desc&$top=12&$format=json';
+$expectedOdataRangeUrl = 'https://www3.bcb.gov.br/sgspub/rest/odata/Valores?$filter=CodigoSerie%20eq%20432%20and%20Data%20ge%202026-01-01%20and%20Data%20le%202026-06-01&$orderby=Data%20desc&$top=121&$format=json';
+bcb_assert(
+    grid402_bcb_sgs_build_odata_url(432, ['mode' => 'last', 'last' => 12]) === $expectedOdataLastUrl,
+    'URL OData modo last segue contrato oficial /Valores com CodigoSerie e Data desc'
+);
+bcb_assert(
+    grid402_bcb_sgs_build_odata_url(432, ['mode' => 'range', 'start' => '2026-01-01', 'end' => '2026-06-01']) === $expectedOdataRangeUrl,
+    'URL OData modo range usa Data ge/le sem aspas e $top=121'
+);
 
 // ---------------------------------------------------------------------------
 // 2. Cliente Unificado (OData + Fallback REST + Falha Total)
 // ---------------------------------------------------------------------------
 echo "\n[2/6] Cliente unificado bcb_sgs_client.php:\n";
 
-// 2a. OData habilitado via env e respondendo envelope {"value":[...]}
+// 2a. OData habilitado via env e respondendo envelope oficial {"@odata.context":...,"value":[...]}
 putenv('GRID402_BCB_SGS_ODATA_ENABLED=true');
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
     if (str_contains($url, 'odata')) {
         return [
             'ok' => true,
             'status' => 200,
-            'body' => json_encode(['value' => [['data' => '10/12/2026', 'valor' => '11,25']]]),
+            'body' => json_encode([
+                '@odata.context' => '$metadata#Valores',
+                'value' => [['CodigoSerie' => 432, 'Data' => '2026-12-17', 'DataFim' => null, 'Valor' => 13.75]],
+            ]),
             'error' => null,
         ];
     }
@@ -89,7 +104,7 @@ $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): arra
 };
 $resOdata = grid402_bcb_sgs_fetch_series(432, ['mode' => 'last', 'last' => 1]);
 bcb_assert($resOdata['ok'] === true && $resOdata['driver'] === 'odata', 'OData habilitado retorna driver=odata');
-bcb_assert($resOdata['points'][0]['date'] === '2026-12-10' && $resOdata['points'][0]['value'] === 11.25, 'OData normaliza data ISO e decimal com virgula');
+bcb_assert($resOdata['points'][0]['date'] === '2026-12-17' && $resOdata['points'][0]['value'] === 13.75, 'OData normaliza payload oficial BCB (/Valores)');
 
 // 2b. OData habilitado falha -> fallback automatico para REST
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
@@ -125,20 +140,34 @@ bcb_assert((grid402_service_bcb_sgs(['series' => 'abc'])['code'] ?? 0) === 400, 
 bcb_assert((grid402_service_bcb_sgs(['series' => '432', 'last' => '150'])['code'] ?? 0) === 400, 'Rejeita last > 120 com HTTP 400');
 bcb_assert((grid402_service_bcb_sgs(['series' => '432', 'start' => '2020-01-01', 'end' => '2026-01-01'])['code'] ?? 0) === 400, 'Rejeita janela > 5 anos com HTTP 400');
 
-// Consulta range com >120 pontos -> truncamento para 120
+// Consulta range com OData ativo retornando 121 pontos em ordem decrescente -> truncamento para 120 em ordem crescente
+putenv('GRID402_BCB_SGS_ODATA_ENABLED=true');
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
+    if (!str_contains($url, '/Valores')) {
+        return ['ok' => false, 'status' => 404, 'body' => '', 'error' => 'Unexpected URL'];
+    }
     $pts = [];
     $base = new DateTimeImmutable('2026-01-01');
-    for ($i = 0; $i < 130; $i++) {
+    for ($i = 120; $i >= 0; $i--) {
         $pts[] = [
-            'data' => $base->modify("+{$i} days")->format('d/m/Y'),
-            'valor' => (string) (10 + ($i * 0.01)),
+            'CodigoSerie' => 432,
+            'Data' => $base->modify("+{$i} days")->format('Y-m-d'),
+            'DataFim' => null,
+            'Valor' => 10 + ($i * 0.01),
         ];
     }
-    return ['ok' => true, 'status' => 200, 'body' => json_encode($pts), 'error' => null];
+    return ['ok' => true, 'status' => 200, 'body' => json_encode(['@odata.context' => '$metadata#Valores', 'value' => $pts]), 'error' => null];
 };
 $sgsRange = grid402_service_bcb_sgs(['series' => '432', 'start' => '2026-01-01', 'end' => '2026-06-01']);
-bcb_assert($sgsRange['success'] === true && $sgsRange['count'] === 120 && $sgsRange['truncated'] === true, 'Range com >120 pontos trunca para os 120 mais recentes');
+bcb_assert(
+    $sgsRange['success'] === true &&
+    $sgsRange['count'] === 120 &&
+    $sgsRange['truncated'] === true &&
+    ($sgsRange['upstream_driver'] ?? '') === 'odata' &&
+    $sgsRange['points'][0]['date'] < $sgsRange['points'][119]['date'],
+    'Range OData com >120 pontos trunca para os 120 mais recentes em ordem cronologica crescente'
+);
+putenv('GRID402_BCB_SGS_ODATA_ENABLED=false');
 
 // Eviction de cache no teto
 $evictDir = $tmpDir . DIRECTORY_SEPARATOR . 'evict_test';
@@ -174,29 +203,38 @@ bcb_assert(($sgsDown['success'] ?? true) === false && ($sgsDown['code'] ?? 0) ==
 // 4. Endpoint /api/v1/inflation-br
 // ---------------------------------------------------------------------------
 echo "\n[4/6] Servico /api/v1/inflation-br:\n";
+putenv('GRID402_BCB_SGS_ODATA_ENABLED=true');
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
-    $pts = [];
-    for ($m = 1; $m <= 12; $m++) {
-        $pts[] = [
-            'data' => sprintf('01/%02d/2026', $m),
-            'valor' => '0,50',
-        ];
+    if (str_contains($url, '/Valores')) {
+        $pts = [];
+        for ($m = 1; $m <= 12; $m++) {
+            $pts[] = [
+                'CodigoSerie' => 433,
+                'Data' => sprintf('2026-%02d-01', $m),
+                'DataFim' => null,
+                'Valor' => 0.50,
+            ];
+        }
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['@odata.context' => '$metadata#Valores', 'value' => $pts]), 'error' => null];
     }
-    return ['ok' => true, 'status' => 200, 'body' => json_encode($pts), 'error' => null];
+    return ['ok' => false, 'status' => 500, 'body' => '', 'error' => 'Should use OData'];
 };
 $infOk = grid402_service_inflation_br(true);
-bcb_assert($infOk['success'] === true && $infOk['partial'] === false, 'inflation-br retorna 4 indices completos');
+bcb_assert($infOk['success'] === true && $infOk['partial'] === false && in_array('odata', $infOk['upstream_drivers'] ?? [], true), 'inflation-br retorna 4 indices completos via OData');
 bcb_assert(abs(($infOk['indices']['ipca']['accumulated_12m_pct'] ?? 0) - 6.17) < 0.02, 'inflation-br calcula acumulado composto 12m corretamente (0.50%/m -> 6.17%)');
 
-// Parcial (apenas IPCA + INPC disponiveis)
+// Parcial com fallback REST (apenas IPCA + INPC disponiveis no REST apos OData 503)
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
+    if (str_contains($url, 'odata')) {
+        return ['ok' => false, 'status' => 503, 'body' => '', 'error' => 'OData Down'];
+    }
     if (str_contains($url, '.433/') || str_contains($url, '.188/')) {
         return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '01/11/2026', 'valor' => '0.40']]), 'error' => null];
     }
     return ['ok' => false, 'status' => 503, 'body' => '', 'error' => 'Down'];
 };
 $infPartial = grid402_service_inflation_br(true);
-bcb_assert($infPartial['success'] === true && $infPartial['partial'] === true && $infPartial['indices']['igpm'] === null, 'inflation-br tolera falha parcial quando IPCA + 1 indice presentes');
+bcb_assert($infPartial['success'] === true && $infPartial['partial'] === true && $infPartial['indices']['igpm'] === null && in_array('rest', $infPartial['upstream_drivers'] ?? [], true), 'inflation-br faz fallback REST e tolera falha parcial quando IPCA + 1 indice presentes');
 
 // Fail-closed 503
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static fn(string $url): array => [
@@ -209,11 +247,15 @@ bcb_assert(($infDown['code'] ?? 0) === 503, 'inflation-br retorna 503 fail-close
 // 5. Endpoint /api/v1/macro-br
 // ---------------------------------------------------------------------------
 echo "\n[5/6] Servico /api/v1/macro-br:\n";
+putenv('GRID402_BCB_SGS_ODATA_ENABLED=true');
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
-    return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '01/10/2026', 'valor' => '151,20']]), 'error' => null];
+    if (str_contains($url, '/Valores')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['@odata.context' => '$metadata#Valores', 'value' => [['Data' => '2026-10-01', 'Valor' => 151.20]]]), 'error' => null];
+    }
+    return ['ok' => false, 'status' => 500, 'body' => '', 'error' => 'Should use OData'];
 };
 $macroOk = grid402_service_macro_br(true);
-bcb_assert($macroOk['success'] === true && $macroOk['partial'] === false && count($macroOk['macro']) === 5, 'macro-br retorna 5 indicadores macro/credito');
+bcb_assert($macroOk['success'] === true && $macroOk['partial'] === false && count($macroOk['macro']) === 5 && in_array('odata', $macroOk['upstream_drivers'] ?? [], true), 'macro-br retorna 5 indicadores macro/credito via OData');
 
 // Menos de 3 series -> 503 fail-closed
 $GLOBALS['grid402_bcb_sgs_http_transport'] = static function (string $url): array {
@@ -226,22 +268,23 @@ $macroDown = grid402_service_macro_br(true);
 bcb_assert(($macroDown['code'] ?? 0) === 503, 'macro-br exige minimo de 3 series (retorna 503 se <3)');
 
 // ---------------------------------------------------------------------------
-// 6. Retrocompatibilidade /api/v1/indicators
+// 6. Retrocompatibilidade /api/v1/indicators (OData ISO + REST)
 // ---------------------------------------------------------------------------
 echo "\n[6/6] Retrocompatibilidade de /api/v1/indicators:\n";
+putenv('GRID402_BCB_SGS_ODATA_ENABLED=true');
 $GLOBALS['grid402_bcb_sgs_http_transport'] = null;
 $GLOBALS['grid402_indicators_http_transport'] = static function (string $url): array {
-    if (str_contains($url, '.432/')) {
-        return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '10/12/2026', 'valor' => '11.25']]), 'error' => null];
+    if (str_contains($url, 'CodigoSerie%20eq%20432')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['value' => [['CodigoSerie' => 432, 'Data' => '2026-12-17', 'Valor' => 11.25]]]), 'error' => null];
     }
-    if (str_contains($url, '.1178/')) {
-        return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '10/12/2026', 'valor' => '11.15']]), 'error' => null];
+    if (str_contains($url, 'CodigoSerie%20eq%201178')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['value' => [['CodigoSerie' => 1178, 'Data' => '2026-12-17', 'Valor' => 11.15]]]), 'error' => null];
     }
-    if (str_contains($url, '.4389/')) {
-        return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '10/12/2026', 'valor' => '11.15']]), 'error' => null];
+    if (str_contains($url, 'CodigoSerie%20eq%204389')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['value' => [['CodigoSerie' => 4389, 'Data' => '2026-12-17', 'Valor' => 11.15]]]), 'error' => null];
     }
-    if (str_contains($url, '.433/')) {
-        return ['ok' => true, 'status' => 200, 'body' => json_encode([['data' => '01/11/2026', 'valor' => '0.40']]), 'error' => null];
+    if (str_contains($url, 'CodigoSerie%20eq%20433')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['value' => [['CodigoSerie' => 433, 'Data' => '2026-11-01', 'Valor' => 0.40]]]), 'error' => null];
     }
     return ['ok' => false, 'status' => 404, 'body' => '', 'error' => 'Not found'];
 };
@@ -249,8 +292,10 @@ $ind = grid402_service_indicators(true);
 bcb_assert(
     $ind['success'] === true &&
     ($ind['schema_version'] ?? 0) === 2 &&
+    ($ind['indicators']['reference_date'] ?? '') === '2026-12-17' &&
+    ($ind['indicators']['ipca_reference_month'] ?? '') === '2026-11' &&
     isset($ind['indicators']['selic_target'], $ind['indicators']['cdi_annual'], $ind['indicators']['ipca_12m']),
-    'indicators preserva schema_version 2 via cliente unificado'
+    'indicators preserva schema_version 2 e interpreta datas ISO do OData'
 );
 
 bcb_cleanup_dir($tmpDir);

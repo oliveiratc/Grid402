@@ -83,8 +83,11 @@ function grid402_service_indicators(bool $forceRefresh = false): array {
     if ($s432 !== null) {
         $last = end($s432);
         $selicTarget = $last['valor'];
-        if (!empty($last['data']) && preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $last['data'], $m)) {
-            $refDate = "{$m[3]}-{$m[2]}-{$m[1]}";
+        if (!empty($last['data'])) {
+            $normalizedDate = grid402_bcb_sgs_normalize_date((string) $last['data']);
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $normalizedDate)) {
+                $refDate = $normalizedDate;
+            }
         }
     }
     if ($s1178 !== null) {
@@ -98,8 +101,11 @@ function grid402_service_indicators(bool $forceRefresh = false): array {
     if ($s433 !== null) {
         $last = end($s433);
         $ipcaMonthly = $last['valor'];
-        if (!empty($last['data']) && preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $last['data'], $m)) {
-            $ipcaRefMonth = "{$m[3]}-{$m[2]}";
+        if (!empty($last['data'])) {
+            $normalizedIpcaDate = grid402_bcb_sgs_normalize_date((string) $last['data']);
+            if (preg_match('/^(\d{4}-\d{2})/', $normalizedIpcaDate, $m)) {
+                $ipcaRefMonth = $m[1];
+            }
         }
         $factor = 1.0;
         foreach ($s433 as $pt) {

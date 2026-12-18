@@ -661,9 +661,9 @@ define('GRID402_FILE_INDICATORS', GRID402_PRIVATE_DIR . '/indicators_cache.json'
 define('GRID402_FILE_INFLATION_BR', GRID402_PRIVATE_DIR . '/inflation_br_cache.json');
 define('GRID402_FILE_MACRO_BR', GRID402_PRIVATE_DIR . '/macro_br_cache.json');
 define('GRID402_DIR_SGS_CACHE', GRID402_PRIVATE_DIR . '/sgs_cache');
-define('GRID402_BCB_SGS_ODATA_ENABLED', (string) grid402_env('GRID402_BCB_SGS_ODATA_ENABLED', 'false'));
+define('GRID402_BCB_SGS_ODATA_ENABLED', (string) grid402_env('GRID402_BCB_SGS_ODATA_ENABLED', 'true'));
 define('GRID402_BCB_SGS_ODATA_BASE_URL', (string) grid402_env('GRID402_BCB_SGS_ODATA_BASE_URL', 'https://www3.bcb.gov.br/sgspub/rest/odata'));
-define('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', (string) grid402_env('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', '/serie/{series}/dados'));
+define('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', (string) grid402_env('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', '/Valores'));
 define('GRID402_BCB_SGS_CACHE_MAX_FILES', max(10, (int) grid402_env('GRID402_BCB_SGS_CACHE_MAX_FILES', '500')));
 define('GRID402_FILE_HOLIDAYS', GRID402_PRIVATE_DIR . '/holidays_cache.json');
 define('GRID402_FILE_WORKDAYS', GRID402_PRIVATE_DIR . '/workdays_cache.json');

@@ -30,7 +30,7 @@
 
 ## 6. Pós-15/12/2026: Ativação e Homologação do Driver OData
 
-- [ ] 6.1 Inspecionar o Swagger oficial em `https://www3.bcb.gov.br/sgspub/rest/odata-docs` após 15/12/2026, ajustar `GRID402_BCB_SGS_ODATA_PATH_TEMPLATE` se necessário, validar chamada real no `bcb_sgs_client.php` e ativar `GRID402_BCB_SGS_ODATA_ENABLED=true`.
+- [x] 6.1 Inspecionar o Swagger oficial em `https://www3.bcb.gov.br/sgspub/rest/odata-docs` após 15/12/2026, ajustar `GRID402_BCB_SGS_ODATA_PATH_TEMPLATE` se necessário, validar chamada real no `bcb_sgs_client.php` e ativar `GRID402_BCB_SGS_ODATA_ENABLED=true`.
 
 ## Workflow follow-up
 

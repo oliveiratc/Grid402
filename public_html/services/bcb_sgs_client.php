@@ -22,7 +22,7 @@ function grid402_bcb_sgs_odata_enabled(): bool {
 
     $raw = defined('GRID402_BCB_SGS_ODATA_ENABLED')
         ? GRID402_BCB_SGS_ODATA_ENABLED
-        : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_ENABLED', 'false') : 'false');
+        : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_ENABLED', 'true') : 'true');
 
     if (is_bool($raw)) {
         return $raw;
@@ -204,27 +204,51 @@ function grid402_bcb_sgs_parse_points(string $rawBody): ?array {
  * @param array{mode?:string,last?:int,start?:string,end?:string} $opts
  */
 function grid402_bcb_sgs_build_odata_url(int $seriesId, array $opts = []): string {
-    $baseUrl = rtrim((string) (defined('GRID402_BCB_SGS_ODATA_BASE_URL')
-        ? GRID402_BCB_SGS_ODATA_BASE_URL
-        : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_BASE_URL', 'https://www3.bcb.gov.br/sgspub/rest/odata') : 'https://www3.bcb.gov.br/sgspub/rest/odata')), '/');
+    $envBase = getenv('GRID402_BCB_SGS_ODATA_BASE_URL');
+    if ($envBase !== false && trim((string) $envBase) !== '') {
+        $baseUrl = rtrim(trim((string) $envBase), '/');
+    } else {
+        $baseUrl = rtrim((string) (defined('GRID402_BCB_SGS_ODATA_BASE_URL')
+            ? GRID402_BCB_SGS_ODATA_BASE_URL
+            : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_BASE_URL', 'https://www3.bcb.gov.br/sgspub/rest/odata') : 'https://www3.bcb.gov.br/sgspub/rest/odata')), '/');
+    }
 
-    $template = (string) (defined('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE')
-        ? GRID402_BCB_SGS_ODATA_PATH_TEMPLATE
-        : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', '/serie/{series}/dados') : '/serie/{series}/dados'));
+    $envTemplate = getenv('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE');
+    if ($envTemplate !== false && trim((string) $envTemplate) !== '') {
+        $template = trim((string) $envTemplate);
+    } else {
+        $template = (string) (defined('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE')
+            ? GRID402_BCB_SGS_ODATA_PATH_TEMPLATE
+            : (function_exists('grid402_env') ? grid402_env('GRID402_BCB_SGS_ODATA_PATH_TEMPLATE', '/Valores') : '/Valores'));
+    }
 
-    $path = str_replace('{series}', (string) $seriesId, $template);
+    $hasSeriesPlaceholder = str_contains($template, '{series}');
+    $path = $hasSeriesPlaceholder ? str_replace('{series}', (string) $seriesId, $template) : $template;
     if ($path !== '' && $path[0] !== '/') {
         $path = '/' . $path;
     }
 
+    $filters = [];
+    if (!$hasSeriesPlaceholder) {
+        $filters[] = "CodigoSerie eq {$seriesId}";
+    }
+
+    $orderby = rawurlencode('Data desc');
     $mode = (string) ($opts['mode'] ?? 'last');
     if ($mode === 'range' && !empty($opts['start']) && !empty($opts['end'])) {
-        $filter = rawurlencode("data ge '{$opts['start']}' and data le '{$opts['end']}'");
-        return "{$baseUrl}{$path}?\$format=json&\$filter={$filter}&\$top=120";
+        $filters[] = "Data ge {$opts['start']}";
+        $filters[] = "Data le {$opts['end']}";
+        $filterParam = rawurlencode(implode(' and ', $filters));
+        return "{$baseUrl}{$path}?\$filter={$filterParam}&\$orderby={$orderby}&\$top=121&\$format=json";
     }
 
     $last = max(1, min(120, (int) ($opts['last'] ?? 12)));
-    return "{$baseUrl}{$path}?\$format=json&\$top={$last}";
+    if (!empty($filters)) {
+        $filterParam = rawurlencode(implode(' and ', $filters));
+        return "{$baseUrl}{$path}?\$filter={$filterParam}&\$orderby={$orderby}&\$top={$last}&\$format=json";
+    }
+
+    return "{$baseUrl}{$path}?\$orderby={$orderby}&\$top={$last}&\$format=json";
 }
 
 /**
