@@ -1,10 +1,10 @@
-# Kit de Divulgação ao Mercado — Grid402 v3.9 (BCB SGS + Roadmap OData 15/12/2026)
+# Kit de Divulgação ao Mercado — Grid402 v3.9 (BCB SGS + OData `/Valores` Ativo em Produção)
 
 > **Alinhamento Canônico (`https://grid402.online`):** **35 serviços UP** (`34` pagos + `/api/v1/verify` gratuito), **37 ferramentas MCP (`v2.3.0`)**, **34 resources x402** e assinatura criptográfica **ECDSA `secp256k1` (`_oracle_proof`)**.
 >
 > **Linha do Tempo Comunicada ao Mercado:**
-> - **Já disponível hoje (10/12/2026):** 3 novos endpoints (`GET /api/v1/bcb-sgs`, `GET /api/v1/inflation-br`, `GET /api/v1/macro-br`) a **1 crédito (`0.0050 USDC`)**, com *Adapter Pattern* operando via REST oficial do BCB, cache atômico, *stale-if-error* e *fail-closed* HTTP 503 sem cobrança.
-> - **Próximo marco (15/12/2026):** ativação do **Driver Primário BCB SGS OData** após a publicação do Swagger oficial (`https://www3.bcb.gov.br/sgspub/rest/odata-docs`), mantendo fallback REST automático e cobrindo a janela de migração antes da desativação definitiva do SOAP legado (`FachadaWSSGS.wsdl`) em **15/01/2027**.
+> - **10/12/2026:** Lançamento dos 3 novos endpoints (`GET /api/v1/bcb-sgs`, `GET /api/v1/inflation-br`, `GET /api/v1/macro-br`) a **1 crédito (`0.0050 USDC`)**, com *Adapter Pattern* operando via REST oficial do BCB, cache atômico, *stale-if-error* e *fail-closed* HTTP 503 sem cobrança.
+> - **18/12/2026 (ATIVO EM PRODUÇÃO):** **Driver Primário BCB SGS OData (`/Valores`)** validado contra o Swagger oficial (`https://www3.bcb.gov.br/sgspub/rest/openapi.yaml`) e ativado em produção (`upstream_driver: "odata"`), mantendo fallback REST automático e cobrindo os **28 dias** restantes até a desativação definitiva do SOAP legado (`FachadaWSSGS.wsdl`) em **15/01/2027**.
 
 ---
 
@@ -30,18 +30,21 @@ https://grid402.online/catalog
 
 ---
 
-## 2. LinkedIn (PT-BR — Virada OData em 15/12/2026)
+## 2. LinkedIn (PT-BR — Ativação OData `/Valores` em Produção em 18/12/2026)
 
-Hoje (**15/12/2026**) entra no ar a nova plataforma do Sistema Gerenciador de Séries Temporais (SGS) do Banco Central com **API OData** — e começa a contagem regressiva de **30 dias** até o desligamento definitivo do SOAP legado (`FachadaWSSGS.wsdl`) em **15/01/2027**.
+Faltam **28 dias** para o Banco Central desligar definitivamente o Web Service SOAP do SGS (`FachadaWSSGS.wsdl`), em **15/01/2027**.
 
-Se a sua equipe ainda depende do SOAP do BCB, no **Grid402** você já encontra REST/JSON normalizado, cacheado e pronto para produção e agentes de IA:
-- `GET /api/v1/bcb-sgs?series=432&last=12`
-- `GET /api/v1/inflation-br` (IPCA, INPC, IGP-M, IGP-DI)
-- `GET /api/v1/macro-br` (IBC-Br, TR, Reservas, Juros, Inadimplência SFN)
-- `GET /api/v1/indicators` (100% retrocompatível)
+Como prometido após a abertura do Swagger oficial do BCB, já ativamos em produção no **Grid402** o **Driver Primário OData (`/Valores`)** — mantendo fallback REST automático, cache atômico e assinatura criptográfica ECDSA (`_oracle_proof`).
 
-Arquitetura com *Adapter Pattern* (Driver Primário OData + Fallback REST automático), disponível via **Session Pass** (Pix a partir de R$ 12 ou Cartão USD), **HTTP x402** (Base/Polygon/Arbitrum/Solana), **RapidAPI** e **37 ferramentas MCP**.
+Para equipes de ERP, tesouraria, fintechs e agentes de IA que querem sair do SOAP sem reescrever filtros OData v4 na mão:
+- `GET /api/v1/bcb-sgs?series=432&last=12` (qualquer série SGS, já respondendo com `upstream_driver: "odata"`)
+- `GET /api/v1/inflation-br` (IPCA, INPC, IGP-M e IGP-DI com acumulado 12m)
+- `GET /api/v1/macro-br` (IBC-Br, TR, Reservas, Juros e Inadimplência SFN)
+- `GET /api/v1/indicators` (Selic, CDI e IPCA 100% retrocompatível)
 
+Disponível a **1 crédito (0.0050 USDC)** por consulta via **Session Pass** (Pix a partir de R$ 4,90 ou Cartão USD), **HTTP x402**, **RapidAPI** e **37 ferramentas MCP**.
+
+Teste grátis agora (`X-Payment: demo`, 3 req/dia):
 https://grid402.online/catalog
 
 ---
@@ -52,7 +55,7 @@ https://grid402.online/catalog
 > Brazil Central Bank (BCB) is retiring its legacy SGS SOAP API on Jan 15, 2027 and launching OData on Dec 15, 2026. Grid402 now ships 35 APIs + 37 MCP tools with 3 new BCB SGS endpoints at 0.0050 USDC (1 credit).
 
 **Tweet 2/2:**
-> Live now: `/api/v1/bcb-sgs` (any SGS series), `/api/v1/inflation-br` (IPCA/INPC/IGP-M/IGP-DI), and `/api/v1/macro-br` (IBC-Br/TR/Reserves/Credit). Primary OData driver activates Dec 15 with automatic REST fallback + ECDSA `_oracle_proof`: https://grid402.online/catalog
+> Live now on OData (`/Valores`): `/api/v1/bcb-sgs` (any SGS series), `/api/v1/inflation-br` (IPCA/INPC/IGP-M/IGP-DI), and `/api/v1/macro-br` (IBC-Br/TR/Reserves/Credit). Primary OData driver is active in production with automatic REST fallback + ECDSA `_oracle_proof`: https://grid402.online/catalog
 
 ---
 
@@ -62,7 +65,7 @@ https://grid402.online/catalog
 > Grid402 just expanded to 35 APIs & 37 MCP tools ahead of Brazil Central Bank (BCB) SGS OData launch (Dec 15) and SOAP sunset (Jan 15, 2027).
 
 **Cast 2/2:**
-> New at 0.0050 USDC: `/bcb-sgs`, `/inflation-br` & `/macro-br` with ECDSA `_oracle_proof` + Dec 15 OData driver ready. Try via x402 or $5 Stripe Pass: https://grid402.online/catalog
+> Live in production at 0.0050 USDC: `/bcb-sgs`, `/inflation-br` & `/macro-br` powered by BCB's new OData `/Valores` API + automatic REST fallback & ECDSA `_oracle_proof`. Try via x402 or $5 Stripe Pass: https://grid402.online/catalog
 
 ---
 
@@ -95,4 +98,4 @@ No **Grid402** (`https://grid402.online`) acabamos de publicar 3 endpoints novos
 - `GET /api/v1/inflation-br` (IPCA, INPC, IGP-M, IGP-DI com acumulado 12m)
 - `GET /api/v1/macro-br` (IBC-Br, TR, Reservas, Taxa Média de Juros e Inadimplência SFN)
 
-E em **15/12/2026** já ativamos o Driver Primário OData com fallback REST automático e assinatura ECDSA `_oracle_proof`. Dá para testar grátis com `X-Payment: demo` (3 req/dia): https://grid402.online/catalog
+E o **Driver Primário OData (`/Valores`) já está ativo em produção** (`upstream_driver: "odata"`), com fallback REST automático e assinatura ECDSA `_oracle_proof`. Dá para testar grátis com `X-Payment: demo` (3 req/dia): https://grid402.online/catalog

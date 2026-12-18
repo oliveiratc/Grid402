@@ -114,7 +114,7 @@
     {
       "id": "w02-li-2",
       "week": 2,
-      "scheduled_for": "2026-12-18",
+      "scheduled_for": "2026-12-29",
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
@@ -682,6 +682,18 @@
         "title": "Native HTTP Request n8n templates for Brazilian KYB (CNPJ + CGU sanctions), Domain/SSL checks, and ANBIMA banking workdays",
         "body_markdown": "We put together 3 native-node n8n templates (no external community node required, works on n8n Cloud and self-hosted) for agencies and B2B ops teams:\n\n1. Automated KYB due diligence (`GET /api/v1/dossier` with deterministic APPROVED/FLAGGED/REJECTED verdict + ECDSA `_oracle_proof`).\n2. Lead qualification (`email-verify` + `extract` URL to Markdown).\n3. Banking workdays (ANBIMA D+N) + BCB PTAX/Selic financial sync.\n\nYou can test free with `X-Payment: demo` (3 req/day), export a weekly monitoring workflow directly from `https://grid402.online/lote-cnpj`, or run in production with a $5 Stripe Pass (1,000 credits) / R$ 12 Pix Starter Pass.",
         "note": "Postar manualmente em r/n8n respeitando as regras do subreddit e respondendo comentários técnicos."
+      }
+    },
+    {
+      "id": "bcb-sgs-li-odata-live",
+      "week": 2,
+      "scheduled_for": "2026-12-18",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Faltam 28 dias para o Banco Central desligar definitivamente o Web Service SOAP do SGS (FachadaWSSGS.wsdl), em 15/01/2027.\n\nComo prometido após a abertura do Swagger oficial do BCB, já ativamos em produção no Grid402 o Driver Primário OData (/Valores) — mantendo fallback REST automático, cache atômico e assinatura criptográfica ECDSA (_oracle_proof).\n\nPara equipes de ERP, tesouraria, fintechs e agentes de IA que querem sair do SOAP sem reescrever filtros OData v4 na mão:\n- GET /api/v1/bcb-sgs?series=432&last=12 (qualquer série SGS, já respondendo com upstream_driver: \"odata\")\n- GET /api/v1/inflation-br (IPCA, INPC, IGP-M e IGP-DI com acumulado 12m)\n- GET /api/v1/macro-br (IBC-Br, TR, Reservas, Juros e Inadimplência SFN)\n- GET /api/v1/indicators (Selic, CDI e IPCA 100% retrocompatível)\n\nDisponível a 1 crédito (0.0050 USDC) por consulta via Session Pass (Pix a partir de R$ 4,90 ou Cartão USD), HTTP x402, RapidAPI e 37 ferramentas MCP.\n\nTeste grátis agora (X-Payment: demo, 3 req/dia):\nhttps://grid402.online/catalog",
+        "article_url": "https://grid402.online/catalog",
+        "article_title": "Grid402 — Driver Primário BCB SGS OData (/Valores) Ativo em Produção"
       }
     }
   ]
