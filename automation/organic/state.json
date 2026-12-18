@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T11:53:25.800Z",
+  "updated_at": "2026-12-18T17:44:27.340Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -20,7 +20,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.007Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -40,7 +40,7 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.007Z"
     },
     "bcb-sgs-li-launch": {
       "id": "bcb-sgs-li-launch",
@@ -60,7 +60,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.008Z"
     },
     "bcb-sgs-fc-launch": {
       "id": "bcb-sgs-fc-launch",
@@ -70,7 +70,7 @@
       "external_id": null,
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.008Z"
     },
     "bcb-sgs-devto-migration": {
       "id": "bcb-sgs-devto-migration",
@@ -130,7 +130,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.007Z"
     },
     "w13-li-kyb-reverso": {
       "id": "w13-li-kyb-reverso",
@@ -150,7 +150,7 @@
       "external_id": null,
       "external_url": null,
       "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-17T17:56:55.311Z"
+      "updated_at": "2026-12-18T17:44:27.008Z"
     },
     "bcb-sgs-li-odata-live": {
       "id": "bcb-sgs-li-odata-live",
@@ -161,6 +161,16 @@
       "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7539659083059113984",
       "error": null,
       "updated_at": "2026-12-18T11:53:25.800Z"
+    },
+    "w13-devto-domain-audit": {
+      "id": "w13-devto-domain-audit",
+      "channel": "devto",
+      "scheduled_for": "2026-12-18",
+      "status": "published",
+      "external_id": "5305672",
+      "external_url": "https://dev.to/oliveiratc/zero-db-domain-ssl-and-dmarc-health-checks-offline-ecdsa-payload-verification-1il0",
+      "error": null,
+      "updated_at": "2026-12-18T17:44:27.340Z"
     }
   }
 }
