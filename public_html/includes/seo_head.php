@@ -26,7 +26,7 @@ if (!defined('GRID402_EXEC')) {
  */
 function grid402_render_seo_head(array $opts = []): void
 {
-    $ver = 'v=3';
+    $ver = 'v=4';
     $esc = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
 
     echo "    <meta name=\"theme-color\" content=\"#060B19\">\n";
@@ -58,12 +58,12 @@ function grid402_render_seo_head(array $opts = []): void
     $imageUrl = $baseUrl . $imagePath;
 
     $title = trim((string) ($opts['title'] ?? 'Grid402 - Global M2M Data & Network Utilities Oracle'));
-    $description = trim((string) ($opts['description'] ?? '28 M2M public data and network utility APIs for AI agents and automated pipelines settled via HTTP x402 v2, MCP 2.1, and Session Pass.'));
+    $description = trim((string) ($opts['description'] ?? '35 M2M public data and network utility APIs for AI agents and automated pipelines settled via HTTP x402 v2, MCP 2.3, and Session Pass.'));
     $locale = trim((string) ($opts['locale'] ?? ($isKybCard ? 'pt_BR' : 'en_US')));
     $imageAlt = trim((string) ($opts['image_alt'] ?? (
         $isKybCard
             ? 'Grid402 - Dossiê 360º de CNPJ com Veredito de Risco via Pix a partir de R$ 4,90'
-            : 'Grid402 - 28 M2M APIs for AI Agents & Automated Pipelines via HTTP x402 v2 & MCP'
+            : 'Grid402 - 35 M2M APIs for AI Agents & Automated Pipelines via HTTP x402 v2 & MCP'
     )));
 
     if (!empty($opts['emit_description'])) {
