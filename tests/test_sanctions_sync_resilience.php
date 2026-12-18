@@ -96,6 +96,17 @@ if ($uri === '/uk.xml') {
 }
 
 if ($uri === '/eu.xml') {
+    if ($mode === 'eu_cookie_307') {
+        if (($_COOKIE['FSD_SESSIONID'] ?? '') !== 'test123') {
+            header('HTTP/1.1 307 Temporary Redirect');
+            header('Set-Cookie: FSD_SESSIONID=test123; Path=/');
+            header('Location: /eu.xml');
+            exit;
+        }
+        header('Content-Type: application/xml');
+        echo '<export><sanctionEntity logicalId="3001"><subjectType code="enterprise"/><nameAlias wholeName="EU PRESERVED LOGISTICS SA"/><regulation programme="SYR"/></sanctionEntity><sanctionEntity logicalId="3002"><subjectType code="enterprise"/><nameAlias wholeName="EU SECOND ENTITY GMBH"/><regulation programme="RUS"/></sanctionEntity></export>';
+        exit;
+    }
     if ($mode === 'v1') {
         header('Content-Type: application/xml');
         echo '<export><sanctionEntity logicalId="3001"><subjectType code="enterprise"/><nameAlias wholeName="EU PRESERVED LOGISTICS SA"/><regulation programme="SYR"/></sanctionEntity><sanctionEntity logicalId="3002"><subjectType code="enterprise"/><nameAlias wholeName="EU SECOND ENTITY GMBH"/><regulation programme="RUS"/></sanctionEntity></export>';
@@ -253,6 +264,18 @@ try {
             && ($afterFx['dataset_sha256'] ?? '') === $shaBeforeAllFail,
         'Modo fixture nao usa fallback silencioso e preserva indice anterior em caso de HTML',
         "err={$fxErr}"
+    );
+
+    echo "\n[6/6] Redirect HTTP 307 com Set-Cookie de sessao resolve sem loop...\n";
+    $idxCookie = $tmpBase . '/idx_cookie';
+    file_put_contents($modeFile, 'eu_cookie_307');
+    $syncCookie = grid402_run_sanctions_sync(null, $idxCookie, '2026-12-18T12:00:00Z');
+    sr_assert(
+        !empty($syncCookie['ok'])
+            && ($syncCookie['manifest']['sources']['eu_fsfi']['sync_status'] ?? '') === 'synced'
+            && ($syncCookie['manifest']['sources']['eu_fsfi']['records_count'] ?? 0) === 2
+            && empty($syncCookie['degraded_sources']),
+        'Download com HTTP 307 + Set-Cookie usa cookie jar em memoria e sincroniza eu_fsfi com sucesso'
     );
 } finally {
     if ($srv !== null) {

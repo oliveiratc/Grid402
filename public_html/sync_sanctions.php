@@ -84,7 +84,8 @@ if (!function_exists('grid402_sanctions_download_to_file')) {
             curl_setopt_array($ch, [
                 CURLOPT_FILE => $fp,
                 CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_MAXREDIRS => 5,
+                CURLOPT_MAXREDIRS => 8,
+                CURLOPT_COOKIEFILE => '',
                 CURLOPT_CONNECTTIMEOUT => 15,
                 CURLOPT_TIMEOUT => max(5, $timeoutSec),
                 CURLOPT_ENCODING => '',
