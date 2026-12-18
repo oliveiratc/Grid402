@@ -275,6 +275,15 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
             <li><strong>Machine-Readable Governance &amp; Legal JSON Feeds:</strong> Automated pipelines and AI agents can verify SLA, Fail-Closed guarantees, and upstream provenance via <a href="/.well-known/trust.json"><code>/.well-known/trust.json</code></a> (RFC 8288 <code>Link: rel="describedby"</code>) and structured legal endpoints <a href="/terms?format=json">/terms?format=json</a>, <a href="/privacy?format=json">/privacy?format=json</a>, <a href="/cookies?format=json">/cookies?format=json</a>, and <a href="/dpa?format=json">/dpa?format=json</a>.</li>
         </ul>
     </div>
+
+    <h2>8. Independent x402 Protocol Conformance</h2>
+    <div class="card">
+        <ul>
+            <li><strong>External-Verified Run (Optitransfer · <code>x402-conformance v1.7.2</code>, commit <code>a243103</code> · 18 Dec 2026):</strong> Independent unpaid HTTP 402 evaluation across all <strong>34 paid routes</strong> listed in <code>/.well-known/x402</code> (33 <code>GET</code> routes + <code>POST /api/v1/batch</code>).</li>
+            <li><strong>Result:</strong> <strong>272 / 272 verdicts passed</strong> (<code>0</code> failures, <code>0</code> warnings) across checks <code>P1</code>–<code>P7</code> and <code>P9</code> (HTTP 402 status, valid v2 <code>PAYMENT-REQUIRED</code> header within <code>2,820–4,024 bytes</code>, schema-valid <code>accepts[]</code> across Base, Polygon, Arbitrum, Solana, and Incentiv <code>eip155:24101</code>, plus Bazaar discovery schema validation).</li>
+            <li><strong>Reproducibility &amp; Scope Notice:</strong> Matching results were also reproduced offline against the public gateway repository. Per suite version pinning (<a href="https://github.com/atsp-protocol/x402-conformance" target="_blank" rel="noopener noreferrer"><code>atsp-protocol/x402-conformance</code></a>), this result reflects only the unpaid offer checks graded at <code>v1.7.2</code> and does not certify that the software is free of all issues.</li>
+        </ul>
+    </div>
 </div>
 <script src="/assets/js/i18n.js?v=3.9.0"></script>
 </body>
