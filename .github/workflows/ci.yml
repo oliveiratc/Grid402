@@ -206,6 +206,7 @@ jobs:
 
       - name: Run Organic Autopilot & PayCensus Node Suites
         run: |
+          npm ci --no-audit --no-fund
           node tests/test_organic_autopilot.mjs
           node tests/test_paycensus_bind_evm.mjs
 
