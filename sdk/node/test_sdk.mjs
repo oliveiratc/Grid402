@@ -386,7 +386,7 @@ test('Grid402Client - Metodos Extract, EmailVerify, Bundles, Global e Session Pa
 
     assert.equal(recordedCalls.length, 10);
     assert.equal(recordedCalls[0].headers['X-Payment'], 'pass_g402_test_token_123');
-    assert.equal(recordedCalls[0].headers['User-Agent'], 'Grid402-Node-SDK/2.10.0');
+    assert.equal(recordedCalls[0].headers['User-Agent'], 'Grid402-Node-SDK/2.11.0');
     assert.equal(recordedCalls[0].headers['X-RapidAPI-Key'], undefined);
     assert(recordedCalls[0].url.includes('/api/v1/extract?'));
     assert.equal(recordedCalls[1].method, 'POST');
@@ -424,7 +424,7 @@ test('Grid402Client - Metodos Extract, EmailVerify, Bundles, Global e Session Pa
   }
 });
 
-test('Grid402Client - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PII POST', async () => {
+test('Grid402Client - 6 novos servicos v2.11.0, User-Agent e emailVerify Zero-PII POST', async () => {
   const client = new Grid402Client({ sessionPass: 'pass_g402_v210' });
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -462,7 +462,7 @@ test('Grid402Client - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PI
 
     assert.equal(calls.length, 12);
     for (const c of calls) {
-      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.10.0');
+      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.11.0');
       assert.equal(c.headers['X-Payment'], 'pass_g402_v210');
     }
 
@@ -548,6 +548,48 @@ test('Grid402ActionProvider - Auto-liquidacao POST (batch e emailVerify Zero-PII
     assert.equal(recorded[1].method, 'POST');
     assert(!recorded[0].url.includes('email='));
     assert.deepEqual(JSON.parse(recorded[1].body), { email: 'agent@grid402.online' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Grid402Client - 4 novos servicos v2.11.0 (abn, bcbSgs, inflationBr, macroBr) e paridade no ActionProvider', async () => {
+  const client = new Grid402Client({ sessionPass: 'pass_g402_v211' });
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers });
+    return { status: 200, ok: true, text: async () => JSON.stringify({ status: 'success' }) };
+  };
+
+  try {
+    await client.abn('53004085616');
+    await client.abn('004085616');
+    await client.abn({ abn: '53 004 085 616' });
+    await client.bcbSgs(432, 12);
+    await client.bcbSgs({ series: 189, start: '2024-01-01', end: '2024-06-30' });
+    await client.inflationBr();
+    await client.macroBr();
+
+    assert.equal(calls.length, 7);
+    for (const c of calls) {
+      assert.equal(c.method, 'GET');
+      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.11.0');
+      assert.equal(c.headers['X-Payment'], 'pass_g402_v211');
+    }
+    assert.equal(calls[0].url, 'https://grid402.online/api/v1/abn?abn=53004085616');
+    assert.equal(calls[1].url, 'https://grid402.online/api/v1/abn?acn=004085616');
+    assert.equal(calls[2].url, 'https://grid402.online/api/v1/abn?abn=53004085616');
+    assert.equal(calls[3].url, 'https://grid402.online/api/v1/bcb-sgs?series=432&last=12');
+    assert.equal(calls[4].url, 'https://grid402.online/api/v1/bcb-sgs?series=189&start=2024-01-01&end=2024-06-30');
+    assert.equal(calls[5].url, 'https://grid402.online/api/v1/inflation-br');
+    assert.equal(calls[6].url, 'https://grid402.online/api/v1/macro-br');
+
+    const provider = new Grid402ActionProvider({ sandbox: true });
+    for (const name of ['queryAbn', 'queryBcbSgs', 'queryInflationBr', 'queryMacroBr', 'abn', 'bcbSgs', 'inflationBr', 'macroBr']) {
+      assert.equal(typeof provider[name], 'function', `ActionProvider deve expor ${name}`);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

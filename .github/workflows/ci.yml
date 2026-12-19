@@ -235,10 +235,20 @@ jobs:
         run: |
           npm --prefix integrations/elizaos install --no-audit --no-fund --ignore-scripts
           npm --prefix integrations/elizaos run build
-          npm publish ./mcp --provenance --access public
-          npm publish ./sdk/node --provenance --access public
-          npm publish ./integrations/n8n-nodes-grid402 --provenance --access public
-          npm publish ./integrations/elizaos --provenance --access public
+          publish_if_new() {
+            dir="$1"
+            pkg="$(node -p "require('./$dir/package.json').name")"
+            ver="$(node -p "require('./$dir/package.json').version")"
+            if npm view "${pkg}@${ver}" version >/dev/null 2>&1; then
+              echo "Pulando ${pkg}@${ver}: versao ja publicada no npm."
+            else
+              npm publish "./$dir" --provenance --access public
+            fi
+          }
+          publish_if_new mcp
+          publish_if_new sdk/node
+          publish_if_new integrations/n8n-nodes-grid402
+          publish_if_new integrations/elizaos
 
   publish-pypi:
     name: Publish Python SDK to PyPI (OIDC Trusted Publishing)

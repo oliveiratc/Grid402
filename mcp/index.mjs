@@ -20,7 +20,7 @@ export const GRID402_MCP_INSTRUCTIONS = [
 const server = new Server(
   {
     name: 'grid402-mcp-server',
-    version: '2.3.1',
+    version: '2.3.2',
   },
   {
     capabilities: {

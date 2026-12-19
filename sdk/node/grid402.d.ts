@@ -192,6 +192,19 @@ export interface HolidaysResponse {
     error?: string;
 }
 
+export interface AbnParams {
+    abn?: string;
+    acn?: string;
+    paymentTxHash?: string;
+}
+
+export interface BcbSgsParams {
+    series: number | string;
+    last?: number;
+    start?: string;
+    end?: string;
+    paymentTxHash?: string;
+}
 export interface WorkdaysParams {
     startDate?: string;
     endDate?: string;
@@ -574,6 +587,14 @@ export declare class Grid402Client {
     vulnAudit(optsOrPackage: string | VulnAuditParams, ecosystem?: string, version?: string, paymentTxHash?: string): Promise<VulnAuditResponse>;
     chainTelemetry(optsOrProtocol?: string | ChainTelemetryParams, chain?: string, paymentTxHash?: string): Promise<ChainTelemetryResponse>;
     batch(itemsOrOpts: BatchItem[] | BatchOptions, paymentTxHash?: string): Promise<BatchResponse>;
+    abn(optsOrAbn?: string | AbnParams, acn?: string, paymentTxHash?: string): Promise<Record<string, any>>;
+    getAbn(optsOrAbn?: string | AbnParams, acn?: string, paymentTxHash?: string): Promise<Record<string, any>>;
+    bcbSgs(optsOrSeries: number | string | BcbSgsParams, last?: number, paymentTxHash?: string): Promise<Record<string, any>>;
+    getBcbSgs(optsOrSeries: number | string | BcbSgsParams, last?: number, paymentTxHash?: string): Promise<Record<string, any>>;
+    inflationBr(paymentTxHash?: string): Promise<Record<string, any>>;
+    getInflationBr(paymentTxHash?: string): Promise<Record<string, any>>;
+    macroBr(paymentTxHash?: string): Promise<Record<string, any>>;
+    getMacroBr(paymentTxHash?: string): Promise<Record<string, any>>;
     getPassBalance(token?: string): Promise<Record<string, any>>;
     getPassStatement(token?: string, filters?: { endpoint?: string; outcome?: string }): Promise<Record<string, any>>;
     verifyProof(response: Record<string, any>, expectedOracleAddress?: string, oraclePublicKey?: string): OracleVerificationResult;
@@ -630,8 +651,19 @@ export declare class Grid402ActionProvider {
     queryVulnAudit(optsOrPackage: string | VulnAuditParams, ecosystem?: string | WalletProvider, version?: string, walletProvider?: WalletProvider): Promise<VulnAuditResponse>;
     queryChainTelemetry(optsOrProtocol?: string | ChainTelemetryParams, chain?: string | WalletProvider, walletProvider?: WalletProvider): Promise<ChainTelemetryResponse>;
     queryBatch(itemsOrOpts: BatchItem[] | BatchOptions, walletProvider?: WalletProvider): Promise<BatchResponse>;
+    queryAbn(optsOrAbn?: string | AbnParams, acn?: string | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryBcbSgs(optsOrSeries: number | string | BcbSgsParams, last?: number | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryInflationBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    queryMacroBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;
 
-    getCnpj(cnpj: string, walletProvider?: WalletProvider): Promise<CnpjResponse>;
+    abn(optsOrAbn?: string | AbnParams, acn?: string | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getAbn(optsOrAbn?: string | AbnParams, acn?: string | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    bcbSgs(optsOrSeries: number | string | BcbSgsParams, last?: number | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getBcbSgs(optsOrSeries: number | string | BcbSgsParams, last?: number | WalletProvider, walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    inflationBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getInflationBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    macroBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;
+    getMacroBr(walletProvider?: WalletProvider): Promise<Record<string, any>>;    getCnpj(cnpj: string, walletProvider?: WalletProvider): Promise<CnpjResponse>;
     getCep(code: string, walletProvider?: WalletProvider): Promise<CepResponse>;
     getForex(walletProvider?: WalletProvider): Promise<ForexResponse>;
     getCrypto(walletProvider?: WalletProvider, symbol?: string): Promise<CryptoResponse>;

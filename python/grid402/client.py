@@ -2,7 +2,7 @@
 Cliente HTTP oficial para a API de Micropagamentos Grid402.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 import hashlib
 import json
 import ssl
@@ -185,7 +185,7 @@ class Grid402Client:
 
         headers = {
             "Accept": "application/json",
-            "User-Agent": "Grid402-Python-SDK/2.7.0",
+            "User-Agent": "Grid402-Python-SDK/2.8.0",
         }
 
         active_tx_hash = payment_tx_hash or self.payment_tx_hash
@@ -512,12 +512,55 @@ class Grid402Client:
             payment_tx_hash=payment_tx_hash,
         )
 
+    def abn(
+        self,
+        abn: Optional[str] = None,
+        acn: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Consulta registro corporativo australiano (ABN/ACN) via ASIC Company Dataset."""
+        params: Dict[str, Any] = {}
+        if abn is not None and str(abn).strip():
+            params["abn"] = "".join(str(abn).split())
+        if acn is not None and str(acn).strip():
+            params["acn"] = "".join(str(acn).split())
+        return self._request("/api/v1/abn", params=params, payment_tx_hash=payment_tx_hash)
+
+    def bcb_sgs(
+        self,
+        series: Union[int, str],
+        last: Optional[int] = None,
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        payment_tx_hash: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Consulta qualquer serie temporal SGS do Banco Central do Brasil."""
+        params: Dict[str, Any] = {"series": str(series).strip()}
+        if last is not None:
+            params["last"] = last
+        if start is not None and str(start).strip():
+            params["start"] = str(start).strip()
+        if end is not None and str(end).strip():
+            params["end"] = str(end).strip()
+        return self._request("/api/v1/bcb-sgs", params=params, payment_tx_hash=payment_tx_hash)
+
+    def inflation_br(self, payment_tx_hash: Optional[str] = None) -> Dict[str, Any]:
+        """Pacote curado de inflacao e indexadores contratuais (IPCA, INPC, IGP-M, IGP-DI)."""
+        return self._request("/api/v1/inflation-br", payment_tx_hash=payment_tx_hash)
+
+    def macro_br(self, payment_tx_hash: Optional[str] = None) -> Dict[str, Any]:
+        """Pacote curado macro e credito do Brasil (IBC-Br, TR, reservas, juros medios, inadimplencia)."""
+        return self._request("/api/v1/macro-br", payment_tx_hash=payment_tx_hash)
     get_token_safety = token_safety
     get_prediction_markets = prediction_markets
     get_sec_company = sec_company
     get_vuln_audit = vuln_audit
     get_chain_telemetry = chain_telemetry
     get_batch = batch
+    get_abn = abn
+    get_bcb_sgs = bcb_sgs
+    get_inflation_br = inflation_br
+    get_macro_br = macro_br
     get_email_verify = email_verify
 
     def get_pass_balance(self, token: Optional[str] = None) -> Dict[str, Any]:

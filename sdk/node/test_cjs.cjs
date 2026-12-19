@@ -112,7 +112,7 @@ test('CJS - Validacao de prova criptografica e deteccao de adulteracao', () => {
   assert.equal(tamperedRes.error, 'DataHashMismatch');
 });
 
-test('CJS - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PII POST', async () => {
+test('CJS - 6 novos servicos v2.11.0, User-Agent e emailVerify Zero-PII POST', async () => {
   const client = new Grid402Client({ sandbox: true });
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -142,7 +142,7 @@ test('CJS - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PII POST', a
 
     assert.equal(calls.length, 7);
     for (const c of calls) {
-      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.10.0');
+      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.11.0');
       assert.equal(c.headers['X-Payment'], 'demo');
     }
 
@@ -176,3 +176,44 @@ test('CJS - 6 novos servicos v2.10.0, User-Agent e emailVerify Zero-PII POST', a
   }
 });
 
+test('CJS - 4 novos servicos v2.11.0 (abn, bcbSgs, inflationBr, macroBr) e paridade no ActionProvider', async () => {
+  const client = new Grid402Client({ sessionPass: 'pass_g402_v211' });
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, method: options.method, headers: options.headers });
+    return { status: 200, ok: true, text: async () => JSON.stringify({ status: 'success' }) };
+  };
+
+  try {
+    await client.abn('53004085616');
+    await client.abn('004085616');
+    await client.abn({ abn: '53 004 085 616' });
+    await client.bcbSgs(432, 12);
+    await client.bcbSgs({ series: 189, start: '2024-01-01', end: '2024-06-30' });
+    await client.inflationBr();
+    await client.macroBr();
+
+    assert.equal(calls.length, 7);
+    for (const c of calls) {
+      assert.equal(c.method, 'GET');
+      assert.equal(c.headers['User-Agent'], 'Grid402-Node-SDK/2.11.0');
+      assert.equal(c.headers['X-Payment'], 'pass_g402_v211');
+    }
+    assert.equal(calls[0].url, 'https://grid402.online/api/v1/abn?abn=53004085616');
+    assert.equal(calls[1].url, 'https://grid402.online/api/v1/abn?acn=004085616');
+    assert.equal(calls[2].url, 'https://grid402.online/api/v1/abn?abn=53004085616');
+    assert.equal(calls[3].url, 'https://grid402.online/api/v1/bcb-sgs?series=432&last=12');
+    assert.equal(calls[4].url, 'https://grid402.online/api/v1/bcb-sgs?series=189&start=2024-01-01&end=2024-06-30');
+    assert.equal(calls[5].url, 'https://grid402.online/api/v1/inflation-br');
+    assert.equal(calls[6].url, 'https://grid402.online/api/v1/macro-br');
+
+    const provider = new Grid402ActionProvider({ sandbox: true });
+    for (const name of ['queryAbn', 'queryBcbSgs', 'queryInflationBr', 'queryMacroBr', 'abn', 'bcbSgs', 'inflationBr', 'macroBr']) {
+      assert.equal(typeof provider[name], 'function', `ActionProvider deve expor ${name}`);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

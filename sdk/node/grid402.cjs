@@ -184,7 +184,7 @@ class Grid402Client {
 
     const mergedHeaders = {
       'Accept': 'application/json',
-      'User-Agent': 'Grid402-Node-SDK/2.10.0',
+      'User-Agent': 'Grid402-Node-SDK/2.11.0',
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       ...headers,
     };
@@ -577,6 +577,89 @@ class Grid402Client {
     });
   }
 
+  /**
+   * Consulta registro corporativo australiano (ABN/ACN) via ASIC Company Dataset
+   * @param {string|{ abn?: string, acn?: string, paymentTxHash?: string }} [optsOrAbn]
+   * @param {string} [acn]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async abn(optsOrAbn = null, acn = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrAbn && typeof optsOrAbn === 'object');
+    let abnVal = isOpts ? optsOrAbn.abn : optsOrAbn;
+    let acnVal = isOpts ? optsOrAbn.acn : acn;
+    if (!isOpts && abnVal && !acnVal && String(abnVal).replace(/\D/g, '').length === 9) {
+      acnVal = abnVal;
+      abnVal = null;
+    }
+    const txHash = paymentTxHash || (isOpts && typeof acn === 'string' ? acn : null) || (isOpts ? optsOrAbn.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      abn: abnVal ? String(abnVal).replace(/\s+/g, '') : null,
+      acn: acnVal ? String(acnVal).replace(/\s+/g, '') : null,
+    });
+    return this._request(`/api/v1/abn${qs}`, headers);
+  }
+
+  async getAbn(optsOrAbn = null, acn = null, paymentTxHash = null) {
+    return this.abn(optsOrAbn, acn, paymentTxHash);
+  }
+
+  /**
+   * Consulta qualquer serie temporal SGS do Banco Central do Brasil
+   * @param {number|string|{ series?: number|string, last?: number, start?: string, end?: string, paymentTxHash?: string }} optsOrSeries
+   * @param {number} [last]
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async bcbSgs(optsOrSeries, last = null, paymentTxHash = null) {
+    const isOpts = Boolean(optsOrSeries && typeof optsOrSeries === 'object');
+    const series = isOpts ? optsOrSeries.series : optsOrSeries;
+    const lastVal = isOpts ? optsOrSeries.last : last;
+    const start = isOpts ? optsOrSeries.start : null;
+    const end = isOpts ? optsOrSeries.end : null;
+    const txHash = paymentTxHash || (isOpts && typeof last === 'string' ? last : null) || (isOpts ? optsOrSeries.paymentTxHash : null) || null;
+    const headers = txHash ? { 'X-Payment': txHash } : {};
+    const qs = buildQueryString({
+      series: (series !== null && series !== undefined && series !== '') ? String(series).trim() : null,
+      last: (lastVal !== null && lastVal !== undefined && lastVal !== '' && typeof lastVal !== 'string') ? lastVal : null,
+      start: start ? String(start).trim() : null,
+      end: end ? String(end).trim() : null,
+    });
+    return this._request(`/api/v1/bcb-sgs${qs}`, headers);
+  }
+
+  async getBcbSgs(optsOrSeries, last = null, paymentTxHash = null) {
+    return this.bcbSgs(optsOrSeries, last, paymentTxHash);
+  }
+
+  /**
+   * Pacote curado de inflacao e indexadores contratuais (IPCA, INPC, IGP-M, IGP-DI)
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async inflationBr(paymentTxHash = null) {
+    const headers = paymentTxHash ? { 'X-Payment': paymentTxHash } : {};
+    return this._request('/api/v1/inflation-br', headers);
+  }
+
+  async getInflationBr(paymentTxHash = null) {
+    return this.inflationBr(paymentTxHash);
+  }
+
+  /**
+   * Pacote curado macro e credito do Brasil (IBC-Br, TR, reservas, juros medios, inadimplencia SFN)
+   * @param {string} [paymentTxHash]
+   * @returns {Promise<Object>}
+   */
+  async macroBr(paymentTxHash = null) {
+    const headers = paymentTxHash ? { 'X-Payment': paymentTxHash } : {};
+    return this._request('/api/v1/macro-br', headers);
+  }
+
+  async getMacroBr(paymentTxHash = null) {
+    return this.macroBr(paymentTxHash);
+  }
   async getPassBalance(token = null) {
     const t = token || this.sessionPass || this.paymentTxHash || '';
     return this._request(`/api/v1/pass/balance?token=${encodeURIComponent(t)}`);
@@ -965,6 +1048,41 @@ class Grid402ActionProvider {
     return this._executeWithSettlement('/api/v1/chain-telemetry', { protocol, chain: chainVal }, wp);
   }
 
+  async queryAbn(optsOrAbn = null, acn = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrAbn && typeof optsOrAbn === 'object');
+    let abnVal = isOpts ? optsOrAbn.abn : optsOrAbn;
+    let acnVal = isOpts ? optsOrAbn.acn : (acn && typeof acn === 'string' ? acn : null);
+    if (!isOpts && abnVal && !acnVal && String(abnVal).replace(/\D/g, '').length === 9) {
+      acnVal = abnVal;
+      abnVal = null;
+    }
+    const wp = walletProvider || (isOpts ? acn : (acn && typeof acn === 'object' ? acn : null));
+    return this._executeWithSettlement('/api/v1/abn', {
+      abn: abnVal ? String(abnVal).replace(/\s+/g, '') : null,
+      acn: acnVal ? String(acnVal).replace(/\s+/g, '') : null,
+    }, wp && typeof wp === 'object' ? wp : null);
+  }
+
+  async queryBcbSgs(optsOrSeries, last = null, walletProvider = null) {
+    const isOpts = Boolean(optsOrSeries && typeof optsOrSeries === 'object');
+    const series = isOpts ? optsOrSeries.series : optsOrSeries;
+    const lastVal = isOpts ? optsOrSeries.last : (typeof last === 'number' ? last : null);
+    const wp = walletProvider || (isOpts ? last : (last && typeof last === 'object' ? last : null));
+    return this._executeWithSettlement('/api/v1/bcb-sgs', {
+      series,
+      last: lastVal,
+      start: isOpts ? optsOrSeries.start : null,
+      end: isOpts ? optsOrSeries.end : null,
+    }, wp && typeof wp === 'object' ? wp : null);
+  }
+
+  async queryInflationBr(walletProvider = null) {
+    return this._executeWithSettlement('/api/v1/inflation-br', {}, walletProvider);
+  }
+
+  async queryMacroBr(walletProvider = null) {
+    return this._executeWithSettlement('/api/v1/macro-br', {}, walletProvider);
+  }
   async queryBatch(itemsOrOpts, walletProvider = null) {
     const items = Array.isArray(itemsOrOpts)
       ? itemsOrOpts
@@ -1005,6 +1123,14 @@ class Grid402ActionProvider {
   get vulnAudit() { return this.queryVulnAudit; }
   get chainTelemetry() { return this.queryChainTelemetry; }
   get batch() { return this.queryBatch; }
+  get abn() { return this.queryAbn; }
+  get getAbn() { return this.queryAbn; }
+  get bcbSgs() { return this.queryBcbSgs; }
+  get getBcbSgs() { return this.queryBcbSgs; }
+  get inflationBr() { return this.queryInflationBr; }
+  get getInflationBr() { return this.queryInflationBr; }
+  get macroBr() { return this.queryMacroBr; }
+  get getMacroBr() { return this.queryMacroBr; }
 }
 
 module.exports = {

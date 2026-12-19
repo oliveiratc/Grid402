@@ -61,7 +61,7 @@ require_once __DIR__ . '/services/oracle_signer.php';
 const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
-const MCP_SERVER_VERSION = '2.3.1';
+const MCP_SERVER_VERSION = '2.3.2';
 const MCP_AUTO_TRIAL_DAILY_LIMIT = 0;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
 

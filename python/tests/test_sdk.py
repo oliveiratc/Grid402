@@ -82,7 +82,7 @@ class TestGrid402SDK(unittest.TestCase):
 
     def test_version_and_exports(self) -> None:
         """Verifica versao semantica e exportacoes principais."""
-        self.assertEqual(__version__, "2.7.0")
+        self.assertEqual(__version__, "2.8.0")
         self.assertTrue(issubclass(Grid402PaymentRequiredError, Grid402Error))
 
     def test_pydantic_models(self) -> None:
@@ -428,8 +428,55 @@ class TestGrid402SDK(unittest.TestCase):
         self.assertTrue(res.valid)
         self.assertTrue(res.sandbox)
 
+    def test_client_four_new_services_v2_8_0(self) -> None:
+        """Verifica abn, bcb_sgs, inflation_br e macro_br (paridade 35/35) com User-Agent 2.8.0."""
+        client = Grid402Client(sandbox=True)
+
+        def _make_resp(payload: Dict[str, Any]) -> MagicMock:
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            return resp
+
+        responses = [
+            _make_resp({"status": "success", "service": "abn"}),
+            _make_resp({"status": "success", "service": "abn"}),
+            _make_resp({"status": "success", "service": "bcb-sgs"}),
+            _make_resp({"status": "success", "service": "bcb-sgs"}),
+            _make_resp({"status": "success", "service": "inflation-br"}),
+            _make_resp({"status": "success", "service": "macro-br"}),
+        ]
+
+        with patch("urllib.request.urlopen", side_effect=responses) as mock_urlopen:
+            self.assertEqual(client.abn(abn="53 004 085 616").get("service"), "abn")
+            self.assertEqual(client.get_abn(acn="004085616").get("service"), "abn")
+            self.assertEqual(client.bcb_sgs(432, last=12).get("service"), "bcb-sgs")
+            self.assertEqual(
+                client.get_bcb_sgs("189", start="2024-01-01", end="2024-06-30").get("service"),
+                "bcb-sgs",
+            )
+            self.assertEqual(client.inflation_br().get("service"), "inflation-br")
+            self.assertEqual(client.get_macro_br().get("service"), "macro-br")
+
+            calls = mock_urlopen.call_args_list
+            self.assertEqual(len(calls), 6)
+            for call in calls:
+                req = call[0][0]
+                self.assertEqual(req.get_method(), "GET")
+                self.assertEqual(req.headers.get("User-agent"), "Grid402-Python-SDK/2.8.0")
+
+            self.assertIn("/api/v1/abn?abn=53004085616", calls[0][0][0].full_url)
+            self.assertIn("/api/v1/abn?acn=004085616", calls[1][0][0].full_url)
+            self.assertIn("/api/v1/bcb-sgs?", calls[2][0][0].full_url)
+            self.assertIn("series=432", calls[2][0][0].full_url)
+            self.assertIn("last=12", calls[2][0][0].full_url)
+            self.assertIn("series=189", calls[3][0][0].full_url)
+            self.assertIn("start=2024-01-01", calls[3][0][0].full_url)
+            self.assertIn("end=2024-06-30", calls[3][0][0].full_url)
+            self.assertTrue(calls[4][0][0].full_url.endswith("/api/v1/inflation-br"))
+            self.assertTrue(calls[5][0][0].full_url.endswith("/api/v1/macro-br"))
     def test_client_six_new_services_and_user_agent(self) -> None:
-        """Verifica User-Agent 2.7.0 e chamadas aos 6 novos servicos no Grid402Client."""
+        """Verifica User-Agent 2.8.0 e chamadas aos 6 novos servicos no Grid402Client."""
         client = Grid402Client(sandbox=True)
 
         def _make_resp(payload: Dict[str, Any]) -> MagicMock:
@@ -483,7 +530,7 @@ class TestGrid402SDK(unittest.TestCase):
 
             for call in calls:
                 req = call[0][0]
-                self.assertEqual(req.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+                self.assertEqual(req.headers.get("User-agent"), "Grid402-Python-SDK/2.8.0")
 
             # 1. token_safety (chain + address)
             req_ts = calls[0][0][0]
@@ -555,7 +602,7 @@ class TestGrid402SDK(unittest.TestCase):
             self.assertNotIn("?", req_arg.full_url)
             self.assertNotIn("alice", req_arg.full_url)
             self.assertEqual(req_arg.headers.get("Content-type"), "application/json")
-            self.assertEqual(req_arg.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+            self.assertEqual(req_arg.headers.get("User-agent"), "Grid402-Python-SDK/2.8.0")
             self.assertEqual(json.loads(req_arg.data.decode("utf-8")), {"email": "alice@example.com"})
 
     def test_agentkit_new_services_and_post_zero_pii(self) -> None:
@@ -591,7 +638,7 @@ class TestGrid402SDK(unittest.TestCase):
             self.assertEqual(email_req.full_url, "https://grid402.online/api/v1/email-verify")
             self.assertNotIn("bob", email_req.full_url)
             self.assertEqual(json.loads(email_req.data.decode("utf-8")), {"email": "bob@corp.com"})
-            self.assertEqual(email_req.headers.get("User-agent"), "Grid402-Python-SDK/2.7.0")
+            self.assertEqual(email_req.headers.get("User-agent"), "Grid402-Python-SDK/2.8.0")
 
         # Testa retry POST apos 402 para batch no ActionProvider
         import urllib.error

@@ -4,6 +4,15 @@ Todas as mudanças relevantes de arquitetura, catálogo de serviços, segurança
 
 ---
 
+## [3.10.2] - 2026-12-19
+
+### Adicionado e Corrigido (Release de SDKs, MCP e Publicação Idempotente)
+- **Paridade 35/35 nos SDKs oficiais:**
+  - `grid402` (Node.js, ESM + CJS + `.d.ts`) `2.11.0`: novos métodos `abn`, `bcbSgs`, `inflationBr` e `macroBr` (e aliases `getAbn`, `getBcbSgs`, `getInflationBr`, `getMacroBr`) no `Grid402Client` e `queryAbn`, `queryBcbSgs`, `queryInflationBr`, `queryMacroBr` no `Grid402ActionProvider`.
+  - `grid402` (Python) `2.8.0`: novos métodos `abn`, `bcb_sgs`, `inflation_br` e `macro_br` (e aliases `get_*`) no `Grid402Client`.
+- **MCP `grid402-mcp@2.3.2`:** publica as correções da Parte 3A (Spend Control fail-closed, Base58 Solana preservado) e alinha `serverInfo.version` em `mcp/index.mjs`, `public_html/mcp.php` e `User-Agent`.
+- **`/mcp` Idempotency-Key:** corrigido `TypeError` (`$responseMeta` indefinido) e `return` ausente no replay idempotente, com teste de regressão em `tests/test_integrity_hardening_block1.php`.
+- **CI:** job `publish-provenance` passa a publicar cada pacote npm somente se a versão ainda não existir no registro (publicação idempotente em re-execuções e bumps parciais).
 ## [3.10.1] - 2026-12-19
 
 ### Adicionado e Corrigido (Integridade, CI Gate, Autopilot Orgânico e Paridade 35/37)

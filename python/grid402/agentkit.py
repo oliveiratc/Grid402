@@ -133,7 +133,7 @@ class Grid402ActionProvider:
 
         headers = {
             "Accept": "application/json",
-            "User-Agent": "Grid402-Python-SDK/2.7.0",
+            "User-Agent": "Grid402-Python-SDK/2.8.0",
         }
 
         if self.session_pass:
@@ -496,7 +496,7 @@ class Grid402ActionProvider:
             headers={
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "User-Agent": "Grid402-Python-SDK/2.7.0",
+                "User-Agent": "Grid402-Python-SDK/2.8.0",
             },
             method="POST",
         )

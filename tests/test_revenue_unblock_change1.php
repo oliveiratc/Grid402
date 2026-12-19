@@ -333,8 +333,8 @@ if ($ready) {
     ]));
     g402_assert(
         ($initMcp['json']['result']['protocolVersion'] ?? '') === '2025-03-26'
-        && ($initMcp['json']['result']['serverInfo']['version'] ?? '') === '2.3.1',
-        '/mcp initialize negocia protocolVersion 2025-03-26 mantendo serverInfo 2.3.1'
+        && ($initMcp['json']['result']['serverInfo']['version'] ?? '') === '2.3.2',
+        '/mcp initialize negocia protocolVersion 2025-03-26 mantendo serverInfo 2.3.2'
     );
 
     // 5e) /mcp grid402_pass nunca recebe auto-trial (mesmo antes de usar trial de dados!)
