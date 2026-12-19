@@ -1,5 +1,5 @@
 /**
- * Adaptador X / Twitter API v2 (/2/tweets) com OAuth 1.0a HMAC-SHA1 nativo (node:crypto) e threads
+ * Adaptador X / Twitter API v2 (/2/tweets) com suporte a OAuth 2.0 User Context (Bearer/Refresh) e OAuth 1.0a HMAC-SHA1 nativo
  */
 
 import crypto from 'node:crypto';
@@ -54,19 +54,86 @@ export function buildOAuth1Header({
   return `OAuth ${headerStr}`;
 }
 
+export async function resolveOAuth2BearerToken({ clientId, clientSecret, refreshToken, accessToken, tokenUrl, secrets }) {
+  if (clientId && clientSecret && refreshToken) {
+    const basic = Buffer.from(`${clientId}:${clientSecret}`, 'utf8').toString('base64');
+    const body = new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    }).toString();
+
+    const res = await httpRequest(tokenUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+      body,
+    });
+
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      return { ok: false, status: 'auth_error', error: sanitizeError(`X OAuth2 refresh HTTP ${res.status}: ${res.text}`, secrets) };
+    }
+    if (!res.ok || !res.data?.access_token) {
+      return { ok: false, status: 'failed', error: sanitizeError(`X OAuth2 refresh HTTP ${res.status}: ${res.text}`, secrets) };
+    }
+    return { ok: true, token: String(res.data.access_token).trim() };
+  }
+
+  if (accessToken) {
+    return { ok: true, token: accessToken };
+  }
+  return { ok: false, status: 'skipped_missing_secret', error: 'Credenciais OAuth 2.0 do X ausentes' };
+}
+
 export async function publish(item, { env, endpoints, dryRun }) {
+  const oauth2ClientId = String(env?.X_CLIENT_ID || '').trim();
+  const oauth2ClientSecret = String(env?.X_CLIENT_SECRET || '').trim();
+  const oauth2RefreshToken = String(env?.X_OAUTH2_REFRESH_TOKEN || '').trim();
+  const oauth2AccessToken = String(env?.X_OAUTH2_ACCESS_TOKEN || '').trim();
+
   const apiKey = String(env?.X_API_KEY || '').trim();
   const apiSecret = String(env?.X_API_SECRET || '').trim();
   const accessToken = String(env?.X_ACCESS_TOKEN || '').trim();
   const accessTokenSecret = String(env?.X_ACCESS_TOKEN_SECRET || '').trim();
-  const secrets = [apiKey, apiSecret, accessToken, accessTokenSecret];
 
-  if (!apiKey || !apiSecret || !accessToken || !accessTokenSecret) {
-    return { status: 'skipped_missing_secret', error: 'Credenciais OAuth 1.0a do X (X_API_*) ausentes' };
+  const hasOAuth2 = Boolean(oauth2AccessToken || (oauth2ClientId && oauth2ClientSecret && oauth2RefreshToken));
+  const hasOAuth1 = Boolean(apiKey && apiSecret && accessToken && accessTokenSecret);
+  const secrets = [
+    oauth2ClientId,
+    oauth2ClientSecret,
+    oauth2RefreshToken,
+    oauth2AccessToken,
+    apiKey,
+    apiSecret,
+    accessToken,
+    accessTokenSecret,
+  ].filter(Boolean);
+
+  if (!hasOAuth2 && !hasOAuth1) {
+    return { status: 'skipped_missing_secret', error: 'Credenciais do X (OAuth 2.0 X_OAUTH2_* ou OAuth 1.0a X_API_*) ausentes' };
   }
 
   if (dryRun) {
     return { status: 'dry_run' };
+  }
+
+  let bearerToken = null;
+  if (hasOAuth2) {
+    const tokenUrl = endpoints?.xOAuth2Token || 'https://api.x.com/2/oauth2/token';
+    const tokRes = await resolveOAuth2BearerToken({
+      clientId: oauth2ClientId,
+      clientSecret: oauth2ClientSecret,
+      refreshToken: oauth2RefreshToken,
+      accessToken: oauth2AccessToken,
+      tokenUrl,
+      secrets,
+    });
+    if (!tokRes.ok) {
+      return { status: tokRes.status, error: tokRes.error };
+    }
+    bearerToken = tokRes.token;
+    secrets.push(bearerToken);
   }
 
   const posts = Array.isArray(item.payload?.posts) ? item.payload.posts : [];
@@ -74,14 +141,16 @@ export async function publish(item, { env, endpoints, dryRun }) {
   let prevId = null;
 
   for (const text of posts) {
-    const authHeader = buildOAuth1Header({
-      method: 'POST',
-      url: endpoints.x,
-      apiKey,
-      apiSecret,
-      accessToken,
-      accessTokenSecret,
-    });
+    const authHeader = bearerToken
+      ? `Bearer ${bearerToken}`
+      : buildOAuth1Header({
+          method: 'POST',
+          url: endpoints.x,
+          apiKey,
+          apiSecret,
+          accessToken,
+          accessTokenSecret,
+        });
 
     const body = { text: String(text) };
     if (prevId) {
