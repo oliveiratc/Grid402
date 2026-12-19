@@ -877,7 +877,8 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                 if (!headers_sent()) {
                     header('X-Idempotent-Replay: true');
                 }
-                mcp_result($responseId, mcp_content_text($mcpIdemHit, $responseMeta, false, []));
+                mcp_result($responseId, mcp_content_text($mcpIdemHit, ['grid402/idempotent-replay' => true], false, []));
+                return;
             }
         }
         // V-01: Bloqueia demo/sandbox e pagamento com outro Session Pass na emissão de grid402_pass

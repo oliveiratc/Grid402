@@ -379,7 +379,7 @@ try {
         $body = (string) curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        return ['code' => $code, 'headers' => $hdrs, 'json' => json_decode($body, true)];
+        return ['code' => $code, 'headers' => $hdrs, 'body' => $body, 'json' => json_decode($body, true)];
     };
     $idemKeyVal = 'mcp-idem-' . bin2hex(random_bytes(6));
     $m1 = $mcpCall($mcpServer['base_url'] . '/mcp', $mcpPassTok, $idemKeyVal);
@@ -389,10 +389,11 @@ try {
         '/mcp respeita Idempotency-Key com Session Pass (debita 1 credito e emite X-Idempotent-Replay: true)',
         $m1['code'] === 200
             && $m2['code'] === 200
+            && is_array($m2['json'])
             && ($m1['headers']['x-idempotent-replay'] ?? '') === 'false'
             && ($m2['headers']['x-idempotent-replay'] ?? '') === 'true'
             && (int) ($balAfter['credits_remaining'] ?? -1) === 399,
-        json_encode(['m1_hdr' => $m1['headers'], 'm2_hdr' => $m2['headers'], 'bal' => $balAfter])
+        json_encode(['m1_code' => $m1['code'], 'm2_code' => $m2['code'], 'm2_body' => substr((string) $m2['body'], 0, 500), 'm1_hdr' => $m1['headers'], 'm2_hdr' => $m2['headers'], 'bal' => $balAfter])
     );
 } finally {
     grid402_stop_server($mcpServer);
