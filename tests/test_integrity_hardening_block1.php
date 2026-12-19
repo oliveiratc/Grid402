@@ -312,6 +312,15 @@ b1_assert(
     grid402_pass_activity_class(['mode' => 'production', 'tx_hash' => 'incentiv:0x' . str_repeat('a', 64)]) === 'commercial'
 );
 
+// 13. SSRF IPv4-mapped IPv6 (::ffff:127.0.0.1 etc.)
+b1_assert(
+    'grid402_is_private_or_reserved_ip bloqueia IPv4-mapped IPv6 privados/loopback e libera publico',
+    grid402_is_private_or_reserved_ip('::ffff:127.0.0.1') === true
+        && grid402_is_private_or_reserved_ip('::ffff:169.254.169.254') === true
+        && grid402_is_private_or_reserved_ip('::ffff:10.0.0.1') === true
+        && grid402_is_private_or_reserved_ip('::ffff:8.8.8.8') === false
+);
+
 // Limpeza
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($testDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($it as $f) {

@@ -439,13 +439,15 @@ try {
     $dHttpSub = json_decode($rHttpSub['body'], true);
     t_assert('HTTP POST /api/v1/pass/mp-subscribe cria assinatura sandbox', $rHttpSub['code'] === 200 && !empty($dHttpSub['ok']) && !empty($dHttpSub['subscription_id']));
     $httpSubId = (string) ($dHttpSub['subscription_id'] ?? '');
+    $httpSubClaim = (string) ($dHttpSub['claim_secret'] ?? '');
+    $subClaimHeaders = $httpSubClaim !== '' ? ['X-Grid402-Claim: ' . $httpSubClaim] : [];
 
-    $rHttpSubApp = f1_http('POST', $base . '/api/v1/pass/mp-subscription-sandbox-approve', ['Content-Type: application/json'], json_encode(['subscription_id' => $httpSubId]));
+    $rHttpSubApp = f1_http('POST', $base . '/api/v1/pass/mp-subscription-sandbox-approve', array_merge(['Content-Type: application/json'], $subClaimHeaders), json_encode(['subscription_id' => $httpSubId]));
     $dHttpSubApp = json_decode($rHttpSubApp['body'], true);
     t_assert('HTTP POST /api/v1/pass/mp-subscription-sandbox-approve credita 1500 cr', $rHttpSubApp['code'] === 200 && !empty($dHttpSubApp['pass_token']) && (int) ($dHttpSubApp['credits_remaining'] ?? 0) === 1500);
     $httpSubTok = (string) ($dHttpSubApp['pass_token'] ?? '');
 
-    $rHttpSubSt = f1_http('GET', $base . '/api/v1/pass/mp-subscription-status?subscription_id=' . rawurlencode($httpSubId));
+    $rHttpSubSt = f1_http('GET', $base . '/api/v1/pass/mp-subscription-status?subscription_id=' . rawurlencode($httpSubId), $subClaimHeaders);
     $dHttpSubSt = json_decode($rHttpSubSt['body'], true);
     t_assert('HTTP GET /api/v1/pass/mp-subscription-status retorna active e 1500 cr', $rHttpSubSt['code'] === 200 && ($dHttpSubSt['status'] ?? '') === 'active' && (int) ($dHttpSubSt['credits_remaining'] ?? 0) === 1500);
 

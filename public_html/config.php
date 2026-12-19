@@ -91,6 +91,14 @@ function grid402_is_private_or_reserved_ip(string $ip): bool {
     if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
         return true;
     }
+    $packed = @inet_pton($ip);
+    if ($packed !== false && strlen($packed) === 16 && substr($packed, 0, 12) === "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff") {
+        $mappedV4 = @inet_ntop(substr($packed, 12, 4));
+        if (!is_string($mappedV4) || filter_var($mappedV4, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return true;
+        }
+        return false;
+    }
     return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
 }
 
