@@ -223,7 +223,15 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
         recipient_wallet: '0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c',
       }, testEvmKey, null, { network: 'base' }),
       /não corresponde à carteira canônica/,
-      'Modo gasless EVM deve bloquear destinatário não canônico (incluindo carteira legada)'
+      'Modo gasless EVM deve bloquear destinatário não canônico (incluindo carteira legada 0xa31ca8fb)'
+    );
+    await assert.rejects(
+      () => settleX402Payment({
+        price_raw_units: 5000,
+        recipient_wallet: '0xa31c31069c43ac1c0075a93c325b0dcd7744356c',
+      }, testEvmKey, null, { network: 'base' }),
+      /não corresponde à carteira canônica/,
+      'Modo gasless EVM deve bloquear destinatário não canônico (incluindo carteira legada 0xa31c3106)'
     );
     await assert.rejects(
       () => settleX402Payment({

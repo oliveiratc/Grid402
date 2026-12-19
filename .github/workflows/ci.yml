@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   test-php:
@@ -109,6 +108,52 @@ jobs:
           php tests/test_admin_x402scan.php
           php tests/test_solana_readiness.php
 
+      - name: Run Security, Integrity, Oracle & Backup Suites
+        run: |
+          php tests/test_integrity_hardening_block1.php
+          php tests/test_oracle_signature.php
+          php tests/test_verify_endpoint.php
+          php tests/test_pass_emitir_idor.php
+          php tests/test_security_compliance_failclosed.php
+          php tests/test_security_extract_dos.php
+          php tests/test_ads_tracking_and_csp.php
+          php tests/test_backup_manager.php
+
+      - name: Run Billing, Checkout, Multichain & Revenue Suites
+        run: |
+          php tests/test_billing_audit_definitive_gateway.php
+          php tests/test_billing_audit_definitive_x402.php
+          php tests/test_payment_audit_fixes.php
+          php tests/test_mercadopago_checkout.php
+          php tests/test_multichain_payments.php
+          php tests/test_pass_web3_checkout.php
+          php tests/test_web3_tiers_pass.php
+          php tests/test_pix_dedupe_and_429_cro.php
+          php tests/test_conversion_boost_x402_pix_pdf.php
+          php tests/test_conversion_acceleration.php
+          php tests/test_fase1_revenue_expansion.php
+          php tests/test_fast_revenue_challenger.php
+          php tests/test_fast_revenue_levers.php
+          php tests/test_monetization_unblock.php
+
+      - name: Run Services, Compliance, Sanctions, Growth & SEO Suites
+        run: |
+          php tests/test_bcb_sgs_endpoints.php
+          php tests/test_phase3a_sec_vuln_telemetry.php
+          php tests/test_sanctions_sync_resilience.php
+          php tests/test_cnpj.php
+          php tests/test_compliance.php
+          php tests/test_compliance_e2e.php
+          php tests/test_dossier.php
+          php tests/test_workdays.php
+          php tests/test_teaser_preview.php
+          php tests/test_growth.php
+          php tests/test_mcp_and_pass_onboarding.php
+          php tests/test_m2m_us_vitrine_and_probe_hygiene.php
+          php tests/test_organic_campaign_seo_geo.php
+          php tests/test_telegram_notification.php
+          php tests/test_trend_analyzer.php
+
   test-sdks:
     name: Client SDKs & MCP Server Tests
     runs-on: ubuntu-24.04
@@ -158,6 +203,11 @@ jobs:
         shell: bash
         run: |
           sudo unshare --net -- bash -euc 'ip link set lo up; exec runuser -u "$1" -- "$2" test_mcp.mjs' _ "$(id -un)" "$(command -v node)"
+
+      - name: Run Organic Autopilot & PayCensus Node Suites
+        run: |
+          node tests/test_organic_autopilot.mjs
+          node tests/test_paycensus_bind_evm.mjs
 
   publish-provenance:
     name: Supply-Chain Provenance Attestation (npm & PyPI OIDC)

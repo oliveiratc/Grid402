@@ -279,7 +279,7 @@ O sistema SHALL prover `/api/v1/ofac` verificando endereços cripto multi-ativo 
 - **THEN** retorna HTTP 200 com `sanctioned: true`, `risk_level: "CRITICAL"` e a referência da lista OFAC SDN.
 
 #### Scenario: Verificação de carteira limpa na Base Mainnet
-- **GIVEN** uma requisição para `/api/v1/ofac?address=0xa31c31069c43ac1c0075a93c325b0dcd7744356c` com pagamento válido
+- **GIVEN** uma requisição para `/api/v1/ofac?address=0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90` com pagamento válido
 - **WHEN** o serviço analisa o endereço e consulta o RPC da Base
 - **THEN** retorna HTTP 200 com `sanctioned: false`, `risk_level: "LOW"` e o objeto `onchain_profile` com tipo de conta e saldos.
 

@@ -96,7 +96,7 @@ O sistema SHALL consultar o saldo de USDC e a reserva de ETH para gas da carteir
 #### Scenario: Leitura e exibicao dos saldos on-chain no dashboard
 - **GIVEN** que o operador autenticado acessa o painel ou executa o polling de metricas
 - **WHEN** o backend compor os dados da resposta administrativa
-- **THEN** o sistema deve retornar os saldos vigentes da carteira `0xa31c31069c43ac1c0075a93c325b0dcd7744356c` em USDC e ETH
+- **THEN** o sistema deve retornar os saldos vigentes da carteira `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90` em USDC e ETH
 - **AND** deve reutilizar o cache em disco se a ultima chamada RPC ocorreu ha menos de 60 segundos
 - **AND** o dashboard deve exibir um card dedicado de Saldo On-Chain com indicativo de saude do oraculo
 

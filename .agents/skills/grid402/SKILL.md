@@ -28,7 +28,7 @@ Esta skill consolida todo o conhecimento técnico, regras de negócio, invariant
 | **Facilitador x402 v2 Gasless** | `https://facilitator.payai.network` (esquema `exact` EIP-3009 `TransferWithAuthorization`) |
 | **SLA Alvo** | `99.5%` (*best-effort* sobre fontes públicas oficiais, monitorado em janela móvel de 30 dias `uptime_30d`) |
 
-> **REGRA DE OURO #1 (Carteira Única):** NUNCA utilize o endereço legado `0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c`. Toda referência em código, UI, JSON, `llms.txt`, `openapi.json` e testes deve apontar exclusivamente para `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`.
+> **REGRA DE OURO #1 (Carteira Única):** NUNCA utilize os endereços legados `0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c` ou `0xa31c31069c43ac1c0075a93c325b0dcd7744356c`. Toda referência em código, UI, JSON, `llms.txt`, `openapi.json`, specs ativas e testes deve apontar exclusivamente para `0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`.
 
 ---
 

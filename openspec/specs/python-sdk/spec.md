@@ -69,7 +69,7 @@ O SDK Python (`grid402`) SHALL expor o metodo `verify_proof(payload, expected_or
 #### Scenario: Verifying untampered response in Python
 - **GIVEN** uma resposta da API Grid402 contendo o bloco `_oracle_proof` integro
 - **WHEN** o metodo `client.verify_proof(response)` e executado
-- **THEN** ele retorna um dicionario `{ "valid": True, "oracle_address": "0xa31c31069c43ac1c0075a93c325b0dcd7744356c" }` confirmando a autenticidade
+- **THEN** ele retorna um dicionario `{ "valid": True, "oracle_address": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90" }` confirmando a autenticidade
 
 #### Scenario: Rejecting tampered response in Python
 - **GIVEN** uma resposta cujo conteudo de dados foi adulterado apos a assinatura

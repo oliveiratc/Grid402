@@ -64,7 +64,7 @@ O SDK Node.js e TypeScript (`grid402`) SHALL expor o metodo `verifyProof(payload
 #### Scenario: Verifying untampered response payload
 - **GIVEN** uma resposta da API Grid402 contendo o bloco `_oracle_proof` integro
 - **WHEN** o metodo `client.verifyProof(response)` e executado
-- **THEN** ele retorna `{ valid: true, oracleAddress: "0xa31c31069c43ac1c0075a93c325b0dcd7744356c" }` confirmando a autenticidade
+- **THEN** ele retorna `{ valid: true, oracleAddress: "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90" }` confirmando a autenticidade
 
 #### Scenario: Rejecting tampered response payload
 - **GIVEN** uma resposta cujo conteudo de dados foi adulterado apos a emissao da assinatura

@@ -1,11 +1,10 @@
 name: Sync public_html to deploy branch
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI - Grid402 Test Suite & Provenance"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'public_html/**'
-      - '.github/workflows/deploy-static.yml'
   workflow_dispatch:
 
 permissions:
@@ -13,10 +12,15 @@ permissions:
 
 jobs:
   sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout validated commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - name: Publish public_html to deploy branch
         uses: peaceiris/actions-gh-pages@v4
@@ -25,4 +29,4 @@ jobs:
           publish_dir: ./public_html
           publish_branch: deploy
           force_orphan: true
-          commit_message: 'deploy: sync public_html from main (${{ github.sha }})'
+          commit_message: "deploy: sync public_html from main (${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }})"

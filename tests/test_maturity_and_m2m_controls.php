@@ -36,15 +36,49 @@ echo "=================================================================\n\n";
 // 1. Unificação de Carteira Recebedora (Zero 0xa31c...356c)
 // -----------------------------------------------------------------
 echo "[1/7] Unificação de Carteira Recebedora (0xa592...3f90):\n";
-$indexContent = (string) file_get_contents($projectRoot . '/public_html/index.php');
+$legacyWallets = [
+    '0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c',
+    '0xa31c31069c43ac1c0075a93c325b0dcd7744356c',
+];
 $walletCachePath = is_file(GRID402_PRIVATE_DIR . '/wallet_balance_cache.json')
     ? (GRID402_PRIVATE_DIR . '/wallet_balance_cache.json')
     : ($projectRoot . '/public_html/private_data/wallet_balance_cache.json');
 $walletCacheContent = is_file($walletCachePath) ? (string) file_get_contents($walletCachePath) : '';
-check('index.php não contém carteira legada 0xa31c...356c', !str_contains(strtolower($indexContent), '0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c'));
+
+$criticalWalletFiles = [
+    'public_html/index.php',
+    'public_html/config.php',
+    'public_html/x402.php',
+    'public_html/facilitator.php',
+    'public_html/llms.txt',
+    'public_html/openapi.json',
+];
+foreach (glob($projectRoot . '/openspec/specs/*/spec.md') ?: [] as $specFile) {
+    $criticalWalletFiles[] = str_replace('\\', '/', substr($specFile, strlen($projectRoot) + 1));
+}
+foreach ($criticalWalletFiles as $relFile) {
+    $fullPath = $projectRoot . '/' . $relFile;
+    $contentLower = is_file($fullPath) ? strtolower((string) file_get_contents($fullPath)) : '';
+    $foundLegacy = false;
+    foreach ($legacyWallets as $legacyAddr) {
+        if ($contentLower !== '' && str_contains($contentLower, $legacyAddr)) {
+            $foundLegacy = true;
+            break;
+        }
+    }
+    check("{$relFile} não contém carteiras legadas 0xa31c...", !$foundLegacy);
+}
+
+$cacheHasLegacy = false;
+foreach ($legacyWallets as $legacyAddr) {
+    if ($walletCacheContent !== '' && str_contains(strtolower($walletCacheContent), $legacyAddr)) {
+        $cacheHasLegacy = true;
+        break;
+    }
+}
 check('wallet_balance_cache.json usa carteira oficial 0xa592...3f90 (ou ausente em checkout limpo)',
     $walletCacheContent === '' ||
-    (!str_contains(strtolower($walletCacheContent), '0xa31ca8fbabbdac7ab34fb045ae2fc2019ba9356c') &&
+    (!$cacheHasLegacy &&
      str_contains(strtolower($walletCacheContent), '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90'))
 );
 check('GRID402_WALLET_ADDRESS aponta para 0xa592...3f90', strtolower(GRID402_WALLET_ADDRESS) === '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90');
