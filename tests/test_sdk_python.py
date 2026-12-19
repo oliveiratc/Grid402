@@ -19,7 +19,7 @@ from grid402 import (
 print("=== Testando SDK Python Grid402 (python/) ===")
 
 # 1. Versão e instanciação do Cliente
-assert __version__ == "2.7.0", f"Versão esperada 2.7.0, obtida {__version__}"
+assert __version__ == "2.8.0", f"Versão esperada 2.8.0, obtida {__version__}"
 client = Grid402Client(base_url="http://127.0.0.1:8942/", timeout=3.0)
 assert client.base_url == "http://127.0.0.1:8942", "Base URL deve ser normalizada sem barra final"
 for method in (
@@ -39,7 +39,7 @@ for method in (
     "batch",
 ):
     assert callable(getattr(client, method)), f"Grid402Client.{method} deve ser invocável"
-print("✓ Grid402Client 2.7.0 inicializado com todos os métodos de paridade!")
+print("✓ Grid402Client 2.8.0 inicializado com todos os métodos de paridade!")
 
 # 2. Provedor de Ações (AgentKit / LangChain / CrewAI)
 provider = Grid402ActionProvider(base_url="http://127.0.0.1:8942/")
