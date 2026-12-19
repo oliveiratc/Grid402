@@ -44,10 +44,11 @@ foreach ($cases as [$name, $source, $refererPath, $sandbox, $liveMode, $measured
         if ($source !== null) {
             $body['source'] = $source;
         }
-        $request = static function () use ($server, $headers, $body): array {
+        $request = static function (array $extraHeaders = []) use ($server, $headers, $body): array {
+            $mergedHeaders = array_merge($headers, $extraHeaders);
             $context = stream_context_create(['http' => [
                 'method' => 'POST',
-                'header' => implode("\r\n", $headers),
+                'header' => implode("\r\n", $mergedHeaders),
                 'content' => json_encode($body, JSON_THROW_ON_ERROR),
                 'ignore_errors' => true,
                 'timeout' => 8,
@@ -56,7 +57,8 @@ foreach ($cases as [$name, $source, $refererPath, $sandbox, $liveMode, $measured
             return is_string($response) ? (json_decode($response, true) ?: []) : [];
         };
         $first = $request();
-        $again = $name === 'pass' ? $request() : null;
+        $againHeaders = !empty($first['claim_secret']) ? ['X-Grid402-Claim: ' . (string) $first['claim_secret']] : [];
+        $again = $name === 'pass' ? $request($againHeaders) : null;
         $auditRaw = file_get_contents($server['base_url'] . '/__pix_coverage_fixture');
         $audit = is_string($auditRaw) ? json_decode($auditRaw, true) : null;
         $ordersRaw = file_get_contents($storage . '/mp_orders.json');

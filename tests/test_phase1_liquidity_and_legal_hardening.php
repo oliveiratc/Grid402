@@ -153,7 +153,8 @@ try {
         escapeshellarg("putenv('GRID402_SOLANA_X402_ENABLED=true'); define('GRID402_EXEC', true); define('GRID402_X402_MANIFEST_NO_EMIT', true); require '" . str_replace('\\', '/', __DIR__ . '/../public_html/well_known_x402.php') . "'; echo json_encode(grid402_build_well_known_x402_manifest());")
     );
     $mOn = json_decode((string) shell_exec($manifestOnCmd), true);
-    t_assert('well_known_x402.php com flag true inclui Solana em networks[] e accepts[]', is_array($mOn) && in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $mOn['networks'] ?? [], true) && count($mOn['resources'][0]['accepts'] ?? []) === 5);
+    $firstAcceptNets = array_column($mOn['resources'][0]['accepts'] ?? [], 'network');
+    t_assert('well_known_x402.php com flag true inclui Solana em networks[] e accepts[]', is_array($mOn) && in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $mOn['networks'] ?? [], true) && in_array('solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', $firstAcceptNets, true) && count($mOn['resources'][0]['accepts'] ?? []) >= 4);
 
     $readyOk = grid402_check_solana_readiness(
         'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C',

@@ -258,7 +258,7 @@ try {
     echo "[7/9] Clickwrap CDC/EU e Cancelamento MP por email... ";
     $cwHtml = grid402_render_clickwrap_consent('cw-test');
     legal_assert('Clickwrap contem CDC Art. 49 e Diretiva UE 16(m) desmarcado', str_contains($cwHtml, 'CDC Art. 49') && str_contains($cwHtml, '16(m)') && !str_contains($cwHtml, ' checked'));
-    file_put_contents($tmpDir . '/mp_subscriptions.json', json_encode(['subscriptions' => ['sub_99' => ['subscription_id' => 'sub_99', 'pass_token' => 'pass_g402_starter_abcdef1234567890', 'payer_email_hash' => hash('sha256', 'titular@empresa.com.br'), 'status' => 'authorized', 'sandbox' => true]]]));
+    file_put_contents($tmpDir . '/mp_subscriptions.json', json_encode(['subscriptions' => ['sub_99' => ['subscription_id' => 'sub_99', 'pass_token' => 'pass_g402_starter_abcdef1234567890', 'payer_email_hash' => grid402_mp_sub_hash_email('titular@empresa.com.br'), 'status' => 'authorized', 'sandbox' => true]]]));
     legal_assert('Cancelamento com email errado bloqueado HTTP 403', (grid402_mp_sub_cancel('sub_99', '', 'invasor@empresa.com.br')['code'] ?? 0) === 403);
     legal_assert('Cancelamento alternativo por email correto aprovado', (grid402_mp_sub_cancel('sub_99', '', 'Titular@Empresa.com.br')['status'] ?? '') === 'cancelled');
     echo "OK!\n";

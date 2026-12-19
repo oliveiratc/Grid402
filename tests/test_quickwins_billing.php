@@ -167,8 +167,8 @@ qw_assert(
 
 $desc = (string) ($promoAfterOld['campaign']['description'] ?? '');
 qw_assert(
-    str_contains($desc, '34 tools / 32 APIs') && !str_contains($desc, '27 tools'),
-    'Copy de MCPTRY50 atualizada para "34 tools / 32 APIs" (sem "27 tools")'
+    str_contains($desc, '37 tools / 35 APIs') && !str_contains($desc, '27 tools'),
+    'Copy de MCPTRY50 atualizada para "37 tools / 35 APIs" (sem "27 tools")'
 );
 
 $afterNewEnd = strtotime('2028-01-01T00:00:01Z');

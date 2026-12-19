@@ -231,12 +231,16 @@ try {
 
     putenv('GRID402_TRUST_CF_HEADER=true');
     $_ENV['GRID402_TRUST_CF_HEADER'] = 'true';
+    putenv('GRID402_TRUSTED_PROXIES=198.51.100.77');
+    $_ENV['GRID402_TRUSTED_PROXIES'] = '198.51.100.77';
     $ipWithCf = grid402_get_trusted_client_ip();
     t_assert('V-02: CF-Connecting-IP é aceito apenas com opt-in GRID402_TRUST_CF_HEADER=true', $ipWithCf === '203.0.113.99', "Got: {$ipWithCf}");
 
     // Restaura padrão seguro
     putenv('GRID402_TRUST_CF_HEADER=false');
     $_ENV['GRID402_TRUST_CF_HEADER'] = 'false';
+    putenv('GRID402_TRUSTED_PROXIES=');
+    unset($_ENV['GRID402_TRUSTED_PROXIES']);
     $_SERVER = $origServer;
 
     // sandbox_rates.json sob flock: 3 permitidas, 4ª bloqueada
