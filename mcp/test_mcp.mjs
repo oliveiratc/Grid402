@@ -253,6 +253,26 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
       /Gasto acumulado da sessão/,
       'Modo gasless EVM deve respeitar o teto acumulado GRID402_MAX_SESSION_USDC'
     );
+    const { validatePaymentSafeguards } = await import('./x402_payer.mjs');
+    process.env.GRID402_MAX_TX_USDC = 'abc';
+    assert.throws(
+      () => validatePaymentSafeguards(5000n, 'base', GRID402_RECIPIENT_WALLET, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'),
+      /Limite inválido em GRID402_MAX_TX_USDC/,
+      'Spend Control deve falhar fechado quando GRID402_MAX_TX_USDC for NaN/inválido'
+    );
+    process.env.GRID402_MAX_TX_USDC = '0';
+    assert.throws(
+      () => validatePaymentSafeguards(5000n, 'base', GRID402_RECIPIENT_WALLET, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'),
+      /excede o teto de segurança/,
+      'Spend Control com GRID402_MAX_TX_USDC=0 deve bloquear gasto em vez de voltar para 0.10'
+    );
+    delete process.env.GRID402_MAX_TX_USDC;
+    delete process.env.GRID402_MAX_SESSION_USDC;
+    assert.throws(
+      () => validatePaymentSafeguards(5000n, 'solana', 'csgjyqtwehb3vf2vbsdmduubpdcuvx1vdeehgvvccf8c', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'),
+      /não corresponde à carteira canônica/,
+      'Allowlist Solana deve preservar case Base58 (rejeitar lowercase)'
+    );
   } finally {
     resetSessionSpentUsdc();
     if (prevGaslessEnv !== undefined) process.env.GRID402_X402_GASLESS = prevGaslessEnv;
@@ -369,7 +389,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     }) + '\n');
   });
 
-  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.0', 'Versao MCP initialize deve ser 2.3.0');
+  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.1', 'Versao MCP initialize deve ser 2.3.1');
   assert.ok(typeof rpcResult.init?.result?.instructions === 'string' && rpcResult.init.result.instructions.includes('GRID402_SESSION_PASS'), 'Handshake initialize deve retornar instructions com orientacoes de Session Pass e sandbox');
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
@@ -377,7 +397,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
   assert.deepStrictEqual(rpcResult.list.result.tools, MCP_TOOLS_DEFINITIONS, 'tools/list deve preservar os schemas publicados');
   const stdioSummary = JSON.parse(rpcResult.summary.result.content[0].text);
   assert.deepStrictEqual(stdioSummary, summary, 'Chamada via stdio deve consumir a mesma fixture HTTP');
-  console.log('  ✓ Handshake stdio retornou version=2.3.0, instructions nativas e 37 ferramentas!');
+  console.log('  ✓ Handshake stdio retornou version=2.3.1, instructions nativas e 37 ferramentas!');
 
 }
 

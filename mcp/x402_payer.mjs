@@ -45,15 +45,26 @@ export function resetSessionSpentUsdc() {
   sessionSpentRawUnits = 0n;
 }
 
+function parseUsdcLimit(rawVal, defaultVal, envName) {
+  if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') {
+    return defaultVal;
+  }
+  const parsed = Number(rawVal);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Limite inválido em ${envName}: "${rawVal}" (fail-closed).`);
+  }
+  return parsed;
+}
+
 export function validatePaymentSafeguards(rawUnits, networkSlug, recipient, asset) {
   const net = SUPPORTED_X402_NETWORKS[networkSlug];
   if (!net) {
     throw new Error(`Rede de pagamento não suportada: ${networkSlug}`);
   }
 
-  // 1. Validação estrita de limites
-  const maxTxUsdc = Number(process.env.GRID402_MAX_TX_USDC || DEFAULT_MAX_TX_USDC);
-  const maxSessionUsdc = Number(process.env.GRID402_MAX_SESSION_USDC || DEFAULT_MAX_SESSION_USDC);
+  // 1. Validação estrita de limites (fail-closed em valores inválidos; "0" bloqueia qualquer gasto)
+  const maxTxUsdc = parseUsdcLimit(process.env.GRID402_MAX_TX_USDC, DEFAULT_MAX_TX_USDC, 'GRID402_MAX_TX_USDC');
+  const maxSessionUsdc = parseUsdcLimit(process.env.GRID402_MAX_SESSION_USDC, DEFAULT_MAX_SESSION_USDC, 'GRID402_MAX_SESSION_USDC');
   const txUsdc = Number(rawUnits) / 1e6;
 
   if (txUsdc > maxTxUsdc) {
@@ -65,15 +76,16 @@ export function validatePaymentSafeguards(rawUnits, networkSlug, recipient, asse
     throw new Error(`Gasto acumulado da sessão (${projectedSession.toFixed(4)} USDC) excederia o teto de ${maxSessionUsdc} USDC.`);
   }
 
-  // 2. Allowlist canônica de recipient e asset
-  const canonicalRecipient = net.recipient.toLowerCase();
-  const canonicalAsset = net.usdcContract.toLowerCase();
+  // 2. Allowlist canônica de recipient e asset (Solana Base58 é case-sensitive)
+  const isSvm = net.kind === 'svm';
+  const canonicalRecipient = isSvm ? net.recipient : net.recipient.toLowerCase();
+  const canonicalAsset = isSvm ? net.usdcContract : net.usdcContract.toLowerCase();
 
-  if (recipient && recipient.toLowerCase() !== canonicalRecipient) {
+  if (recipient && (isSvm ? recipient.trim() : recipient.toLowerCase()) !== canonicalRecipient) {
     throw new Error(`Destinatário ${recipient} não corresponde à carteira canônica da rede ${net.name} (${canonicalRecipient}).`);
   }
 
-  if (asset && asset.toLowerCase() !== canonicalAsset) {
+  if (asset && (isSvm ? asset.trim() : asset.toLowerCase()) !== canonicalAsset) {
     throw new Error(`Ativo ${asset} não corresponde ao contrato oficial de USDC na rede ${net.name} (${canonicalAsset}).`);
   }
 }

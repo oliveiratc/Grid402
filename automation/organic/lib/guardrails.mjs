@@ -34,6 +34,10 @@ const FORBIDDEN_PATTERNS = [
     name: 'Preço legado 0.0005',
     re: /\b0\.0005\b/,
   },
+  {
+    name: 'Carteira legada proibida (0xa31c...)',
+    re: /0xa31c(?:a8fbabbdac7ab34fb045ae2fc2019ba9356c|31069c43ac1c0075a93c325b0dcd7744356c)/i,
+  },
 ];
 
 function isValidIsoDate(str) {
@@ -120,8 +124,8 @@ export function validateQueueItem(item, seenIds = new Set()) {
         p.posts.forEach((cast, idx) => {
           if (typeof cast !== 'string' || cast.trim().length === 0) {
             errors.push(`Farcaster "${id}" cast #${idx + 1} vazio.`);
-          } else if (cast.length > 1024) {
-            errors.push(`Farcaster "${id}" cast #${idx + 1} excede 1024 caracteres.`);
+          } else if (Buffer.byteLength(cast, 'utf8') > 1024) {
+            errors.push(`Farcaster "${id}" cast #${idx + 1} excede 1024 bytes UTF-8.`);
           }
         });
       }

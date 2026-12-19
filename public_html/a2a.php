@@ -99,7 +99,13 @@ function grid402_a2a_extract_user_text(array $params): string {
  */
 function grid402_a2a_build_reply(string $userText): string {
     $services = function_exists('grid402_get_utility_services') ? grid402_get_utility_services() : [];
-    $serviceCount = count($services);
+    $paidCount = 0;
+    foreach ($services as $svcKey => $svcMeta) {
+        if ($svcKey === 'verify' || strtolower((string) ($svcMeta['price_usdc'] ?? '')) === 'gratuito') {
+            continue;
+        }
+        $paidCount++;
+    }
     $lower = strtolower($userText);
 
     $skillHints = [
@@ -110,8 +116,8 @@ function grid402_a2a_build_reply(string $userText): string {
         'cnpj' => ['/api/v1/cnpj?cnpj=<14_digit_cnpj>', '0.0100 USDC', 'Official Brazilian corporate registry (Receita Federal) without partner PII.'],
         'dossier' => ['/api/v1/dossier?cnpj=<14_digit_cnpj>', '0.0500 USDC', 'Brazilian KYB 360 risk dossier combining Receita Federal CNPJ, Simples/MEI and CGU CEIS/CNEP sanctions.'],
         'kyb' => ['/api/v1/kyb-audit?cnpj=<cnpj>&lei=<lei>&address=<evm>', '0.0250 USDC', 'Composite KYB & Web3 AML compliance audit with ECDSA oracle proof.'],
-        'token-safety' => ['/api/v1/token-safety?chain=base&address=<token>', '0.0100 USDC', 'Token honeypot, tax, and security audit across Base, Ethereum, Polygon, Arbitrum, and Solana.'],
-        'token safety' => ['/api/v1/token-safety?chain=base&address=<token>', '0.0100 USDC', 'Token honeypot, tax, and security audit across Base, Ethereum, Polygon, Arbitrum, and Solana.'],
+        'token-safety' => ['/api/v1/token-safety?chain=base&address=<token>', '0.0150 USDC', 'Token honeypot, tax, and security audit across Base, Ethereum, Polygon, Arbitrum, and Solana.'],
+        'token safety' => ['/api/v1/token-safety?chain=base&address=<token>', '0.0150 USDC', 'Token honeypot, tax, and security audit across Base, Ethereum, Polygon, Arbitrum, and Solana.'],
         'dns' => ['/api/v1/dns?domain=<domain>', '0.0050 USDC', 'Authoritative DNS lookup (A, AAAA, MX, TXT, NS, SOA).'],
         'ssl' => ['/api/v1/ssl?host=<hostname>', '0.0050 USDC', 'Port 443 TLS/SSL certificate chain, issuer, and expiration audit.'],
         'asn' => ['/api/v1/asn?ip=<ip>', '0.0050 USDC', 'IP geolocation and BGP/ASN routing intelligence.'],
@@ -120,7 +126,7 @@ function grid402_a2a_build_reply(string $userText): string {
         'inflation-br' => ['/api/v1/inflation-br', '0.0050 USDC', 'Curated Brazilian inflation bundle (IPCA, INPC, IGP-M, IGP-DI).'],
         'macro-br' => ['/api/v1/macro-br', '0.0050 USDC', 'Curated Brazilian macro and credit bundle (IBC-Br, TR, Reserves, Credit Rate, Delinquency).'],
         'crypto' => ['/api/v1/crypto', '0.0050 USDC', 'Live BTC, ETH, and SOL spot market prices.'],
-        'workdays' => ['/api/v1/workdays?start=2026-12-01&end=2026-12-31', '0.0050 USDC', 'ANBIMA Brazilian banking workdays calculator.'],
+        'workdays' => ['/api/v1/workdays?start_date=2026-12-01&end_date=2026-12-31', '0.0050 USDC', 'ANBIMA Brazilian banking workdays calculator.'],
         'extract' => ['/api/v1/extract?url=<https_url>', '0.0050 USDC', 'Clean HTML-to-Markdown web extraction with SSRF protection.'],
         'email' => ['/api/v1/email-verify?email=<address>', '0.0050 USDC', 'Zero-PII email syntax, MX, SPF, DMARC, and disposable domain verification.'],
         'verify' => ['/api/v1/verify', 'FREE', 'Public cryptographic verifier for Grid402 ECDSA secp256k1 _oracle_proof payloads and settlement bindings.'],
@@ -144,10 +150,10 @@ function grid402_a2a_build_reply(string $userText): string {
         return implode("\n", $lines);
     }
 
-    $countLabel = $serviceCount > 0 ? (string) $serviceCount : '31';
+    $countLabel = $paidCount > 0 ? (string) $paidCount : '34';
     return "Grid402 is an operational M2M public-data, KYB/compliance, and network-utility oracle hub ({$countLabel} paid endpoints + free /api/v1/summary and /api/v1/verify).\n"
         . "- Free discovery & health: https://grid402.online/api/v1/summary and https://grid402.online/.well-known/agent-card.json\n"
-        . "- Hosted MCP (34 tools): https://grid402.online/mcp\n"
+        . "- Hosted MCP (37 tools): https://grid402.online/mcp\n"
         . "- Key skills: global sanctions (/api/v1/ofac: OFAC, UN, EU, UK, AU DFAT), GLEIF LEI (/api/v1/lei), ASIC ABN (/api/v1/abn), Brazilian KYB/CNPJ (/api/v1/dossier, /api/v1/cnpj), token safety (/api/v1/token-safety), DNS/SSL/ASN, web-to-Markdown (/api/v1/extract), and email verification (/api/v1/email-verify).\n"
         . "- Payments: HTTP x402 v2 USDC (Base, Polygon, Arbitrum, Solana), Prepaid Session Pass, or free sandbox via `X-Payment: demo`. Every paid response carries an ECDSA secp256k1 `_oracle_proof` verifiable at https://grid402.online/api/v1/verify.";
 }

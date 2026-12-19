@@ -465,13 +465,14 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             'usage_instructions' => [
                 'header' => 'X-Payment: ' . $record['pass_token'],
                 'credit_rates' => [
-                    'standard_0.0050_usdc' => '1 credit (forex, crypto, dns, ssl, asn, cep, indicators, holidays, workdays, notarize, global-markets, extract, email-verify)',
-                    'registry_0.0100_usdc' => '2 credits (cnpj, lei, sanctions, simples)',
-                    'bundle_0.0150_usdc' => '3 credits (domain-audit, market-snapshot)',
+                    'standard_0.0050_usdc' => '1 credit (forex, crypto, dns, ssl, asn, cep, indicators, bcb-sgs, inflation-br, macro-br, holidays, workdays, notarize, global-markets, extract, email-verify, vuln-audit, chain-telemetry)',
+                    'registry_0.0100_usdc' => '2 credits (cnpj, lei, abn, sanctions, simples, prediction-markets, sec-company)',
+                    'bundle_0.0150_usdc' => '3 credits (domain-audit, market-snapshot, token-safety)',
                     'ofac_0.0200_usdc' => '4 credits (ofac)',
                     'kyb_bundle_0.0250_usdc' => '5 credits (kyb-audit)',
                     'score360_0.0300_usdc' => '6 credits (compliance)',
                     'dossier360_0.0500_usdc' => '10 credits (dossier)',
+                    'batch_dynamic' => 'sum of 1 to 5 sub-service items (POST /api/v1/batch)',
                 ],
                 'check_balance_url' => GRID402_CANONICAL_DOMAIN . '/api/v1/pass/balance',
                 'check_statement_url' => GRID402_CANONICAL_DOMAIN . '/api/v1/pass/statement',

@@ -321,6 +321,83 @@ b1_assert(
         && grid402_is_private_or_reserved_ip('::ffff:8.8.8.8') === false
 );
 
+// 14. /mcp respeita Idempotency-Key + Session Pass (zero debito no replay e header X-Idempotent-Replay)
+require_once __DIR__ . '/helpers_server.php';
+grid402_atomic_write($testDir . '/summary_free.json', [
+    'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+    'services' => ['forex' => ['status' => 'UP', 'price_usdc' => '0.0050']],
+]);
+grid402_atomic_write($testDir . '/forex_cache.json', [
+    'status' => 'success',
+    'service' => 'forex',
+    'rates' => ['USD' => ['bid' => '5.50', 'ask' => '5.52']],
+    'updated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+    'cached' => true,
+]);
+$mcpPassTx = '0x' . bin2hex(random_bytes(32));
+$mcpPassIssued = (new JsonFlockPassRepository($testDir))->issuePass($mcpPassTx, 2000000, false);
+$mcpPassTok = (string) ($mcpPassIssued['pass_token'] ?? '');
+$mcpServer = grid402_start_server([
+    'docroot' => __DIR__ . '/../public_html',
+    'router' => __DIR__ . '/../public_html/router.php',
+    'probe' => '/status',
+    'env' => [
+        'GRID402_STORAGE_DIR' => $testDir,
+        'GRID402_PRIVATE_DIR' => $testDir,
+        'GRID402_DISABLE_TELEGRAM' => '1',
+        'GRID402_PASS_HMAC_SECRET' => '',
+        'GRID402_PASS_HMAC_SECRET_PREVIOUS' => '',
+    ],
+]);
+try {
+    $mcpCall = static function (string $url, string $token, string $idemKey): array {
+        $ch = curl_init($url);
+        $hdrs = [];
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => (string) json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 77,
+                'method' => 'tools/call',
+                'params' => ['name' => 'grid402_forex', 'arguments' => (object) []],
+            ]),
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'X-Payment: ' . $token,
+                'Idempotency-Key: ' . $idemKey,
+            ],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$hdrs): int {
+                $parts = explode(':', $line, 2);
+                if (count($parts) === 2) {
+                    $hdrs[strtolower(trim($parts[0]))] = trim($parts[1]);
+                }
+                return strlen($line);
+            },
+            CURLOPT_TIMEOUT => 8,
+        ]);
+        $body = (string) curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ['code' => $code, 'headers' => $hdrs, 'json' => json_decode($body, true)];
+    };
+    $idemKeyVal = 'mcp-idem-' . bin2hex(random_bytes(6));
+    $m1 = $mcpCall($mcpServer['base_url'] . '/mcp', $mcpPassTok, $idemKeyVal);
+    $m2 = $mcpCall($mcpServer['base_url'] . '/mcp', $mcpPassTok, $idemKeyVal);
+    $balAfter = (new JsonFlockPassRepository($testDir))->getPassStatus($mcpPassTok);
+    b1_assert(
+        '/mcp respeita Idempotency-Key com Session Pass (debita 1 credito e emite X-Idempotent-Replay: true)',
+        $m1['code'] === 200
+            && $m2['code'] === 200
+            && ($m1['headers']['x-idempotent-replay'] ?? '') === 'false'
+            && ($m2['headers']['x-idempotent-replay'] ?? '') === 'true'
+            && (int) ($balAfter['credits_remaining'] ?? -1) === 399,
+        json_encode(['m1_hdr' => $m1['headers'], 'm2_hdr' => $m2['headers'], 'bal' => $balAfter])
+    );
+} finally {
+    grid402_stop_server($mcpServer);
+}
+
 // Limpeza
 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($testDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 foreach ($it as $f) {

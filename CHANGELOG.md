@@ -4,6 +4,23 @@ Todas as mudanças relevantes de arquitetura, catálogo de serviços, segurança
 
 ---
 
+## [3.10.1] - 2026-12-19
+
+### Adicionado e Corrigido (Integridade, CI Gate, Autopilot Orgânico e Paridade 35/37)
+- **Expansão BCB SGS & Pagamentos Incentiv:**
+  - Documentados no catálogo `GET /api/v1/bcb-sgs`, `GET /api/v1/inflation-br` e `GET /api/v1/macro-br` (`0.0050 USDC` / `1 cr`) e suporte opt-in a `incentiv-eoa-tx` (`eip155:24101`), consolidando **35 serviços** (`34` pagos + `/api/v1/verify`) e **37 tools MCP** (`grid402-mcp@2.3.1`).
+- **Endurecimento de Integridade e Dinheiro (Bloco 1):**
+  - `oracle_signer.php` exige `oracle_address` não vazio (`OracleAddressMissing`) e não emite `_oracle_proof` sem assinatura válida.
+  - `uptime_history.json` / `/trust` eliminam dados sintéticos preenchendo dias sem coleta como `NO_DATA` (`0 probes`, média calculada apenas sobre `measured_days`).
+  - Zero-DB *fail-closed* (`grid402_read_locked_json_strict` / `grid402_write_locked_json`), preservação *case-sensitive* Base58 em `used_txs.json`, bloqueio de `::ffff:127.0.0.1` no anti-SSRF e separação de chaves HMAC (`GRID402_PASS_HMAC_SECRET`).
+  - `facilitator.php`: gate explícito para `incentiv`, transferência única com mint USDC em Solana SPL fallback, `nonceKey` canônica e checagem de lock pós-`/settle`.
+- **CI/CD & Guardrails (Bloco 2):**
+  - Integrados 39 testes determinísticos adicionais no `.github/workflows/ci.yml` e travado `deploy-static.yml` atrás da conclusão verde do CI (`workflow_run`).
+  - Guardrail duplo para ambos os endereços legados (`0xa31ca8fb...` e `0xa31c3106...`) e atualização das 4 specs ativas.
+- **Autopilot, MCP & Paridade (Parte 3A):**
+  - `refill_queue.mjs` não trava em `skipped_missing_secret`/`failed_permanent`, `organic-queue-refill.yml` passa `PR_URL` via env, `publish.mjs` evita commits vazios repetidos, `telegram.mjs` reporta `failed_permanent` e `guardrails.mjs` bloqueia `0xa31c...` e valida casts Farcaster em bytes UTF-8.
+  - `mcp/x402_payer.mjs` aplica *Spend Controls* fail-closed e comparação Base58 exata em Solana; `public_html/mcp.php` ativa `Idempotency-Key` e `X-Idempotent-Replay`; `a2a.php`, `pass_repository.php` (`credit_rates`), `agent-card.json` e `ai-agent.json` sincronizados.
+
 ## [3.10.0] - 2026-12-02
 
 ### Adicionado (Expansão Austrália/APAC — `/api/v1/abn` ASIC e Sanções DFAT no `/api/v1/ofac`)

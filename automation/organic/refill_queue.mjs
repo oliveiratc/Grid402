@@ -17,7 +17,7 @@ import { sendTelegramMessage } from './lib/telegram.mjs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_QUEUE_PATH = path.join(__dirname, 'queue.json');
 const DEFAULT_STATE_PATH = path.join(__dirname, 'state.json');
-const TERMINAL_STATUSES = new Set(['published', 'dispatched_telegram']);
+const TERMINAL_STATUSES = new Set(['published', 'dispatched_telegram', 'failed_permanent', 'skipped_missing_secret']);
 
 function addDaysIso(isoDate, days) {
   const [y, m, d] = isoDate.split('-').map(Number);

@@ -61,7 +61,7 @@ require_once __DIR__ . '/services/oracle_signer.php';
 const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const MCP_SERVER_NAME = 'grid402-mcp';
-const MCP_SERVER_VERSION = '2.3.0';
+const MCP_SERVER_VERSION = '2.3.1';
 const MCP_AUTO_TRIAL_DAILY_LIMIT = 0;
 const MCP_AUTO_TRIAL_WINDOW_SECONDS = 86400;
 
@@ -82,7 +82,7 @@ header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Payment, x-payment, X-Payment-Network, x-payment-network, X-Session-Pass, x-session-pass, PAYMENT-SIGNATURE, payment-signature, X-Payment-Signature, x-payment-signature, Payment, payment, Mcp-Session-Id, mcp-session-id, MCP-Protocol-Version, mcp-protocol-version, Idempotency-Key, X-Request-Id');
-header('Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Payment-Status, X-Payment-Amount, X-Payment-Network, Mcp-Session-Id, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url');
+header('Access-Control-Expose-Headers: PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Payment-Status, X-Payment-Amount, X-Payment-Network, Mcp-Session-Id, X-Request-Id, X-Pass-Remaining, X-Pass-Low-Balance, X-Pass-Total, X-Pass-Topup-Url, X-Idempotent-Replay');
 grid402_emit_request_id_header();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     echo json_encode([
         'name' => MCP_SERVER_NAME,
         'version' => MCP_SERVER_VERSION,
-        'description' => 'Grid402 hosted MCP (HTTP/streamable). Brazilian public data and network utilities for AI agents. x402 pay-per-call on Base; free tools: grid402_summary, grid402_verify.',
+        'description' => 'Grid402 hosted MCP (HTTP/streamable). Brazilian and global public data, KYB/sanctions and network utilities for AI agents. x402 pay-per-call on Base, Polygon, Arbitrum and Solana; free tools: grid402_summary, grid402_verify, grid402_pass_balance.',
         'x402' => [
             'protocol' => 'x402',
             'network' => 'base-mainnet',
@@ -849,7 +849,37 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         mcp_payment_required_result($responseId, $service, $rawCost, $reason);
     };
 
+    $mcpIdemKey = trim((string) ($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''));
+    if ($mcpIdemKey === '' && function_exists('getallheaders')) {
+        foreach ((getallheaders() ?: []) as $hk => $hv) {
+            if (strtolower((string) $hk) === 'idempotency-key') {
+                $mcpIdemKey = trim((string) $hv);
+                break;
+            }
+        }
+    }
+    if ($mcpIdemKey === '' && isset($arguments['idempotency_key']) && is_string($arguments['idempotency_key'])) {
+        $mcpIdemKey = trim($arguments['idempotency_key']);
+    }
+    $mcpIdemParams = $arguments;
+    unset($mcpIdemParams['payment_tx_hash'], $mcpIdemParams['payment_network'], $mcpIdemParams['idempotency_key']);
+    $mcpIdemScope = 'mcp|' . hash('sha256', strtolower(trim($effectiveProof)));
+
     if (!$usedAutoTrial) {
+        if (
+            $mcpIdemKey !== ''
+            && $service !== 'pass'
+            && !in_array(strtolower(trim($effectiveProof)), ['demo', 'sandbox'], true)
+            && function_exists('grid402_idempotency_check')
+        ) {
+            $mcpIdemHit = grid402_idempotency_check($mcpIdemKey, $service, $mcpIdemParams, $mcpIdemScope);
+            if (is_array($mcpIdemHit)) {
+                if (!headers_sent()) {
+                    header('X-Idempotent-Replay: true');
+                }
+                mcp_result($responseId, mcp_content_text($mcpIdemHit, $responseMeta, false, []));
+            }
+        }
         // V-01: Bloqueia demo/sandbox e pagamento com outro Session Pass na emissão de grid402_pass
         if ($service === 'pass') {
             $proofLower = strtolower(trim($effectiveProof));
@@ -1275,6 +1305,18 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             }
         }
         grid402_sign_data($result, $isSandbox);
+        if (
+            $mcpIdemKey !== ''
+            && !$isSandbox
+            && $service !== 'pass'
+            && is_array($result)
+            && function_exists('grid402_idempotency_store')
+        ) {
+            grid402_idempotency_store($mcpIdemKey, $service, $mcpIdemParams, $result, $mcpIdemScope);
+            if (!headers_sent()) {
+                header('X-Idempotent-Replay: false');
+            }
+        }
     }
 
     $extraContentBlocks = [];

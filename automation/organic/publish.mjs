@@ -163,8 +163,14 @@ export async function runPublish(options = {}) {
     results.push(record);
 
     if (!dryRun) {
-      state.items[item.id] = record;
-      stateChanged = true;
+      const prev = state.items[item.id];
+      const unchangedSkip = prev
+        && prev.status === 'skipped_missing_secret'
+        && record.status === 'skipped_missing_secret';
+      if (!unchangedSkip) {
+        state.items[item.id] = record;
+        stateChanged = true;
+      }
     }
   }
 

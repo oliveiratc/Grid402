@@ -347,6 +347,62 @@ async function main() {
     }
     const autoWf = fs.readFileSync(path.join(ROOT, '.github/workflows/organic-autopilot.yml'), 'utf8');
     tAssert(autoWf.includes('[skip ci]'), 'organic-autopilot.yml usa [skip ci] ao commitar state.json');
+
+    // 8. Regressões Parte 3A: guardrails (carteiras legadas + UTF-8 bytes Farcaster), refill com skipped_missing_secret e publish sem commit vazio
+    const { validateQueueItem } = await import('../automation/organic/lib/guardrails.mjs');
+    const badWalletCheck = validateQueueItem({
+      id: 'w99-li-wallet',
+      week: 99,
+      scheduled_for: '2026-12-30',
+      channel: 'linkedin',
+      lang: 'en',
+      payload: { text: 'Test post referencing legacy wallet 0xa31c31069c43ac1c0075a93c325b0dcd7744356c in body.' },
+    });
+    tAssert(!badWalletCheck.valid, 'guardrails.mjs bloqueia carteira legada 0xa31c3106...');
+
+    const emojiCast = '🚀'.repeat(260); // 260 chars UTF-16, 1040 bytes UTF-8 (> 1024)
+    const badCastBytes = validateQueueItem({
+      id: 'w99-fc-bytes',
+      week: 99,
+      scheduled_for: '2026-12-30',
+      channel: 'farcaster',
+      lang: 'en',
+      payload: { posts: [emojiCast] },
+    });
+    tAssert(!badCastBytes.valid, 'guardrails.mjs valida cast Farcaster em bytes UTF-8 (> 1024 bytes)');
+
+    const skipQueuePath = path.join(tmpDir, 'queue_skip_only.json');
+    const skipStatePath = path.join(tmpDir, 'state_skip_only.json');
+    fs.writeFileSync(skipQueuePath, JSON.stringify({
+      version: '1.0',
+      items: [
+        { id: 'w98-x-1', week: 98, scheduled_for: '2026-12-01', channel: 'x', lang: 'en', payload: { posts: ['Hello x402 agents'] } },
+      ],
+    }, null, 2));
+    fs.writeFileSync(skipStatePath, JSON.stringify({ items: {} }, null, 2));
+    const firstSkipRun = await runPublish({
+      queuePath: skipQueuePath,
+      statePath: skipStatePath,
+      date: '2026-12-10',
+      sendSummary: false,
+      env: {},
+    });
+    const secondSkipRun = await runPublish({
+      queuePath: skipQueuePath,
+      statePath: skipStatePath,
+      date: '2026-12-11',
+      sendSummary: false,
+      env: {},
+    });
+    tAssert(firstSkipRun.stateChanged === true && secondSkipRun.stateChanged === false, 'publish.mjs não gera stateChanged em skipped_missing_secret repetido');
+
+    const refillFromSkip = await runQueueRefill({
+      queuePath: skipQueuePath,
+      statePath: skipStatePath,
+      minPending: 4,
+      env: {},
+    });
+    tAssert(refillFromSkip.reason === 'missing_secret' && refillFromSkip.pendingCount === 0, 'refill_queue.mjs não trava com itens skipped_missing_secret');
   } finally {
     mock.server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -83,9 +83,9 @@ jobs:
             --body "Lote gerado automaticamente via Gemini API e validado pelos guardrails determinísticos em \`automation/organic/lib/guardrails.mjs\`. Revise os textos e faça merge para ativar as próximas 4 semanas.")
           echo "PR criado: ${PR_URL}"
           if [ -n "$GRID402_TELEGRAM_BOT_TOKEN" ] && [ -n "$GRID402_TELEGRAM_CHAT_ID" ]; then
-            node -e "
+            PR_URL="$PR_URL" node -e "
               import('./automation/organic/lib/telegram.mjs').then(m =>
                 m.sendTelegramMessage('🆕 Grid402 Organic Refill: novo PR de 4 semanas pronto para revisão em 1 clique:\n' + process.env.PR_URL)
               );
-            " PR_URL="$PR_URL"
+            "
           fi

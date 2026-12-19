@@ -749,6 +749,69 @@
       }
     },
     {
+      "id": "bcb-sgs",
+      "name": "grid402_bcb_sgs",
+      "description": "Banco Central do Brasil SGS time-series lookup (OData/REST) for Selic, IPCA, CDI, PTAX and official Brazilian series (0.0050 USDC / 1 credit).",
+      "url": "https://grid402.online/api/v1/bcb-sgs",
+      "method": "GET",
+      "priceUsd": 0.005,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "series": { "type": "string", "description": "BCB SGS series ID or alias (e.g. 432, selic, ipca)" },
+          "last": { "type": "integer", "description": "Last N observations" },
+          "start_date": { "type": "string", "description": "Start date YYYY-MM-DD" },
+          "end_date": { "type": "string", "description": "End date YYYY-MM-DD" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "series_id": { "type": "integer" },
+          "values": { "type": "array" },
+          "_oracle_proof": { "type": "object" }
+        }
+      }
+    },
+    {
+      "id": "inflation-br",
+      "name": "grid402_inflation_br",
+      "description": "Curated Brazilian inflation bundle (IPCA, INPC, IGP-M, IGP-DI) from Banco Central do Brasil SGS (0.0050 USDC / 1 credit).",
+      "url": "https://grid402.online/api/v1/inflation-br",
+      "method": "GET",
+      "priceUsd": 0.005,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "indices": { "type": "object" },
+          "_oracle_proof": { "type": "object" }
+        }
+      }
+    },
+    {
+      "id": "macro-br",
+      "name": "grid402_macro_br",
+      "description": "Curated Brazilian macro and credit bundle (IBC-Br, TR, International Reserves, Credit Rate, Delinquency) from BCB SGS (0.0050 USDC / 1 credit).",
+      "url": "https://grid402.online/api/v1/macro-br",
+      "method": "GET",
+      "priceUsd": 0.005,
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "indicators": { "type": "object" },
+          "_oracle_proof": { "type": "object" }
+        }
+      }
+    },
+    {
       "id": "pass",
       "name": "grid402_pass",
       "description": "Issues a prepaid x402 Session Pass (Starter 2 USDC = 400 credits, Pro 5 USDC = 1,200 credits, Fleet 20 USDC = 6,000 credits) for sub-15ms M2M calls.",

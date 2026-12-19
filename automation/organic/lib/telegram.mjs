@@ -70,6 +70,7 @@ export function formatDailyReport(summary) {
     skipped_missing_secret: 0,
     auth_error: 0,
     failed: 0,
+    failed_permanent: 0,
     dry_run: 0,
   };
 
@@ -87,6 +88,7 @@ export function formatDailyReport(summary) {
     `⏭️ Pulados (sem secret): ${counts.skipped_missing_secret}`,
     `🔐 Erros de autenticação (401/403): ${counts.auth_error}`,
     `❌ Falhas transitórias: ${counts.failed}`,
+    `⛔ Falhas permanentes (não-retentáveis): ${counts.failed_permanent}`,
   ];
 
   const authAlerts = results.filter((r) => r.status === 'auth_error');
