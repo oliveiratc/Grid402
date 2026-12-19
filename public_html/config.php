@@ -131,7 +131,7 @@ function grid402_get_trusted_client_ip(): string {
     $trustCfRaw = strtolower(trim((string) grid402_env('GRID402_TRUST_CF_HEADER', 'false')));
     $trustCfHeader = in_array($trustCfRaw, ['1', 'true', 'yes', 'on'], true);
     if ($trustCfHeader && !empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
-        $cfAllowedByProxy = empty($trustedProxies) || $isTrustedProxy;
+        $cfAllowedByProxy = $isTrustedProxy;
         if ($cfAllowedByProxy) {
             $cf = trim((string) $_SERVER['HTTP_CF_CONNECTING_IP']);
             if (filter_var($cf, FILTER_VALIDATE_IP) !== false) {
@@ -1379,7 +1379,7 @@ function grid402_attach_provenance_meta(array $data, string $serviceId): array {
 /**
  * Registra snapshot diário na série histórica de disponibilidade de 30 dias (uptime_history.json).
  */
-function grid402_record_uptime_snapshot(int $upCount = 22, int $totalCount = 22, float $avgLatencyMs = 42.0): array {
+function grid402_record_uptime_snapshot(int $upCount = 35, int $totalCount = 35, float $avgLatencyMs = 42.0): array {
     $file = defined('GRID402_FILE_UPTIME_HISTORY') ? GRID402_FILE_UPTIME_HISTORY : (GRID402_PRIVATE_DIR . '/uptime_history.json');
     $existing = [];
     if (file_exists($file)) {
@@ -1400,18 +1400,19 @@ function grid402_record_uptime_snapshot(int $upCount = 22, int $totalCount = 22,
     }
 
     $now = time();
-    // Garante janela contínua dos últimos 30 dias
+    // Garante janela contínua dos últimos 30 dias sem fabricar medições para dias sem coleta
     for ($i = 29; $i >= 1; $i--) {
         $d = gmdate('Y-m-d', $now - ($i * 86400));
         if (!isset($byDate[$d])) {
             $byDate[$d] = [
                 'date' => $d,
-                'status' => 'UP',
-                'services_up' => $totalCount,
+                'status' => 'NO_DATA',
+                'services_up' => 0,
                 'services_total' => $totalCount,
-                'uptime_pct' => 100.0,
-                'avg_latency_ms' => 42.0,
-                'probes_count' => 288,
+                'uptime_pct' => null,
+                'avg_latency_ms' => null,
+                'probes_count' => 0,
+                'measured' => false,
             ];
         }
     }
@@ -1427,19 +1428,31 @@ function grid402_record_uptime_snapshot(int $upCount = 22, int $totalCount = 22,
         'uptime_pct' => $pct,
         'avg_latency_ms' => round($avgLatencyMs, 2),
         'probes_count' => $prevProbes + 1,
+        'measured' => true,
         'updated_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
     ];
 
     ksort($byDate);
     $daysList = array_slice(array_values($byDate), -30);
     $sumPct = 0.0;
+    $measuredDays = 0;
     foreach ($daysList as $dayItem) {
-        $sumPct += (float) ($dayItem['uptime_pct'] ?? 100.0);
+        if (
+            is_array($dayItem)
+            && ($dayItem['status'] ?? '') !== 'NO_DATA'
+            && (int) ($dayItem['probes_count'] ?? 0) > 0
+            && isset($dayItem['uptime_pct'])
+            && $dayItem['uptime_pct'] !== null
+        ) {
+            $sumPct += (float) $dayItem['uptime_pct'];
+            $measuredDays++;
+        }
     }
-    $overallPct = count($daysList) > 0 ? round($sumPct / count($daysList), 2) : 100.0;
+    $overallPct = $measuredDays > 0 ? round($sumPct / $measuredDays, 2) : 0.0;
 
     $historyPayload = [
         'window_days' => count($daysList),
+        'measured_days' => $measuredDays,
         'overall_uptime_pct' => $overallPct,
         'sla_target_pct' => 99.5,
         'sla_policy' => 'Best-effort public data oracle (99.5% availability target)',
@@ -1558,7 +1571,13 @@ function grid402_idempotency_store(string $idempotencyKey, string $endpoint, arr
     }
 
     if (flock($fp, LOCK_EX)) {
-        $cache = grid402_read_locked_json($fp, []);
+        $read = grid402_read_locked_json_strict($fp, []);
+        if (empty($read['ok'])) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return;
+        }
+        $cache = $read['data'];
 
         $now = time();
         $ttl = defined('GRID402_IDEMPOTENCY_TTL_SEC') ? GRID402_IDEMPOTENCY_TTL_SEC : 300;
@@ -1578,13 +1597,55 @@ function grid402_idempotency_store(string $idempotencyKey, string $endpoint, arr
             'response' => $signedResponse,
         ];
 
-        ftruncate($fp, 0);
-        rewind($fp);
-        fwrite($fp, (string) json_encode($cleaned, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-        fflush($fp);
+        grid402_write_locked_json($fp, $cleaned, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         flock($fp, LOCK_UN);
     }
     fclose($fp);
+}
+
+/**
+ * Le integralmente um payload JSON de descritor ja protegido por flock() com deteccao estrita de corrupcao.
+ *
+ * @return array{ok: bool, data: array, corrupted: bool}
+ */
+function grid402_read_locked_json_strict($fp, array $default = []): array {
+    if (!is_resource($fp)) {
+        return ['ok' => false, 'data' => $default, 'corrupted' => false];
+    }
+    rewind($fp);
+    $raw = stream_get_contents($fp);
+    if ($raw === false) {
+        return ['ok' => false, 'data' => $default, 'corrupted' => false];
+    }
+    if (trim($raw) === '') {
+        return ['ok' => true, 'data' => $default, 'corrupted' => false];
+    }
+    $decoded = @json_decode($raw, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+        return ['ok' => false, 'data' => $default, 'corrupted' => true];
+    }
+    return ['ok' => true, 'data' => $decoded, 'corrupted' => false];
+}
+
+/**
+ * Grava payload JSON de forma atomica em descritor ja protegido por flock(), validando truncamento, tamanho gravado e flush.
+ */
+function grid402_write_locked_json($fp, array $data, int $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES): bool {
+    if (!is_resource($fp)) {
+        return false;
+    }
+    $encoded = json_encode($data, $flags);
+    if (!is_string($encoded)) {
+        return false;
+    }
+    if (!ftruncate($fp, 0) || !rewind($fp)) {
+        return false;
+    }
+    $written = fwrite($fp, $encoded);
+    if ($written === false || $written !== strlen($encoded)) {
+        return false;
+    }
+    return fflush($fp);
 }
 
 /**

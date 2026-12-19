@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 define('GRID402_EXEC', true);
+define('GRID402_TESTING', true);
 require_once __DIR__ . '/../public_html/config.php';
 require_once __DIR__ . '/../public_html/services/oracle_signer.php';
 

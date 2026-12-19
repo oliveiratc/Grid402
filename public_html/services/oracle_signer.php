@@ -3,7 +3,7 @@
  * Grid402 // Servico de Assinatura Criptografica de Oraculo (Proof of Data)
  * 
  * Atribui autenticidade e garantia matematica de integridade as respostas tecnicas do Grid402
- * utilizando ECDSA sobre a curva secp256k1 compativel com Ethereum e Base Mainnet.
+ * utilizando ECDSA sobre a curva secp256k1 no formato OpenSSL DER (secp256k1-sha256, nao ecrecover/EIP-191 nativo de smart contract).
  */
 
 declare(strict_types=1);
@@ -227,6 +227,10 @@ function grid402_sign_data(array &$data, bool $isSandbox = false): void {
         }
     }
 
+    if ($signatureHex === '') {
+        return;
+    }
+
     $data['_oracle_proof'] = [
         'oracle_address' => strtolower($oracleWallet),
         'timestamp' => $timestamp,
@@ -246,9 +250,16 @@ function grid402_verify_oracle_proof(array $data, ?string $pubKeyPem = null): ar
     }
 
     $proof = $data['_oracle_proof'];
-    $declaredAddress = strtolower((string) ($proof['oracle_address'] ?? ''));
-    $expectedAddress = defined('GRID402_ORACLE_WALLET') ? strtolower((string) GRID402_ORACLE_WALLET) : '';
-    if ($expectedAddress !== '' && $declaredAddress !== '' && $declaredAddress !== $expectedAddress) {
+    $declaredAddress = strtolower(trim((string) ($proof['oracle_address'] ?? '')));
+    $expectedAddress = defined('GRID402_ORACLE_WALLET') ? strtolower(trim((string) GRID402_ORACLE_WALLET)) : '';
+    if ($expectedAddress !== '' && $declaredAddress === '') {
+        return [
+            'valid' => false,
+            'error' => 'OracleAddressMissing',
+            'expected_address' => $expectedAddress,
+        ];
+    }
+    if ($expectedAddress !== '' && $declaredAddress !== $expectedAddress) {
         return [
             'valid' => false,
             'error' => 'OracleAddressMismatch',

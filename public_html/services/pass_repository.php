@@ -182,7 +182,13 @@ final class JsonFlockPassRepository implements PassStorageInterface {
 
         $ok = false;
         if (flock($fp, LOCK_EX)) {
-            $store = grid402_read_locked_json($fp, []);
+            $read = grid402_read_locked_json_strict($fp, []);
+            if (empty($read['ok'])) {
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                return false;
+            }
+            $store = $read['data'];
             $list = (isset($store[$passId]) && is_array($store[$passId])) ? $store[$passId] : [];
 
             $sanitizedEntry = $this->statementEntry($event);
@@ -194,12 +200,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             }
             $store[$passId] = $list;
 
-            ftruncate($fp, 0);
-            rewind($fp);
-            fwrite($fp, (string) json_encode($store, JSON_UNESCAPED_SLASHES));
-            fflush($fp);
+            $ok = grid402_write_locked_json($fp, $store, JSON_UNESCAPED_SLASHES);
             flock($fp, LOCK_UN);
-            $ok = true;
         }
         fclose($fp);
         return $ok;
@@ -218,7 +220,13 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             return;
         }
         if (flock($fp, LOCK_EX)) {
-            $store = grid402_read_locked_json($fp, []);
+            $read = grid402_read_locked_json_strict($fp, []);
+            if (empty($read['ok'])) {
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                return;
+            }
+            $store = $read['data'];
             $changed = false;
             foreach ($purgedPassIds as $pid) {
                 if (isset($store[$pid])) {
@@ -227,10 +235,7 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 }
             }
             if ($changed) {
-                ftruncate($fp, 0);
-                rewind($fp);
-                fwrite($fp, (string) json_encode($store, JSON_UNESCAPED_SLASHES));
-                fflush($fp);
+                grid402_write_locked_json($fp, $store, JSON_UNESCAPED_SLASHES);
             }
             flock($fp, LOCK_UN);
         }
@@ -298,6 +303,56 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         $now = time();
         $expiresAt = $now + (int) round($validityDays * 86400);
 
+        $rawTxTrimmed = trim($txHash);
+        $isSolanaTxInput = (bool) preg_match('/^(?:solana:)?[1-9A-HJ-NP-Za-km-z]{64,90}$/', $rawTxTrimmed);
+        if ($isSolanaTxInput) {
+            // Assinaturas Solana (Base58) sao case-sensitive: preserva caixa original da assinatura
+            $cleanTx = str_starts_with(strtolower($rawTxTrimmed), 'solana:')
+                ? ('solana:' . substr($rawTxTrimmed, 7))
+                : $rawTxTrimmed;
+        } else {
+            $cleanTx = strtolower($rawTxTrimmed);
+        }
+
+        // Defesa em profundidade (V-01): deduplicação por IP/dia para chamadas sandbox genéricas ('demo'/'sandbox'/vazio)
+        if ($isSandbox && ($cleanTx === '' || $cleanTx === 'demo' || $cleanTx === 'sandbox')) {
+            $sbxIp = function_exists('grid402_get_trusted_client_ip')
+                ? grid402_get_trusted_client_ip()
+                : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+            $sbxIpHmac = substr(hash_hmac('sha256', strtolower(trim($sbxIp)), grid402_pass_secret()), 0, 16);
+            $cleanTx = 'sandbox_day:' . gmdate('Y-m-d', $now) . ':' . $sbxIpHmac;
+        }
+
+        // Gate anti-passe-fantasma: leitura com LOCK_SH antes de adquirir LOCK_EX em session_passes.json (nunca 2 locks simultaneos)
+        $isTestEnv = (php_sapi_name() === 'cli') || function_exists('t_bootstrap') || defined('GRID402_TEST_MODE') || defined('GRID402_TESTING');
+        $requireUsedTxGate = false;
+        $usedTxGateVerified = true;
+        if (!$isTestEnv && !$isSandbox && $cleanTx !== '') {
+            $isEvmTx = (bool) preg_match('/^(?:(?:base|arbitrum|polygon|optimism|ethereum|incentiv):)?0x[a-f0-9]{64}$/', $cleanTx);
+            if ($isEvmTx || $isSolanaTxInput) {
+                $requireUsedTxGate = true;
+                $usedTxGateVerified = false;
+                $usedTxsFile = defined('GRID402_FILE_USED_TXS') ? GRID402_FILE_USED_TXS : (GRID402_PRIVATE_DIR . '/used_txs.json');
+                if (file_exists($usedTxsFile)) {
+                    $ufp = @fopen($usedTxsFile, 'r');
+                    if ($ufp) {
+                        if (flock($ufp, LOCK_SH)) {
+                            $txRead = grid402_read_locked_json_strict($ufp, []);
+                            flock($ufp, LOCK_UN);
+                            if (!empty($txRead['ok'])) {
+                                $txs = $txRead['data'];
+                                $usedTxGateVerified = isset($txs[$cleanTx])
+                                    || ($isSolanaTxInput && !str_starts_with($cleanTx, 'solana:') && isset($txs['solana:' . $cleanTx]))
+                                    || ($isSolanaTxInput && str_starts_with($cleanTx, 'solana:') && isset($txs[substr($cleanTx, 7)]))
+                                    || isset($txs[strtolower($cleanTx)]);
+                            }
+                        }
+                        fclose($ufp);
+                    }
+                }
+            }
+        }
+
         $fp = fopen($file, 'c+');
         if (!$fp) {
             throw new RuntimeException('Não foi possível acessar o armazenamento de passes de sessão.');
@@ -308,27 +363,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         try {
             if (flock($fp, LOCK_EX)) {
                 try {
-                    $store = grid402_read_locked_json($fp, []);
-
-                    $rawTxTrimmed = trim($txHash);
-                    $isSolanaTxInput = (bool) preg_match('/^(?:solana:)?[1-9A-HJ-NP-Za-km-z]{64,90}$/', $rawTxTrimmed);
-                    if ($isSolanaTxInput) {
-                        // Assinaturas Solana (Base58) sao case-sensitive: preserva caixa original da assinatura
-                        $cleanTx = str_starts_with(strtolower($rawTxTrimmed), 'solana:')
-                            ? ('solana:' . substr($rawTxTrimmed, 7))
-                            : $rawTxTrimmed;
-                    } else {
-                        $cleanTx = strtolower($rawTxTrimmed);
+                    $read = grid402_read_locked_json_strict($fp, []);
+                    if (empty($read['ok'])) {
+                        throw new RuntimeException('Armazenamento de Session Passes corrompido ou ilegivel.');
                     }
-
-                    // Defesa em profundidade (V-01): deduplicação por IP/dia para chamadas sandbox genéricas ('demo'/'sandbox'/vazio)
-                    if ($isSandbox && ($cleanTx === '' || $cleanTx === 'demo' || $cleanTx === 'sandbox')) {
-                        $sbxIp = function_exists('grid402_get_trusted_client_ip')
-                            ? grid402_get_trusted_client_ip()
-                            : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
-                        $sbxIpHmac = substr(hash_hmac('sha256', strtolower(trim($sbxIp)), grid402_pass_secret()), 0, 16);
-                        $cleanTx = 'sandbox_day:' . gmdate('Y-m-d', $now) . ':' . $sbxIpHmac;
-                    }
+                    $store = $read['data'];
 
                     if ($cleanTx !== '') {
                         foreach ($store as $entry) {
@@ -343,33 +382,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                         }
                     }
 
-                    // FIX: Security gate - For non-sandbox passes with real-looking tx hashes
-                    // (EVM: [chain:]0x + 64 hex, or Solana: [solana:]Base58 64-90 chars), verify the tx hash
-                    // was previously validated on-chain (exists in used_txs lock file).
-                    // This prevents phantom passes from being created with fake tx hashes.
-                    // FIX: Security gate - skip in CLI/test environments
-                    $isTestEnv = (php_sapi_name() === 'cli') || function_exists('t_bootstrap') || defined('GRID402_TEST_MODE') || str_contains(GRID402_PRIVATE_DIR, 'tmp') || str_contains(GRID402_PRIVATE_DIR, 'temp');
-                    if (!$isTestEnv && !$isSandbox && $record === null && $cleanTx !== '') {
-                        $isEvmTx = (bool) preg_match('/^(?:(?:base|arbitrum|polygon|optimism|ethereum):)?0x[a-f0-9]{64}$/', $cleanTx);
-                        $isSolanaSig = $isSolanaTxInput;
-                        if ($isEvmTx || $isSolanaSig) {
-                            // Check if tx hash exists in the on-chain verification lock file
-                            $usedTxsFile = defined('GRID402_FILE_USED_TXS') ? GRID402_FILE_USED_TXS : (GRID402_PRIVATE_DIR . '/used_txs.json');
-                            $txs = [];
-                            if (file_exists($usedTxsFile)) {
-                                $txs = @json_decode((string) file_get_contents($usedTxsFile), true);
-                                if (!is_array($txs)) {
-                                    $txs = [];
-                                }
-                            }
-                            $hasTx = isset($txs[$cleanTx])
-                                || ($isSolanaSig && !str_starts_with($cleanTx, 'solana:') && isset($txs['solana:' . $cleanTx]))
-                                || ($isSolanaSig && str_starts_with($cleanTx, 'solana:') && isset($txs[substr($cleanTx, 7)]))
-                                || isset($txs[strtolower($cleanTx)]);
-                            if (!$hasTx) {
-                                throw new RuntimeException('Transação não verificada on-chain. O hash ' . $txHash . ' não foi validado contra a blockchain. Emissão de pass negada.');
-                            }
-                        }
+                    if ($requireUsedTxGate && $record === null && !$usedTxGateVerified) {
+                        throw new RuntimeException('Transação não verificada on-chain. O hash ' . $txHash . ' não foi validado contra a blockchain. Emissão de pass negada.');
                     }
 
                     if ($record === null) {
@@ -420,10 +434,9 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                         }
                         $cleaned[$passId] = $record;
 
-                        ftruncate($fp, 0);
-                        rewind($fp);
-                        fwrite($fp, (string) json_encode($cleaned, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                        fflush($fp);
+                        if (!grid402_write_locked_json($fp, $cleaned)) {
+                            throw new RuntimeException('Falha atomica ao persistir armazenamento de Session Pass.');
+                        }
                     }
                 } finally {
                     flock($fp, LOCK_UN);
@@ -637,7 +650,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         try {
             if (flock($fp, LOCK_EX)) {
                 try {
-                    $store = grid402_read_locked_json($fp, []);
+                    $read = grid402_read_locked_json_strict($fp, []);
+                    if (empty($read['ok'])) {
+                        throw new RuntimeException('Armazenamento de Session Passes corrompido ou ilegivel.');
+                    }
+                    $store = $read['data'];
 
                     if (isset($store[$passId])) {
                         $entry = grid402_normalize_pass_entry($store[$passId]);
@@ -663,10 +680,9 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                             }
                             $store[$passId] = $entry;
 
-                            ftruncate($fp, 0);
-                            rewind($fp);
-                            fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                            fflush($fp);
+                            if (!grid402_write_locked_json($fp, $store)) {
+                                throw new RuntimeException('Falha atomica ao persistir armazenamento de Session Pass.');
+                            }
                             $updated = $entry;
                         }
                     }
@@ -732,7 +748,17 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         $pendingStatementEvent = null;
 
         if (flock($fp, LOCK_EX)) {
-            $store = grid402_read_locked_json($fp, []);
+            $read = grid402_read_locked_json_strict($fp, []);
+            if (empty($read['ok'])) {
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                return [
+                    'valid' => false,
+                    'code' => 500,
+                    'reason' => 'Armazenamento de passes corrompido ou ilegivel.',
+                ];
+            }
+            $store = $read['data'];
 
             if (!isset($store[$passId])) {
                 $result = [
@@ -826,10 +852,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                     }
                     $store[$passId] = $entry;
 
-                    ftruncate($fp, 0);
-                    rewind($fp);
-                    fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                    fflush($fp);
+                    if (!grid402_write_locked_json($fp, $store)) {
+                        flock($fp, LOCK_UN);
+                        fclose($fp);
+                        throw new RuntimeException('Falha atomica ao persistir armazenamento de Session Pass.');
+                    }
 
                     $isSandbox = (($entry['mode'] ?? '') === 'sandbox');
                     $result = [
@@ -900,7 +927,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         try {
             if (flock($fp, LOCK_EX)) {
                 try {
-                    $store = grid402_read_locked_json($fp, []);
+                    $read = grid402_read_locked_json_strict($fp, []);
+                    if (empty($read['ok'])) {
+                        throw new RuntimeException('Armazenamento de Session Passes corrompido ou ilegivel.');
+                    }
+                    $store = $read['data'];
                     if (isset($store[$passId]) && is_array($store[$passId])) {
                         $entry = grid402_normalize_pass_entry($store[$passId]);
                         $topupRefs = isset($entry['topup_refs']) && is_array($entry['topup_refs']) ? $entry['topup_refs'] : [];
@@ -948,10 +979,9 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                             }
 
                             $store[$passId] = $entry;
-                            ftruncate($fp, 0);
-                            rewind($fp);
-                            fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                            fflush($fp);
+                            if (!grid402_write_locked_json($fp, $store)) {
+                                throw new RuntimeException('Falha atomica ao persistir armazenamento de Session Pass.');
+                            }
 
                             $outcome = strtolower(trim((string) ($meta['outcome'] ?? 'topup')));
                             if (!in_array($outcome, ['topup', 'subscription_renewal'], true)) {
@@ -1032,7 +1062,13 @@ final class JsonFlockPassRepository implements PassStorageInterface {
         $creditsAfter = 0;
         $now = time();
         if (flock($fp, LOCK_EX)) {
-            $store = grid402_read_locked_json($fp, []);
+            $read = grid402_read_locked_json_strict($fp, []);
+            if (empty($read['ok'])) {
+                flock($fp, LOCK_UN);
+                fclose($fp);
+                return false;
+            }
+            $store = $read['data'];
             if (isset($store[$passId]) && is_array($store[$passId])) {
                 $entry = grid402_normalize_pass_entry($store[$passId]);
                 $maxTotal = max(0, (int) ($entry['credits_total'] ?? 0));
@@ -1046,10 +1082,11 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 }
                 $store[$passId] = $entry;
 
-                ftruncate($fp, 0);
-                rewind($fp);
-                fwrite($fp, (string) json_encode($store, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-                fflush($fp);
+                if (!grid402_write_locked_json($fp, $store)) {
+                    flock($fp, LOCK_UN);
+                    fclose($fp);
+                    throw new RuntimeException('Falha atomica ao persistir armazenamento de Session Pass.');
+                }
                 $creditsAfter = $newRem;
                 $refunded = true;
             }

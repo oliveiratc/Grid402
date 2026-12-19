@@ -175,6 +175,7 @@ t_assert("Recibo contem network", $decodedReceipt['network'] === 'eip155:8453');
 echo "\n[6] Normalizacao de Discovery (resource + extensions.bazaar):\n";
 
 $handlers['/v2/x402/verify'] = ['status' => 200, 'body' => ['isValid' => true]];
+$handlers['/v2/x402/settle']['body']['transaction'] = '0x' . bin2hex(random_bytes(32));
 $calls = [];
 t_install_transport($handlers, $calls);
 
@@ -194,6 +195,7 @@ t_assert("queryParams real extraido da requisicao /api/v1/dns", ($settleBazaar['
 t_assert("schema.input.additionalProperties === false", ($settleBazaar['schema']['properties']['input']['additionalProperties'] ?? null) === false);
 
 // Teste 2: URL relativa no client resource (/api/v1/workdays?...) preservando URL canonica absoluta
+$handlers['/v2/x402/settle']['body']['transaction'] = '0x' . bin2hex(random_bytes(32));
 $calls = [];
 t_install_transport($handlers, $calls);
 $relProofArr = json_decode((string) base64_decode(t_payload()), true);
@@ -207,6 +209,7 @@ t_assert("Descricao customizada preservada quando slug bate", ($settleWork['reso
 t_assert("queryParams preservado para workdays", ($settleWork['extensions']['bazaar']['info']['input']['queryParams']['start_date'] ?? '') === '2026-12-23');
 
 // Teste 3: Endpoints sem params (/api/v1/forex) nao podem enviar queryParams.properties=[] para o Ajv do facilitador
+$handlers['/v2/x402/settle']['body']['transaction'] = '0x' . bin2hex(random_bytes(32));
 $calls = [];
 t_install_transport($handlers, $calls);
 $forexProofArr = json_decode((string) base64_decode(t_payload()), true);

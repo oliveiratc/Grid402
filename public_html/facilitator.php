@@ -46,6 +46,25 @@ if (!function_exists('grid402_is_solana_x402_enabled')) {
 }
 
 /**
+ * Indica se a oferta opcional Incentiv Mainnet (incentiv-eoa-tx) esta habilitada (opt-in; padrao false).
+ */
+if (!function_exists('grid402_is_incentiv_x402_enabled')) {
+    function grid402_is_incentiv_x402_enabled(): bool {
+        if (defined('GRID402_INCENTIV_X402_ENABLED')) {
+            $v = GRID402_INCENTIV_X402_ENABLED;
+            if (is_bool($v)) {
+                return $v;
+            }
+            return in_array(strtolower(trim((string) $v)), ['1', 'true', 'yes', 'on'], true);
+        }
+        $envVal = function_exists('grid402_env')
+            ? (string) grid402_env('GRID402_INCENTIV_X402_ENABLED', '')
+            : (string) (getenv('GRID402_INCENTIV_X402_ENABLED') ?: '');
+        return in_array(strtolower(trim($envVal)), ['1', 'true', 'yes', 'on'], true);
+    }
+}
+
+/**
  * Remove prefixos de esquema comuns em headers de pagamento ("x402 ", "Payment ", "Bearer ").
  */
 function grid402_normalize_payment_proof_header(string $raw): string {
@@ -173,15 +192,6 @@ function grid402_exact_supported_networks(): array {
         'payTo' => GRID402_WALLET_ADDRESS,
         'extra' => ['name' => 'USD Coin', 'version' => '2'],
     ];
-    $incentivSpec = [
-        'kind' => 'evm',
-        'scheme' => 'incentiv-eoa-tx',
-        'v1' => 'incentiv',
-        'v2' => 'eip155:24101',
-        'asset' => '0x16e43840d8D79896A389a3De85aB0B0210C05685',
-        'payTo' => GRID402_WALLET_ADDRESS,
-        'extra' => [],
-    ];
     $networks = [
         'eip155:8453' => $baseSpec,
         'base' => $baseSpec,
@@ -189,9 +199,21 @@ function grid402_exact_supported_networks(): array {
         'polygon' => $polygonSpec,
         'eip155:42161' => $arbitrumSpec,
         'arbitrum' => $arbitrumSpec,
-        'eip155:24101' => $incentivSpec,
-        'incentiv' => $incentivSpec,
     ];
+
+    if (function_exists('grid402_is_incentiv_x402_enabled') && grid402_is_incentiv_x402_enabled()) {
+        $incentivSpec = [
+            'kind' => 'evm',
+            'scheme' => 'incentiv-eoa-tx',
+            'v1' => 'incentiv',
+            'v2' => 'eip155:24101',
+            'asset' => '0x16e43840d8D79896A389a3De85aB0B0210C05685',
+            'payTo' => GRID402_WALLET_ADDRESS,
+            'extra' => [],
+        ];
+        $networks['eip155:24101'] = $incentivSpec;
+        $networks['incentiv'] = $incentivSpec;
+    }
 
     // V-05: so anuncia/aceita Solana x402 gasless quando habilitado via GRID402_SOLANA_X402_ENABLED=true
     if (grid402_is_solana_x402_enabled()) {
@@ -280,8 +302,51 @@ function grid402_solana_read_compact_u16(string $bytes, int &$offset): ?int {
 }
 
 /**
+ * Decodifica string Base58 (Solana) para bytes binarios sem depender de bcmath/gmp.
+ */
+function grid402_base58_decode(string $input): ?string {
+    $input = trim($input);
+    if ($input === '') {
+        return null;
+    }
+    $alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    $bytes = [0];
+    $len = strlen($input);
+    for ($i = 0; $i < $len; $i++) {
+        $digit = strpos($alphabet, $input[$i]);
+        if ($digit === false) {
+            return null;
+        }
+        $carry = $digit;
+        for ($j = count($bytes) - 1; $j >= 0; $j--) {
+            $val = $bytes[$j] * 58 + $carry;
+            $bytes[$j] = $val & 0xff;
+            $carry = $val >> 8;
+        }
+        while ($carry > 0) {
+            array_unshift($bytes, $carry & 0xff);
+            $carry >>= 8;
+        }
+    }
+    $leadingZeros = 0;
+    while ($leadingZeros < $len && $input[$leadingZeros] === '1') {
+        $leadingZeros++;
+    }
+    $bin = str_repeat("\x00", $leadingZeros);
+    $skipLeading = true;
+    foreach ($bytes as $b) {
+        if ($skipLeading && $b === 0) {
+            continue;
+        }
+        $skipLeading = false;
+        $bin .= chr($b);
+    }
+    return $bin;
+}
+
+/**
  * Extrai a quantidade de SPL Token Transfer/TransferChecked (u64 LE) de uma transacao Solana binaria (Legacy ou v0).
- * Usado como fallback em payloads Solana x402 v1 (sem campo accepted.amount) para nao subcreditar Pro/Fleet em /api/v1/pass.
+ * Exige transferencia unica nao-ambigua e valida o mint oficial USDC em TransferChecked.
  */
 function grid402_solana_extract_spl_transfer_amount(string $txBytes): ?int {
     $len = strlen($txBytes);
@@ -323,10 +388,18 @@ function grid402_solana_extract_spl_transfer_amount(string $txBytes): ?int {
 
     $splTokenBin = hex2bin('06ddf6e1d765a193d9cbe146ceeb79ac1cb485ed5f5b37913a8cf5857eff00a9');
     $splToken22Bin = hex2bin('06ddf6e1ee758fde18425dbce46ccddab61afc4d83b90d27febdf928d8a18bfc');
+    $usdcMintStr = defined('GRID402_SOLANA_USDC_MINT') ? (string) GRID402_SOLANA_USDC_MINT : 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+    $expectedUsdcMintBin = grid402_base58_decode($usdcMintStr);
+    if ($expectedUsdcMintBin === null || strlen($expectedUsdcMintBin) !== 32) {
+        return null;
+    }
+
+    $accountKeys = [];
     $tokenProgIndices = [];
     for ($i = 0; $i < $numAccounts; $i++) {
         $key = substr($txBytes, $offset, 32);
         $offset += 32;
+        $accountKeys[$i] = $key;
         if ($key === $splTokenBin || $key === $splToken22Bin) {
             $tokenProgIndices[$i] = true;
         }
@@ -342,7 +415,7 @@ function grid402_solana_extract_spl_transfer_amount(string $txBytes): ?int {
         return null;
     }
 
-    $maxFound = null;
+    $foundAmounts = [];
     for ($i = 0; $i < $numIx; $i++) {
         if ($offset >= $len) {
             break;
@@ -352,7 +425,10 @@ function grid402_solana_extract_spl_transfer_amount(string $txBytes): ?int {
         if ($acctCount === null || $offset + $acctCount > $len) {
             break;
         }
-        $offset += $acctCount;
+        $ixAccounts = [];
+        for ($a = 0; $a < $acctCount; $a++) {
+            $ixAccounts[] = ord($txBytes[$offset++]);
+        }
         $dataLen = grid402_solana_read_compact_u16($txBytes, $offset);
         if ($dataLen === null || $offset + $dataLen > $len) {
             break;
@@ -367,18 +443,27 @@ function grid402_solana_extract_spl_transfer_amount(string $txBytes): ?int {
         // SPL Token Transfer (opcode 3, 9 bytes) ou TransferChecked (opcode 12, 10 bytes, decimals === 6)
         $isTransfer = ($opcode === 3 && $dataLen === 9);
         $isTransferChecked = ($opcode === 12 && $dataLen === 10 && ord($ixData[9]) === 6);
+        if ($isTransferChecked) {
+            if (count($ixAccounts) < 4) {
+                continue;
+            }
+            $mintIdx = $ixAccounts[1];
+            if (!isset($accountKeys[$mintIdx]) || $accountKeys[$mintIdx] !== $expectedUsdcMintBin) {
+                continue;
+            }
+        }
         if ($isTransfer || $isTransferChecked) {
             $unpacked = @unpack('Pamt', substr($ixData, 1, 8));
             if (is_array($unpacked) && isset($unpacked['amt']) && (int) $unpacked['amt'] > 0) {
-                $amt = (int) $unpacked['amt'];
-                if ($maxFound === null || $amt > $maxFound) {
-                    $maxFound = $amt;
-                }
+                $foundAmounts[] = (int) $unpacked['amt'];
             }
         }
     }
 
-    return $maxFound;
+    if (count($foundAmounts) !== 1) {
+        return null;
+    }
+    return $foundAmounts[0];
 }
 
 /**
@@ -772,21 +857,31 @@ function grid402_nonce_store_mutate(callable $mutator): mixed {
 
     $result = null;
     if (flock($fp, LOCK_EX)) {
-        $entries = grid402_read_locked_json($fp, []);
+        $read = grid402_read_locked_json_strict($fp, []);
+        if (empty($read['ok'])) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return null;
+        }
+        $entries = $read['data'];
 
         $now = time();
+        $expiredRemoved = false;
         foreach ($entries as $k => $entry) {
             if (($now - (int) ($entry['ts'] ?? 0)) > GRID402_NONCE_TTL_SECONDS) {
                 unset($entries[$k]);
+                $expiredRemoved = true;
             }
         }
 
+        $beforeMutation = $entries;
         $result = $mutator($entries, $now);
 
-        ftruncate($fp, 0);
-        rewind($fp);
-        fwrite($fp, (string) json_encode($entries, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-        fflush($fp);
+        if ($expiredRemoved || $entries !== $beforeMutation) {
+            if (!grid402_write_locked_json($fp, $entries)) {
+                $result = null;
+            }
+        }
         flock($fp, LOCK_UN);
     }
     fclose($fp);
@@ -1481,11 +1576,15 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
                 'reason' => 'O esquema incentiv-eoa-tx (eip155:24101) nao e aceito para compra/emissao de Session Pass (/api/v1/pass e /api/v1/pass-emitir).',
             ];
         }
-        $nonceKey = 'incentiv:' . hash('sha256', strtolower((string) ($decoded['signed_transaction'] ?? '')));
+        $incRaw = strtolower(trim((string) ($decoded['signed_transaction'] ?? '')));
+        $incNorm = '0x' . (string) preg_replace('/^0x/i', '', $incRaw);
+        $nonceKey = 'incentiv:' . hash('sha256', $incNorm);
         $payerAddress = '';
         $rawPaidUnits = $requiredRawUnits;
     } elseif ($isSvm) {
-        $nonceKey = 'solana:' . hash('sha256', (string) ($decoded['transaction'] ?? ''));
+        $svmRaw = (string) ($decoded['transaction'] ?? '');
+        $svmBytes = grid402_base64_decode_strict($svmRaw);
+        $nonceKey = 'solana:' . hash('sha256', $svmBytes !== null ? $svmBytes : $svmRaw);
         $payerAddress = '';
         // Proteção contra inflação: no SVM, o valor liquidado é derivado exclusivamente do montante requerido e validado
         $rawPaidUnits = $requiredRawUnits;
@@ -1611,7 +1710,15 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
         $verifyAmt = $verify['data']['amount'] ?? $verify['data']['value'] ?? null;
         if ((is_string($verifyAmt) || is_int($verifyAmt)) && preg_match('/^\d{1,18}$/', trim((string) $verifyAmt)) === 1) {
             $parsedVerifyAmt = (int) trim((string) $verifyAmt);
-            if ($parsedVerifyAmt > $rawPaidUnits) {
+            $payloadMaxAmt = ($decoded['amount'] !== null && preg_match('/^\d{1,18}$/', (string) $decoded['amount']) === 1)
+                ? (int) $decoded['amount']
+                : null;
+            if ($payloadMaxAmt !== null) {
+                $cappedAmt = min($parsedVerifyAmt, $payloadMaxAmt);
+                if ($cappedAmt > $rawPaidUnits) {
+                    $rawPaidUnits = $cappedAmt;
+                }
+            } elseif ($parsedVerifyAmt > $rawPaidUnits) {
                 $rawPaidUnits = $parsedVerifyAmt;
             }
         }
@@ -1753,8 +1860,14 @@ function grid402_settle_exact_payment(array $verified): array {
         'solana' => 'solana:' . $settlementTx,
         default => $settledSlug . ':' . strtolower($settlementTx),
     };
-    if (function_exists('grid402_claim_transaction_lock')) {
-        grid402_claim_transaction_lock($txLockKey);
+    if (function_exists('grid402_claim_transaction_lock') && !grid402_claim_transaction_lock($txLockKey)) {
+        return [
+            'valid' => false,
+            'code' => 403,
+            'category' => 'replay',
+            'auth_type' => $authType,
+            'reason' => 'Transacao ja registrada (replay bloqueado apos settle).',
+        ];
     }
 
     return [

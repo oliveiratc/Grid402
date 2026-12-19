@@ -306,6 +306,23 @@ function grid402_check_sandbox_rate_limit(string $clientIp): array {
 }
 
 /**
+ * Normaliza chave de trava de transacao preservando case Base58 em assinaturas Solana.
+ */
+function grid402_normalize_tx_lock_key(string $txHash): string {
+    $trimmed = trim($txHash);
+    if ($trimmed === '') {
+        return '';
+    }
+    if (preg_match('/^solana:(.+)$/i', $trimmed, $m) === 1) {
+        return 'solana:' . trim($m[1]);
+    }
+    if (preg_match('/^[1-9A-HJ-NP-Za-km-z]{64,96}$/', $trimmed) === 1) {
+        return $trimmed;
+    }
+    return strtolower($trimmed);
+}
+
+/**
  * Adquire trava atômica exclusiva (flock) e reserva a transação contra condições de corrida (TOCTOU)
  */
 function grid402_claim_transaction_lock(string $txHash): bool {
@@ -322,17 +339,23 @@ function grid402_claim_transaction_lock(string $txHash): bool {
 
     $acquired = false;
     if (flock($fp, LOCK_EX)) {
-        $txs = grid402_read_locked_json($fp, []);
+        $read = grid402_read_locked_json_strict($fp, []);
+        if (empty($read['ok'])) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return false;
+        }
+        $txs = $read['data'];
 
-        $lowerHash = strtolower($txHash);
+        $lockKey = grid402_normalize_tx_lock_key($txHash);
 
-        if (isset($txs[$lowerHash])) {
+        if ($lockKey === '' || isset($txs[$lockKey])) {
             // Já utilizada por outra requisição (Replay Attack bloqueado)
             $acquired = false;
         } else {
             // Reserva atômica imediata
             $now = time();
-            $txs[$lowerHash] = $now;
+            $txs[$lockKey] = $now;
 
             // Auto-limpeza de registros com mais de 7 dias (604800 segundos)
             $cleaned = [];
@@ -342,11 +365,7 @@ function grid402_claim_transaction_lock(string $txHash): bool {
                 }
             }
 
-            ftruncate($fp, 0);
-            rewind($fp);
-            fwrite($fp, (string) json_encode($cleaned, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-            fflush($fp);
-            $acquired = true;
+            $acquired = grid402_write_locked_json($fp, $cleaned);
         }
 
         flock($fp, LOCK_UN);
@@ -371,15 +390,18 @@ function grid402_release_transaction_lock(string $txHash): void {
     }
 
     if (flock($fp, LOCK_EX)) {
-        $txs = grid402_read_locked_json($fp, []);
+        $read = grid402_read_locked_json_strict($fp, []);
+        if (empty($read['ok'])) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+            return;
+        }
+        $txs = $read['data'];
 
-        $lowerHash = strtolower($txHash);
-        if (isset($txs[$lowerHash])) {
-            unset($txs[$lowerHash]);
-            ftruncate($fp, 0);
-            rewind($fp);
-            fwrite($fp, (string) json_encode($txs, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-            fflush($fp);
+        $lockKey = grid402_normalize_tx_lock_key($txHash);
+        if ($lockKey !== '' && isset($txs[$lockKey])) {
+            unset($txs[$lockKey]);
+            grid402_write_locked_json($fp, $txs);
         }
 
         flock($fp, LOCK_UN);

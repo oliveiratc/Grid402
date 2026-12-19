@@ -46,21 +46,44 @@ function grid402_pass_activity_class(array $entry): string {
     if (preg_match('/\A(?:promo:[a-z0-9_-]+:[1-9][0-9]*:[a-f0-9]{16}|promo_rew_[a-f0-9]{16})\z/i', $ref)) {
         return 'promotion';
     }
-    if (preg_match('/\A(?:(?:(?:base|polygon|arbitrum|optimism|ethereum):)?0x[a-f0-9]{64}|solana:[a-z0-9]{64,96}|x402_[a-f0-9]{16}|mp_pay_[0-9]+|mp_sub_init_[a-z0-9_-]+|stripe_sess_cs_live_[a-z0-9_-]+)\z/i', $ref)) {
+    if (preg_match('/\A(?:(?:(?:base|polygon|arbitrum|optimism|ethereum|incentiv):)?0x[a-f0-9]{64}|solana:[a-z0-9]{64,96}|x402_[a-f0-9]{16}|mp_pay_[0-9]+|mp_sub_init_[a-z0-9_-]+|stripe_sess_cs_live_[a-z0-9_-]+)\z/i', $ref)) {
         return 'commercial';
     }
     return 'unknown';
 }
 
 /**
- * Obtém o segredo criptográfico para assinatura HMAC dos tokens de passe
+ * Obtém o segredo criptográfico ativo para assinatura HMAC dos tokens de passe
  */
 function grid402_pass_secret(): string {
-    $privKey = (string) grid402_env('GRID402_ORACLE_PRIVATE_KEY', '');
+    $dedicated = trim((string) grid402_env('GRID402_PASS_HMAC_SECRET', ''));
+    if ($dedicated !== '') {
+        return hash('sha256', 'grid402_pass_v2:' . $dedicated);
+    }
+    $privKey = trim((string) grid402_env('GRID402_ORACLE_PRIVATE_KEY', ''));
     if ($privKey !== '') {
         return hash('sha256', 'grid402_pass_v1:' . $privKey);
     }
     return hash('sha256', 'grid402_pass_v1:' . GRID402_CRON_SECRET . ':' . GRID402_WALLET_ADDRESS);
+}
+
+/**
+ * Retorna os segredos válidos para verificação HMAC (ativo + anterior + legados) garantindo rotação sem downtime.
+ *
+ * @return string[]
+ */
+function grid402_pass_verify_secrets(): array {
+    $secrets = [grid402_pass_secret()];
+    $prev = trim((string) grid402_env('GRID402_PASS_HMAC_SECRET_PREVIOUS', ''));
+    if ($prev !== '') {
+        $secrets[] = hash('sha256', 'grid402_pass_v2:' . $prev);
+    }
+    $privKey = trim((string) grid402_env('GRID402_ORACLE_PRIVATE_KEY', ''));
+    if ($privKey !== '') {
+        $secrets[] = hash('sha256', 'grid402_pass_v1:' . $privKey);
+    }
+    $secrets[] = hash('sha256', 'grid402_pass_v1:' . GRID402_CRON_SECRET . ':' . GRID402_WALLET_ADDRESS);
+    return array_values(array_unique($secrets));
 }
 
 /**
@@ -80,11 +103,13 @@ function grid402_pass_verify_token_format(string $token): ?string {
     }
     $passId = $m[1];
     $providedHmac = $m[2];
-    $expectedHmac = grid402_pass_sign_id($passId);
-    if (!hash_equals($expectedHmac, $providedHmac)) {
-        return null;
+    foreach (grid402_pass_verify_secrets() as $secret) {
+        $expectedHmac = substr(hash_hmac('sha256', strtolower($passId), $secret), 0, 16);
+        if (hash_equals($expectedHmac, $providedHmac)) {
+            return $passId;
+        }
     }
-    return $passId;
+    return null;
 }
 
 /**

@@ -91,6 +91,7 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
         .uptime-strip { display:grid; grid-template-columns:repeat(30,1fr); gap:4px; margin:.75rem 0; }
         .uptime-bar { height:28px; border-radius:4px; background:var(--ok); opacity:.9; }
         .uptime-bar.degraded { background:var(--warn); }
+        .uptime-bar.no-data { background:#334155; opacity:.55; }
         .notice-box { background:rgba(0,240,255,.06); border:1px solid rgba(0,240,255,.28); border-radius:10px; padding:1rem 1.2rem; margin:1.2rem 0; }
     </style>
 </head>
@@ -159,11 +160,18 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
         <?php foreach ($uptimeDays as $day):
             $dayStatus = (string)($day['status'] ?? 'UP');
             $dayDate = (string)($day['date'] ?? '');
-            $dayPct = number_format((float)($day['uptime_pct'] ?? 100.0), 1);
-            $dayUp = (int)($day['services_up'] ?? $servicesTotal);
-            $dayTot = (int)($day['services_total'] ?? $servicesTotal);
+            $isNoData = ($dayStatus === 'NO_DATA' || !array_key_exists('uptime_pct', $day) || $day['uptime_pct'] === null);
+            $dayClass = $isNoData ? 'no-data' : ($dayStatus !== 'UP' ? 'degraded' : '');
+            if ($isNoData) {
+                $dayTitle = "{$dayDate}: No data (0 probes)";
+            } else {
+                $dayPct = number_format((float)$day['uptime_pct'], 1);
+                $dayUp = (int)($day['services_up'] ?? $servicesTotal);
+                $dayTot = (int)($day['services_total'] ?? $servicesTotal);
+                $dayTitle = "{$dayDate}: {$dayPct}% ({$dayUp}/{$dayTot} UP)";
+            }
         ?>
-            <div class="uptime-bar <?php echo $dayStatus !== 'UP' ? 'degraded' : ''; ?>" title="<?php echo htmlspecialchars("{$dayDate}: {$dayPct}% ({$dayUp}/{$dayTot} UP)"); ?>"></div>
+            <div class="uptime-bar <?php echo $dayClass; ?>" title="<?php echo htmlspecialchars($dayTitle); ?>"></div>
         <?php endforeach; ?>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted);">
