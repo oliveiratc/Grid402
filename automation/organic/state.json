@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T17:44:27.340Z",
+  "updated_at": "2026-12-21T21:07:50.558Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -171,6 +171,26 @@
       "external_url": "https://dev.to/oliveiratc/zero-db-domain-ssl-and-dmarc-health-checks-offline-ecdsa-payload-verification-1il0",
       "error": null,
       "updated_at": "2026-12-18T17:44:27.340Z"
+    },
+    "w03-li-1": {
+      "id": "w03-li-1",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-21",
+      "status": "published",
+      "external_id": "urn:li:share:7540885766785392640",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7540885766785392640",
+      "error": null,
+      "updated_at": "2026-12-21T21:07:49.999Z"
+    },
+    "w13-rd-devops-gate": {
+      "id": "w13-rd-devops-gate",
+      "channel": "reddit",
+      "scheduled_for": "2026-12-21",
+      "status": "dispatched_telegram",
+      "external_id": "364",
+      "external_url": "https://www.reddit.com/r/devops/submit",
+      "error": null,
+      "updated_at": "2026-12-21T21:07:50.558Z"
     }
   }
 }
