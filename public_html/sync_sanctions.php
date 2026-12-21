@@ -46,7 +46,10 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
             'eu_fsfi' => [
                 'url' => (string) grid402_env('GRID402_SANCTIONS_EU_URL', 'https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw'),
                 'fallback_urls' => array_values(array_filter([
-                    (string) grid402_env('GRID402_SANCTIONS_EU_FALLBACK_URL', 'https://data.opensanctions.org/datasets/latest/eu_fsf/source.xml'),
+                    (string) grid402_env(
+                        'GRID402_SANCTIONS_EU_FALLBACK_URL',
+                        (defined('GRID402_TESTING') && GRID402_TESTING === true) ? '' : 'https://data.opensanctions.org/datasets/latest/eu_fsf/source.xml'
+                    ),
                 ])),
                 'authority' => 'European Union Financial Sanctions (FSFi)',
                 'license' => 'EU Open Data (Commission Decision 2011/833/EU)',
