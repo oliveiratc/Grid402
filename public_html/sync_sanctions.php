@@ -45,6 +45,9 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
             ],
             'eu_fsfi' => [
                 'url' => (string) grid402_env('GRID402_SANCTIONS_EU_URL', 'https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw'),
+                'fallback_urls' => array_values(array_filter([
+                    (string) grid402_env('GRID402_SANCTIONS_EU_FALLBACK_URL', 'https://data.opensanctions.org/datasets/latest/eu_fsf/source.xml'),
+                ])),
                 'authority' => 'European Union Financial Sanctions (FSFi)',
                 'license' => 'EU Open Data (Commission Decision 2011/833/EU)',
                 'fixture_candidates' => ['eu_fsfi.xml', 'eu_fsf.xml'],
@@ -250,9 +253,22 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                         $localFile = $tmpWorkDir . '/' . $sourceKey . $ext;
                         $dlTimeout = ($sourceKey === 'au_dfat') ? 15 : 300;
                         $maxRetries = $isOptional ? 0 : 1;
-                        try {
-                            grid402_sanctions_download_to_file($meta['url'], $localFile, $dlTimeout, $expectedType, $maxRetries);
-                        } catch (Throwable $dlErr) {
+                        $candidateUrls = array_values(array_unique(array_filter(array_merge(
+                            [$meta['url']],
+                            is_array($meta['fallback_urls'] ?? null) ? $meta['fallback_urls'] : []
+                        ))));
+                        $dlSuccess = false;
+                        $lastDlErr = null;
+                        foreach ($candidateUrls as $candidateUrl) {
+                            try {
+                                grid402_sanctions_download_to_file((string) $candidateUrl, $localFile, $dlTimeout, $expectedType, $maxRetries);
+                                $dlSuccess = true;
+                                break;
+                            } catch (Throwable $candidateErr) {
+                                $lastDlErr = $candidateErr;
+                            }
+                        }
+                        if (!$dlSuccess) {
                             if ($isOptional) {
                                 if (is_file($lastGood) && is_readable($lastGood)) {
                                     $localFile = $lastGood;
@@ -267,7 +283,7 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                                     continue;
                                 }
                             } else {
-                                throw $dlErr;
+                                throw ($lastDlErr ?? new RuntimeException("Falha ao baixar {$sourceKey}"));
                             }
                         }
                     }
