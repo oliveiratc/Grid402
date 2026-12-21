@@ -70,7 +70,7 @@ if (!function_exists('grid402_sanctions_feed_definitions')) {
 }
 
 if (!function_exists('grid402_sanctions_download_to_file')) {
-    function grid402_sanctions_download_to_file(string $url, string $destPath, int $timeoutSec = 300, string $expectedType = '', int $maxRetries = 1): void {
+    function grid402_sanctions_download_to_file(string $url, string $destPath, int $timeoutSec = 300, string $expectedType = '', int $maxRetries = 3): void {
         $attempts = max(0, $maxRetries) + 1;
         $lastError = 'Erro desconhecido ao baixar ' . $url;
 
@@ -88,7 +88,8 @@ if (!function_exists('grid402_sanctions_download_to_file')) {
                 CURLOPT_COOKIEFILE => '',
                 CURLOPT_CONNECTTIMEOUT => 15,
                 CURLOPT_TIMEOUT => max(5, $timeoutSec),
-                CURLOPT_ENCODING => '',
+                CURLOPT_ENCODING => $attempt > 1 ? 'identity' : '',
+                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
                 CURLOPT_USERAGENT => 'Grid402-Sanctions-Sync/1.0 (+https://grid402.online)',
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
@@ -148,7 +149,7 @@ if (!function_exists('grid402_sanctions_download_to_file')) {
 
             if ($attempt < $attempts) {
                 if (!(defined('GRID402_TESTING') && GRID402_TESTING === true)) {
-                    sleep(1);
+                    sleep(min(5, $attempt * 2));
                 }
             }
         }
