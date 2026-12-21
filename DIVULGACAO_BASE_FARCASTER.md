@@ -62,16 +62,11 @@ npm publish --access public
 
 ## 3. Submissão nos Diretórios Globais de MCP e Agentes
 
-### 3.1. Smithery.ai
-O arquivo `smithery.yaml` na raiz já está configurado. Para submeter:
-1. Acesse [https://smithery.ai/submit](https://smithery.ai/submit)
-2. Informe `https://github.com/oliveiratc/Grid402`
-
-### 3.2. Glama.ai
+### 3.1. Glama.ai
 O arquivo `glama.json` já está configurado com `grid402-mcp` (37 tools / 35 APIs). Confirme a indexação no painel do Glama.
 
-### 3.3. `awesome-mcp-servers` (GitHub)
-Abra uma Pull Request em [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers) com:
+### 3.2. `awesome-mcp-servers` (GitHub)
+PR ativa: [#20515](https://github.com/punkpeye/awesome-mcp-servers/pull/20515) em [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers):
 ```markdown
 - [Grid402 MCP Server](https://github.com/oliveiratc/Grid402/tree/main/mcp) - 37 verifiable oracle tools and 35 APIs (KYB 360 Dossier, OFAC/DFAT Sanctions, GLEIF LEI, US SEC EDGAR, Brazil CNPJ, DNS/SSL/OSV) with ECDSA proofs via HTTP x402 v2 (Base, Polygon, Arbitrum, Solana) or prepaid Session Pass.
 ```
