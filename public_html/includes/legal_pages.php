@@ -104,7 +104,7 @@ function grid402_build_legal_page(string $slug): array {
     $safeSupportEmail = htmlspecialchars((string) $id['support_email'], ENT_QUOTES, 'UTF-8');
     $updatedAt = '2026-12-01';
 
-    $identityBoxHtml = '<div style="padding:.85rem 1rem;border-radius:10px;background:#0F172A;border:1px solid #1E2C4F;margin-bottom:1.25rem;font-size:.9rem;">'
+    $identityBoxHtml = '<div data-nosnippet style="padding:.85rem 1rem;border-radius:10px;background:#0F172A;border:1px solid #1E2C4F;margin-bottom:1.25rem;font-size:.9rem;">'
         . '<strong>Controlador / Fornecedor (Decreto 7.962/2013 &amp; GDPR Art. 13):</strong> ' . $safeName
         . ' · <strong>Documento:</strong> ' . $safeDoc
         . '<br><strong>Endereço:</strong> ' . $safeAddr
