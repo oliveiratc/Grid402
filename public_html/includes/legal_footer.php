@@ -49,17 +49,17 @@ if (!function_exists('grid402_render_legal_footer')) {
         $dpoEmail = htmlspecialchars((string) $id['dpo_email'], ENT_QUOTES, 'UTF-8');
         $supEmail = htmlspecialchars((string) $id['support_email'], ENT_QUOTES, 'UTF-8');
 
-        return '<footer class="g402-legal-footer no-print" style="margin-top:2.2rem;padding-top:1.25rem;border-top:1px solid #1E2C4F;font-size:.8rem;color:#94A3B8;line-height:1.55;">'
-            . '<div style="display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:.6rem;">'
-            . '<a href="/terms" style="color:#CBD5E1;">Termos de Uso</a>'
-            . '<a href="/privacy" style="color:#CBD5E1;">Privacidade (LGPD/GDPR)</a>'
-            . '<a href="/cookies" style="color:#CBD5E1;">Cookies</a>'
-            . '<a href="/dpa" style="color:#CBD5E1;">DPA B2B</a>'
-            . '<a href="/trust" style="color:#CBD5E1;">Trust &amp; Transparência</a>'
-            . '<a href="/payment-dashboard" style="color:#CBD5E1;">Extrato &amp; Assinaturas</a>'
+        return '<footer class="g402-legal-footer no-print" style="margin-top:3rem;padding-top:1.5rem;border-top:1px solid rgba(148,163,184,.16);font-size:.82rem;color:#9AA6B8;line-height:1.6;">'
+            . '<div style="display:flex;flex-wrap:wrap;gap:1.15rem;margin-bottom:.75rem;">'
+            . '<a href="/terms" style="color:#E2E8F0;text-decoration:none;">Termos de Uso</a>'
+            . '<a href="/privacy" style="color:#E2E8F0;text-decoration:none;">Privacidade (LGPD/GDPR)</a>'
+            . '<a href="/cookies" style="color:#E2E8F0;text-decoration:none;">Cookies</a>'
+            . '<a href="/dpa" style="color:#E2E8F0;text-decoration:none;">DPA B2B</a>'
+            . '<a href="/trust" style="color:#E2E8F0;text-decoration:none;">Trust &amp; Transparência</a>'
+            . '<a href="/payment-dashboard" style="color:#E2E8F0;text-decoration:none;">Extrato &amp; Assinaturas</a>'
             . '</div>'
             . '<div><strong>' . $name . '</strong> · Documento: ' . $doc . ' · Endereço: ' . $addr . '</div>'
-            . '<div>Suporte: <a href="mailto:' . $supEmail . '" style="color:#00F0FF;">' . $supEmail . '</a> · Encarregado / DPO (' . $dpoName . '): <a href="mailto:' . $dpoEmail . '" style="color:#00F0FF;">' . $dpoEmail . '</a></div>'
+            . '<div>Suporte: <a href="mailto:' . $supEmail . '" style="color:#22D3EE;text-decoration:none;">' . $supEmail . '</a> · Encarregado / DPO (' . $dpoName . '): <a href="mailto:' . $dpoEmail . '" style="color:#22D3EE;text-decoration:none;">' . $dpoEmail . '</a></div>'
             . '</footer>';
     }
 }

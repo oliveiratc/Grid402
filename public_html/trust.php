@@ -69,30 +69,30 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
     'emit_canonical' => true,
 ]); ?>
     <style>
-        :root { --bg:#060B19; --surface:#0B132B; --border:#1E2C4F; --text:#F8FAFC; --muted:#94A3B8; --ok:#10B981; --primary:#00F0FF; --warn:#F59E0B; }
+        :root { --bg:#070B12; --surface:#0D131F; --border:rgba(148,163,184,.16); --text:#F1F5F9; --muted:#9AA6B8; --ok:#10B981; --primary:#22D3EE; --warn:#F59E0B; --font-sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
         * { box-sizing:border-box; }
-        body { margin:0; background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; line-height:1.6; }
-        .container { max-width:1060px; margin:0 auto; padding:2rem 1.25rem 4rem; }
-        h1 { font-size:2rem; letter-spacing:-.04em; margin-bottom:.25rem; }
-        h2 { color:var(--primary); font-size:1.25rem; margin-top:2.2rem; }
-        p { color:var(--muted); }
-        .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1rem; margin:1.5rem 0; }
-        .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; }
-        .value { font-size:1.6rem; font-weight:700; color:var(--text); }
+        body { margin:0; background:var(--bg); background-image:radial-gradient(ellipse 75% 36% at 50% -10%, rgba(34,211,238,.08), transparent 70%); color:var(--text); font-family:var(--font-sans); font-variant-numeric:tabular-nums; line-height:1.6; -webkit-font-smoothing:antialiased; }
+        .container { max-width:1080px; margin:0 auto; padding:2.5rem 1.5rem 4rem; }
+        h1 { font-size:clamp(2rem,4vw,2.65rem); font-weight:800; letter-spacing:-.04em; line-height:1.08; margin:0 0 .55rem; }
+        h2 { color:var(--text); font-size:1.3rem; font-weight:700; letter-spacing:-.02em; margin-top:2.4rem; }
+        p { color:var(--muted); max-width:65ch; }
+        .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:10px; overflow:hidden; margin:1.75rem 0; }
+        .card { background:var(--surface); padding:1.2rem; }
+        .value { font-size:1.6rem; font-weight:700; color:var(--text); font-variant-numeric:tabular-nums; }
         .ok { color:var(--ok); }
-        code { color:var(--primary); font-family:'JetBrains Mono',monospace; font-size:.88rem; }
+        code { color:var(--primary); font-family:var(--font-mono); font-size:.86rem; }
         a { color:var(--primary); }
-        li { color:#CBD5E1; margin:.25rem 0; }
-        .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:10px; margin:1rem 0; }
+        li { color:#CBD5E1; margin:.3rem 0; }
+        .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:10px; background:var(--surface); margin:1rem 0; }
         table { width:100%; border-collapse:collapse; min-width:720px; }
-        th, td { text-align:left; padding:.65rem .75rem; border-bottom:1px solid var(--border); vertical-align:top; font-size:.9rem; }
-        th { color:#CBD5E1; background:#111C38; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; }
+        th, td { text-align:left; padding:.75rem .9rem; border-bottom:1px solid var(--border); vertical-align:top; font-size:.9rem; }
+        th { color:#CBD5E1; background:rgba(148,163,184,.05); font-size:.84rem; font-weight:600; }
         tr:last-child td { border-bottom:0; }
         .uptime-strip { display:grid; grid-template-columns:repeat(30,1fr); gap:4px; margin:.75rem 0; }
-        .uptime-bar { height:28px; border-radius:4px; background:var(--ok); opacity:.9; }
+        .uptime-bar { height:28px; border-radius:4px; background:var(--ok); opacity:.92; }
         .uptime-bar.degraded { background:var(--warn); }
         .uptime-bar.no-data { background:#334155; opacity:.55; }
-        .notice-box { background:rgba(0,240,255,.06); border:1px solid rgba(0,240,255,.28); border-radius:10px; padding:1rem 1.2rem; margin:1.2rem 0; }
+        .notice-box { background:rgba(34,211,238,.06); border:1px solid rgba(34,211,238,.26); border-radius:10px; padding:1.1rem 1.25rem; margin:1.25rem 0; }
     </style>
 </head>
 <body>

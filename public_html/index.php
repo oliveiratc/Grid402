@@ -3872,48 +3872,69 @@ grid402_log_public_visit('/');
     <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <style>
         :root {
-            --bg: #060B19;
-            --surface: #0B132B;
-            --surface-hover: #111C38;
-            --border: #1E2C4F;
-            --border-glow: rgba(0, 240, 255, 0.25);
-            --text-main: #F8FAFC;
-            --text-muted: #94A3B8;
-            --primary: #0052FF;
-            --primary-glow: rgba(0, 82, 255, 0.25);
-            --secondary: #00F0FF;
-            --accent: #00F0FF;
-            --accent-glow: rgba(0, 240, 255, 0.2);
+            --bg: #070B12;
+            --surface: #0D131F;
+            --surface-hover: #131C2D;
+            --border: rgba(148, 163, 184, 0.16);
+            --border-strong: rgba(148, 163, 184, 0.28);
+            --border-glow: rgba(34, 211, 238, 0.32);
+            --text-main: #F1F5F9;
+            --text-muted: #9AA6B8;
+            --primary: #22D3EE;
+            --primary-ink: #041018;
+            --primary-glow: rgba(34, 211, 238, 0.18);
+            --secondary: #22D3EE;
+            --accent: #22D3EE;
+            --accent-glow: rgba(34, 211, 238, 0.14);
             --warning: #F59E0B;
-            --danger: #EF4444;
-            --font-heading: 'Space Grotesk', system-ui, sans-serif;
-            --font-sans: 'Inter', system-ui, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
+            --danger: #F87171;
+            --ok: #10B981;
+            --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --text-heading: 1.5rem;
+            --text-body: 0.96rem;
+            --text-sm: 0.84rem;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html { scroll-behavior: smooth; }
         body {
             background-color: var(--bg);
+            background-image:
+                radial-gradient(ellipse 80% 42% at 50% -10%, rgba(34, 211, 238, 0.09), transparent 70%),
+                linear-gradient(180deg, #070B12 0%, #090F1A 100%);
             color: var(--text-main);
             font-family: var(--font-sans);
+            font-size: var(--text-body);
+            font-variant-numeric: tabular-nums;
             line-height: 1.6;
-            padding: 0 1.5rem;
+            padding: 0;
             min-height: 100vh;
             overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
         h1, h2, h3, h4 {
             font-family: var(--font-heading);
-            letter-spacing: -0.5px;
+            letter-spacing: -0.03em;
+            color: var(--text-main);
         }
         p {
-            text-align: justify;
-            text-justify: inter-word;
+            text-align: left;
+            max-width: 65ch;
         }
         .container {
-            max-width: 1100px;
+            max-width: 1160px;
             margin: 0 auto;
-            padding: 3rem 0;
+            padding: 2rem 1.5rem 4rem;
             width: 100%;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
         }
         header {
             display: flex;
@@ -4060,119 +4081,256 @@ grid402_log_public_visit('/');
             50% { opacity: 0.4; transform: scale(0.85); }
         }
         .hero {
-            margin: 3.5rem 0;
+            padding: 3.75rem 0 2.75rem;
             text-align: center;
+            max-width: 980px;
+            margin: 0 auto;
         }
-        .hero-tag {
-            color: var(--accent);
-            font-family: var(--font-mono);
-            font-size: 0.9rem;
-            font-weight: 600;
-            margin-bottom: 0.75rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+        .hero-status-line {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.55rem;
+            color: var(--text-muted);
+            font-size: var(--text-sm);
+            font-variant-numeric: tabular-nums;
+            margin-bottom: 1.5rem;
+        }
+        .hero-status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: var(--ok);
+            flex-shrink: 0;
         }
         .hero h1 {
-            font-size: 2.6rem;
-            font-weight: 700;
-            line-height: 1.2;
-            letter-spacing: -1px;
-            margin-bottom: 1.25rem;
-            background: linear-gradient(180deg, #FFFFFF 0%, #CBD5E1 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            font-size: clamp(2.4rem, 5.4vw, 4.35rem);
+            font-weight: 800;
+            line-height: 1.04;
+            letter-spacing: -0.045em;
+            margin: 0 auto 1.35rem;
+            max-width: 18ch;
+            color: #F8FAFC;
         }
         .hero p {
             color: var(--text-muted);
-            font-size: 1.15rem;
-            max-width: 680px;
-            margin: 0 auto 2rem;
-            text-align: justify;
-            text-justify: inter-word;
+            font-size: var(--text-body);
+            max-width: 62ch;
+            margin: 0 auto 1.85rem;
+            text-align: center;
+            line-height: 1.65;
         }
         .cta-group {
             display: flex;
-            gap: 1rem;
+            gap: 0.75rem;
             justify-content: center;
+            align-items: center;
             flex-wrap: wrap;
+        }
+        .hero-secondary-links {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.4rem 1.25rem;
+            margin-top: 1.25rem;
+            font-size: var(--text-sm);
+        }
+        .hero-secondary-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 0.25rem 0;
+            border-bottom: 1px solid transparent;
+            transition: color 0.16s ease, border-color 0.16s ease;
+        }
+        .hero-secondary-links a:hover {
+            color: var(--text-main);
+            border-bottom-color: var(--accent);
+        }
+        .audience-tracks {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            margin: 1rem 0 3.25rem;
+        }
+        .audience-track {
+            padding: 1.75rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.65rem;
+            border-right: 1px solid var(--border);
+            transition: background-color 0.18s ease;
+        }
+        .audience-track:last-child {
+            border-right: none;
+        }
+        .audience-track:hover {
+            background-color: rgba(148, 163, 184, 0.04);
+        }
+        .audience-track h2 {
+            font-size: var(--text-heading);
+            font-weight: 700;
+            line-height: 1.2;
+            letter-spacing: -0.025em;
+            color: var(--text-main);
+        }
+        .audience-track p {
+            color: var(--text-muted);
+            font-size: var(--text-body);
+            line-height: 1.55;
+            margin: 0;
+            flex: 1;
+        }
+        .audience-track-meta {
+            font-family: var(--font-mono);
+            font-size: var(--text-sm);
+            color: var(--text-muted);
+            background: rgba(7, 11, 18, 0.65);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            padding: 0.55rem 0.75rem;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+        .audience-track-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-size: var(--text-sm);
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            margin-top: 0.25rem;
+            transition: color 0.16s ease, transform 0.16s ease;
+        }
+        .audience-track-link:hover {
+            color: #F1F5F9;
+            transform: translateX(2px);
+        }
+        @media (max-width: 860px) {
+            .audience-tracks {
+                grid-template-columns: 1fr;
+            }
+            .audience-track {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                padding: 1.5rem 0.25rem;
+            }
+            .audience-track:last-child {
+                border-bottom: none;
+            }
+        }
+        .section-heading-row {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+        .section-heading-row h2 {
+            font-size: var(--text-heading);
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+        .section-heading-row p {
+            color: var(--text-muted);
+            font-size: var(--text-body);
+            margin: 0;
         }
         .btn {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.75rem 1.4rem;
+            justify-content: center;
+            gap: 0.45rem;
+            padding: 0.72rem 1.35rem;
             border-radius: 8px;
             font-weight: 600;
-            font-size: 0.95rem;
+            font-size: var(--text-sm);
             text-decoration: none;
-            transition: all 0.2s ease;
+            cursor: pointer;
+            transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+        }
+        .btn:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
         .btn-primary {
             background-color: var(--primary);
-            color: #FFFFFF;
-            box-shadow: 0 0 20px rgba(0, 82, 255, 0.35);
+            color: var(--primary-ink);
+            border: 1px solid transparent;
         }
-        .btn-primary:hover { background-color: #003ECC; }
+        .btn-primary:hover {
+            background-color: #67E8F9;
+            transform: translateY(-1px);
+        }
         .btn-outline {
-            background-color: var(--surface);
+            background-color: rgba(13, 19, 31, 0.85);
             color: var(--text-main);
-            border: 1px solid var(--border);
+            border: 1px solid var(--border-strong);
         }
-        .btn-outline:hover { background-color: var(--surface-hover); border-color: var(--accent); color: #fff; }
+        .btn-outline:hover {
+            background-color: var(--surface-hover);
+            border-color: var(--accent);
+            color: #FFFFFF;
+        }
 
         /* Grid de Serviços */
         .grid-services {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 1.25rem;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1px;
+            background-color: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
             margin-bottom: 3.5rem;
         }
         .card {
             background-color: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 12px;
+            border: none;
+            border-radius: 0;
             padding: 1.5rem;
-            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.18s ease;
         }
         .card:hover {
-            border-color: rgba(56, 189, 248, 0.4);
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+            background-color: var(--surface-hover);
         }
         .card-header {
             display: flex;
             justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.75rem;
+            align-items: baseline;
+            gap: 0.75rem;
+            margin-bottom: 0.65rem;
         }
         .card-title {
-            font-size: 1.1rem;
+            font-size: var(--text-body);
             font-weight: 700;
+            color: var(--text-main);
         }
         .card-category {
-            font-size: 0.75rem;
-            font-family: var(--font-mono);
-            background: rgba(56, 189, 248, 0.1);
-            color: var(--accent);
-            padding: 0.2rem 0.5rem;
-            border-radius: 4px;
+            font-size: var(--text-sm);
+            color: var(--text-muted);
+            white-space: nowrap;
         }
         .card-desc {
             color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 1rem;
-            min-height: 42px;
-            text-align: justify;
-            text-justify: inter-word;
+            font-size: var(--text-sm);
+            line-height: 1.55;
+            margin-bottom: 1.15rem;
+            flex: 1;
+            text-align: left;
         }
         .card-route {
             font-family: var(--font-mono);
-            font-size: 0.8rem;
-            background: #030712;
-            padding: 0.4rem 0.65rem;
+            font-size: var(--text-sm);
+            background: rgba(7, 11, 18, 0.75);
+            padding: 0.45rem 0.65rem;
             border-radius: 6px;
             border: 1px solid var(--border);
-            color: var(--primary);
+            color: var(--accent);
             word-break: break-all;
         }
 
@@ -5162,46 +5320,49 @@ grid402_log_public_visit('/');
 <body>
     <?php require_once __DIR__ . '/includes/nav.php'; grid402_render_public_nav(['active' => '/', 'show_lang' => true]); ?>
     <div class="container">
-        <div style="display:flex;justify-content:flex-end;margin:0.75rem 0 0;">
-            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;">
-                <a href="https://payapi.market/api/grid402-brazil-public-data-network-oracle" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);border-radius:999px;padding:0.3rem 0.75rem;font-size:0.75rem;font-family:var(--font-mono);font-weight:700;color:#34D399;transition:all 0.2s;" onmouseover="this.style.background='rgba(16,185,129,0.22)'" onmouseout="this.style.background='rgba(16,185,129,0.12)'">
-                    <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#10B981;box-shadow:0 0 6px #10B981;"></span>
-                    <span>PayAPI Market • Verified</span>
-                </a>
-                <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(163,230,53,0.12);border:1px solid rgba(163,230,53,0.4);border-radius:999px;padding:0.3rem 0.75rem;font-size:0.75rem;font-family:var(--font-mono);font-weight:700;color:#BEF264;transition:all 0.2s;" onmouseover="this.style.background='rgba(163,230,53,0.22)'" onmouseout="this.style.background='rgba(163,230,53,0.12)'">
-                    <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#A3E635;box-shadow:0 0 6px #A3E635;"></span>
-                    <span>mcprush • Grade A (37 Tools)</span>
-                </a>
-                <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;background:rgba(0,82,255,0.15);border:1px solid rgba(0,240,255,0.4);border-radius:999px;padding:0.3rem 0.75rem;font-size:0.75rem;font-family:var(--font-mono);font-weight:700;color:#00F0FF;transition:all 0.2s;" onmouseover="this.style.background='rgba(0,82,255,0.28)'" onmouseout="this.style.background='rgba(0,82,255,0.15)'">
-                    <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#00F0FF;box-shadow:0 0 6px #00F0FF;"></span>
-                    <span>Glama • Verified MCP</span>
-                </a>
-                <div class="badge-live">
-                    <span class="badge-pulse"></span>
-                    <?php $heroNetsPipe = (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? 'Base · Polygon · Arbitrum · Solana' : 'Base · Polygon · Arbitrum'; ?>
-                    <span data-i18n-count="<?php echo count($servicesCatalog); ?>" data-solana-enabled="<?php echo (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? '1' : '0'; ?>" id="badge-live-text"><?php echo $heroNetsPipe; ?> • <?php echo count($servicesCatalog); ?>/<?php echo count($servicesCatalog); ?> Services Operational</span>
-                </div>
-            </div>
-        </div>
-
         <section class="hero">
-            <div class="hero-tag" data-i18n="hero.tag">Global Microservices and M2M Oracle Hub for Autonomous AI Agents</div>
-            <h1 data-i18n="hero.title">Grid402: Global Open-Data and Network Utilities Infrastructure for AI Agents</h1>
-            <p data-i18n="hero.desc">Access 35 global and regional endpoints: BCB SGS OData/REST Time-Series (/bcb-sgs), Brazil Inflation (/inflation-br), Macro (/macro-br), Australian ABN/ACN ASIC Lookup (/abn), SEC EDGAR Company Lookup (/sec-company), Package/CVE Vuln Audit (/vuln-audit), Multi-Chain Live Telemetry (/chain-telemetry), Token Safety (/token-safety), Prediction Markets (/prediction-markets), Multi-Service Batch (POST /batch), 100% transient Web-to-Markdown (/extract), Email Verifier (/email-verify), KYB 360 AI Dossier, GLEIF LEI, 5-block official sanctions (OFAC/UN/EU/UK/AU DFAT), ECDSA notarization, DNS/SSL/BGP, ECB FX, Compliance 360, CEP, and CNPJ in milliseconds with zero signup or API keys. Gasless HTTP x402 via Coinbase CDP / PayAI across Base, Polygon, Arbitrum, and Solana — or Prepaid Session Pass via Stripe USD ($5 = 1,000 credits), Pix from R$ 4.90, or RapidAPI USD (&lt;15ms).</p>
-            <div class="cta-group">
-                <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section" class="btn btn-primary" style="background: linear-gradient(135deg, #0052FF 0%, #00F0FF 100%); color: #041024; font-weight: 800; box-shadow: 0 4px 18px rgba(0, 240, 255, 0.35);">💳 Stripe USD $5 (1,000 credits)</a>
-                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-primary" style="background: linear-gradient(135deg, #059669 0%, #10B981 100%); color: #04120D; font-weight: 800; box-shadow: 0 4px 18px rgba(16, 185, 129, 0.35);" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 credits)</a>
-                <a href="/dossie-kyb" class="btn btn-outline" style="border-color: rgba(0, 240, 255, 0.5); color: #00F0FF; font-weight: 700;" data-i18n="hero.btn.dossier">📄 KYB 360º Dossier</a>
-                <a href="#playground" class="btn btn-outline" style="border-color: var(--primary); color: var(--primary); font-weight: 700;" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
-                <a href="/catalog" class="btn btn-outline" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
-                <a href="/agents" class="btn btn-outline" data-i18n="hero.btn.agents">🤖 AI Agents Hub (x402)</a>
+            <div class="hero-status-line">
+                <span class="hero-status-dot" aria-hidden="true"></span>
+                <?php $heroNetsPipe = (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? 'Base · Polygon · Arbitrum · Solana' : 'Base · Polygon · Arbitrum'; ?>
+                <span data-i18n-count="<?php echo count($servicesCatalog); ?>" data-solana-enabled="<?php echo (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? '1' : '0'; ?>" id="badge-live-text"><?php echo $heroNetsPipe; ?> · <?php echo count($servicesCatalog); ?>/<?php echo count($servicesCatalog); ?> Services Operational</span>
             </div>
-            <p style="margin-top: .7rem; font-size: .82rem; color: var(--text-muted);" data-i18n-html="hero.subnote">
+            <h1 data-i18n="hero.title">Public data and verification for AI agents and humans</h1>
+            <p data-i18n="hero.desc">35 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
+            <div class="cta-group">
+                <a href="#playground" class="btn btn-primary" data-i18n="hero.btn.playground">Test Sandbox (3/day)</a>
+            </div>
+            <div class="hero-secondary-links" aria-label="Primary destinations">
+                <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section">Stripe USD $5 (1,000 credits)</a>
+                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" data-i18n="hero.btn.pix">Pix R$ 12 (400 credits)</a>
+                <a href="/dossie-kyb" data-i18n="hero.btn.dossier">KYB 360º Dossier</a>
+                <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
+                <a href="/agents" data-i18n="hero.btn.agents">AI Agents Hub (x402)</a>
+            </div>
+            <p style="margin: 1rem auto 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;" data-i18n-html="hero.subnote">
                 No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: Stripe USD Card / Apple Pay (from $5), gasless x402 (Base, Polygon, Arbitrum, Solana), RapidAPI (USD Card) or Pix (from R$ 4.90).
             </p>
-            <p style="margin-top: .45rem; font-size: .84rem; color: var(--text-muted);">
-                Precisa validar rapidamente um CNPJ brasileiro? <a href="/api-cnpj" style="color: var(--accent); text-decoration: underline;">Consultar CNPJ de fornecedor</a>
-            </p>
+        </section>
+
+        <!-- Três caminhos diretos: Agentes de IA, Pipelines M2M e Humanos -->
+        <section class="audience-tracks" aria-label="Integration paths for AI agents, M2M pipelines, and humans">
+            <article class="audience-track">
+                <h2 data-i18n="tracks.agents.title">AI agents and MCP clients</h2>
+                <p data-i18n="tracks.agents.desc">Connect Claude Desktop, Cursor, or LangChain via 37 typed MCP tools and machine-readable manifests.</p>
+                <div class="audience-track-meta">GET /.well-known/mcp.json · /llms.txt</div>
+                <a class="audience-track-link" href="/agents" data-i18n="tracks.agents.link">Open AI Agents Hub →</a>
+            </article>
+            <article class="audience-track">
+                <h2 data-i18n="tracks.m2m.title">M2M pipelines over HTTP x402</h2>
+                <p data-i18n="tracks.m2m.desc">Settle per request with gasless x402 headers, safe 300s idempotency, and secp256k1 oracle proofs.</p>
+                <div class="audience-track-meta">GET /openapi.json · _oracle_proof</div>
+                <a class="audience-track-link" href="/catalog" data-i18n="tracks.m2m.link">Inspect 35 API endpoints →</a>
+            </article>
+            <article class="audience-track">
+                <h2 data-i18n="tracks.humans.title">Humans and compliance teams</h2>
+                <p data-i18n="tracks.humans.desc">Run KYB 360° reports, validate Brazilian CNPJ suppliers, or test real responses directly in the browser.</p>
+                <div class="audience-track-meta">Dossiê KYB · /lote-cnpj · /pass</div>
+                <a class="audience-track-link" href="/dossie-kyb" data-i18n="tracks.humans.link">Generate KYB 360° Dossier →</a>
+            </article>
         </section>
 
         <!-- Grid dos Servicos Publicos (Flagship KYB, Compliance, SEC & RAG priorizados no topo) -->
@@ -5228,6 +5389,10 @@ grid402_log_public_visit('/');
             return ($homeOriginalIndex[$idA] ?? 0) <=> ($homeOriginalIndex[$idB] ?? 0);
         });
         ?>
+        <div class="section-heading-row">
+            <h2 data-i18n="services.heading.title">Live API catalog</h2>
+            <p data-i18n="services.heading.desc">Flagship KYB, sanctions, SEC filings, macro data, and network utilities.</p>
+        </div>
         <div id="services" class="grid-services">
             <?php foreach ($homeServicesCatalog as $svc): ?>
             <div class="card" data-service-card="<?php echo htmlspecialchars($svc['id']); ?>">

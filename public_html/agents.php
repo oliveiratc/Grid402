@@ -35,24 +35,24 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
     <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <style>
         :root {
-            --bg-base: #060B19;
-            --bg-card: #0B132B;
-            --bg-hover: #111C38;
-            --border-dim: #1E2C4F;
-            --border-glow: #00F0FF;
-            --text-main: #F8FAFC;
-            --text-dim: #94A3B8;
-            --primary: #0052FF;
-            --primary-bg: rgba(0, 82, 255, 0.15);
-            --cyan: #00F0FF;
-            --cyan-bg: rgba(0, 240, 255, 0.12);
-            --emerald: #00F0FF;
-            --emerald-bg: rgba(0, 240, 255, 0.12);
-            --sky: #00F0FF;
-            --sky-bg: rgba(0, 240, 255, 0.12);
+            --bg-base: #070B12;
+            --bg-card: #0D131F;
+            --bg-hover: #131C2D;
+            --border-dim: rgba(148, 163, 184, 0.16);
+            --border-glow: #22D3EE;
+            --text-main: #F1F5F9;
+            --text-dim: #9AA6B8;
+            --primary: #22D3EE;
+            --primary-bg: rgba(34, 211, 238, 0.12);
+            --cyan: #22D3EE;
+            --cyan-bg: rgba(34, 211, 238, 0.1);
+            --emerald: #10B981;
+            --emerald-bg: rgba(16, 185, 129, 0.1);
+            --sky: #22D3EE;
+            --sky-bg: rgba(34, 211, 238, 0.1);
             --amber: #F59E0B;
-            --font-heading: 'Space Grotesk', system-ui, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
+            --font-heading: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
 
