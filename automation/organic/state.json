@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-21T21:07:50.558Z",
+  "updated_at": "2026-12-22T19:24:50.594Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -16,11 +16,11 @@
       "id": "w01-x-1",
       "channel": "x",
       "scheduled_for": "2026-12-09",
-      "status": "skipped_missing_secret",
+      "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-18T17:44:27.007Z"
+      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
+      "updated_at": "2026-12-22T19:24:49.831Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -56,11 +56,11 @@
       "id": "bcb-sgs-x-launch",
       "channel": "x",
       "scheduled_for": "2026-12-10",
-      "status": "skipped_missing_secret",
+      "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-18T17:44:27.008Z"
+      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
+      "updated_at": "2026-12-22T19:24:50.051Z"
     },
     "bcb-sgs-fc-launch": {
       "id": "bcb-sgs-fc-launch",
@@ -126,11 +126,11 @@
       "id": "w02-x-1",
       "channel": "x",
       "scheduled_for": "2026-12-17",
-      "status": "skipped_missing_secret",
+      "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-18T17:44:27.007Z"
+      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
+      "updated_at": "2026-12-22T19:24:49.907Z"
     },
     "w13-li-kyb-reverso": {
       "id": "w13-li-kyb-reverso",
@@ -146,11 +146,11 @@
       "id": "w13-x-verificar",
       "channel": "x",
       "scheduled_for": "2026-12-17",
-      "status": "skipped_missing_secret",
+      "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "Credenciais OAuth 1.0a do X (X_API_*) ausentes",
-      "updated_at": "2026-12-18T17:44:27.008Z"
+      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
+      "updated_at": "2026-12-22T19:24:50.127Z"
     },
     "bcb-sgs-li-odata-live": {
       "id": "bcb-sgs-li-odata-live",
@@ -191,6 +191,26 @@
       "external_url": "https://www.reddit.com/r/devops/submit",
       "error": null,
       "updated_at": "2026-12-21T21:07:50.558Z"
+    },
+    "w03-x-1": {
+      "id": "w03-x-1",
+      "channel": "x",
+      "scheduled_for": "2026-12-22",
+      "status": "auth_error",
+      "external_id": null,
+      "external_url": null,
+      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
+      "updated_at": "2026-12-22T19:24:49.977Z"
+    },
+    "w14-li-lote-recorrente": {
+      "id": "w14-li-lote-recorrente",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-22",
+      "status": "published",
+      "external_id": "urn:li:share:7541222236456886272",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7541222236456886272",
+      "error": null,
+      "updated_at": "2026-12-22T19:24:50.594Z"
     }
   }
 }
