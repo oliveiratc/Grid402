@@ -21,6 +21,7 @@
   <a href="https://glama.ai/mcp/servers/oliveiratc/Grid402"><img src="https://glama.ai/mcp/servers/oliveiratc/Grid402/badges/score.svg" alt="oliveiratc/Grid402 MCP server"></a>
   <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402"><img src="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402/badges/score.svg" alt="Grid402 MCP connector"></a>
   <a href="https://x402brasil.com.br/pt/ecossistema"><img src="https://x402brasil.com.br/api/badge/grid402-api.svg" alt="Grid402 Gateway de Créditos Verificado x402 Brasil" height="28"></a>
+  <a href="https://x402route.com/status/grid402.online"><img src="https://x402route.com/badge/grid402.online.svg" alt="x402 Router: Verified Live" height="28"></a>
   <a href="https://tryponcho.com/m/grid402.online"><img src="https://img.shields.io/badge/Try_on-Poncho_MCP-7C3AED" alt="Try Grid402 MCP on Poncho"></a>
 </p>
 
