@@ -6223,8 +6223,9 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
 
         <!-- Selos Oficiais Verificados (Diretórios MCP, x402 & API Hubs) -->
         <section aria-label="Verified MCP Directory Listings" style="display:flex; flex-direction:column; align-items:center; gap:1rem; margin:2rem 0 2.5rem;">
-            <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="display:inline-block; line-height:0; border-radius:12px; transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
+            <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="display:inline-flex; flex-direction:column; align-items:center; gap:0.45rem; text-decoration:none; line-height:0; border-radius:12px; transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
                 <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (37 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
+                <span style="font-size:0.82rem; color:var(--text-muted); line-height:1.4; font-family:var(--font-mono);">mcprush • Grade A (37 Tools)</span>
             </a>
             <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.65rem;">
                 <a href="https://sealkeeper.run/agents/grid402.online/grid402-online" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
