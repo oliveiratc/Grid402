@@ -1969,23 +1969,43 @@ if ($isValidApiAction) {
             }
             $servicePriceDisplay = GRID402_PRICE_DISPLAY;
             $servicePriceRaw = GRID402_USDC_REQUIRED_RAW;
-        } elseif (!$hasBatchPayCred && trim($rawRequestBody) === '') {
-            // Preflight CDP Bazaar: POST /api/v1/batch sem credencial e body vazio retorna HTTP 402
-            $servicePriceDisplay = GRID402_PRICE_DISPLAY;
-            $servicePriceRaw = GRID402_USDC_REQUIRED_RAW;
         } else {
-            $batchPreCheck = grid402_batch_parse_and_validate($rawRequestBody, $isBatchSandboxProof);
-            if (empty($batchPreCheck['ok'])) {
-                http_response_code((int) ($batchPreCheck['code'] ?? 400));
-                header('Content-Type: application/json; charset=utf-8');
-                echo json_encode(array_merge([
-                    'success' => false,
-                    'code' => (int) ($batchPreCheck['code'] ?? 400),
-                ], $batchPreCheck), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                exit;
+            $isBatchPreflightQuote = false;
+            if (!$hasBatchPayCred) {
+                $trimmedBatchBody = trim($rawRequestBody);
+                if ($trimmedBatchBody === '') {
+                    $isBatchPreflightQuote = true;
+                } else {
+                    $decodedBatchProbe = json_decode($trimmedBatchBody, true);
+                    if (json_last_error() === JSON_ERROR_NONE && is_array($decodedBatchProbe)) {
+                        $hasNoItemsKey = !array_key_exists('items', $decodedBatchProbe) && count($decodedBatchProbe) === 0;
+                        $hasEmptyItems = array_key_exists('items', $decodedBatchProbe)
+                            && ($decodedBatchProbe['items'] === [] || $decodedBatchProbe['items'] === null)
+                            && count($decodedBatchProbe) === 1;
+                        if ($hasNoItemsKey || $hasEmptyItems) {
+                            $isBatchPreflightQuote = true;
+                        }
+                    }
+                }
             }
-            $servicePriceDisplay = (string) $batchPreCheck['total_usdc_display'];
-            $servicePriceRaw = (int) $batchPreCheck['total_raw_units'];
+            if ($isBatchPreflightQuote) {
+                // Preflight CDP Bazaar / x402scan: POST /api/v1/batch sem credencial com body vazio, {} ou {"items":[]} retorna HTTP 402
+                $servicePriceDisplay = GRID402_PRICE_DISPLAY;
+                $servicePriceRaw = GRID402_USDC_REQUIRED_RAW;
+            } else {
+                $batchPreCheck = grid402_batch_parse_and_validate($rawRequestBody, $isBatchSandboxProof);
+                if (empty($batchPreCheck['ok'])) {
+                    http_response_code((int) ($batchPreCheck['code'] ?? 400));
+                    header('Content-Type: application/json; charset=utf-8');
+                    echo json_encode(array_merge([
+                        'success' => false,
+                        'code' => (int) ($batchPreCheck['code'] ?? 400),
+                    ], $batchPreCheck), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $servicePriceDisplay = (string) $batchPreCheck['total_usdc_display'];
+                $servicePriceRaw = (int) $batchPreCheck['total_raw_units'];
+            }
         }
     } elseif ($isPass) {
         $tierParam = strtolower(trim((string) ($_GET['tier'] ?? 'starter')));
@@ -4274,6 +4294,17 @@ grid402_log_public_visit('/');
             border-color: var(--accent);
             color: #FFFFFF;
         }
+        .btn-pix {
+            background-color: rgba(16, 185, 129, 0.14);
+            color: #6EE7B7;
+            border: 1px solid rgba(16, 185, 129, 0.55);
+        }
+        .btn-pix:hover {
+            background-color: rgba(16, 185, 129, 0.24);
+            border-color: #10B981;
+            color: #ECFDF5;
+            transform: translateY(-1px);
+        }
 
         /* Grid de Serviços */
         .grid-services {
@@ -5329,14 +5360,16 @@ grid402_log_public_visit('/');
             <h1 data-i18n="hero.title">Public data and verification for AI agents and humans</h1>
             <p data-i18n="hero.desc">35 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
             <div class="cta-group">
-                <a href="#playground" class="btn btn-primary" data-i18n="hero.btn.playground">Test Sandbox (3/day)</a>
+                <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section" class="btn btn-primary" data-i18n="hero.btn.stripe">Stripe USD $5 (1,000 credits)</a>
+                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 credits)</a>
+                <a href="/dossie-kyb" class="btn btn-outline" data-i18n="hero.btn.dossier">📄 KYB 360º Dossier</a>
+                <a href="#playground" class="btn btn-outline" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
             </div>
             <div class="hero-secondary-links" aria-label="Primary destinations">
-                <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section">Stripe USD $5 (1,000 credits)</a>
-                <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" data-i18n="hero.btn.pix">Pix R$ 12 (400 credits)</a>
-                <a href="/dossie-kyb" data-i18n="hero.btn.dossier">KYB 360º Dossier</a>
                 <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
                 <a href="/agents" data-i18n="hero.btn.agents">AI Agents Hub (x402)</a>
+                <a href="/console" data-i18n="hero.btn.console">Console &amp; SDKs</a>
+                <a href="/llms.txt" data-i18n="hero.btn.llms">llms.txt Documentation</a>
             </div>
             <p style="margin: 1rem auto 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;" data-i18n-html="hero.subnote">
                 No credit card, no API key, no signup. Sandbox: <strong>3 queries per day per IP</strong>. Production: Stripe USD Card / Apple Pay (from $5), gasless x402 (Base, Polygon, Arbitrum, Solana), RapidAPI (USD Card) or Pix (from R$ 4.90).

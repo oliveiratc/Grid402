@@ -137,6 +137,7 @@ ServerSignature Off
     RewriteRule ^dossie-kyb/?$ dossie_kyb.php [QSA,L]
     RewriteRule ^lote-cnpj/?$ lote_cnpj.php [QSA,L]
     RewriteRule ^calculadora-dias-uteis-anbima/?$ calculadora_anbima.php [QSA,L]
+    RewriteRule ^calculadora-anbima/?$ /calculadora-dias-uteis-anbima [R=301,L]
     RewriteRule ^verificador-email/?$ /verificador-email-b2b [R=301,L]
     RewriteRule ^verificador-email-b2b/?$ verificador_email.php [QSA,L]
     RewriteRule ^verificar/?$ verificar.php [QSA,L]

@@ -69,9 +69,13 @@ if ($normalizedUri === '/workdays') {
     exit;
 }
 
-// 4b. Redirect 301 canonico /verificador-email -> /verificador-email-b2b
+// 4b. Redirects 301 canonicos
 if ($normalizedUri === '/verificador-email') {
     header('Location: /verificador-email-b2b', true, 301);
+    exit;
+}
+if ($normalizedUri === '/calculadora-anbima') {
+    header('Location: /calculadora-dias-uteis-anbima', true, 301);
     exit;
 }
 

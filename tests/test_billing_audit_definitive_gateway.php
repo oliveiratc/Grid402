@@ -293,6 +293,22 @@ try {
         "HTTP={$batchEmptyItemsPaid['code']} body=" . substr($batchEmptyItemsPaid['body'], 0, 180)
     );
 
+    $batchEmptyObjUnpaid = g2_http('POST', "{$baseUrl}/api/v1/batch", ['Content-Type: application/json'], '{}');
+    $batchEmptyItemsUnpaid = g2_http('POST', "{$baseUrl}/api/v1/batch", ['Content-Type: application/json'], '{"items":[]}');
+    $batchEmptyObjPaid = g2_http('POST', "{$baseUrl}/api/v1/batch", ['Content-Type: application/json', 'X-Payment: demo'], '{}');
+    $openApiBatch = (json_decode((string) file_get_contents(__DIR__ . '/../public_html/openapi.json'), true)['paths']['/api/v1/batch']['post'] ?? []);
+    g2_assert(
+        $batchEmptyObjUnpaid['code'] === 402
+        && (int) ($batchEmptyObjUnpaid['json']['required_raw_units'] ?? 0) === 5000
+        && $batchEmptyItemsUnpaid['code'] === 402
+        && (int) ($batchEmptyItemsUnpaid['json']['required_raw_units'] ?? 0) === 5000
+        && $batchEmptyObjPaid['code'] === 400
+        && !in_array('Free', (array) ($openApiBatch['tags'] ?? []), true)
+        && isset($openApiBatch['x-payment-info']['protocols'][0]['x402']),
+        '2b3. POST /api/v1/batch sem pagamento aceita {} e {"items":[]} como preflight 402 (openapi.json sem tag Free e com x-payment-info)',
+        "objUnpaid={$batchEmptyObjUnpaid['code']} itemsUnpaid={$batchEmptyItemsUnpaid['code']} objPaid={$batchEmptyObjPaid['code']}"
+    );
+
     $batchTwoItemsUnpaid = g2_http(
         'POST',
         "{$baseUrl}/api/v1/batch",
@@ -363,8 +379,17 @@ try {
     g2_assert(
         $homeRes['code'] === 200
         && str_contains($homeHtml, '/pass?tier=starter_usd&amp;lang=en#stripe-usd-section')
-        && str_contains($homeHtml, 'Stripe USD $5'),
-        '4a. Hero da Home exibe CTA visivel para Stripe USD $5'
+        && str_contains($homeHtml, 'Stripe USD $5')
+        && str_contains($homeHtml, 'class="btn btn-primary" data-i18n="hero.btn.stripe"')
+        && str_contains($homeHtml, 'class="btn btn-pix" data-i18n="hero.btn.pix"'),
+        '4a. Hero da Home exibe CTAs principais visiveis para Stripe USD $5 (.btn-primary) e Pix R$ 12 (.btn-pix)'
+    );
+    $passHtmlRes = g2_http('GET', "{$baseUrl}/pass", ['Accept: text/html']);
+    g2_assert(
+        $passHtmlRes['code'] === 200
+        && !str_contains($passHtmlRes['body'], '.g402-clickwrap-box { position:sticky;')
+        && str_contains($passHtmlRes['body'], 'placeholder="pass_g402_... (optional)"'),
+        '4e. /pass remove position:sticky do clickwrap (evita sobrepor botoes Pix) e encurta placeholder do topup Stripe'
     );
     g2_assert(
         str_contains($homeHtml, 'mcprush • Grade A (37 Tools)')
@@ -405,6 +430,113 @@ try {
     g2_assert(
         str_contains($htaccessSrc, 'RewriteRule ^verificador-email/?$ /verificador-email-b2b [R=301,L]'),
         '5b. .htaccess define RewriteRule 301 de /verificador-email para /verificador-email-b2b'
+    );
+
+    $anbimaRedir = g2_http('GET', "{$baseUrl}/calculadora-anbima");
+    g2_assert(
+        $anbimaRedir['code'] === 301 && ($anbimaRedir['headers']['location'] ?? '') === '/calculadora-dias-uteis-anbima',
+        '5c. router.php redireciona /calculadora-anbima com HTTP 301 para /calculadora-dias-uteis-anbima',
+        "HTTP={$anbimaRedir['code']} Location=" . ($anbimaRedir['headers']['location'] ?? '')
+    );
+    g2_assert(
+        str_contains($htaccessSrc, 'RewriteRule ^calculadora-anbima/?$ /calculadora-dias-uteis-anbima [R=301,L]'),
+        '5d. .htaccess define RewriteRule 301 de /calculadora-anbima para /calculadora-dias-uteis-anbima'
+    );
+
+    // 6. Cron PHP de reengajamento de Session Pass (Zero-DB em Hostinger)
+    echo "\n=== [6] Cron PHP public_html/cron/pass_reengagement.php ===\n";
+    $nowCron = time();
+    $idleLiveToken = 'pass_g402_cronidle01_0123456789abcdef';
+    $activeLiveToken = 'pass_g402_cronactv01_0123456789abcdef';
+    $sandboxCronToken = 'pass_g402_crondemo01_0123456789abcdef';
+    file_put_contents($tmpDir . DIRECTORY_SEPARATOR . 'session_passes.json', json_encode([
+        'cronidle01' => [
+            'pass_id' => 'cronidle01',
+            'pass_token' => $idleLiveToken,
+            'tier' => 'starter',
+            'mode' => 'production',
+            'tx_hash' => 'mp_pay_99001122',
+            'usdc_deposited' => '2.0000',
+            'credit_scale' => 'v2_5000',
+            'credits_total' => 400,
+            'credits_remaining' => 400,
+            'usage_count' => 0,
+            'issued_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron - (5 * 86400)),
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron + (175 * 86400)),
+            'expires_epoch' => $nowCron + (175 * 86400),
+        ],
+        'cronactv01' => [
+            'pass_id' => 'cronactv01',
+            'pass_token' => $activeLiveToken,
+            'tier' => 'starter',
+            'mode' => 'production',
+            'tx_hash' => 'mp_pay_99001133',
+            'usdc_deposited' => '2.0000',
+            'credit_scale' => 'v2_5000',
+            'credits_total' => 400,
+            'credits_remaining' => 300,
+            'usage_count' => 10,
+            'issued_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron - 86400),
+            'last_used_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron - 3600),
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron + (179 * 86400)),
+            'expires_epoch' => $nowCron + (179 * 86400),
+        ],
+        'crondemo01' => [
+            'pass_id' => 'crondemo01',
+            'pass_token' => $sandboxCronToken,
+            'tier' => 'sandbox',
+            'mode' => 'sandbox',
+            'usdc_deposited' => '0.0000',
+            'credit_scale' => 'v2_5000',
+            'credits_total' => 3,
+            'credits_remaining' => 3,
+            'usage_count' => 0,
+            'issued_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron - (10 * 86400)),
+            'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $nowCron + 86400),
+            'expires_epoch' => $nowCron + 86400,
+        ],
+    ], JSON_PRETTY_PRINT));
+
+    $cronScript = realpath(__DIR__ . '/../public_html/cron/pass_reengagement.php');
+    $cronSpec = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+    $cronEnv = array_merge($_ENV, $_SERVER, [
+        'GRID402_PRIVATE_DIR' => $tmpDir,
+        'GRID402_STORAGE_DIR' => $tmpDir,
+    ]);
+    // Remove chaves não escalares de $_SERVER ao repassar para proc_open
+    foreach ($cronEnv as $ek => $ev) {
+        if (!is_scalar($ev)) {
+            unset($cronEnv[$ek]);
+        }
+    }
+    $cronProc = proc_open([PHP_BINARY, (string) $cronScript], $cronSpec, $cronPipes, dirname((string) $cronScript), $cronEnv);
+    $cronExit = -1;
+    $cronOut = '';
+    if (is_resource($cronProc)) {
+        fclose($cronPipes[0]);
+        $cronOut = (string) stream_get_contents($cronPipes[1]);
+        fclose($cronPipes[1]);
+        fclose($cronPipes[2]);
+        $cronExit = proc_close($cronProc);
+    }
+    $queuePath = $tmpDir . DIRECTORY_SEPARATOR . 'pass_reengagement_queue.json';
+    $queueData = is_file($queuePath) ? json_decode((string) file_get_contents($queuePath), true) : null;
+    $queuedTokens = array_column((array) ($queueData['queue'] ?? []), 'pass_token');
+    $passWithIdleBanner = g2_http('GET', "{$baseUrl}/pass", ["Cookie: g402_pass_token={$idleLiveToken}"]);
+    g2_assert(
+        $cronExit === 0
+        && is_array($queueData)
+        && in_array($idleLiveToken, $queuedTokens, true)
+        && !in_array($activeLiveToken, $queuedTokens, true)
+        && !in_array($sandboxCronToken, $queuedTokens, true)
+        && ($queueData['summary']['eligible_queue'] ?? 0) === 1
+        && str_contains($passWithIdleBanner['body'], 'unused pass'),
+        '6a. cron/pass_reengagement.php gera fila Zero-DB ignorando sandbox/ativo e alimenta banner no /pass',
+        "exit={$cronExit} queued=" . json_encode($queuedTokens) . ' out=' . substr($cronOut, 0, 120)
     );
 } finally {
     grid402_stop_server($server);

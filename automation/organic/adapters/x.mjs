@@ -54,22 +54,52 @@ export function buildOAuth1Header({
   return `OAuth ${headerStr}`;
 }
 
-export async function resolveOAuth2BearerToken({ clientId, clientSecret, refreshToken, accessToken, tokenUrl, secrets }) {
-  if (clientId && clientSecret && refreshToken) {
+async function requestOAuth2Refresh({ clientId, clientSecret, refreshToken, tokenUrl, useBasicAuth }) {
+  const params = {
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  };
+  const headers = {
+    'Content-Type': 'application/x-www-form-urlencoded',
+  };
+  if (useBasicAuth && clientSecret) {
     const basic = Buffer.from(`${clientId}:${clientSecret}`, 'utf8').toString('base64');
-    const body = new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-    }).toString();
+    headers.Authorization = `Basic ${basic}`;
+  } else {
+    params.client_id = clientId;
+  }
 
-    const res = await httpRequest(tokenUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basic}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body,
+  return httpRequest(tokenUrl, {
+    method: 'POST',
+    headers,
+    body: new URLSearchParams(params).toString(),
+  });
+}
+
+export async function resolveOAuth2BearerToken({ clientId, clientSecret, refreshToken, accessToken, tokenUrl, secrets }) {
+  if (clientId && refreshToken) {
+    let res = await requestOAuth2Refresh({
+      clientId,
+      clientSecret,
+      refreshToken,
+      tokenUrl,
+      useBasicAuth: Boolean(clientSecret),
     });
+
+    // Fallback para Public Client (PKCE) quando Basic Auth retornar 401 unauthorized_client
+    if (
+      clientSecret
+      && res.status === 401
+      && /unauthorized_client/i.test(String(res.text || ''))
+    ) {
+      res = await requestOAuth2Refresh({
+        clientId,
+        clientSecret: '',
+        refreshToken,
+        tokenUrl,
+        useBasicAuth: false,
+      });
+    }
 
     if (res.status === 400 || res.status === 401 || res.status === 403) {
       return { ok: false, status: 'auth_error', error: sanitizeError(`X OAuth2 refresh HTTP ${res.status}: ${res.text}`, secrets) };
@@ -97,7 +127,7 @@ export async function publish(item, { env, endpoints, dryRun }) {
   const accessToken = String(env?.X_ACCESS_TOKEN || '').trim();
   const accessTokenSecret = String(env?.X_ACCESS_TOKEN_SECRET || '').trim();
 
-  const hasOAuth2 = Boolean(oauth2AccessToken || (oauth2ClientId && oauth2ClientSecret && oauth2RefreshToken));
+  const hasOAuth2 = Boolean(oauth2AccessToken || (oauth2ClientId && oauth2RefreshToken));
   const hasOAuth1 = Boolean(apiKey && apiSecret && accessToken && accessTokenSecret);
   const secrets = [
     oauth2ClientId,

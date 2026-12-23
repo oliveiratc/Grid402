@@ -403,6 +403,49 @@ async function main() {
       env: {},
     });
     tAssert(refillFromSkip.reason === 'missing_secret' && refillFromSkip.pendingCount === 0, 'refill_queue.mjs não trava com itens skipped_missing_secret');
+
+    console.log('\n8. Testando OAuth 2.0 Public Client (PKCE) e fallback de unauthorized_client no adaptador do X...');
+    const { resolveOAuth2BearerToken } = await import('../automation/organic/adapters/x.mjs');
+    const oauthRequests = [];
+    const xOAuthMock = await startMockServer((req, res, { rawBody }) => {
+      oauthRequests.push({ headers: req.headers, rawBody });
+      const auth = String(req.headers.authorization || '');
+      if (auth.startsWith('Basic ')) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unauthorized_client', error_description: 'Missing valid authorization header' }));
+        return;
+      }
+      if (rawBody.includes('client_id=pub_client_id') && rawBody.includes('refresh_token=ref_tok_1')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ access_token: 'pkce_bearer_ok' }));
+        return;
+      }
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'invalid_request' }));
+    });
+    try {
+      const publicOnlyRes = await resolveOAuth2BearerToken({
+        clientId: 'pub_client_id',
+        clientSecret: '',
+        refreshToken: 'ref_tok_1',
+        accessToken: '',
+        tokenUrl: `${xOAuthMock.baseUrl}/oauth2/token`,
+        secrets: ['pub_client_id', 'ref_tok_1'],
+      });
+      tAssert(publicOnlyRes.ok === true && publicOnlyRes.token === 'pkce_bearer_ok', 'X OAuth2 suporta Public Client (PKCE) sem X_CLIENT_SECRET');
+
+      const fallbackRes = await resolveOAuth2BearerToken({
+        clientId: 'pub_client_id',
+        clientSecret: 'wrong_optional_secret',
+        refreshToken: 'ref_tok_1',
+        accessToken: '',
+        tokenUrl: `${xOAuthMock.baseUrl}/oauth2/token`,
+        secrets: ['pub_client_id', 'wrong_optional_secret', 'ref_tok_1'],
+      });
+      tAssert(fallbackRes.ok === true && fallbackRes.token === 'pkce_bearer_ok' && oauthRequests.length === 3, 'X OAuth2 faz fallback automático para client_id quando Basic Auth retorna 401 unauthorized_client');
+    } finally {
+      xOAuthMock.server.close();
+    }
   } finally {
     mock.server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -101,7 +101,7 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
         .status-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:.8rem; font-weight:700; background:rgba(245,158,11,.15); color:var(--warn); border:1px solid rgba(245,158,11,.35); }
         .status-pill.ok { background:rgba(16,185,129,.15); color:var(--green); border-color:rgba(16,185,129,.35); }
         .token-box { background:#050914; border:1px solid var(--green); border-radius:10px; padding:1rem; margin-top:.75rem; word-break:break-all; font-family:'JetBrains Mono',monospace; font-size:1rem; color:var(--cyan); }
-        .g402-clickwrap-box { position:sticky; top:var(--g402-nav-h, 72px); z-index:45; background:rgba(11,19,43,.95) !important; backdrop-filter:blur(10px); scroll-margin-top:calc(var(--g402-nav-h, 72px) + 16px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+        .g402-clickwrap-box { background:rgba(11,19,43,.95) !important; scroll-margin-top:calc(var(--g402-nav-h, 72px) + 16px); transition:border-color .2s ease, box-shadow .2s ease, background .2s ease; }
         .g402-clickwrap-box.clickwrap-ok { border-color:rgba(16,185,129,.7) !important; background:rgba(6,78,59,.92) !important; }
         .g402-clickwrap-box.clickwrap-warn { border-color:#F59E0B !important; box-shadow:0 0 0 3px rgba(245,158,11,.28); background:rgba(120,53,15,.94) !important; }
         .g402-clickwrap-alert { display:none; margin-top:.5rem; padding:.45rem .65rem; border-radius:7px; background:rgba(245,158,11,.18); border:1px solid rgba(245,158,11,.55); color:#FDE68A; font-size:.82rem; font-weight:600; line-height:1.4; }
@@ -273,7 +273,7 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
                 </div>
                 <div>
                     <label for="stripe-starter-topup" style="font-size:.78rem;color:var(--muted);display:block;margin-bottom:.25rem;" data-i18n="pass.stripe.starter.topup_label">Top up existing token (optional):</label>
-                    <input type="text" id="stripe-starter-topup" class="input" style="min-width:0;width:100%;margin-bottom:.65rem;font-size:.84rem;padding:.52rem .75rem;" placeholder="pass_g402_... (leave blank for new pass)" data-i18n-placeholder="pass.stripe.starter.topup_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
+                    <input type="text" id="stripe-starter-topup" class="input" style="min-width:0;width:100%;margin-bottom:.65rem;font-size:.84rem;padding:.52rem .75rem;" placeholder="pass_g402_... (optional)" data-i18n-placeholder="pass.stripe.starter.topup_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
                     <button type="button" class="btn btn-card" onclick="startStripeUsdCheckout('starter_usd', this)" data-i18n="pass.stripe.starter.btn">Pay $5 with Card / Apple Pay</button>
                 </div>
             </div>
@@ -2254,7 +2254,7 @@ const PASS_I18N_EXTRA = {
         'pass.stripe.starter.credits': '1.000 créditos (100 dossiês KYB ou 1.000 chamadas)',
         'pass.stripe.starter.desc': 'Emite um novo Session Pass na hora ou recarrega um token existente abaixo. Sem recorrência.',
         'pass.stripe.starter.topup_label': 'Recarregar token existente (opcional):',
-        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (vazio para novo pass)',
+        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (opcional)',
         'pass.stripe.starter.btn': 'Pagar $5 com Cartão / Apple Pay',
         'pass.stripe.per_month': '/mês',
         'pass.stripe.pro.tag': 'Pro Monthly · Mais Popular',
@@ -2381,7 +2381,7 @@ const PASS_I18N_EXTRA = {
         'pass.stripe.starter.credits': '1,000 credits (100 KYB dossiers or 1,000 std calls)',
         'pass.stripe.starter.desc': 'Issues a new Session Pass instantly or tops up an existing token below. No recurring charge.',
         'pass.stripe.starter.topup_label': 'Top up existing token (optional):',
-        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (leave blank for new pass)',
+        'pass.stripe.starter.topup_placeholder': 'pass_g402_... (optional)',
         'pass.stripe.starter.btn': 'Pay $5 with Card / Apple Pay',
         'pass.stripe.per_month': '/mo',
         'pass.stripe.pro.tag': 'Pro Monthly · Most Popular',
