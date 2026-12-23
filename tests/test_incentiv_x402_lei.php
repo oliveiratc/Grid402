@@ -51,8 +51,23 @@ inc_assert(
     json_encode($leiDefaultAccepts)
 );
 
-// 1b. Com GRID402_INCENTIV_X402_ENABLED=true, accepts[] inclui incentiv-eoa-tx apenas no /api/v1/lei
+// 1b. Com GRID402_INCENTIV_X402_ENABLED=true (liquidacao ativa) SEM advertise, accepts[] mantem conformidade CDP Bazaar (sem scheme customizado)
 putenv('GRID402_INCENTIV_X402_ENABLED=true');
+putenv('GRID402_INCENTIV_ADVERTISE_402=false');
+$leiAcceptsNoAdv = grid402_build_accepts(10000, 'lei');
+$hasIncNoAdv = false;
+foreach ($leiAcceptsNoAdv as $offer) {
+    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx') {
+        $hasIncNoAdv = true;
+    }
+}
+inc_assert(
+    'Com GRID402_INCENTIV_X402_ENABLED=true e sem ADVERTISE_402, accepts[] preserva conformidade CDP Bazaar',
+    !$hasIncNoAdv
+);
+
+// 1c. Com GRID402_INCENTIV_ADVERTISE_402=true (ou ?network=incentiv), accepts[] inclui incentiv-eoa-tx em rotas de dados (exceto /pass)
+putenv('GRID402_INCENTIV_ADVERTISE_402=true');
 $leiAccepts = grid402_build_accepts(10000, 'lei');
 $leiInc = null;
 foreach ($leiAccepts as $offer) {
@@ -61,7 +76,7 @@ foreach ($leiAccepts as $offer) {
     }
 }
 inc_assert(
-    'accepts[] de lei inclui oferta incentiv-eoa-tx em eip155:24101 com extra={}',
+    'accepts[] de lei inclui oferta incentiv-eoa-tx em eip155:24101 com extra={} quando ADVERTISE_402=true',
     is_array($leiInc)
     && ($leiInc['asset'] ?? '') === '0x16e43840d8D79896A389a3De85aB0B0210C05685'
     && ($leiInc['amount'] ?? '') === '10000'
@@ -79,7 +94,7 @@ foreach ($otherAccepts as $offer) {
         $hasIncOther = true;
     }
 }
-inc_assert('accepts[] de outros servicos de dados (extract) tambem inclui incentiv-eoa-tx quando opt-in ativo', $hasIncOther);
+inc_assert('accepts[] de outros servicos de dados (extract) tambem inclui incentiv-eoa-tx quando opt-in advertise ativo', $hasIncOther);
 
 $passAccepts = grid402_build_accepts(2000000, 'pass');
 $hasIncPass = false;
@@ -89,6 +104,18 @@ foreach ($passAccepts as $offer) {
     }
 }
 inc_assert('accepts[] de /api/v1/pass NAO inclui incentiv-eoa-tx (trava de seguranca)', !$hasIncPass);
+
+putenv('GRID402_INCENTIV_ADVERTISE_402=false');
+$_GET['network'] = 'incentiv';
+$queryOptInAccepts = grid402_build_accepts(5000, 'forex');
+$hasIncQuery = false;
+foreach ($queryOptInAccepts as $offer) {
+    if (($offer['scheme'] ?? '') === 'incentiv-eoa-tx') {
+        $hasIncQuery = true;
+    }
+}
+unset($_GET['network']);
+inc_assert('accepts[] inclui incentiv-eoa-tx quando cliente solicita explicitamente ?network=incentiv', $hasIncQuery);
 
 // 2. Roteamento de facilitador para eip155:24101
 $cands = grid402_resolve_facilitator_candidates('eip155:24101');

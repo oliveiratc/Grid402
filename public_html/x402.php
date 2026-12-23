@@ -823,7 +823,7 @@ if (!function_exists('grid402_is_polygon_caud_enabled')) {
 }
 
 /**
- * Indica se a oferta opcional Incentiv Mainnet (incentiv-eoa-tx) no /api/v1/lei esta habilitada (opt-in; padrao false para conformidade CDP Bazaar).
+ * Indica se a liquidacao opcional Incentiv Mainnet (incentiv-eoa-tx) esta habilitada (opt-in; padrao false).
  */
 if (!function_exists('grid402_is_incentiv_x402_enabled')) {
     function grid402_is_incentiv_x402_enabled(): bool {
@@ -837,6 +837,36 @@ if (!function_exists('grid402_is_incentiv_x402_enabled')) {
         $envVal = function_exists('grid402_env')
             ? (string) grid402_env('GRID402_INCENTIV_X402_ENABLED', '')
             : (string) (getenv('GRID402_INCENTIV_X402_ENABLED') ?: '');
+        return in_array(strtolower(trim($envVal)), ['1', 'true', 'yes', 'on'], true);
+    }
+}
+
+/**
+ * Indica se a oferta "incentiv-eoa-tx" deve ser anunciada no header PAYMENT-REQUIRED accepts[].
+ * Fica oculta por padrao mesmo com Incentiv habilitado porque o validador OpenAPI oficial do
+ * Coinbase CDP Bazaar rejeita schemes fora de ["exact","upto","batch-settlement","auth-capture","clearing"].
+ * Pode ser habilitada explicitamente via GRID402_INCENTIV_ADVERTISE_402=true ou ?network=incentiv.
+ */
+if (!function_exists('grid402_is_incentiv_402_offer_enabled')) {
+    function grid402_is_incentiv_402_offer_enabled(): bool {
+        if (!grid402_is_incentiv_x402_enabled()) {
+            return false;
+        }
+        $reqNet = strtolower(trim((string) ($_GET['network'] ?? '')));
+        if (in_array($reqNet, ['incentiv', 'eip155:24101'], true)) {
+            return true;
+        }
+        $reqHdr = strtolower(trim((string) ($_SERVER['HTTP_X_GRID402_OFFER_INCENTIV'] ?? '')));
+        if (in_array($reqHdr, ['1', 'true', 'yes'], true)) {
+            return true;
+        }
+        if (defined('GRID402_INCENTIV_ADVERTISE_402')) {
+            $v = GRID402_INCENTIV_ADVERTISE_402;
+            return is_bool($v) ? $v : in_array(strtolower(trim((string) $v)), ['1', 'true', 'yes', 'on'], true);
+        }
+        $envVal = function_exists('grid402_env')
+            ? (string) grid402_env('GRID402_INCENTIV_ADVERTISE_402', '')
+            : (string) (getenv('GRID402_INCENTIV_ADVERTISE_402') ?: '');
         return in_array(strtolower(trim($envVal)), ['1', 'true', 'yes', 'on'], true);
     }
 }
@@ -937,10 +967,11 @@ function grid402_build_accepts(int $priceRawUnits, ?string $serviceName = null):
         ];
     }
 
-    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx) para todos os endpoints pagos de dados
-    // (opt-in via GRID402_INCENTIV_X402_ENABLED=true; bloqueada em /pass e /pass-emitir por seguranca)
+    // Oferta Incentiv Mainnet (eip155:24101, scheme incentiv-eoa-tx): anunciada em accepts[] apenas
+    // sob opt-in explicito de descoberta (GRID402_INCENTIV_ADVERTISE_402=true ou ?network=incentiv),
+    // preservando 100% de conformidade OpenAPI no Coinbase CDP Bazaar mesmo quando Incentiv esta ativo para liquidação.
     $incentivSvcNorm = strtolower(trim((string) $serviceName));
-    if (grid402_is_incentiv_x402_enabled() && !in_array($incentivSvcNorm, ['pass', 'pass-emitir'], true)) {
+    if (grid402_is_incentiv_402_offer_enabled() && !in_array($incentivSvcNorm, ['pass', 'pass-emitir'], true)) {
         $accepts[] = [
             'scheme' => 'incentiv-eoa-tx',
             'network' => 'eip155:24101',
