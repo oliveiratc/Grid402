@@ -4101,7 +4101,7 @@ grid402_log_public_visit('/');
             50% { opacity: 0.4; transform: scale(0.85); }
         }
         .hero {
-            padding: 3.75rem 0 2.75rem;
+            padding: 2.35rem 0 2.25rem;
             text-align: center;
             max-width: 980px;
             margin: 0 auto;
@@ -4123,12 +4123,12 @@ grid402_log_public_visit('/');
             flex-shrink: 0;
         }
         .hero h1 {
-            font-size: clamp(2.4rem, 5.4vw, 4.35rem);
+            font-size: clamp(2.15rem, 4.4vw, 3.75rem);
             font-weight: 800;
-            line-height: 1.04;
-            letter-spacing: -0.045em;
-            margin: 0 auto 1.35rem;
-            max-width: 18ch;
+            line-height: 1.06;
+            letter-spacing: -0.04em;
+            margin: 0 auto 1.15rem;
+            max-width: 22ch;
             color: #F8FAFC;
         }
         .hero p {
