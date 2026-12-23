@@ -2167,7 +2167,7 @@ async function initFromQuery() {
 }
 </script>
 <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
-<script src="/assets/js/i18n.js?v=3.5.0"></script>
+<script src="/assets/js/i18n.js?v=3.11.0"></script>
 <script>
 const PASS_I18N_EXTRA = {
     pt: {

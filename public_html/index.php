@@ -489,7 +489,7 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
         </footer>
     </div>
     <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
-    <script src="/assets/js/i18n.js?v=3.8.0"></script>
+    <script src="/assets/js/i18n.js?v=3.11.0"></script>
 </body>
 </html>
     <?php
@@ -9284,6 +9284,6 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
     </script>
     <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
-    <script src="/assets/js/i18n.js?v=3.8.0"></script>
+    <script src="/assets/js/i18n.js?v=3.11.0"></script>
 </body>
 </html>
