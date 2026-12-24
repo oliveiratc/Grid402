@@ -77,6 +77,9 @@ jobs:
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_CHANNEL: ${{ inputs.channel }}
           INPUT_FORCE_DATE: ${{ inputs.force_date }}
+          # Canal X pausado (Pay Per Use US$ 0,00 no console.x.com) para evitar alertas diarios;
+          # execucoes manuais com channel=x ignoram este filtro.
+          GRID402_AUTOPILOT_SKIP_CHANNELS: x
         run: |
           ARGS=()
           if [ "$INPUT_DRY_RUN" = "true" ]; then

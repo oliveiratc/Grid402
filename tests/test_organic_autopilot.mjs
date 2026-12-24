@@ -514,6 +514,44 @@ async function main() {
         && !JSON.stringify(rotSummary).includes('single_use_ref_2'),
         'runPublish reutiliza access_token no mesmo run (1 refresh para N tweets) e persiste refresh_token rotacionado sem vazar em summary'
       );
+
+      const skipChQueuePath = path.join(tmpDir, 'queue_skip_ch.json');
+      const skipChStatePath = path.join(tmpDir, 'state_skip_ch.json');
+      fs.writeFileSync(skipChQueuePath, JSON.stringify({
+        version: '1.0',
+        items: [
+          { id: 'w98-x-mute', week: 98, scheduled_for: '2026-12-01', channel: 'x', lang: 'en', payload: { posts: ['Muted X post'] } },
+          { id: 'w98-li-keep', week: 98, scheduled_for: '2026-12-01', channel: 'linkedin', lang: 'en', payload: { text: 'Active LinkedIn post publishing 35 verified KYB APIs via HTTP x402.' } },
+        ],
+      }, null, 2));
+      fs.writeFileSync(skipChStatePath, JSON.stringify({ items: { 'w98-x-mute': { status: 'auth_error' } } }, null, 2));
+      mockLinkedInStatus = 201;
+      const tgBeforeMute = recorded.telegram.length;
+      const mutedRun = await runPublish({
+        queuePath: skipChQueuePath,
+        statePath: skipChStatePath,
+        date: '2026-12-10',
+        channel: 'all',
+        env: {
+          ...fullEnv,
+          GRID402_AUTOPILOT_SKIP_CHANNELS: 'x',
+        },
+      });
+      const tgMuteText = recorded.telegram.slice(tgBeforeMute).map((m) => String(m.body?.text || '')).join('\n');
+      const refillIgnoringMuted = await runQueueRefill({
+        queuePath: skipChQueuePath,
+        statePath: skipChStatePath,
+        minPending: 1,
+        env: { GRID402_AUTOPILOT_SKIP_CHANNELS: 'x' },
+      });
+      tAssert(
+        mutedRun.dueCount === 1
+        && mutedRun.results.length === 1
+        && mutedRun.results[0].channel === 'linkedin'
+        && !tgMuteText.includes('AÇÃO NECESSÁRIA')
+        && refillIgnoringMuted.pendingCount === 0,
+        'GRID402_AUTOPILOT_SKIP_CHANNELS silencia canal X no modo all e em refill_queue sem alertas no Telegram'
+      );
     } finally {
       rotMock.server.close();
     }

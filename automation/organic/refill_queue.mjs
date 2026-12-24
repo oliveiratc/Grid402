@@ -40,6 +40,12 @@ function buildRefillPrompt({ nextWeek, startDate, existingIds }) {
   ].join('\n');
 }
 
+function parseSkippedChannels(skipChannels, env) {
+  const raw = skipChannels ?? env?.GRID402_AUTOPILOT_SKIP_CHANNELS ?? '';
+  const list = Array.isArray(raw) ? raw : String(raw).split(',');
+  return new Set(list.map((c) => String(c || '').trim().toLowerCase()).filter(Boolean));
+}
+
 export async function runQueueRefill(options = {}) {
   const {
     queuePath = DEFAULT_QUEUE_PATH,
@@ -47,6 +53,7 @@ export async function runQueueRefill(options = {}) {
     minPending = 4,
     force = false,
     dryRun = false,
+    skipChannels = null,
     env = process.env,
   } = options;
 
@@ -57,7 +64,9 @@ export async function runQueueRefill(options = {}) {
     state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
   }
 
+  const skipSet = parseSkippedChannels(skipChannels, env);
   const pendingItems = items.filter((it) => {
+    if (skipSet.has(String(it.channel || '').toLowerCase())) return false;
     const st = state.items?.[it.id];
     return !st || !TERMINAL_STATUSES.has(st.status);
   });

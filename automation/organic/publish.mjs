@@ -65,12 +65,19 @@ function todayIsoUtc() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function parseSkippedChannels(skipChannels, env) {
+  const raw = skipChannels ?? env?.GRID402_AUTOPILOT_SKIP_CHANNELS ?? '';
+  const list = Array.isArray(raw) ? raw : String(raw).split(',');
+  return new Set(list.map((c) => String(c || '').trim().toLowerCase()).filter(Boolean));
+}
+
 export async function runPublish(options = {}) {
   const {
     queuePath = DEFAULT_QUEUE_PATH,
     statePath = DEFAULT_STATE_PATH,
     date = todayIsoUtc(),
     channel = 'all',
+    skipChannels = null,
     dryRun = false,
     sendSummary = true,
     env = process.env,
@@ -92,8 +99,10 @@ export async function runPublish(options = {}) {
   }
 
   const endpoints = getEndpointConfig(env);
+  const skipSet = (!channel || channel === 'all') ? parseSkippedChannels(skipChannels, env) : new Set();
   const dueItems = queueRaw.items.filter((item) => {
     if (channel && channel !== 'all' && item.channel !== channel) return false;
+    if (skipSet.has(String(item.channel || '').toLowerCase())) return false;
     if (item.scheduled_for > date) return false;
     const prev = state.items[item.id];
     if (prev && (TERMINAL_STATUSES.has(prev.status) || prev.non_retryable === true)) return false;
@@ -241,6 +250,7 @@ function parseCliArgs(argv) {
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--no-telegram-summary') opts.sendSummary = false;
     else if (arg.startsWith('--channel=')) opts.channel = arg.slice('--channel='.length);
+    else if (arg.startsWith('--skip-channels=')) opts.skipChannels = arg.slice('--skip-channels='.length);
     else if (arg.startsWith('--date=')) opts.date = arg.slice('--date='.length);
     else if (arg.startsWith('--queue=')) opts.queuePath = arg.slice('--queue='.length);
     else if (arg.startsWith('--state=')) opts.statePath = arg.slice('--state='.length);

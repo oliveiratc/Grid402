@@ -45,6 +45,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
           GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+          GRID402_AUTOPILOT_SKIP_CHANNELS: x
           INPUT_FORCE: ${{ inputs.force_refill }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
