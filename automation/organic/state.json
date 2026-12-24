@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23T23:25:06.686Z",
+  "updated_at": "2026-12-24T00:20:04.059Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -16,11 +16,11 @@
       "id": "w01-x-1",
       "channel": "x",
       "scheduled_for": "2026-12-09",
-      "status": "auth_error",
+      "status": "failed",
       "external_id": null,
       "external_url": null,
-      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
-      "updated_at": "2026-12-23T23:25:06.411Z"
+      "error": "X HTTP 402: {\"billing_url\":\"https://console.x.com\",\"detail\":\"credits depleted\",\"status\":402,\"title\":\"Payment Required\",\"type\":\"https://api.x.com/2/problems/credits-depleted\"}",
+      "updated_at": "2026-12-24T00:20:03.809Z"
     },
     "w01-li-2": {
       "id": "w01-li-2",
@@ -59,8 +59,8 @@
       "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
-      "updated_at": "2026-12-23T23:25:06.619Z"
+      "error": "X OAuth2 refresh HTTP 400: {\"error\":\"invalid_request\",\"error_description\":\"Value passed for the token was invalid.\"}",
+      "updated_at": "2026-12-24T00:20:03.996Z"
     },
     "bcb-sgs-fc-launch": {
       "id": "bcb-sgs-fc-launch",
@@ -129,8 +129,8 @@
       "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
-      "updated_at": "2026-12-23T23:25:06.483Z"
+      "error": "X OAuth2 refresh HTTP 400: {\"error\":\"invalid_request\",\"error_description\":\"Value passed for the token was invalid.\"}",
+      "updated_at": "2026-12-24T00:20:03.897Z"
     },
     "w13-li-kyb-reverso": {
       "id": "w13-li-kyb-reverso",
@@ -149,8 +149,8 @@
       "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
-      "updated_at": "2026-12-23T23:25:06.686Z"
+      "error": "X OAuth2 refresh HTTP 400: {\"error\":\"invalid_request\",\"error_description\":\"Value passed for the token was invalid.\"}",
+      "updated_at": "2026-12-24T00:20:04.059Z"
     },
     "bcb-sgs-li-odata-live": {
       "id": "bcb-sgs-li-odata-live",
@@ -199,8 +199,8 @@
       "status": "auth_error",
       "external_id": null,
       "external_url": null,
-      "error": "X OAuth2 refresh HTTP 401: {\"error\":\"unauthorized_client\",\"error_description\":\"Missing valid authorization header\"}",
-      "updated_at": "2026-12-23T23:25:06.550Z"
+      "error": "X OAuth2 refresh HTTP 400: {\"error\":\"invalid_request\",\"error_description\":\"Value passed for the token was invalid.\"}",
+      "updated_at": "2026-12-24T00:20:03.954Z"
     },
     "w14-li-lote-recorrente": {
       "id": "w14-li-lote-recorrente",
