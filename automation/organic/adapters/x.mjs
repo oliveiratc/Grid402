@@ -76,8 +76,19 @@ async function requestOAuth2Refresh({ clientId, clientSecret, refreshToken, toke
   });
 }
 
-export async function resolveOAuth2BearerToken({ clientId, clientSecret, refreshToken, accessToken, tokenUrl, secrets }) {
+export async function resolveOAuth2BearerToken({ clientId, clientSecret, refreshToken, accessToken, tokenUrl, secrets, tokenCache }) {
   if (clientId && refreshToken) {
+    const cacheKey = `${tokenUrl}|${clientId}|${clientSecret || ''}|${refreshToken}`;
+    if (tokenCache instanceof Map && tokenCache.has(cacheKey)) {
+      const cached = tokenCache.get(cacheKey);
+      return {
+        ok: true,
+        token: cached.accessToken,
+        rotatedRefreshToken: cached.rotatedRefreshToken || null,
+        fromCache: true,
+      };
+    }
+
     let res = await requestOAuth2Refresh({
       clientId,
       clientSecret,
@@ -107,16 +118,24 @@ export async function resolveOAuth2BearerToken({ clientId, clientSecret, refresh
     if (!res.ok || !res.data?.access_token) {
       return { ok: false, status: 'failed', error: sanitizeError(`X OAuth2 refresh HTTP ${res.status}: ${res.text}`, secrets) };
     }
-    return { ok: true, token: String(res.data.access_token).trim() };
+    const token = String(res.data.access_token).trim();
+    const rotatedRefreshToken = res.data?.refresh_token ? String(res.data.refresh_token).trim() : null;
+    if (rotatedRefreshToken && Array.isArray(secrets)) {
+      secrets.push(rotatedRefreshToken);
+    }
+    if (tokenCache instanceof Map) {
+      tokenCache.set(cacheKey, { accessToken: token, rotatedRefreshToken });
+    }
+    return { ok: true, token, rotatedRefreshToken };
   }
 
   if (accessToken) {
-    return { ok: true, token: accessToken };
+    return { ok: true, token: accessToken, rotatedRefreshToken: null };
   }
   return { ok: false, status: 'skipped_missing_secret', error: 'Credenciais OAuth 2.0 do X ausentes' };
 }
 
-export async function publish(item, { env, endpoints, dryRun }) {
+export async function publish(item, { env, endpoints, dryRun, tokenCache, onRotatedRefreshToken }) {
   const oauth2ClientId = String(env?.X_CLIENT_ID || '').trim();
   const oauth2ClientSecret = String(env?.X_CLIENT_SECRET || '').trim();
   const oauth2RefreshToken = String(env?.X_OAUTH2_REFRESH_TOKEN || '').trim();
@@ -158,12 +177,16 @@ export async function publish(item, { env, endpoints, dryRun }) {
       accessToken: oauth2AccessToken,
       tokenUrl,
       secrets,
+      tokenCache,
     });
     if (!tokRes.ok) {
       return { status: tokRes.status, error: tokRes.error };
     }
     bearerToken = tokRes.token;
     secrets.push(bearerToken);
+    if (tokRes.rotatedRefreshToken && typeof onRotatedRefreshToken === 'function') {
+      onRotatedRefreshToken(tokRes.rotatedRefreshToken);
+    }
   }
 
   const posts = Array.isArray(item.payload?.posts) ? item.payload.posts : [];

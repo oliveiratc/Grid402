@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { getEndpointConfig } from './lib/http.mjs';
 import { validateQueueBatch } from './lib/guardrails.mjs';
@@ -73,6 +74,7 @@ export async function runPublish(options = {}) {
     dryRun = false,
     sendSummary = true,
     env = process.env,
+    persistSecret = null,
   } = options;
 
   const queueRaw = JSON.parse(fs.readFileSync(queuePath, 'utf8'));
@@ -100,13 +102,30 @@ export async function runPublish(options = {}) {
 
   const results = [];
   let stateChanged = false;
+  const xTokenCache = new Map();
+  let rotatedXRefreshToken = null;
 
   for (const item of dueItems) {
     const adapter = ADAPTERS[item.channel];
     let res;
     let canonicalFallbackUrl = null;
+    const adapterContext = {
+      env,
+      endpoints,
+      dryRun,
+      ...(item.channel === 'x'
+        ? {
+            tokenCache: xTokenCache,
+            onRotatedRefreshToken: (tok) => {
+              if (tok && tok !== String(env?.X_OAUTH2_REFRESH_TOKEN || '').trim()) {
+                rotatedXRefreshToken = tok;
+              }
+            },
+          }
+        : {}),
+    };
     try {
-      res = await adapter.publish(item, { env, endpoints, dryRun });
+      res = await adapter.publish(item, adapterContext);
     } catch (err) {
       res = { status: 'failed', error: String(err?.message || err) };
     }
@@ -179,11 +198,32 @@ export async function runPublish(options = {}) {
     fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n', 'utf8');
   }
 
+  let xRefreshPersisted = null;
+  if (!dryRun && rotatedXRefreshToken) {
+    const rotateToken = String(env?.GH_SECRETS_ROTATE_TOKEN || '').trim();
+    const targetRepo = String(env?.GITHUB_REPOSITORY || 'oliveiratc/Grid402').trim();
+    if (typeof persistSecret === 'function') {
+      xRefreshPersisted = Boolean(await persistSecret('X_OAUTH2_REFRESH_TOKEN', rotatedXRefreshToken, targetRepo));
+    } else if (rotateToken) {
+      const ghRes = spawnSync('gh', ['secret', 'set', 'X_OAUTH2_REFRESH_TOKEN', '-R', targetRepo], {
+        input: rotatedXRefreshToken,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 20000,
+        env: { ...process.env, GH_TOKEN: rotateToken },
+      });
+      xRefreshPersisted = (ghRes.status === 0);
+    } else {
+      xRefreshPersisted = false;
+    }
+  }
+
   const summary = {
     date,
     dryRun,
     dueCount: dueItems.length,
     stateChanged,
+    ...(xRefreshPersisted !== null ? { xRefreshPersisted } : {}),
     results,
   };
 

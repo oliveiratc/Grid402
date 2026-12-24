@@ -446,6 +446,77 @@ async function main() {
     } finally {
       xOAuthMock.server.close();
     }
+
+    // 9. Reuso de access_token em batch + captura/persistência de refresh_token rotacionado
+    let singleUseRefreshCalls = 0;
+    const batchTweets = [];
+    const rotMock = await startMockServer((req, res, { rawBody, json }) => {
+      if (req.url === '/oauth2/token') {
+        singleUseRefreshCalls++;
+        if (singleUseRefreshCalls === 1 && rawBody.includes('refresh_token=single_use_ref_1')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ access_token: 'rotated_access_ok', refresh_token: 'single_use_ref_2' }));
+          return;
+        }
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'invalid_request', error_description: 'Value passed for the token was invalid.' }));
+        return;
+      }
+      if (req.url === '/tweets') {
+        batchTweets.push({ auth: req.headers.authorization, text: json?.text });
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ data: { id: `rot_${batchTweets.length}`, text: json?.text } }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    try {
+      const rotQueuePath = path.join(tmpDir, 'queue_x_rot.json');
+      const rotStatePath = path.join(tmpDir, 'state_x_rot.json');
+      fs.writeFileSync(rotQueuePath, JSON.stringify({
+        version: '1.0',
+        items: [
+          { id: 'w98-x-a', week: 98, scheduled_for: '2026-12-01', channel: 'x', lang: 'en', payload: { posts: ['Post A x402'] } },
+          { id: 'w98-x-b', week: 98, scheduled_for: '2026-12-02', channel: 'x', lang: 'en', payload: { posts: ['Post B x402'] } },
+        ],
+      }, null, 2));
+      fs.writeFileSync(rotStatePath, JSON.stringify({ items: {} }, null, 2));
+      const persistedSecrets = [];
+      const rotSummary = await runPublish({
+        queuePath: rotQueuePath,
+        statePath: rotStatePath,
+        date: '2026-12-10',
+        channel: 'x',
+        sendSummary: false,
+        env: {
+          X_CLIENT_ID: 'cid_rot',
+          X_CLIENT_SECRET: 'csec_rot',
+          X_OAUTH2_REFRESH_TOKEN: 'single_use_ref_1',
+          GRID402_AUTOPILOT_ENDPOINTS_JSON: JSON.stringify({
+            x: `${rotMock.baseUrl}/tweets`,
+            xOAuth2Token: `${rotMock.baseUrl}/oauth2/token`,
+          }),
+        },
+        persistSecret: async (name, value) => {
+          persistedSecrets.push({ name, value });
+          return true;
+        },
+      });
+      tAssert(
+        singleUseRefreshCalls === 1
+        && batchTweets.length === 2
+        && batchTweets.every((t) => t.auth === 'Bearer rotated_access_ok')
+        && rotSummary.xRefreshPersisted === true
+        && persistedSecrets.length === 1
+        && persistedSecrets[0].name === 'X_OAUTH2_REFRESH_TOKEN'
+        && persistedSecrets[0].value === 'single_use_ref_2'
+        && !JSON.stringify(rotSummary).includes('single_use_ref_2'),
+        'runPublish reutiliza access_token no mesmo run (1 refresh para N tweets) e persiste refresh_token rotacionado sem vazar em summary'
+      );
+    } finally {
+      rotMock.server.close();
+    }
   } finally {
     mock.server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
