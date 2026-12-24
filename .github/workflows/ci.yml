@@ -204,9 +204,10 @@ jobs:
         run: |
           sudo unshare --net -- bash -euc 'ip link set lo up; exec runuser -u "$1" -- "$2" test_mcp.mjs' _ "$(id -un)" "$(command -v node)"
 
-      - name: Run Organic Autopilot & PayCensus Node Suites
+      - name: Run Organic Autopilot, Metadata Parity & PayCensus Node Suites
         run: |
           npm ci --no-audit --no-fund
+          node scripts/check_metadata_parity.mjs
           node tests/test_organic_autopilot.mjs
           node tests/test_paycensus_bind_evm.mjs
 

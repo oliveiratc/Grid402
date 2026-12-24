@@ -3,7 +3,7 @@
   "name": "io.github.oliveiratc/grid402",
   "title": "Grid402 — Global KYB, Sanctions, SEC EDGAR & M2M Oracle",
   "description": "37 MCP tools: Global KYB, OFAC, SEC EDGAR, BCB & DNS/SSL via x402 USDC or Stripe USD ($5).",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "websiteUrl": "https://grid402.online",
   "icons": [
     {

@@ -6,7 +6,7 @@ Este documento detalha o passo a passo para colocar o **Grid402** em produção 
 
 ## 📦 1. Pacote de Produção Gerado
 O pacote otimizado já foi gerado e se encontra em:
-👉 `dist/grid402_hostinger_deploy.zip` (apenas 17 KB)
+👉 `dist/grid402_hostinger_deploy.zip` (pacote ZIP com caminhos POSIX, ~3,6 MB)
 
 Ele contém estritamente os arquivos de produção necessários:
 * `.htaccess` (roteamento, CORS e compressão)
@@ -41,7 +41,7 @@ GRID402_WALLET_ADDRESS=0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90
 GRID402_CRON_SECRET=crie_um_token_secreto_longo_aqui_123456
 GRID402_BASE_RPC_URL=https://mainnet.base.org
 GRID402_USDC_CONTRACT=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
-GRID402_USDC_REQUIRED_RAW=500
+GRID402_USDC_REQUIRED_RAW=5000
 GRID402_PRICE_DISPLAY=0.0050
 GRID402_TIMEOUT_MS=2800
 GRID402_CONNECT_TIMEOUT_MS=1500

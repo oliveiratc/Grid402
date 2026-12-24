@@ -4,7 +4,7 @@ description: >-
   Conhecimento arquitetural completo, regras invariantes, protocolo HTTP x402 v2
   (Base, Polygon, Arbitrum e Solana USDC), Session Pass, Spend Controls, Idempotency-Key, assinatura
   de oráculo ECDSA secp256k1 (_oracle_proof + _meta), armazenamento Zero-DB,
-  servidor MCP v2.3.0 (37 tools), SDKs e fluxo de testes/deploy da plataforma Grid402
+  servidor MCP v2.3.2 (37 tools), SDKs e fluxo de testes/deploy da plataforma Grid402
   (https://grid402.online). Use sempre que criar, manter, auditar, testar ou
   integrar endpoints, micro-serviços, MCP, SDKs ou páginas do projeto Grid402.
 ---
@@ -116,13 +116,13 @@ c:\Antigravity\Projetos\Grid402
 │   ├── pass.php                          # Portal Web3/Pix de compra e gestão de Session Pass
 │   ├── payment_dashboard.php             # Painel de acompanhamento e extrato Zero-PII CSV/JSON por Session Pass
 │   ├── logger.php                        # Observabilidade estruturada JSONL Zero-PII (X-Request-Id + rotação 10 MB)
-│   ├── mcp.php                           # Servidor MCP HTTP Streamable público (/mcp - 37 tools, v2.3.0)
+│   ├── mcp.php                           # Servidor MCP HTTP Streamable público (/mcp - 37 tools, v2.3.2)
 │   ├── openapi.json                      # Especificação OpenAPI 3.1.0
 │   ├── llms.txt / llms-full.txt          # Manifestos de descoberta para LLMs e agentes
 │   ├── robots.txt / robots.php           # Diretivas RFC 9309 permitindo GPTBot, ClaudeBot, OAI-SearchBot
 │   ├── .well-known/security.txt          # Política de divulgação de vulnerabilidades RFC 9116
 │   └── services/                         # Micro-serviços, pass_repository.php (PassStorageInterface) e oracle_signer.php
-├── mcp/                                  # Pacote npm oficial grid402-mcp (stdio v2.3.0)
+├── mcp/                                  # Pacote npm oficial grid402-mcp (stdio v2.3.2)
 │   ├── index.mjs                         # Servidor MCP stdio (37 ferramentas + instructions)
 │   ├── tools.mjs                         # Definições MCP_TOOLS_DEFINITIONS (37) e cliente HTTP x402
 │   └── test_mcp.mjs                      # Bateria de testes automatizados do MCP
@@ -147,7 +147,7 @@ Antes de concluir qualquer alteração no projeto, verifique estas 5 regras crí
    - O teste `tests/test_agentkit_integration.php` falha se encontrar o caractere `&` em `README.md`, `mcp/README.md`, `integrations/agentkit/README.md` ou `smithery.yaml`. Sempre escreva `e` ou `and` (nunca `&`) nesses 4 arquivos!
 2. **Assinatura por Referência em `grid402_sign_data`:**
    - `grid402_sign_data(array &$data, bool $isSandbox = false): void` modifica `$data` **por referência** e retorna `void`. Nunca faça `$signed = grid402_sign_data($data)`.
-3. **Paridade de 37 Ferramentas MCP (`v2.3.0`):**
+3. **Paridade de 37 Ferramentas MCP (`v2.3.2`):**
    - `mcp/tools.mjs`, `mcp/index.mjs`, `mcp/test_mcp.mjs`, `public_html/mcp.php`, `public_html/.well-known/mcp.json` e `public_html/.well-known/mcp/server-card.json` devem expor exatamente as mesmas **37 ferramentas** (`grid402_summary` + 35 micro-serviços + `grid402_pass_balance`).
 4. **Execução da Bateria de Homologação (PowerShell):**
    ```powershell

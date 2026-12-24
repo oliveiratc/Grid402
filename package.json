@@ -1,8 +1,8 @@
 {
   "name": "grid402-mcp",
-  "version": "2.0.0",
+  "version": "2.3.2",
   "type": "module",
-  "description": "Grid402 Official Model Context Protocol (MCP) Server for verifiable public open data and M2M network utilities with Multi-Chain x402 settlement (34 tools)",
+  "description": "Grid402 Official Model Context Protocol (MCP) Server for verifiable public open data and M2M network utilities with Multi-Chain x402 settlement (37 tools across 35 APIs)",
   "main": "mcp/index.mjs",
   "bin": {
     "grid402-mcp": "./mcp/index.mjs"

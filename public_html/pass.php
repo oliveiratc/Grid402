@@ -731,7 +731,16 @@ function selectPassNetwork(slug) {
     });
     const info = document.getElementById('pass-selected-net-info');
     if (info) {
-        info.innerHTML = 'Active chain: <strong style="color:var(--cyan);">' + cfg.display_name + '</strong> • USDC Contract/Mint: <code>' + cfg.usdc_contract + '</code>';
+        info.textContent = '';
+        info.appendChild(document.createTextNode('Active chain: '));
+        const netStrong = document.createElement('strong');
+        netStrong.style.color = 'var(--cyan)';
+        netStrong.textContent = String(cfg.display_name || '');
+        info.appendChild(netStrong);
+        info.appendChild(document.createTextNode(' • USDC Contract/Mint: '));
+        const contractCode = document.createElement('code');
+        contractCode.textContent = String(cfg.usdc_contract || '');
+        info.appendChild(contractCode);
     }
     const inp = document.getElementById('pass-mc-tx-input');
     if (inp) {
@@ -1264,7 +1273,7 @@ function showIssuedPass(data, restored = false) {
     const testResultEl = document.getElementById('mp-test-result');
     if (testResultEl) {
         testResultEl.style.display = 'none';
-        testResultEl.innerHTML = '';
+        testResultEl.textContent = '';
     }
     document.getElementById('mp-pix-area').style.display = 'none';
     document.getElementById('mp-success-area').style.display = 'block';
@@ -1309,7 +1318,20 @@ async function testIssuedPassNow(btn) {
     btn.textContent = 'Testing /api/v1/forex...';
     out.style.display = 'block';
     out.style.borderColor = 'var(--border)';
-    out.innerHTML = '<span style="color:var(--muted);font-size:.86rem;">Calling <code>/api/v1/forex</code> with <code>X-Payment</code>...</span>';
+    out.textContent = '';
+    const loadingSpan = document.createElement('span');
+    loadingSpan.style.color = 'var(--muted)';
+    loadingSpan.style.fontSize = '.86rem';
+    loadingSpan.appendChild(document.createTextNode('Calling '));
+    const apiCode = document.createElement('code');
+    apiCode.textContent = '/api/v1/forex';
+    loadingSpan.appendChild(apiCode);
+    loadingSpan.appendChild(document.createTextNode(' with '));
+    const hdrCode = document.createElement('code');
+    hdrCode.textContent = 'X-Payment';
+    loadingSpan.appendChild(hdrCode);
+    loadingSpan.appendChild(document.createTextNode('...'));
+    out.appendChild(loadingSpan);
     try {
         const t0 = performance.now();
         const res = await fetch('/api/v1/forex', {
@@ -1325,19 +1347,39 @@ async function testIssuedPassNow(btn) {
         let parsed = null;
         try { parsed = rawText ? JSON.parse(rawText) : null; } catch (_) {}
 
+        out.textContent = '';
         if (res.ok && parsed) {
             out.style.borderColor = 'var(--green)';
-            const creditsInfo = remaining !== null ? ` • Credits remaining: <strong>${remaining}</strong>` : '';
-            const previewJson = JSON.stringify(parsed, null, 2).split('\n').slice(0, 14).join('\n');
-            out.innerHTML = `<div style="font-size:.85rem;color:var(--green);font-weight:700;margin-bottom:.45rem;">✓ Live call succeeded (HTTP ${res.status} in ${elapsedMs}ms${creditsInfo})</div><pre style="margin:0;max-height:220px;overflow:auto;">${previewJson.replace(/</g, '&lt;')}</pre>`;
+            const headerDiv = document.createElement('div');
+            headerDiv.style.cssText = 'font-size:.85rem;color:var(--green);font-weight:700;margin-bottom:.45rem;';
+            headerDiv.appendChild(document.createTextNode(`✓ Live call succeeded (HTTP ${res.status} in ${elapsedMs}ms`));
+            if (remaining !== null) {
+                headerDiv.appendChild(document.createTextNode(' • Credits remaining: '));
+                const remStrong = document.createElement('strong');
+                remStrong.textContent = String(remaining);
+                headerDiv.appendChild(remStrong);
+            }
+            headerDiv.appendChild(document.createTextNode(')'));
+            const pre = document.createElement('pre');
+            pre.style.cssText = 'margin:0;max-height:220px;overflow:auto;';
+            pre.textContent = JSON.stringify(parsed, null, 2).split('\n').slice(0, 14).join('\n');
+            out.appendChild(headerDiv);
+            out.appendChild(pre);
         } else {
             out.style.borderColor = 'var(--warn)';
             const errMsg = (parsed && (parsed.message || parsed.error)) ? (parsed.message || parsed.error) : (`HTTP ${res.status}`);
-            out.innerHTML = `<div style="font-size:.85rem;color:var(--warn);font-weight:700;">Test returned HTTP ${res.status}: ${String(errMsg).replace(/</g, '&lt;')}</div>`;
+            const warnDiv = document.createElement('div');
+            warnDiv.style.cssText = 'font-size:.85rem;color:var(--warn);font-weight:700;';
+            warnDiv.textContent = `Test returned HTTP ${res.status}: ${String(errMsg)}`;
+            out.appendChild(warnDiv);
         }
     } catch (err) {
         out.style.borderColor = '#EF4444';
-        out.innerHTML = `<div style="font-size:.85rem;color:#EF4444;font-weight:700;">Network error while testing pass: ${String(err && err.message ? err.message : err).replace(/</g, '&lt;')}</div>`;
+        out.textContent = '';
+        const errDiv = document.createElement('div');
+        errDiv.style.cssText = 'font-size:.85rem;color:#EF4444;font-weight:700;';
+        errDiv.textContent = `Network error while testing pass: ${String(err && err.message ? err.message : err)}`;
+        out.appendChild(errDiv);
     } finally {
         btn.disabled = false;
         btn.textContent = orig;
