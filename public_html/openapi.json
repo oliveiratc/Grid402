@@ -1528,6 +1528,49 @@
         }
       }
     },
+    "/api/v1/dossier/pdf": {
+      "post": {
+        "summary": "Render Signed KYB 360 Dossier as Official A4 PDF (Vector QR Code)",
+        "description": "Validates the ECDSA secp256k1 _oracle_proof signature of a previously issued /api/v1/dossier JSON payload (max 128 KB) and returns a downloadable A4 PDF 1.4 document with an embedded vector verification QR code. Free for valid signed payloads (or official sample).",
+        "tags": [
+          "CNPJ",
+          "Compliance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Signed JSON response returned by GET /api/v1/dossier (wrapped in { dossier: ... } or sent directly)."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Binary A4 PDF 1.4 document (application/pdf)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON body"
+          },
+          "403": {
+            "description": "Missing or invalid _oracle_proof signature"
+          },
+          "413": {
+            "description": "Payload exceeds 128 KB limit"
+          }
+        }
+      }
+    },
     "/api/v1/market-snapshot": {
       "get": {
         "summary": "Consolidated Macro & Financial Snapshot (Forex + Crypto + BCB + ANBIMA)",

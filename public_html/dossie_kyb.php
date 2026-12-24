@@ -463,8 +463,9 @@ $cleanSolicitante = trim($cleanSolicitante);
                 <span class="sub-plan-pill"><strong>Fleet Mensal</strong> R$ 99/mês · 6.000 cr (até 600 dossiês)</span>
             </div>
         </div>
-        <div style="display:flex;align-items:center;">
+        <div style="display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;">
             <a href="/pass#monthly-subscriptions" class="btn btn-primary" aria-label="Ver planos de assinatura mensal Pro e Fleet em /pass">Assinar Plano Mensal →</a>
+            <a href="/pass?tier=starter_usd&amp;lang=en" class="btn btn-outline" aria-label="Comprar créditos em dólar via cartão internacional Stripe">💳 Stripe USD ($5)</a>
         </div>
     </section>
 

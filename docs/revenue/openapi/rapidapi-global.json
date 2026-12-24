@@ -68,6 +68,10 @@
     {
       "name": "Global-Markets",
       "description": "World Exchange Settlement Calendar (US, EU, UK, BR) and 30+ ECB FX Reference Rates"
+    },
+    {
+      "name": "Batch",
+      "description": "Multi-service atomic batch orchestration (1 to 5 paid endpoints, dynamically summed via x402 v2 or Session Pass)"
     }
   ],
   "paths": {
@@ -427,9 +431,9 @@
     "/api/v1/batch": {
       "post": {
         "summary": "Multi-Service Batch Execution (1 to 5 items)",
-        "description": "Executes 1 to 5 paid Grid402 data services in a single HTTP POST call (max 2 items in sandbox demo mode). Quoted dynamically as the exact sum of item fees, checks Session Pass allowed_endpoints per item pre-debit, and refunds failed sub-items automatically.",
+        "description": "Executes 1 to 5 paid Grid402 data services in a single HTTP POST call (max 2 items in sandbox demo mode). Quoted dynamically from 0.0050 USDC as the exact sum of item fees, checks Session Pass allowed_endpoints per item pre-debit, and refunds failed sub-items automatically.",
         "tags": [
-          "Free"
+          "Batch"
         ],
         "requestBody": {
           "required": true,

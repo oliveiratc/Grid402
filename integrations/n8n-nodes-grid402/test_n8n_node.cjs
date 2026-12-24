@@ -14,8 +14,8 @@ async function runTests() {
   assert.strictEqual(node.description.name, 'grid402');
   assert.strictEqual(node.description.usableAsTool, true);
   const opProp = node.description.properties.find(p => p.name === 'operation');
-  assert.strictEqual(opProp.options.length, 31, 'Deve expor todas as 31 operacoes no seletor do n8n');
-  for (const requiredOp of ['token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'email-verify']) {
+  assert.strictEqual(opProp.options.length, 35, 'Deve expor todas as 35 operacoes no seletor do n8n');
+  for (const requiredOp of ['abn', 'bcb-sgs', 'inflation-br', 'macro-br', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'email-verify']) {
     assert.ok(opProp.options.some(o => o.value === requiredOp), `Operacao ${requiredOp} deve estar registrada`);
   }
 
@@ -126,6 +126,36 @@ async function runTests() {
     assert.strictEqual(capturedMethod, 'GET');
     assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/chain-telemetry?chain=solana');
 
+    // abn (11 digitos ABN e 9 digitos ACN)
+    await runWithParams({
+      operation: 'abn',
+      abn: '51 824 753 556',
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/abn?abn=51824753556');
+    await runWithParams({
+      operation: 'abn',
+      abn: '004 085 616',
+    });
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/abn?acn=004085616');
+
+    // bcb-sgs, inflation-br, macro-br
+    await runWithParams({
+      operation: 'bcb-sgs',
+      series: 432,
+      sgsLast: 6,
+    });
+    assert.strictEqual(capturedMethod, 'GET');
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/bcb-sgs?series=432&last=6');
+    await runWithParams({
+      operation: 'inflation-br',
+    });
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/inflation-br');
+    await runWithParams({
+      operation: 'macro-br',
+    });
+    assert.strictEqual(capturedUrl, 'https://grid402.online/api/v1/macro-br');
+
     // batch POST JSON
     const batchItems = [
       { service: 'dns', params: { domain: 'base.org' } },
@@ -172,7 +202,7 @@ async function runTests() {
     assert.strictEqual(cofRes[0][0].json.http_status, 402);
     assert.ok(cofRes[0][0].json._n8n_upgrade_instructions);
 
-    console.log('  ✓ Credenciais, RapidAPI proxy host, bloqueio de fallback demo, erro 402/continueOnFail, POST email-verify e 31 operacoes homologadas com 100% de sucesso!');
+    console.log('  ✓ Credenciais, RapidAPI proxy host, bloqueio de fallback demo, erro 402/continueOnFail, POST email-verify e 35 operacoes homologadas com 100% de sucesso!');
   } finally {
     globalThis.fetch = originalFetch;
   }

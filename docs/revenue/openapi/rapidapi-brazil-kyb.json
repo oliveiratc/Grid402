@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Grid402 Brazil KYB, CNPJ, CGU Sanctions & ANBIMA Workdays",
+    "title": "Grid402 Brazil KYB, CNPJ, CGU Sanctions, BCB SGS & ANBIMA Workdays",
     "version": "3.10.0",
-    "description": "Verified Receita Federal CNPJ, Simples Nacional / MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier, Compliance score, ANBIMA bank workdays/holidays, BCB indicators and IBGE/CEP lookups — Zero-PII (LGPD) with signed ECDSA Oracle Proof.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum, Solana USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
+    "description": "Verified Receita Federal CNPJ, Simples Nacional / MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier (+ official A4 PDF renderer), Compliance score, ANBIMA bank workdays/holidays, BCB SGS time-series, inflation and macro bundles, and IBGE/CEP lookups — Zero-PII (LGPD) with signed ECDSA Oracle Proof.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
     "contact": {
       "name": "Grid402 Support",
       "url": "https://grid402.online",
@@ -65,6 +65,49 @@
           },
           "400": {
             "description": "Invalid CNPJ check digits"
+          }
+        }
+      }
+    },
+    "/api/v1/dossier/pdf": {
+      "post": {
+        "summary": "Render Signed KYB 360 Dossier as Official A4 PDF (Vector QR Code)",
+        "description": "Validates the ECDSA secp256k1 _oracle_proof signature of a previously issued /api/v1/dossier JSON payload (max 128 KB) and returns a downloadable A4 PDF 1.4 document with an embedded vector verification QR code. Free for valid signed payloads (or official sample).",
+        "tags": [
+          "CNPJ",
+          "Compliance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Signed JSON response returned by GET /api/v1/dossier (wrapped in { dossier: ... } or sent directly)."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Binary A4 PDF 1.4 document (application/pdf)",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON body"
+          },
+          "403": {
+            "description": "Missing or invalid _oracle_proof signature"
+          },
+          "413": {
+            "description": "Payload exceeds 128 KB limit"
           }
         }
       }
@@ -373,6 +416,112 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/bcb-sgs": {
+      "get": {
+        "summary": "BCB SGS Generic Time-Series Lookup",
+        "description": "Queries any Banco Central do Brasil SGS time-series by numeric code (last 1..120 points or 5-year YYYY-MM-DD range) via OData/REST with atomic cache and ECDSA oracle proof (0.0050 USDC).",
+        "tags": [
+          "Indicators"
+        ],
+        "parameters": [
+          {
+            "name": "series",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999999,
+              "example": "sample"
+            },
+            "description": "Positive integer BCB SGS series code (e.g. 432).",
+            "example": "sample"
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "example": "sample"
+            },
+            "description": "Last N points (1..120, default 12).",
+            "example": "sample"
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "sample"
+            },
+            "description": "Start date YYYY-MM-DD (paired with end, max 5 years).",
+            "example": "sample"
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "example": "sample"
+            },
+            "description": "End date YYYY-MM-DD (paired with start, max 5 years).",
+            "example": "sample"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BCB SGS time-series returned successfully"
+          },
+          "400": {
+            "description": "Invalid query parameter (no credit charged)"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
+          }
+        }
+      }
+    },
+    "/api/v1/inflation-br": {
+      "get": {
+        "summary": "Brazil Inflation and Indexation Bundle",
+        "description": "Returns curated Brazilian inflation indices (IPCA, INPC, IGP-M, IGP-DI) with monthly variation and 12-month compounded accumulation (0.0050 USDC).",
+        "tags": [
+          "Indicators"
+        ],
+        "responses": {
+          "200": {
+            "description": "Brazil inflation bundle returned successfully"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
+          }
+        }
+      }
+    },
+    "/api/v1/macro-br": {
+      "get": {
+        "summary": "Brazil Macro and Credit Bundle",
+        "description": "Returns curated Brazilian macro and credit indicators (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency) (0.0050 USDC).",
+        "tags": [
+          "Indicators"
+        ],
+        "responses": {
+          "200": {
+            "description": "Brazil macro bundle returned successfully"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
           }
         }
       }

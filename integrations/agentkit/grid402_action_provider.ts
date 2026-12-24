@@ -2,7 +2,7 @@
  * Grid402 Action Provider para Coinbase AgentKit (TypeScript)
  *
  * Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
- * na rede Base ou Session Pass pre-pago consultem todos os 31 micro-servicos
+ * na rede Base ou Session Pass pre-pago consultem todos os 35 micro-servicos
  * do Grid402 com auto-liquidacao x402 e confirmacao on-chain.
  */
 
@@ -418,6 +418,46 @@ export class Grid402ActionProvider {
     );
   }
 
+  async queryAbn(
+    optsOrAbn: string | { abn?: string; acn?: string },
+    walletProvider?: any
+  ): Promise<any> {
+    const params: Record<string, string> = {};
+    if (typeof optsOrAbn === 'object' && optsOrAbn !== null) {
+      if (optsOrAbn.abn) params.abn = String(optsOrAbn.abn).replace(/\D/g, '');
+      if (optsOrAbn.acn) params.acn = String(optsOrAbn.acn).replace(/\D/g, '');
+    } else {
+      const digits = String(optsOrAbn || '').replace(/\D/g, '');
+      if (digits.length === 9) params.acn = digits;
+      else params.abn = digits;
+    }
+    return this.executeWithAutoSettlement('/api/v1/abn', params, walletProvider);
+  }
+
+  async queryBcbSgs(
+    optsOrSeries: number | string | { series: number | string; last?: number; start?: string; end?: string },
+    walletProvider?: any
+  ): Promise<any> {
+    const params: Record<string, string> = {};
+    if (typeof optsOrSeries === 'object' && optsOrSeries !== null) {
+      params.series = String(optsOrSeries.series);
+      if (optsOrSeries.last !== undefined) params.last = String(optsOrSeries.last);
+      if (optsOrSeries.start) params.start = String(optsOrSeries.start).trim();
+      if (optsOrSeries.end) params.end = String(optsOrSeries.end).trim();
+    } else {
+      params.series = String(optsOrSeries);
+    }
+    return this.executeWithAutoSettlement('/api/v1/bcb-sgs', params, walletProvider);
+  }
+
+  async queryInflationBr(walletProvider?: any): Promise<any> {
+    return this.executeWithAutoSettlement('/api/v1/inflation-br', {}, walletProvider);
+  }
+
+  async queryMacroBr(walletProvider?: any): Promise<any> {
+    return this.executeWithAutoSettlement('/api/v1/macro-br', {}, walletProvider);
+  }
+
   async verifyProof(payload: any): Promise<any> {
     const postPayload = typeof payload === 'string' ? payload : JSON.stringify(payload);
     const res = await fetch(`${this.baseUrl}/api/v1/verify`, {
@@ -473,6 +513,14 @@ export class Grid402ActionProvider {
   get_chain_telemetry = this.queryChainTelemetry.bind(this);
   batch = this.queryBatch.bind(this);
   get_batch = this.queryBatch.bind(this);
+  abn = this.queryAbn.bind(this);
+  get_abn = this.queryAbn.bind(this);
+  bcb_sgs = this.queryBcbSgs.bind(this);
+  get_bcb_sgs = this.queryBcbSgs.bind(this);
+  inflation_br = this.queryInflationBr.bind(this);
+  get_inflation_br = this.queryInflationBr.bind(this);
+  macro_br = this.queryMacroBr.bind(this);
+  get_macro_br = this.queryMacroBr.bind(this);
   verify_proof = this.verifyProof.bind(this);
 }
 

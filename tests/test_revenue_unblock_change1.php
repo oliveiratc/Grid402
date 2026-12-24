@@ -196,12 +196,12 @@ $sentPrice = (float) ($capturedMpBodies[2]['body']['items'][0]['unit_price'] ?? 
 g402_assert(!empty($cpMicro['ok']) && $sentPrice === 4.9, 'mp-checkout para tier micro envia unit_price 4.9 BRL');
 unset($GLOBALS['grid402_mp_http_transport']);
 
-echo "\n=== 4. Navbar global (7 links) & paginas HTML SSR (/pass, /dossie-kyb, /, /payment-dashboard) ===\n";
+echo "\n=== 4. Navbar global (8 links) & paginas HTML SSR (/pass, /dossie-kyb, /, /payment-dashboard) ===\n";
 ob_start();
 grid402_render_public_nav(['active' => '/dossie-kyb', 'show_lang' => false]);
 $navHtml = (string) ob_get_clean();
 g402_assert(str_contains($navHtml, 'href="/dossie-kyb"') && str_contains($navHtml, 'aria-current="page"'), 'Navbar publica inclui /dossie-kyb com aria-current="page"');
-g402_assert(preg_match_all('/class="g402-nav-link(?:\s|")/', $navHtml) === 7 && str_contains($navHtml, 'href="/lote-cnpj"'), 'Navbar publica renderiza exatamente 7 links principais (incluindo /lote-cnpj)');
+g402_assert(preg_match_all('/class="g402-nav-link(?:\s|")/', $navHtml) === 8 && str_contains($navHtml, 'href="/lote-cnpj"') && str_contains($navHtml, 'href="/guias"'), 'Navbar publica renderiza exatamente 8 links principais (incluindo /lote-cnpj e /guias)');
 
 // Renderiza pass.php sem token MP (sandbox=false) via subprocesso CLI limpo (isolado do .env local)
 $passHtml = g402_run_php_isolated(

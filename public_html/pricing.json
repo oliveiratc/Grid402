@@ -25,6 +25,16 @@
       "starter_usd": "https://grid402.online/pass?tier=starter_usd",
       "pro_monthly_usd": "https://grid402.online/pass?tier=pro_monthly_usd",
       "fleet_monthly_usd": "https://grid402.online/pass?tier=fleet_monthly_usd"
+    },
+    "mercadopagoPixCheckout": {
+      "portal": "https://grid402.online/pass?lang=pt#brl-packages-section",
+      "micro": "https://grid402.online/pass?tier=micro",
+      "starter": "https://grid402.online/pass?tier=starter",
+      "pro": "https://grid402.online/pass?tier=pro",
+      "fleet": "https://grid402.online/pass?tier=fleet",
+      "finance_pack": "https://grid402.online/pass?tier=finance_pack",
+      "pro_monthly": "https://grid402.online/pass#monthly-subscriptions",
+      "fleet_monthly": "https://grid402.online/pass#monthly-subscriptions"
     }
   },
   "creditUnitUsd": 0.005,
@@ -424,6 +434,76 @@
       "unit": "month",
       "endpoint": "https://grid402.online/pass?tier=fleet_monthly_usd",
       "notes": "High-volume cumulative monthly credits on the same pass_g402_ token (+45 days TTL per cycle), cancel anytime."
+    },
+    {
+      "id": "pix-micro",
+      "name": "Mercado Pago Pix Micro Pass (50 credits)",
+      "currency": "BRL",
+      "price": 4.9,
+      "credits": 50,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=micro",
+      "notes": "Instant Pix BRL entry pack (5 KYB 360 dossiers or 50 standard calls), valid for 90 days."
+    },
+    {
+      "id": "pix-starter",
+      "name": "Mercado Pago Pix Starter Pass (400 credits)",
+      "currency": "BRL",
+      "price": 12,
+      "credits": 400,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=starter",
+      "notes": "Instant Pix BRL pack (40 KYB 360 dossiers or 400 standard calls), valid for 180 days."
+    },
+    {
+      "id": "pix-pro",
+      "name": "Mercado Pago Pix Pro Pass (1,200 credits)",
+      "currency": "BRL",
+      "price": 29,
+      "credits": 1200,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=pro",
+      "notes": "Instant Pix BRL pack (1,000 base plus 200 bonus credits), valid for 180 days."
+    },
+    {
+      "id": "pix-fleet",
+      "name": "Mercado Pago Pix Fleet Pass (6,000 credits)",
+      "currency": "BRL",
+      "price": 115,
+      "credits": 6000,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=fleet",
+      "notes": "Instant Pix BRL high-volume pack (4,000 base plus 2,000 bonus credits), valid for 365 days."
+    },
+    {
+      "id": "pix-finance-pack",
+      "name": "Mercado Pago Pix Finance and Automation Pack (10,000 credits)",
+      "currency": "BRL",
+      "price": 29.9,
+      "credits": 10000,
+      "unit": "pack",
+      "endpoint": "https://grid402.online/pass?tier=finance_pack",
+      "notes": "Dedicated Pix BRL pack for ANBIMA workdays, holidays and automation workflows, valid for 365 days."
+    },
+    {
+      "id": "pix-pro-monthly",
+      "name": "Mercado Pago Pro Monthly Subscription BRL (1,500 credits/mo)",
+      "currency": "BRL",
+      "price": 29,
+      "credits": 1500,
+      "unit": "month",
+      "endpoint": "https://grid402.online/pass#monthly-subscriptions",
+      "notes": "Recurring cumulative monthly BRL subscription (+45 days TTL per cycle), cancel anytime."
+    },
+    {
+      "id": "pix-fleet-monthly",
+      "name": "Mercado Pago Fleet Monthly Subscription BRL (6,000 credits/mo)",
+      "currency": "BRL",
+      "price": 99,
+      "credits": 6000,
+      "unit": "month",
+      "endpoint": "https://grid402.online/pass#monthly-subscriptions",
+      "notes": "High-volume recurring cumulative monthly BRL subscription (+45 days TTL per cycle), cancel anytime."
     }
   ]
 }

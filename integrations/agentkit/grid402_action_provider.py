@@ -536,6 +536,42 @@ class Grid402ActionProvider:
             extra_headers=extra_headers,
         )
 
+    def query_abn(
+        self,
+        abn: Optional[str] = None,
+        acn: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {}
+        if abn is not None and str(abn).strip():
+            params["abn"] = "".join(ch for ch in str(abn) if ch.isdigit())
+        if acn is not None and str(acn).strip():
+            params["acn"] = "".join(ch for ch in str(acn) if ch.isdigit())
+        return self._execute_with_settlement("/api/v1/abn", params, wallet_provider)
+
+    def query_bcb_sgs(
+        self,
+        series: int,
+        last: Optional[int] = None,
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        wallet_provider: Any = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"series": int(series)}
+        if last is not None:
+            params["last"] = int(last)
+        if start is not None and str(start).strip():
+            params["start"] = str(start).strip()
+        if end is not None and str(end).strip():
+            params["end"] = str(end).strip()
+        return self._execute_with_settlement("/api/v1/bcb-sgs", params, wallet_provider)
+
+    def query_inflation_br(self, wallet_provider: Any = None) -> Dict[str, Any]:
+        return self._execute_with_settlement("/api/v1/inflation-br", {}, wallet_provider)
+
+    def query_macro_br(self, wallet_provider: Any = None) -> Dict[str, Any]:
+        return self._execute_with_settlement("/api/v1/macro-br", {}, wallet_provider)
+
     def verify_proof(self, payload: Any) -> Dict[str, Any]:
         url = f"{self.base_url}/api/v1/verify"
         post_data = payload if isinstance(payload, str) else json.dumps(payload)
@@ -589,4 +625,12 @@ class Grid402ActionProvider:
     get_chain_telemetry = query_chain_telemetry
     batch = query_batch
     get_batch = query_batch
+    abn = query_abn
+    get_abn = query_abn
+    bcb_sgs = query_bcb_sgs
+    get_bcb_sgs = query_bcb_sgs
+    inflation_br = query_inflation_br
+    get_inflation_br = query_inflation_br
+    macro_br = query_macro_br
+    get_macro_br = query_macro_br
     verify_proof_alias = verify_proof

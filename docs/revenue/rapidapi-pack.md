@@ -15,7 +15,7 @@
 
 ## 2. Catálogo de 2 APIs Recomendadas para Listar Separadamente (Maior Descoberta por Busca)
 
-### Listagem A: `Grid402 Web-to-Markdown, Token Safety, Predictions & Network Utilities` (Público Global — 18 paths em `rapidapi-global.json`)
+### Listagem A: `Grid402 Web-to-Markdown, Token Safety, Predictions & Network Utilities` (Público Global — 22 paths em `rapidapi-global.json`)
 - **Categoria:** Data / Tools
 - **Subtítulo:** SSRF-hardened URL-to-Markdown, Multi-chain Token Safety (GoPlus + DexScreener), Polymarket+Kalshi Odds, Multi-Service Batch, Zero-PII Email Verifier & Network Audits.
 - **Destaques e novos endpoints (Fase 2 + principais globais):**
@@ -30,13 +30,15 @@
   - `GET /api/v1/asn?ip=1.1.1.1` *(0.0050 USDC / 1 cr)*
   - `GET /api/v1/notarize?content=hello` *(0.0050 USDC / 1 cr)*
   - `GET /api/v1/global-markets?market=US&base=USD` *(0.0050 USDC / 1 cr)*
-  - *(Demais rotas incluídas em `docs/revenue/openapi/rapidapi-global.json`: `ofac`, `lei`, `web3-aml`, `weather`, `forex`, `crypto`, `pass-emitir`.)*
+  - *(Demais rotas incluídas em `docs/revenue/openapi/rapidapi-global.json`: `abn`, `sec-company`, `vuln-audit`, `chain-telemetry`, `ofac`, `lei`, `market-snapshot`, `forex`, `crypto`, `summary`, `verify`.)*
 
-### Listagem B: `Brazil KYB, CNPJ, CGU Sanctions & ANBIMA Workdays API` (Público Brasil & LatAm Fintech — 10 paths em `rapidapi-brazil-kyb.json`)
+### Listagem B: `Brazil KYB, CNPJ, CGU Sanctions, BCB SGS & ANBIMA Workdays API` (Público Brasil & LatAm Fintech — 14 paths em `rapidapi-brazil-kyb.json`)
 - **Categoria:** Business / Finance
-- **Subtítulo:** Verified Receita Federal CNPJ, Simples/MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier & ANBIMA Workdays — Zero-PII (LGPD) with ECDSA Oracle Proof.
+- **Subtítulo:** Verified Receita Federal CNPJ, Simples/MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier (+ A4 PDF renderer), BCB SGS/Inflation/Macro BR & ANBIMA Workdays — Zero-PII (LGPD) with ECDSA Oracle Proof.
 - **Endpoints incluídos:**
   - `GET /api/v1/dossier?cnpj=00000000000191` *(0.0500 USDC / 10 cr)*
+  - `POST /api/v1/dossier/pdf` *(renderizador gratuito A4 PDF com QR Code para payload assinado)*
+  - `GET /api/v1/kyb-audit?cnpj=00000000000191` *(0.0250 USDC / 5 cr)*
   - `GET /api/v1/cnpj?cnpj=00000000000191` *(0.0100 USDC / 2 cr)*
   - `GET /api/v1/sanctions?cnpj=00000000000191` *(0.0100 USDC / 2 cr)*
   - `GET /api/v1/simples?cnpj=00000000000191` *(0.0100 USDC / 2 cr)*
@@ -44,6 +46,9 @@
   - `GET /api/v1/workdays?start_date=2026-12-23&days=5` *(0.0050 USDC / 1 cr)*
   - `GET /api/v1/holidays?year=2026` *(0.0050 USDC / 1 cr)*
   - `GET /api/v1/indicators` *(0.0050 USDC / 1 cr)*
+  - `GET /api/v1/bcb-sgs?series=432&last=12` *(0.0050 USDC / 1 cr)*
+  - `GET /api/v1/inflation-br` *(0.0050 USDC / 1 cr)*
+  - `GET /api/v1/macro-br` *(0.0050 USDC / 1 cr)*
   - `GET /api/v1/cep?code=01310100` *(0.0050 USDC / 1 cr)*
 
 ## 3. Tabela de Planos Recomendados na RapidAPI (Margem Saudável após 20% de Taxa RapidAPI)
@@ -74,10 +79,10 @@ Além das cotas no RapidAPI Studio, o gateway Grid402 (`public_html/config.php` 
 
 > **Dica de conversão cruzada:** Na descrição da API na RapidAPI, inclua o aviso: *"Need pay-per-call crypto settlement (Base, Polygon, Arbitrum, Solana) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass"*.
 
-## 4. Importação Rápida via OpenAPI 3.0.3 (Specs Regeneradas para a Fase 2)
+## 4. Importação Rápida via OpenAPI 3.0.3 (Specs Atualizadas — 35 Serviços + PDF)
 - Use os arquivos OpenAPI 3.0.3 prontos e validados em `docs/revenue/openapi/` ao importar ou atualizar as APIs no RapidAPI Provider Studio:
-  - **Listagem A (Global):** `docs/revenue/openapi/rapidapi-global.json` (`18` paths, inclui `token-safety`, `prediction-markets` e `POST /batch`)
-  - **Listagem B (Brasil KYB):** `docs/revenue/openapi/rapidapi-brazil-kyb.json` (`10` paths)
-  - **Catálogo Completo (All-in-One):** `docs/revenue/openapi/rapidapi-all.json` (`28` paths)
+  - **Listagem A (Global):** `docs/revenue/openapi/rapidapi-global.json` (`22` paths, inclui `abn`, `sec-company`, `vuln-audit`, `chain-telemetry`, `token-safety`, `prediction-markets` e `POST /batch`)
+  - **Listagem B (Brasil KYB):** `docs/revenue/openapi/rapidapi-brazil-kyb.json` (`14` paths, inclui `bcb-sgs`, `inflation-br`, `macro-br` e `POST /api/v1/dossier/pdf`)
+  - **Catálogo Completo (All-in-One):** `docs/revenue/openapi/rapidapi-all.json` (`36` paths)
 - Alternativamente, você pode importar a spec OpenAPI 3.1 geral em `https://grid402.online/openapi.json` (ou regenerar os arquivos locais com `node scripts/generate_rapidapi_openapi.mjs`).
 - Antes de publicar/atualizar, rode pelo menos 1 teste de **200 OK** em cada nova rota no painel RapidAPI para manter o selo de **100% Test Coverage**.

@@ -3,13 +3,13 @@
 class Grid402 {
   constructor() {
     this.description = {
-      displayName: 'Grid402 (CNPJ, KYB 360, Web3, SEC, Vuln & Batch)',
+      displayName: 'Grid402 (CNPJ, KYB 360, BCB SGS, ASIC, Web3, SEC, Vuln & Batch)',
       name: 'grid402',
       icon: 'file:grid402.svg',
       group: ['transform'],
       version: 1,
       subtitle: '={{$parameter["operation"]}}',
-      description: '31 APIs públicas verificáveis (Zero-PII): Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit (OSV+KEV), Chain Telemetry, Multi-Service Batch, Dossiê KYB 360 IA, Receita Federal CNPJ, Simples/MEI, Sanções CGU, ANBIMA, Web-to-Markdown, Email Verify POST, GLEIF LEI, OFAC e DNS/SSL.',
+      description: '35 APIs públicas verificáveis (Zero-PII): ASIC ABN/ACN, BCB SGS/Inflação/Macro BR, Token Safety, Prediction Markets, SEC EDGAR, Vuln Audit (OSV+KEV), Chain Telemetry, Multi-Service Batch, Dossiê KYB 360 IA, Receita Federal CNPJ, Simples/MEI, Sanções CGU, ANBIMA, Web-to-Markdown, Email Verify POST, GLEIF LEI, OFAC e DNS/SSL.',
       defaults: {
         name: 'Grid402',
       },
@@ -42,6 +42,10 @@ class Grid402 {
             { name: 'Dias Úteis Bancários ANBIMA D+N (1 cr)', value: 'workdays', description: 'Calcula dias úteis financeiros ou projeta vencimentos na convenção ANBIMA' },
             { name: 'Feriados Nacionais e Bancários ANBIMA (1 cr)', value: 'holidays', description: 'Calendário oficial de feriados nacionais e bancários por ano' },
             { name: 'Indicadores BCB: Selic, CDI e IPCA (1 cr)', value: 'indicators', description: 'Taxas oficiais Selic meta/diária, CDI anual/diário e IPCA 12m/mensal' },
+            { name: 'Série Temporal BCB SGS por Código (1 cr)', value: 'bcb-sgs', description: 'Consulta qualquer código SGS do Banco Central do Brasil (últimos 1-120 pontos ou janela de até 5 anos)' },
+            { name: 'Pacote Inflação Brasil: IPCA, INPC, IGP-M, IGP-DI (1 cr)', value: 'inflation-br', description: 'Índices mensais e acumulados 12m de inflação brasileira via BCB SGS' },
+            { name: 'Pacote Macro & Crédito Brasil: IBC-Br, TR, Reservas (1 cr)', value: 'macro-br', description: 'IBC-Br, TR, reservas internacionais, taxa média de crédito e inadimplência SFN' },
+            { name: 'Empresa Australiana ASIC ABN / ACN (2 cr)', value: 'abn', description: 'Consulta corporativa australiana via ASIC Company Dataset (data.gov.au, CC BY 3.0 AU)' },
             { name: 'Câmbio PTAX BCB: USD, EUR, GBP para BRL (1 cr)', value: 'forex', description: 'Cotações oficiais de câmbio com variação diária' },
             { name: 'Preços Cripto Spot: BTC, ETH, SOL, USDC (1 cr)', value: 'crypto', description: 'Preços spot em tempo real em USD e BRL' },
             { name: 'Panorama Financeiro Consolidado (3 cr)', value: 'market-snapshot', description: 'Câmbio PTAX + Cripto Spot + Selic/CDI/IPCA + Calendário ANBIMA em 1 chamada' },
@@ -60,7 +64,7 @@ class Grid402 {
             { name: 'Telemetria Multi-Chain: RPC + TVL DeFiLlama (1 cr)', value: 'chain-telemetry', description: 'Altura de bloco/slot, gas/priority fees, latência RPC e TVL DeFiLlama (Base, Ethereum, Polygon, Arbitrum, Solana)' },
             { name: 'Execução em Lote Multi-Serviço: 1-5 Itens (Soma)', value: 'batch', description: 'Executa até 5 consultas Grid402 em 1 chamada POST (máx. 2 no sandbox) com cobrança exata e estorno automático por falha' },
             { name: 'Consultar Saldo do Session Pass (Gratuito)', value: 'pass-balance', description: 'Verifica créditos restantes, validade e Spend Controls do seu pass_g402_...' },
-            { name: 'Status Geral dos 31 Serviços (Gratuito)', value: 'summary', description: 'Resumo de saúde e latência de todos os 31 serviços do Grid402' },
+            { name: 'Status Geral dos 35 Serviços (Gratuito)', value: 'summary', description: 'Resumo de saúde e latência de todos os 35 serviços do Grid402' },
           ],
         },
         {
@@ -212,6 +216,67 @@ class Grid402 {
           displayOptions: {
             show: {
               operation: ['lei'],
+            },
+          },
+        },
+        {
+          displayName: 'ABN (11 dígitos) ou ACN (9 dígitos)',
+          name: 'abn',
+          type: 'string',
+          default: '',
+          placeholder: '51824753556',
+          description: 'Australian Business Number (11 dígitos) ou Australian Company Number (9 dígitos) para consulta ASIC',
+          displayOptions: {
+            show: {
+              operation: ['abn'],
+            },
+          },
+        },
+        {
+          displayName: 'Código da Série BCB SGS',
+          name: 'series',
+          type: 'number',
+          default: 432,
+          description: 'Código numérico oficial da série temporal do Banco Central (ex.: 432 = Selic Meta, 433 = IPCA)',
+          displayOptions: {
+            show: {
+              operation: ['bcb-sgs'],
+            },
+          },
+        },
+        {
+          displayName: 'Últimos Pontos (last, 1-120)',
+          name: 'sgsLast',
+          type: 'number',
+          default: 12,
+          description: 'Quantidade de observações mais recentes (ignorado se Data Inicial/Final forem informadas)',
+          displayOptions: {
+            show: {
+              operation: ['bcb-sgs'],
+            },
+          },
+        },
+        {
+          displayName: 'Data Inicial BCB SGS (AAAA-MM-DD) — Opcional',
+          name: 'sgsStart',
+          type: 'string',
+          default: '',
+          placeholder: '2025-01-01',
+          displayOptions: {
+            show: {
+              operation: ['bcb-sgs'],
+            },
+          },
+        },
+        {
+          displayName: 'Data Final BCB SGS (AAAA-MM-DD) — Opcional',
+          name: 'sgsEnd',
+          type: 'string',
+          default: '',
+          placeholder: '2026-01-01',
+          displayOptions: {
+            show: {
+              operation: ['bcb-sgs'],
             },
           },
         },
@@ -508,7 +573,7 @@ class Grid402 {
 
       const headers = {
         'Accept': 'application/json',
-        'User-Agent': 'n8n-nodes-grid402/1.1.0',
+        'User-Agent': 'n8n-nodes-grid402/1.2.0',
       };
 
       if (operation === 'summary') {
@@ -551,6 +616,22 @@ class Grid402 {
         if (year) qs.set('year', String(year));
       } else if (operation === 'lei') {
         qs.set('lei', String(getParam('lei', '')).trim());
+      } else if (operation === 'abn') {
+        const abnDigits = String(getParam('abn', '') || getParam('acn', '')).replace(/\D/g, '');
+        if (abnDigits.length === 9) qs.set('acn', abnDigits);
+        else if (abnDigits) qs.set('abn', abnDigits);
+      } else if (operation === 'bcb-sgs') {
+        const seriesVal = String(getParam('series', 432)).replace(/\D/g, '') || '432';
+        qs.set('series', seriesVal);
+        const sgsStart = String(getParam('sgsStart', '') || getParam('start', '')).trim();
+        const sgsEnd = String(getParam('sgsEnd', '') || getParam('end', '')).trim();
+        const sgsLast = getParam('sgsLast', getParam('last', 12));
+        if (sgsStart || sgsEnd) {
+          if (sgsStart) qs.set('start', sgsStart);
+          if (sgsEnd) qs.set('end', sgsEnd);
+        } else if (sgsLast !== '' && sgsLast !== null && sgsLast !== undefined) {
+          qs.set('last', String(sgsLast));
+        }
       } else if (operation === 'ofac') {
         qs.set('target', String(getParam('target', '')).trim());
       } else if (operation === 'notarize') {

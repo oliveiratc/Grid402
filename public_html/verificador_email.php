@@ -79,6 +79,7 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
         .btn { display:inline-flex; align-items:center; justify-content:center; padding:.82rem 1.25rem; border-radius:9px; border:0; font-weight:700; cursor:pointer; text-decoration:none; font-size:.92rem; }
         .btn-primary { background:linear-gradient(135deg,var(--blue),var(--cyan)); color:#041024; }
         .btn-pix { background:linear-gradient(135deg,#059669,#10B981); color:#04120D; }
+        .btn-stripe { background:linear-gradient(135deg,#4F46E5,#6366F1); color:#F8FAFC; }
         .btn-outline { background:transparent; border:1px solid var(--border); color:var(--text); }
         .quota-bar { margin-top:.65rem; font-size:.84rem; color:var(--muted); }
         .result-box { display:none; margin-top:1.15rem; background:#070E20; border:1px solid var(--border); border-radius:12px; padding:1.15rem; }
@@ -126,10 +127,12 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
         <div id="email-limit-card" class="upsell-429" role="region" aria-live="polite">
             <strong style="color:#FCD34D;">Você atingiu o limite gratuito de <?php echo (int) $dailyLimit; ?> consultas de hoje.</strong>
             <p style="margin:.4rem 0 .85rem;color:#FDE68A;font-size:.92rem;">
-                Continue validando leads e cadastros no n8n, Python ou Node por apenas <strong>R$ 0,03 por e-mail</strong> com o Starter Pass via Pix (R$ 12 = 400 validações).
+                Continue validando leads e cadastros no n8n, Python ou Node por apenas <strong>R$ 0,03 por e-mail</strong> com o Starter Pass via Pix (R$ 12 = 400 validações), assinatura mensal recorrente ou cartão internacional (Stripe USD).
             </p>
             <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
                 <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Liberar 400 validações por R$ 12 no Pix</a>
+                <a href="/pass#monthly-subscriptions" class="btn btn-primary">Assinar Mensal (R$ 29/mês)</a>
+                <a href="/pass?tier=starter_usd&amp;lang=en" class="btn btn-stripe">💳 Stripe USD ($5)</a>
                 <a href="/zero-pii-email-verification-api" class="btn btn-outline">Ver documentação da API →</a>
             </div>
         </div>
@@ -149,10 +152,12 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
     <section class="upsell-box" aria-labelledby="upsell-email-title">
         <h2 id="upsell-email-title" style="margin-top:0;font-size:1.25rem;color:#34D399;">Valide leads automaticamente antes de gastar tokens de IA ou disparos de e-mail</h2>
         <p style="margin:.4rem 0 1rem;color:#E2E8F0;">
-            Integre <code>POST /api/v1/email-verify</code> (JSON body) no <strong>n8n, Make, CRM ou MCP</strong> por apenas <strong>1 crédito</strong> por verificação (R$ 12 no Pix = 400 leads auditados).
+            Integre <code>POST /api/v1/email-verify</code> (JSON body) no <strong>n8n, Make, CRM ou MCP</strong> por apenas <strong>1 crédito</strong> por verificação (R$ 12 no Pix = 400 leads auditados, <strong>Pro Mensal R$ 29/mês</strong> = 1.500 cr ou <strong>Stripe USD $5</strong> = 1.000 cr).
         </p>
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
             <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Comprar Starter Pass Pix (R$ 12 = 400 créditos)</a>
+            <a href="/pass#monthly-subscriptions" class="btn btn-primary">Planos Mensais (R$ 29 / R$ 99)</a>
+            <a href="/pass?tier=starter_usd&amp;lang=en" class="btn btn-stripe">💳 Stripe USD ($5 · 1.000 cr)</a>
             <a href="/zero-pii-email-verification-api" class="btn btn-outline">Documentação API &amp; n8n →</a>
         </div>
     </section>

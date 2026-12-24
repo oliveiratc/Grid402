@@ -4,9 +4,9 @@
  * a partir de public_html/openapi.json.
  *
  * Saidas em docs/revenue/openapi/:
- *   - rapidapi-global.json      (16 rotas globais + /api/v1/summary + /api/v1/verify)
- *   - rapidapi-brazil-kyb.json  (10 rotas Brasil KYB & Dados Publicos)
- *   - rapidapi-all.json         (todas as 26 rotas pagas + /api/v1/summary + /api/v1/verify)
+ *   - rapidapi-global.json      (20 rotas globais + /api/v1/summary + /api/v1/verify)
+ *   - rapidapi-brazil-kyb.json  (14 rotas Brasil KYB, BCB SGS e Dossie PDF)
+ *   - rapidapi-all.json         (todas as 34 rotas + /api/v1/summary + /api/v1/verify)
  *
  * Uso:
  *   node scripts/generate_rapidapi_openapi.mjs
@@ -64,6 +64,7 @@ export const GLOBAL_PATHS = [
 
 export const BRAZIL_KYB_PATHS = [
   "/api/v1/dossier",
+  "/api/v1/dossier/pdf",
   "/api/v1/kyb-audit",
   "/api/v1/cnpj",
   "/api/v1/sanctions",
@@ -72,6 +73,9 @@ export const BRAZIL_KYB_PATHS = [
   "/api/v1/workdays",
   "/api/v1/holidays",
   "/api/v1/indicators",
+  "/api/v1/bcb-sgs",
+  "/api/v1/inflation-br",
+  "/api/v1/macro-br",
   "/api/v1/cep",
 ];
 
@@ -295,16 +299,16 @@ export function generateSpecs(outputDir = OUTPUT_DIR) {
     },
     {
       filename: "rapidapi-brazil-kyb.json",
-      title: "Grid402 Brazil KYB, CNPJ, CGU Sanctions & ANBIMA Workdays",
+      title: "Grid402 Brazil KYB, CNPJ, CGU Sanctions, BCB SGS & ANBIMA Workdays",
       description:
-        "Verified Receita Federal CNPJ, Simples Nacional / MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier, Compliance score, ANBIMA bank workdays/holidays, BCB indicators and IBGE/CEP lookups — Zero-PII (LGPD) with signed ECDSA Oracle Proof.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum, Solana USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
+        "Verified Receita Federal CNPJ, Simples Nacional / MEI, CGU CEIS/CNEP Sanctions, KYB 360 AI Dossier (+ official A4 PDF renderer), Compliance score, ANBIMA bank workdays/holidays, BCB SGS time-series, inflation and macro bundles, and IBGE/CEP lookups — Zero-PII (LGPD) with signed ECDSA Oracle Proof.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
       selectedPaths: BRAZIL_KYB_PATHS,
     },
     {
       filename: "rapidapi-all.json",
       title: "Grid402 Complete M2M Data & Utilities Hub",
       description:
-        "Complete Grid402 catalog combining 26 paid M2M open data, Multi-Chain Token Safety, Prediction Markets, Batch Orchestration, LLM Web-to-Markdown extraction, B2B Email Verification, Network Utility audits and Brazilian KYB/compliance endpoints plus free hub summary and ECDSA secp256k1 signature verification.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum, Solana USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
+        "Complete Grid402 catalog combining 34 paid M2M open data services (plus POST /api/v1/dossier/pdf renderer, free hub summary and ECDSA secp256k1 signature verification): Australia ASIC ABN, US SEC EDGAR, OSV+CISA KEV Vuln Audit, Multi-Chain Token Safety, Chain Telemetry, Prediction Markets, Batch Orchestration, BCB SGS/Inflation/Macro BR, LLM Web-to-Markdown extraction, B2B Email Verification, Network Utility audits and Brazilian KYB/compliance.\n\nNeed pay-per-call crypto settlement (Base, Polygon, Arbitrum USDC) or Pix (R$ 12 = 400 credits) with zero monthly retainer? Visit https://grid402.online/pass",
       selectedPaths: ALL_PATHS,
     },
   ];

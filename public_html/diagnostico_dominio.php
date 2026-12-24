@@ -251,6 +251,7 @@ if (isset($_GET['domain']) && is_string($_GET['domain'])) {
             <div style="display:flex;gap:.65rem;flex-wrap:wrap;">
                 <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Starter Pix (R$ 12 · 133 auditorias)</a>
                 <a href="/pass?tier=micro&amp;method=pix&amp;lang=pt" class="btn btn-outline">Pix Micro (R$ 4,90)</a>
+                <a href="/pass#monthly-subscriptions" class="btn btn-primary">Mensal (R$ 29 / R$ 99)</a>
                 <a href="/pass?tier=starter_usd&amp;lang=en" class="btn btn-stripe">💳 Stripe USD ($5)</a>
             </div>
         </div>
@@ -302,6 +303,7 @@ if (isset($_GET['domain']) && is_string($_GET['domain'])) {
         <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
             <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix">⚡ Starter Pix (R$ 12 · 400 cr)</a>
             <a href="/pass?tier=micro&amp;method=pix&amp;lang=pt" class="btn btn-outline">Pix Micro (R$ 4,90 · 50 cr)</a>
+            <a href="/pass#monthly-subscriptions" class="btn btn-primary">Planos Mensais (R$ 29 / R$ 99)</a>
             <a href="/pass?tier=starter_usd&amp;lang=en" class="btn btn-stripe">💳 Stripe USD ($5 · 1.000 cr)</a>
             <a href="/agents" class="btn btn-outline">Documentação MCP &amp; APIs →</a>
         </div>
