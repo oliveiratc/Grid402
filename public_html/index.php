@@ -1857,6 +1857,25 @@ if ($isValidApiAction) {
 
     // 2.0.5. Proxy gratuito de contexto Solana para checkout 1-Click (/api/v1/pass/solana-context)
     if ($apiParam === 'pass-solana-context') {
+        $solCtxLimitPerMin = max(1, (int) (function_exists('grid402_env') ? grid402_env('GRID402_SOLANA_CTX_RATE_LIMIT_PER_MIN', '30') : '30'));
+        if (function_exists('grid402_solana_checkout_rate_limit_check')) {
+            $solRate = grid402_solana_checkout_rate_limit_check(null, $solCtxLimitPerMin, 60);
+            if (empty($solRate['allowed'])) {
+                $retryAfter = max(1, (int) ($solRate['retry_after'] ?? 60));
+                http_response_code(429);
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+                header('Retry-After: ' . $retryAfter);
+                echo json_encode([
+                    'ok' => false,
+                    'code' => 429,
+                    'error' => 'RateLimitExceeded',
+                    'message' => 'Muitas solicitações para o checkout Solana. Aguarde alguns segundos e tente novamente.',
+                    'retry_after' => $retryAfter,
+                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
         $ownerPubkey = trim((string) ($_GET['owner'] ?? ''));
         $ctx = function_exists('grid402_rpc_get_solana_checkout_context')
             ? grid402_rpc_get_solana_checkout_context($ownerPubkey)

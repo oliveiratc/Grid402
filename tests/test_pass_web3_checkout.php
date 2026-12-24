@@ -9,6 +9,10 @@
 declare(strict_types=1);
 
 define('GRID402_EXEC', true);
+$tmpSolRlFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'g402_sol_ctx_rl_' . getmypid() . '.json';
+$tmpSolCacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'g402_sol_ctx_cache_' . getmypid() . '.json';
+define('GRID402_FILE_SOLANA_CTX_RATE_LIMIT', $tmpSolRlFile);
+define('GRID402_FILE_SOLANA_CTX_CACHE', $tmpSolCacheFile);
 require_once __DIR__ . '/../public_html/config.php';
 require_once __DIR__ . '/../public_html/services/multichain.php';
 
@@ -55,6 +59,40 @@ assertTrue(str_contains($htaccess, 'api/v1/pass/solana-context'), '.htaccess exp
 $indexPhp = (string) file_get_contents(__DIR__ . '/../public_html/index.php');
 assertTrue(str_contains($indexPhp, "'pass-solana-context'"), 'index.php registra pass-solana-context em $validApiEndpoints');
 assertTrue(str_contains($indexPhp, '$cleanPassTopup'), 'index.php suporta topup_token em case pass');
+assertTrue(str_contains($indexPhp, 'grid402_solana_checkout_rate_limit_check'), 'index.php aplica rate limit em pass-solana-context');
+assertTrue(str_contains($indexPhp, "header('Retry-After: ' . \$retryAfter)"), 'index.php emite Retry-After em HTTP 429 no pass-solana-context');
+
+assertTrue(
+    str_contains($passHtml, "sha384-ujeTtvHxhu2g5lnu14Roii2ajvVKJ74KQ6eo6GGfAi0IrKZ1YkF8N68Iw5VmIJO0"),
+    'pass.php fixa hash SRI SHA-384 verificado para @solana/web3.js@1.95.8'
+);
+assertTrue(str_contains($passHtml, "s.crossOrigin = 'anonymous'"), 'pass.php define crossOrigin anonymous ao carregar SDK Solana');
+assertTrue(str_contains($passHtml, 's.remove();'), 'pass.php remove tag script com falha para permitir retry seguro');
+
+// 2.1. Testes unitários do rate limit de janela curta e cache atômico Solana
+$baseTs = 1766619600;
+$r1 = grid402_solana_checkout_rate_limit_check('203.0.113.10', 3, 60, $baseTs);
+$r2 = grid402_solana_checkout_rate_limit_check('203.0.113.10', 3, 60, $baseTs + 1);
+$r3 = grid402_solana_checkout_rate_limit_check('203.0.113.10', 3, 60, $baseTs + 2);
+$r4 = grid402_solana_checkout_rate_limit_check('203.0.113.10', 3, 60, $baseTs + 3);
+assertTrue(
+    $r1['allowed'] && $r2['allowed'] && $r3['allowed'] && !$r4['allowed'] && $r4['retry_after'] >= 1,
+    'grid402_solana_checkout_rate_limit_check permite até o limite e bloqueia excedente com retry_after'
+);
+$rOtherIp = grid402_solana_checkout_rate_limit_check('203.0.113.11', 3, 60, $baseTs + 3);
+assertTrue($rOtherIp['allowed'] === true && $rOtherIp['used'] === 1, 'Rate limit isola IPs distintos corretamente');
+$rAfterWin = grid402_solana_checkout_rate_limit_check('203.0.113.10', 3, 60, $baseTs + 61);
+assertTrue($rAfterWin['allowed'] === true && $rAfterWin['used'] === 1, 'Rate limit reseta janela após 60 segundos');
+
+$sampleCache = [
+    'blockhash' => ['value' => 'TestBlockhash111111111111111111111111111111', 'lastValidBlockHeight' => 123, 'expires_at' => $baseTs + 15],
+];
+grid402_solana_checkout_cache_write($sampleCache);
+$readBack = grid402_solana_checkout_cache_read();
+assertTrue(
+    ($readBack['blockhash']['value'] ?? '') === 'TestBlockhash111111111111111111111111111111',
+    'Cache atômico de checkout Solana grava e relê blockhash corretamente'
+);
 
 // 3. Teste HTTP local via servidor embutido PHP
 $port = 18402;
@@ -94,6 +132,9 @@ if (is_resource($proc)) {
     @proc_terminate($proc);
     @proc_close($proc);
 }
+
+@unlink($tmpSolRlFile);
+@unlink($tmpSolCacheFile);
 
 echo "\nRESULTADO: {$passed} aprovados, {$failed} falhas\n";
 exit($failed > 0 ? 1 : 0);

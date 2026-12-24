@@ -727,7 +727,165 @@ function grid402_solana_rpc_call(string $method, array $params): ?array {
 }
 
 /**
+ * Caminho do arquivo de rate limit por janela curta (60s) para /api/v1/pass/solana-context.
+ */
+function grid402_solana_checkout_rate_limit_file(): string {
+    if (defined('GRID402_FILE_SOLANA_CTX_RATE_LIMIT')) {
+        return (string) GRID402_FILE_SOLANA_CTX_RATE_LIMIT;
+    }
+    $dir = defined('GRID402_PRIVATE_DIR') ? GRID402_PRIVATE_DIR : (dirname(__DIR__) . '/private_data');
+    return $dir . '/solana_ctx_rate_limit.json';
+}
+
+/**
+ * Caminho do cache leve (blockhash curto + recipient_ata) para /api/v1/pass/solana-context.
+ */
+function grid402_solana_checkout_cache_file(): string {
+    if (defined('GRID402_FILE_SOLANA_CTX_CACHE')) {
+        return (string) GRID402_FILE_SOLANA_CTX_CACHE;
+    }
+    $dir = defined('GRID402_PRIVATE_DIR') ? GRID402_PRIVATE_DIR : (dirname(__DIR__) . '/private_data');
+    return $dir . '/solana_checkout_cache.json';
+}
+
+/**
+ * Rate limit Zero-PII por IP HMAC em janela curta (padrao: 30 req / 60s) para proteger
+ * os RPCs Solana contra exaustao/429. Fail-open em erro de I/O para nunca travar comprador real.
+ *
+ * @return array{allowed:bool,used:int,limit:int,remaining:int,retry_after:int}
+ */
+function grid402_solana_checkout_rate_limit_check(?string $clientIp = null, int $maxPerWindow = 30, int $windowSeconds = 60, ?int $now = null): array {
+    $maxPerWindow = max(1, $maxPerWindow);
+    $windowSeconds = max(1, $windowSeconds);
+    $ts = $now ?? time();
+    $ip = trim((string) ($clientIp ?? (function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'))));
+    $salt = defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_sol_ctx_salt';
+    $ipKey = substr(hash_hmac('sha256', 'sol_ctx:' . strtolower($ip), $salt), 0, 24);
+
+    $file = grid402_solana_checkout_rate_limit_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+
+    $fp = @fopen($file, 'c+');
+    if (!$fp) {
+        return [
+            'allowed' => true,
+            'used' => 0,
+            'limit' => $maxPerWindow,
+            'remaining' => $maxPerWindow,
+            'retry_after' => 0,
+        ];
+    }
+
+    $allowed = true;
+    $used = 0;
+    $retryAfter = 0;
+
+    if (flock($fp, LOCK_EX)) {
+        $store = function_exists('grid402_read_locked_json')
+            ? grid402_read_locked_json($fp, [])
+            : (@json_decode((string) stream_get_contents($fp), true) ?: []);
+        if (!is_array($store)) {
+            $store = [];
+        }
+
+        $dirty = false;
+        $pruneBefore = $ts - ($windowSeconds * 2);
+        foreach ($store as $k => $entry) {
+            if (!is_array($entry) || (int) ($entry['window_start'] ?? 0) < $pruneBefore) {
+                unset($store[$k]);
+                $dirty = true;
+            }
+        }
+
+        $cur = $store[$ipKey] ?? null;
+        $winStart = is_array($cur) ? (int) ($cur['window_start'] ?? 0) : 0;
+        $curCount = is_array($cur) ? max(0, (int) ($cur['count'] ?? 0)) : 0;
+
+        if ($winStart <= 0 || ($ts - $winStart) >= $windowSeconds) {
+            $winStart = $ts;
+            $curCount = 0;
+        }
+
+        if ($curCount >= $maxPerWindow) {
+            $allowed = false;
+            $used = $curCount;
+            $retryAfter = max(1, $windowSeconds - ($ts - $winStart));
+        } else {
+            $used = $curCount + 1;
+            $store[$ipKey] = [
+                'window_start' => $winStart,
+                'count' => $used,
+            ];
+            $dirty = true;
+        }
+
+        if ($dirty) {
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, (string) json_encode($store, JSON_UNESCAPED_SLASHES));
+            fflush($fp);
+        }
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+
+    return [
+        'allowed' => $allowed,
+        'used' => $used,
+        'limit' => $maxPerWindow,
+        'remaining' => max(0, $maxPerWindow - $used),
+        'retry_after' => $retryAfter,
+    ];
+}
+
+/**
+ * Leitura tolerante a falhas do cache leve de checkout Solana.
+ *
+ * @return array<string, mixed>
+ */
+function grid402_solana_checkout_cache_read(): array {
+    $file = grid402_solana_checkout_cache_file();
+    if (!is_file($file)) {
+        return [];
+    }
+    $raw = @file_get_contents($file);
+    if (!is_string($raw) || $raw === '') {
+        return [];
+    }
+    $decoded = @json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/**
+ * Gravação atômica (fail-open) do cache leve de checkout Solana.
+ *
+ * @param array<string, mixed> $cache
+ */
+function grid402_solana_checkout_cache_write(array $cache): void {
+    $file = grid402_solana_checkout_cache_file();
+    $dir = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    if (function_exists('grid402_atomic_write')) {
+        grid402_atomic_write($file, $cache);
+        return;
+    }
+    $tmp = $file . '.tmp.' . getmypid() . '.' . bin2hex(random_bytes(4));
+    $json = json_encode($cache, JSON_UNESCAPED_SLASHES);
+    if (is_string($json) && @file_put_contents($tmp, $json, LOCK_EX) !== false) {
+        if (!@rename($tmp, $file)) {
+            @unlink($tmp);
+        }
+    }
+}
+
+/**
  * Resolve o contexto necessário para montar uma transferência SPL USDC na Solana via carteira do navegador.
+ * Usa cache curto de blockhash (15s) e cache de recipient_ata encontrado (3600s) para proteger RPCs sem afetar saldo real do pagador.
  *
  * @param string $ownerPubkey Chave pública Base58 do pagador.
  * @return array<string, mixed> Contexto com blockhash, mint, recipient e ATAs.
@@ -756,16 +914,39 @@ function grid402_rpc_get_solana_checkout_context(string $ownerPubkey): array {
         ];
     }
 
-    $bhRes = grid402_solana_rpc_call('getLatestBlockhash', [['commitment' => 'finalized']]);
-    $blockhash = (string) ($bhRes['value']['blockhash'] ?? '');
-    $lastValidBlockHeight = (int) ($bhRes['value']['lastValidBlockHeight'] ?? 0);
-    if ($blockhash === '') {
-        return [
-            'ok' => false,
-            'code' => 503,
-            'error' => 'SolanaRpcUnavailable',
-            'message' => 'Não foi possível obter blockhash recente da rede Solana.',
+    $now = time();
+    $cache = grid402_solana_checkout_cache_read();
+    $cacheDirty = false;
+
+    $blockhash = '';
+    $lastValidBlockHeight = 0;
+    $cachedBh = $cache['blockhash'] ?? null;
+    if (
+        is_array($cachedBh)
+        && (int) ($cachedBh['expires_at'] ?? 0) > $now
+        && is_string($cachedBh['value'] ?? null)
+        && trim($cachedBh['value']) !== ''
+    ) {
+        $blockhash = trim($cachedBh['value']);
+        $lastValidBlockHeight = (int) ($cachedBh['lastValidBlockHeight'] ?? 0);
+    } else {
+        $bhRes = grid402_solana_rpc_call('getLatestBlockhash', [['commitment' => 'finalized']]);
+        $blockhash = (string) ($bhRes['value']['blockhash'] ?? '');
+        $lastValidBlockHeight = (int) ($bhRes['value']['lastValidBlockHeight'] ?? 0);
+        if ($blockhash === '') {
+            return [
+                'ok' => false,
+                'code' => 503,
+                'error' => 'SolanaRpcUnavailable',
+                'message' => 'Não foi possível obter blockhash recente da rede Solana.',
+            ];
+        }
+        $cache['blockhash'] = [
+            'value' => $blockhash,
+            'lastValidBlockHeight' => $lastValidBlockHeight,
+            'expires_at' => $now + 15,
         ];
+        $cacheDirty = true;
     }
 
     $extractBestAta = static function (?array $tokenAccountsRes): array {
@@ -786,6 +967,7 @@ function grid402_rpc_get_solana_checkout_context(string $ownerPubkey): array {
         return ['ata' => $bestAta, 'amount_raw' => max(0, $bestAmount)];
     };
 
+    // Saldo/ATA do pagador nunca e cacheado para refletir recargas imediatamente
     $senderRes = grid402_solana_rpc_call('getTokenAccountsByOwner', [
         $owner,
         ['mint' => $mint],
@@ -793,12 +975,38 @@ function grid402_rpc_get_solana_checkout_context(string $ownerPubkey): array {
     ]);
     $senderInfo = $extractBestAta($senderRes);
 
-    $recipientRes = grid402_solana_rpc_call('getTokenAccountsByOwner', [
-        $recipient,
-        ['mint' => $mint],
-        ['encoding' => 'jsonParsed', 'commitment' => 'confirmed'],
-    ]);
-    $recipientInfo = $extractBestAta($recipientRes);
+    // ATA do recebedor e cacheada apenas quando encontrada (3600s) para liberar ATAs recem-criadas na hora
+    $recipientCacheKey = $recipient . ':' . $mint;
+    $cachedRec = $cache['recipient_atas'][$recipientCacheKey] ?? null;
+    if (
+        is_array($cachedRec)
+        && (int) ($cachedRec['expires_at'] ?? 0) > $now
+        && is_string($cachedRec['ata'] ?? null)
+        && preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $cachedRec['ata']) === 1
+    ) {
+        $recipientInfo = ['ata' => $cachedRec['ata'], 'amount_raw' => 0];
+    } else {
+        $recipientRes = grid402_solana_rpc_call('getTokenAccountsByOwner', [
+            $recipient,
+            ['mint' => $mint],
+            ['encoding' => 'jsonParsed', 'commitment' => 'confirmed'],
+        ]);
+        $recipientInfo = $extractBestAta($recipientRes);
+        if ($recipientInfo['ata'] !== null) {
+            if (!isset($cache['recipient_atas']) || !is_array($cache['recipient_atas'])) {
+                $cache['recipient_atas'] = [];
+            }
+            $cache['recipient_atas'][$recipientCacheKey] = [
+                'ata' => $recipientInfo['ata'],
+                'expires_at' => $now + 3600,
+            ];
+            $cacheDirty = true;
+        }
+    }
+
+    if ($cacheDirty) {
+        grid402_solana_checkout_cache_write($cache);
+    }
 
     if ($senderInfo['ata'] === null) {
         return [

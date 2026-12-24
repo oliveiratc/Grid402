@@ -745,6 +745,7 @@ function loadSolanaWeb3Script() {
     if (window.solanaWeb3 && typeof window.solanaWeb3.Transaction === 'function') {
         return Promise.resolve(window.solanaWeb3);
     }
+    const SOLANA_WEB3_SRI = 'sha384-ujeTtvHxhu2g5lnu14Roii2ajvVKJ74KQ6eo6GGfAi0IrKZ1YkF8N68Iw5VmIJO0';
     return new Promise((resolve, reject) => {
         const existing = document.querySelector('script[data-g402-solana-web3="1"]');
         if (existing) {
@@ -754,16 +755,23 @@ function loadSolanaWeb3Script() {
         }
         const s = document.createElement('script');
         s.src = 'https://cdn.jsdelivr.net/npm/@solana/web3.js@1.95.8/lib/index.iife.min.js';
+        s.integrity = SOLANA_WEB3_SRI;
+        s.crossOrigin = 'anonymous';
+        s.referrerPolicy = 'no-referrer';
         s.async = true;
         s.setAttribute('data-g402-solana-web3', '1');
         s.onload = () => {
             if (window.solanaWeb3 && typeof window.solanaWeb3.Transaction === 'function') {
                 resolve(window.solanaWeb3);
             } else {
+                s.remove();
                 reject(new Error('Solana Web3 SDK loaded without global solanaWeb3'));
             }
         };
-        s.onerror = () => reject(new Error('Unable to load @solana/web3.js from CDN.'));
+        s.onerror = () => {
+            s.remove();
+            reject(new Error('Unable to load @solana/web3.js from CDN (network or integrity check failed).'));
+        };
         document.head.appendChild(s);
     });
 }
