@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T00:20:04.059Z",
+  "updated_at": "2026-12-24T18:51:35.698Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -231,6 +231,26 @@
       "external_url": null,
       "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
       "updated_at": "2026-12-23T19:04:39.374Z"
+    },
+    "w03-li-2": {
+      "id": "w03-li-2",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-24",
+      "status": "published",
+      "external_id": "urn:li:share:7541938643960033280",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7541938643960033280",
+      "error": null,
+      "updated_at": "2026-12-24T18:51:35.441Z"
+    },
+    "w14-hashnode-kyb-verificar": {
+      "id": "w14-hashnode-kyb-verificar",
+      "channel": "hashnode",
+      "scheduled_for": "2026-12-24",
+      "status": "failed",
+      "external_id": null,
+      "external_url": null,
+      "error": "Hashnode HTTP 200: <!DOCTYPE html><html data-dpl-id=\"dpl_HXGK4pybHbosDMDdkyoWS47GcUcv\" lang=\"en\" class=\"YQbTPW_variable apple\" data-scroll-behavior=\"smooth\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/><link rel=\"stylesheet\" href=\"/_next/static/immutable/chunks/1nopyo759gnh0.css\" data-precedence=\"next\"/><link rel=\"stylesheet\" href=\"/_next/static/immutable/chunks/3v-jwjwfe_rq8.css\" data-precedence=\"next\"/><link rel=\"stylesheet\" href=\"/_next/sta",
+      "updated_at": "2026-12-24T18:51:35.698Z"
     }
   }
 }
