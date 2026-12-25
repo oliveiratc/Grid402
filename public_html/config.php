@@ -83,6 +83,18 @@ function grid402_is_default_secret(): bool {
 }
 
 /**
+ * Segredo dedicado para pseudonimizacao HMAC de IPs (LGPD/GDPR).
+ * Faz fallback para GRID402_CRON_SECRET enquanto GRID402_IP_SALT nao estiver definido.
+ */
+function grid402_ip_hash_secret(string $fallback = 'grid402_ip_salt'): string {
+    $dedicated = trim((string) grid402_env('GRID402_IP_SALT', ''));
+    if ($dedicated !== '') {
+        return $dedicated;
+    }
+    return defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : $fallback;
+}
+
+/**
  * Verifica se um endereco IP e privado, loopback ou reservado (RFC 1918 / RFC 4193 / loopback / link-local).
  * Cobre explicitamente 10.0.0.0/8, 172.16.0.0/12 (172.16.* a 172.31.*), 192.168.0.0/16, 127.0.0.0/8, ::1, fc00::/7, fe80::/10.
  */

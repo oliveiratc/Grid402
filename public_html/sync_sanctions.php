@@ -13,7 +13,7 @@
  *   php public_html/sync_sanctions.php --json
  *
  * Uso HTTP autenticado:
- *   GET/POST /sync_sanctions.php?token=CRON_SECRET (ou Authorization: Bearer CRON_SECRET)
+ *   HTTP: POST /sync_sanctions.php com header Authorization: Bearer CRON_SECRET
  */
 
 declare(strict_types=1);
@@ -474,16 +474,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         }
     }
 
-    // Execucao HTTP autenticada via token CRON_SECRET
+    // Execucao HTTP autenticada exclusivamente via header Authorization: Bearer CRON_SECRET
     header('Content-Type: application/json; charset=utf-8');
-    $queryToken = (string) ($_GET['token'] ?? '');
     $headerAuth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
     if ($headerAuth === '' && function_exists('apache_request_headers')) {
         $headers = apache_request_headers();
         $headerAuth = $headers['Authorization'] ?? $headers['authorization'] ?? '';
     }
-    $bearerToken = str_starts_with($headerAuth, 'Bearer ') ? substr($headerAuth, 7) : '';
-    $providedToken = ($queryToken !== '') ? $queryToken : $bearerToken;
+    $providedToken = str_starts_with($headerAuth, 'Bearer ') ? trim(substr($headerAuth, 7)) : '';
 
     $isAuthorized = !grid402_is_default_secret()
         && $providedToken !== ''

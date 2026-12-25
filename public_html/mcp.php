@@ -467,7 +467,7 @@ function mcp_consume_auto_trial(string $clientIp): array {
         @mkdir($dir, 0775, true);
     }
     $file = $dir . '/mcp_trial_rates.json';
-    $secret = defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_mcp_trial';
+    $secret = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_mcp_trial') : (defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_mcp_trial');
     $ipKey = hash_hmac('sha256', trim($clientIp !== '' ? $clientIp : '127.0.0.1'), 'mcp_trial:' . $secret);
     $now = time();
     $window = MCP_AUTO_TRIAL_WINDOW_SECONDS;

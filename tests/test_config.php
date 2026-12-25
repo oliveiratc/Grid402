@@ -55,4 +55,17 @@ assert(in_array('chain-telemetry', $keys, true), 'Deve conter servico chain-tele
 assert(in_array('pass', $keys, true), 'Deve conter servico pass');
 assert(in_array('verify', $keys, true), 'Deve conter servico verify');
 
+// Verifica isolamento retrocompativel de grid402_ip_hash_secret()
+$prevIpSalt = getenv('GRID402_IP_SALT');
+putenv('GRID402_IP_SALT');
+unset($_ENV['GRID402_IP_SALT'], $_SERVER['GRID402_IP_SALT']);
+assert(grid402_ip_hash_secret() === GRID402_CRON_SECRET, 'grid402_ip_hash_secret deve manter fallback para GRID402_CRON_SECRET quando unset');
+putenv('GRID402_IP_SALT=isolated_test_ip_salt_0123456789');
+assert(grid402_ip_hash_secret() === 'isolated_test_ip_salt_0123456789', 'grid402_ip_hash_secret deve priorizar GRID402_IP_SALT quando definido');
+if ($prevIpSalt === false) {
+    putenv('GRID402_IP_SALT');
+} else {
+    putenv('GRID402_IP_SALT=' . $prevIpSalt);
+}
+
 echo "✓ Todas as verificações de configuração passaram com sucesso! (" . count($services) . " utilitários validados)\n";

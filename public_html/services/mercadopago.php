@@ -364,7 +364,7 @@ function grid402_mp_client_ip_hmac(): string {
     $ip = function_exists('grid402_get_trusted_client_ip')
         ? (string) grid402_get_trusted_client_ip()
         : (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
-    $secret = defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_ip_salt';
+    $secret = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_ip_salt') : (defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_ip_salt');
     return 'ip_' . substr(hash_hmac('sha256', trim($ip), $secret), 0, 24);
 }
 

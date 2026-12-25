@@ -12,7 +12,7 @@
  *
  * Execução:
  *   CLI:  php services/onchain_stats.php [window_blocks]
- *   HTTP: /services/onchain_stats.php?token=CRON_SECRET&blocks=432000
+ *   HTTP: /services/onchain_stats.php?blocks=432000 com header Authorization: Bearer CRON_SECRET
  */
 
 declare(strict_types=1);
@@ -604,11 +604,16 @@ if ($isDirect) {
     $authorized = (php_sapi_name() === 'cli');
 
     if (!$authorized) {
-        $queryToken = (string) ($_GET['token'] ?? '');
+        $headerAuth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+        if ($headerAuth === '' && function_exists('apache_request_headers')) {
+            $headers = apache_request_headers();
+            $headerAuth = (string) ($headers['Authorization'] ?? $headers['authorization'] ?? '');
+        }
+        $providedToken = str_starts_with($headerAuth, 'Bearer ') ? trim(substr($headerAuth, 7)) : '';
         $authorized = (
             !grid402_is_default_secret()
-            && $queryToken !== ''
-            && hash_equals(GRID402_CRON_SECRET, $queryToken)
+            && $providedToken !== ''
+            && hash_equals(GRID402_CRON_SECRET, $providedToken)
         );
     }
 

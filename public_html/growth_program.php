@@ -11,7 +11,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/growth.php';
 
 $clientIp = grid402_get_trusted_client_ip();
-$ipHash = hash_hmac('sha256', $clientIp, GRID402_CRON_SECRET);
+$ipHash = hash_hmac('sha256', $clientIp, function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_ip_salt') : GRID402_CRON_SECRET);
 $msg = '';
 $err = '';
 $action = (string)($_POST['action'] ?? ($_GET['action'] ?? ''));

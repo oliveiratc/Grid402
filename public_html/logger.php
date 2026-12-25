@@ -255,7 +255,7 @@ function grid402_log_request(array $event): bool {
     }
 
     $rawIp = (string) ($event['ip'] ?? (function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')));
-    $ipSecret = defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt';
+    $ipSecret = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_ip_salt') : (defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt');
     $ipHmac = substr(hash_hmac('sha256', trim($rawIp), $ipSecret), 0, 12);
 
     $allowedSources = [
@@ -604,7 +604,7 @@ function grid402_record_payment_failure(array $event): bool {
     }
 
     $rawIp = (string) ($event['ip'] ?? (function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1')));
-    $ipSecret = defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt';
+    $ipSecret = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_ip_salt') : (defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt');
     $ipHmac = (string) ($event['ip_hmac'] ?? substr(hash_hmac('sha256', trim($rawIp), $ipSecret), 0, 12));
 
     $sanitizedError = grid402_sanitize_log_text($errRaw, 200) ?? '';

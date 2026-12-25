@@ -251,7 +251,7 @@ function grid402_check_sandbox_rate_limit(string $clientIp): array {
         }
 
         // Pseudonimizacao criptografica do IP via HMAC-SHA256 (LGPD Art. 6º, III e GDPR Art. 5(1)(c))
-        $ipSecret = defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt';
+        $ipSecret = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_ip_salt') : (defined('GRID402_CRON_SECRET') ? GRID402_CRON_SECRET : 'grid402_ip_salt');
         $ipHashKey = 'ip_' . substr(hash_hmac('sha256', trim($clientIp), $ipSecret), 0, 24);
 
         $ipData = $cleanRates[$ipHashKey] ?? [

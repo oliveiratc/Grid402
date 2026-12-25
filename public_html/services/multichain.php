@@ -759,7 +759,7 @@ function grid402_solana_checkout_rate_limit_check(?string $clientIp = null, int 
     $windowSeconds = max(1, $windowSeconds);
     $ts = $now ?? time();
     $ip = trim((string) ($clientIp ?? (function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'))));
-    $salt = defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_sol_ctx_salt';
+    $salt = function_exists('grid402_ip_hash_secret') ? grid402_ip_hash_secret('grid402_sol_ctx_salt') : (defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_sol_ctx_salt');
     $ipKey = substr(hash_hmac('sha256', 'sol_ctx:' . strtolower($ip), $salt), 0, 24);
 
     $file = grid402_solana_checkout_rate_limit_file();
