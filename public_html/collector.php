@@ -380,6 +380,14 @@ $servicesSummary = [
         'price_usdc' => GRID402_PRICE_DISPLAY,
         'type' => 'on_demand',
     ],
+    'x402-guard' => [
+        'name' => 'Inspeção Pré-Pagamento x402 v2 (402Guard)',
+        'status' => 'UP',
+        'endpoint' => '/api/v1/x402-guard',
+        'category' => 'Segurança Web3',
+        'price_usdc' => GRID402_PRICE_DISPLAY,
+        'type' => 'on_demand',
+    ],
     'abn' => [
         'name' => 'Australia Company Register (ASIC ABN/ACN)',
         'status' => 'UP',

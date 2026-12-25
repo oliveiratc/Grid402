@@ -332,7 +332,12 @@ Resposta de verificacao:
 - Exemplo: `/api/v1/chain-telemetry?chain=base`
 - Descricao: Telemetria em tempo real combinando RPCs publicos multi-fallback (altura de bloco/slot, taxas de gas/prioridade e latencia RPC) com TVL da DeFiLlama API (cache 60s), operando com degradacao graciosa (`partial_data`) e HTTP 503 sem cobranca apenas em falha total.
 
-### 32. Session Pass Pre-Pago Multi-Chain (5 Redes EVM) e Spend Controls
+### 32. Inspecao Pre-Pagamento x402 v2 (`/api/v1/x402-guard`)
+- Rota: `POST /api/v1/x402-guard` (corpo JSON ate 64 KB com `paymentRequiredHeader` ou `challenge`, `targetUrl`, `policy` e `enrich` opcional)
+- Tarifa: 0.0050 USDC (1 credito)
+- Descricao: Inspecao stateless e sem custodia de desafios HTTP 402 v2 antes da assinatura EIP-3009: bloqueio anti-SSRF (incluindo IPs ofuscados), USDC canonico na Base, pinning de `payTo`, teto de preco, punycode/homografos e heuristica de prompt injection, com enriquecimento opcional via indice local de sancoes e `token-safety`, retornando `_meta` e `_oracle_proof`.
+
+### 33. Session Pass Pre-Pago Multi-Chain (5 Redes EVM) e Spend Controls
 - Emissao Multi-Chain: `POST /api/v1/pass-emitir` (`{"txHash": "...", "chain": "base|arbitrum|polygon|optimism|ethereum"}`) ou `GET /api/v1/pass` (Starter 2 USDC = 400 creditos/180d, Pro 5 USDC = 1.000 base + 200 bonus = 1.200 creditos/180d, Fleet 20 USDC = 4.000 base + 2.000 bonus = 6.000 creditos/365d).
 - Redes EVM (`0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90`): Base (8453), Arbitrum One (42161), Polygon PoS (137), Optimism (10) e Ethereum Mainnet (1).
 - Consulta Gratuita de Saldo: `GET /api/v1/pass/balance?token=pass_g402_...` (0.0000 USDC)

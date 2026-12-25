@@ -1184,6 +1184,18 @@ function grid402_get_utility_services(): array {
             'source_category' => 'third_party_api',
             'cache_ttl_sec' => 60,
         ],
+        'x402-guard' => [
+            'id' => 'x402-guard',
+            'name' => 'x402 Pre-Payment Challenge Guard',
+            'description' => 'Stateless non-custodial inspection of HTTP 402 v2 challenges: anti-SSRF, canonical Base USDC, payTo pinning, prompt injection, and optional sanctions/token enrichment',
+            'endpoint' => '/api/v1/x402-guard',
+            'category' => 'Web3 Security',
+            'type' => 'on_demand',
+            'price_usdc' => '0.0050',
+            'upstream_source' => 'Grid402 Deterministic x402 v2 Guard + Optional Local Sanctions Index',
+            'source_category' => 'official_open_data',
+            'cache_ttl_sec' => 0,
+        ],
         'pass' => [
             'id' => 'pass',
             'name' => 'x402 Prepaid Session Pass',

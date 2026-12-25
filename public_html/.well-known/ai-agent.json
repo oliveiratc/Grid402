@@ -7,7 +7,7 @@
     {
       "id": "summary",
       "name": "grid402_summary",
-      "description": "Checks operational health, 30-day uptime and service catalog status across all 35 microservices (free).",
+      "description": "Checks operational health, 30-day uptime and service catalog status across all 36 microservices (free).",
       "url": "https://grid402.online/api/v1/summary",
       "method": "GET",
       "priceUsd": 0,

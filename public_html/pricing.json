@@ -46,7 +46,7 @@
       "credits": 0,
       "unit": "call",
       "endpoint": "https://grid402.online/status",
-      "notes": "Free health, 30-day uptime and catalog metadata across all 35 microservices."
+      "notes": "Free health, 30-day uptime and catalog metadata across all 36 microservices."
     },
     {
       "id": "verify",
@@ -272,6 +272,15 @@
       "unit": "call",
       "endpoint": "https://grid402.online/api/v1/chain-telemetry",
       "notes": "Real-time RPC telemetry (block/slot, gas/priority fees, latency) and DeFiLlama TVL across Base, Ethereum, Polygon, Arbitrum and SPL networks."
+    },
+    {
+      "id": "x402-guard",
+      "name": "x402 Pre-Payment Challenge Guard",
+      "price": 0.005,
+      "credits": 1,
+      "unit": "call",
+      "endpoint": "https://grid402.online/api/v1/x402-guard",
+      "notes": "Stateless non-custodial pre-payment inspection of HTTP 402 v2 challenges: anti-SSRF, canonical Base USDC, payTo pinning, price ceiling, prompt injection and optional local sanctions or token enrichment."
     },
     {
       "id": "cnpj",

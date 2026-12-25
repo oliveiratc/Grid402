@@ -2181,6 +2181,63 @@
         }
       }
     },
+    "/api/v1/x402-guard": {
+      "post": {
+        "summary": "Stateless Pre-Payment x402 v2 Challenge Guard",
+        "description": "Non-custodial inspection of HTTP 402 Payment Required (x402 v2) challenges before signing: strict anti-SSRF (including obfuscated IPs), canonical Base USDC verification, payTo pinning, price ceiling, prompt injection heuristics, and optional local sanctions/token enrichment. Price: 0.0050 USDC (1 credit).",
+        "tags": [
+          "Security"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paymentRequiredHeader": { "type": "string" },
+                  "challenge": { "type": "object" },
+                  "targetUrl": { "type": "string" },
+                  "policy": { "type": "object" },
+                  "enrich": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Inspection verdict (ALLOW, WARN or BLOCK), risk_score, reasons, suggested_max_amount, enrichment, _meta and _oracle_proof"
+          },
+          "400": {
+            "description": "INVALID_CHALLENGE, UNSUPPORTED_VERSION or SSRF_BLOCKED (pre-charge rejection)"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "413": {
+            "description": "PAYLOAD_TOO_LARGE (over 64 KB, pre-charge rejection)"
+          }
+        },
+        "x-payment-info": {
+          "price": {
+            "amount": "0.0050",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
+        }
+      }
+    },
     "/api/v1/verify": {
       "post": {
         "summary": "Stateless Oracle Proof Verification",

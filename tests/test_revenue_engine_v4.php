@@ -405,9 +405,9 @@ try {
     );
 
     // -----------------------------------------------------------------
-    // 6. Hosted MCP POST /mcp (version 2.3.2 e 37 tools)
+    // 6. Hosted MCP POST /mcp (version 2.3.2 e 38 tools)
     // -----------------------------------------------------------------
-    echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.2 e 37 tools):\n";
+    echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.2 e 38 tools):\n";
     $routerSrc = (string) file_get_contents(__DIR__ . '/../public_html/router.php');
     t_assert('router.php mapeia rota limpa /mcp para mcp.php',
         str_contains($routerSrc, "'/mcp' => 'mcp.php'")
@@ -428,8 +428,8 @@ try {
     $jMcpList = json_decode($rMcpList['body'], true);
     $mcpTools = $jMcpList['result']['tools'] ?? [];
     $mcpNames = array_column($mcpTools, 'name');
-    t_assert('POST /mcp tools/list expõe exatamente 37 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A e BCB SGS',
-        count($mcpTools) === 37 &&
+    t_assert('POST /mcp tools/list expõe exatamente 38 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A e BCB SGS',
+        count($mcpTools) === 38 &&
         in_array('grid402_extract', $mcpNames, true) &&
         in_array('grid402_email_verify', $mcpNames, true) &&
         in_array('grid402_token_safety', $mcpNames, true) &&

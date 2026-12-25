@@ -144,6 +144,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case 'grid402_chain_telemetry':
         service = 'chain-telemetry';
         break;
+      case 'grid402_x402_guard':
+        service = 'x402-guard';
+        break;
       case 'grid402_batch':
         service = 'batch';
         break;

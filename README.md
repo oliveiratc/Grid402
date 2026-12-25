@@ -192,6 +192,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 | **SEC EDGAR Company** | `GET /api/v1/sec-company?ticker=...` | `0.0100` (2 cr) | US SEC EDGAR company profile (CIK, SIC, exchanges), filtered 10-K/10-Q/8-K filings and optional bounded XBRL facts |
 | **Vuln Audit (OSV + KEV)** | `GET /api/v1/vuln-audit?id=...` | `0.0050` (1 cr) | Deterministic package (npm, PyPI, Go, Maven, Packagist, crates.io) or CVE/GHSA audit combining OSV.dev and CISA KEV |
 | **Chain Telemetry** | `GET /api/v1/chain-telemetry?chain=...` | `0.0050` (1 cr) | Real-time RPC block/slot, gas/priority fees and DeFiLlama TVL across Base, Ethereum, Polygon, Arbitrum and Solana |
+| **x402 Guard** | `POST /api/v1/x402-guard` | `0.0050` (1 cr) | Stateless non-custodial pre-payment inspection of HTTP 402 v2 challenges: anti-SSRF, canonical Base USDC, payTo pinning, prompt injection and optional local sanctions/token enrichment |
 | **KYB 360 Dossier + AI Verdict** | `GET /api/v1/dossier?cnpj=...` | `0.0500` (10 cr) | RFB CNPJ + Simples/MEI + CGU CEIS/CNEP + deterministic AI verdict (`APPROVED` / `FLAGGED` / `REJECTED`) |
 | **Compliance Score 360** | `GET /api/v1/compliance?cnpj=...` | `0.0300` (6 cr) | 0–100 corporate risk score cross-checking Federal Revenue and CGU |
 | **KYB Global Audit** | `GET /api/v1/kyb-audit?cnpj=...` | `0.0250` (5 cr) | Corporate audit combining Brazil CNPJ + OFAC/UN Sanctions + GLEIF LEI |

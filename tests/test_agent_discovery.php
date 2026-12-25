@@ -99,7 +99,7 @@ try {
     assert_test(($mcpData['version'] ?? '') === $expectedVersion, "Versao do manifesto MCP sincronizada em {$expectedVersion}", "Recebido: " . ($mcpData['version'] ?? 'null'));
     assert_test(is_string($mcpData['instructions'] ?? null) && str_contains($mcpData['instructions'], 'GRID402_SESSION_PASS'), "Campo instructions presente no manifesto MCP");
     assert_test(isset($mcpData['tools']) and is_array($mcpData['tools']), "Manifesto declara array de tools");
-    assert_test(count($mcpData['tools'] ?? []) === 37, "Manifesto MCP declara exatamente 37 tools sincronizadas", "Contagem: " . count($mcpData['tools'] ?? []));
+    assert_test(count($mcpData['tools'] ?? []) === 38, "Manifesto MCP declara exatamente 38 tools sincronizadas", "Contagem: " . count($mcpData['tools'] ?? []));
     assert_test(($mcpData['mcp'] ?? false) === true, "Manifesto MCP declara flag raiz mcp: true");
     assert_test(($mcpData['url'] ?? '') === 'https://grid402.online/mcp', "Manifesto MCP declara url raiz https://grid402.online/mcp");
     assert_test(($mcpData['endpoint'] ?? '') === 'https://grid402.online/mcp', "Manifesto MCP declara endpoint raiz https://grid402.online/mcp");
@@ -130,7 +130,7 @@ try {
     assert_test($resCard['code'] === 200, "Status HTTP 200 para /.well-known/mcp/server-card.json", "Recebido: {$resCard['code']}");
     $cardData = json_decode($resCard['body'], true);
     assert_test(is_array($cardData) && ($cardData['version'] ?? '') === $expectedVersion, "Server Card MCP valido e sincronizado em {$expectedVersion}");
-    assert_test(count($cardData['tools'] ?? []) === 37, "Server Card MCP declara exatamente 37 tools", "Contagem: " . count($cardData['tools'] ?? []));
+    assert_test(count($cardData['tools'] ?? []) === 38, "Server Card MCP declara exatamente 38 tools", "Contagem: " . count($cardData['tools'] ?? []));
     assert_test(is_string($cardData['instructions'] ?? null) && strlen($cardData['instructions']) > 40, "Server Card MCP expoe instructions");
 
     // 4. Teste /.well-known/ai-plugin.json

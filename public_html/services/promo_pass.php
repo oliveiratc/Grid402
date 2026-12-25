@@ -99,7 +99,7 @@ function grid402_promo_campaigns(): array {
             'storage_key' => 'MCPTRY50_v2',
             'title' => 'Grid402 x402 — mcptry Starter Credits',
             'partner' => 'mcptry',
-            'description' => '50 free credits (up to 50 API/MCP calls across all 37 tools / 35 APIs) via instant prepaid Session Pass. No wallet, card, or signup required.',
+            'description' => '50 free credits (up to 50 API/MCP calls across all 38 tools / 36 APIs) via instant prepaid Session Pass. No wallet, card, or signup required.',
             'credits' => 50,
             'validity_days' => 30,
             'daily_credit_limit' => 25,

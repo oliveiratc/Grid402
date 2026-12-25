@@ -138,6 +138,7 @@ ksort($services);
                 elseif ($id === 'sec-company') $example .= '?ticker=AAPL&forms=10-K,10-Q&limit=5';
                 elseif ($id === 'vuln-audit') $example .= '?id=CVE-2021-44228';
                 elseif ($id === 'chain-telemetry') $example .= '?chain=base';
+elseif ($id === 'x402-guard') $curlCmd = 'curl -X POST https://grid402.online/api/v1/x402-guard -H "Content-Type: application/json" -H "X-Payment: demo" -d \'{"targetUrl":"https://api.exemplo.com/data","challenge":{"x402Version":2,"accepts":[{"scheme":"exact","network":"eip155:8453","asset":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913","amount":"5000","payTo":"0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"}]}}\'';
                 $priceDisplay = ($price === 'Gratuito') ? 'Free' : (string)$price;
                 if ($id === 'verify') {
                     $curlCmd = 'curl -X POST https://grid402.online/api/v1/verify -H "Content-Type: application/json" -d @oracle_response.json';

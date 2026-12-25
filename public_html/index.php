@@ -47,6 +47,7 @@ require_once __DIR__ . '/services/prediction_markets.php';
 require_once __DIR__ . '/services/sec_company.php';
 require_once __DIR__ . '/services/vuln_audit.php';
 require_once __DIR__ . '/services/chain_telemetry.php';
+require_once __DIR__ . '/services/x402_guard.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/pass_checkout.php';
@@ -1399,7 +1400,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'x402-guard', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -1448,6 +1449,7 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/api/v1/sec-company',
                 '/api/v1/vuln-audit',
                 '/api/v1/chain-telemetry',
+                '/api/v1/x402-guard',
                 '/api/v1/batch',
                 '/api/v1/dossier',
                 '/api/v1/pass',
@@ -1766,6 +1768,8 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
             );
         case 'chain-telemetry':
             return grid402_service_chain_telemetry((string) ($params['chain'] ?? 'base'));
+        case 'x402-guard':
+            return grid402_service_x402_guard($params, $isSandbox);
         case 'abn':
             return grid402_service_abn(
                 (string) ($params['abn'] ?? ''),
@@ -2174,6 +2178,23 @@ if ($isValidApiAction) {
                 exit;
             }
         }
+    } elseif ($apiParam === 'x402-guard') {
+        $hasGuardPayCred = ($paymentProof !== '')
+            || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        if ($reqMethodUpperApi === 'POST' || $hasGuardPayCred || trim($rawRequestBody) !== '') {
+            $guardCheck = grid402_x402_guard_validate_input($rawRequestBody);
+            if (!$guardCheck['ok']) {
+                http_response_code((int) ($guardCheck['code'] ?? 400));
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => $guardCheck['error'],
+                    'message' => $guardCheck['message'],
+                    'code' => (int) ($guardCheck['code'] ?? 400),
+                ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
     } elseif ($apiParam === 'token-safety') {
         if (array_key_exists('address', $_GET) || array_key_exists('token', $_GET) || array_key_exists('chain', $_GET)) {
             $tsAddrRaw = trim((string) ($_GET['address'] ?? $_GET['token'] ?? ''));
@@ -2507,6 +2528,11 @@ if ($isValidApiAction) {
                 ? $emailPostPreview['email']
                 : ($_POST['email'] ?? $_GET['email'] ?? 'contato@grid402.online'));
             $teaser = grid402_teaser_email_verify($emailInput);
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'x402-guard') {
+            $guardPostPreview = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+            $teaser = grid402_service_x402_guard_preview(is_array($guardPostPreview) ? $guardPostPreview : []);
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
         } elseif ($apiParam === 'token-safety') {
@@ -3237,6 +3263,10 @@ if ($isValidApiAction) {
             break;
         case 'chain-telemetry':
             $result = grid402_service_chain_telemetry((string) ($_GET['chain'] ?? 'base'));
+            break;
+        case 'x402-guard':
+            $guardPostExec = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+            $result = grid402_service_x402_guard(is_array($guardPostExec) ? $guardPostExec : [], $isSandbox);
             break;
         case 'abn':
             $result = grid402_service_abn(

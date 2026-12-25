@@ -656,6 +656,40 @@ export const MCP_TOOLS_DEFINITIONS = [
     },
   },
   {
+    name: 'grid402_x402_guard',
+    description: 'Stateless non-custodial pre-payment inspection of HTTP 402 v2 challenges: anti-SSRF, canonical Base USDC, payTo pinning, price ceiling, prompt injection, and optional local sanctions/token enrichment (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        paymentRequiredHeader: {
+          type: 'string',
+          description: 'Optional Base64 PAYMENT-REQUIRED v2 header.',
+        },
+        challenge: {
+          type: 'object',
+          description: 'Optional decoded x402 v2 PaymentRequired JSON object.',
+        },
+        targetUrl: {
+          type: 'string',
+          description: 'Optional target URL being requested by the agent.',
+        },
+        policy: {
+          type: 'object',
+          description: 'Optional policy (maxAmountAtomic, expectedPayTo, trustedPayTo, blocklistDomains, blocklistPayTo).',
+        },
+        enrich: {
+          type: 'boolean',
+          description: 'Optional enrichment with local sanctions index and token-safety.',
+        },
+        payment_tx_hash: {
+          type: 'string',
+          description: 'Optional USDC tx hash, Session Pass token (pass_g402_...), or "demo".',
+        },
+      },
+      required: [],
+    },
+  },
+  {
     name: 'grid402_batch',
     description: 'Execute 1 to 5 paid Grid402 data services in a single HTTP POST call (max 2 items in sandbox/demo). Dynamically priced as the exact sum of item fees, with automatic Session Pass partial refund on sub-item failures.',
     inputSchema: {
@@ -1009,6 +1043,10 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
       path = '/api/v1/chain-telemetry';
       if (params.chain) queryParams.set('chain', params.chain);
       break;
+    case 'x402-guard':
+    case 'x402_guard':
+      path = '/api/v1/x402-guard';
+      break;
     case 'batch':
       path = '/api/v1/batch';
       break;
@@ -1047,10 +1085,21 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
   const url = `${endpoint}${path}${queryString ? '?' + queryString : ''}`;
   const isBatchPost = service === 'batch';
   const isEmailVerifyPost = service === 'email-verify' || service === 'email_verify';
-  const isJsonPost = isBatchPost || isEmailVerifyPost;
+  const isGuardPost = service === 'x402-guard' || service === 'x402_guard';
+  const isJsonPost = isBatchPost || isEmailVerifyPost || isGuardPost;
   const postBodyStr = isBatchPost
     ? JSON.stringify({ items: Array.isArray(params.items) ? params.items : [] })
-    : (isEmailVerifyPost ? JSON.stringify({ email: params.email || '' }) : undefined);
+    : (isEmailVerifyPost
+      ? JSON.stringify({ email: params.email || '' })
+      : (isGuardPost
+        ? JSON.stringify({
+          ...(params.paymentRequiredHeader !== undefined ? { paymentRequiredHeader: params.paymentRequiredHeader } : {}),
+          ...(params.challenge !== undefined ? { challenge: params.challenge } : {}),
+          ...(params.targetUrl !== undefined ? { targetUrl: params.targetUrl } : {}),
+          ...(params.policy !== undefined ? { policy: params.policy } : {}),
+          ...(params.enrich !== undefined ? { enrich: Boolean(params.enrich) } : {}),
+        })
+        : undefined));
 
   const headers = {
     'Accept': 'application/json',

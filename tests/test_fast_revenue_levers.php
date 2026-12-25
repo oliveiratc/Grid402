@@ -3,7 +3,7 @@
  * Grid402 - Suíte Black-Box de Aceitação: Alavancas de Faturamento Rápido (Orçamento Zero)
  *
  * Cobre os contratos da SPEC.md para M1, M2 e M3:
- *  1. Invariantes do repositório (35 serviços, 37 tools MCP, zero `&` em discovery) + entregáveis M1.
+ *  1. Invariantes do repositório (36 serviços, 38 tools MCP, zero `&` em discovery) + entregáveis M1.
  *  2. M2: /verificar (SSR, Zero-DB/Zero-PII, amostra assinada via POST /api/v1/verify, adulteração, divergência ?hash=),
  *         /trust?verify=<hash> e anti-XSS.
  *  3. M2: /dossie-kyb?solicitar=1&solicitante=... (sanitização, selectPixTier('micro'), sem auto-débito onload,
@@ -152,12 +152,12 @@ register_shutdown_function(static function () use (&$server, $tmpStorageDir): vo
 echo "=== [1/6] Invariantes do Repositório & Entregáveis M1 ===\n";
 
 $servicesCatalog = grid402_get_utility_services();
-frl_assert(count($servicesCatalog) === 35, 'Catálogo mantém exatamente 35 serviços em grid402_get_utility_services()');
+frl_assert(count($servicesCatalog) === 36, 'Catálogo mantém exatamente 36 serviços em grid402_get_utility_services()');
 
 $mcpToolsJs = (string) @file_get_contents($root . '/mcp/tools.mjs');
 preg_match_all('/name:\s*[\'"](grid402_[a-z0-9_]+)[\'"]/', $mcpToolsJs, $mcpMatches);
 $mcpToolNames = array_values(array_unique($mcpMatches[1] ?? []));
-frl_assert(count($mcpToolNames) === 37, 'mcp/tools.mjs mantém exatamente 37 ferramentas MCP');
+frl_assert(count($mcpToolNames) === 38, 'mcp/tools.mjs mantém exatamente 38 ferramentas MCP');
 
 $protectedDocs = [
     'README.md',

@@ -284,8 +284,8 @@ try {
     $mcpTools = $mcpList['json']['result']['tools'] ?? [];
     $mcpToolNames = array_column($mcpTools, 'name');
     cb_assert(
-        count($mcpTools) === 37 && !in_array('grid402_promo_claim', $mcpToolNames, true),
-        'POST /mcp tools/list mantem exatamente 37 ferramentas sem adicionar tool promocional gratuita'
+        count($mcpTools) === 38 && !in_array('grid402_promo_claim', $mcpToolNames, true),
+        'POST /mcp tools/list mantem exatamente 38 ferramentas sem adicionar tool promocional gratuita'
     );
 
     $mcpBlocked = cb_http('POST', "{$base}/mcp.php", ['Content-Type: application/json'], json_encode([

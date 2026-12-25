@@ -403,9 +403,9 @@ try {
     $cardIds = $cardMatches[1] ?? [];
     $topSix = array_slice($cardIds, 0, 6);
     g2_assert(
-        count($cardIds) === 35
+        count($cardIds) === 36
         && $topSix === ['dossier', 'kyb-audit', 'cnpj', 'compliance', 'ofac', 'lei'],
-        '4c. Vitrine #services preserva todos os 35 cards e prioriza flagship KYB/Compliance no topo',
+        '4c. Vitrine #services preserva todos os 36 cards e prioriza flagship KYB/Compliance no topo',
         'count=' . count($cardIds) . ' top6=' . implode(',', $topSix)
     );
 
@@ -413,9 +413,9 @@ try {
     $pricingRaw = (string) file_get_contents(__DIR__ . '/../public_html/pricing.json');
     $pricingJson = json_decode($pricingRaw, true);
     g2_assert(
-        str_contains($promoSrc, '35 APIs') && !str_contains($promoSrc, '32 APIs')
-        && is_array($pricingJson) && str_contains($pricingRaw, 'all 35 microservices') && !str_contains($pricingRaw, 'all 32 microservices'),
-        '4d. promo_pass.php e pricing.json atualizados para 35 APIs / 35 microservices e JSON valido'
+        str_contains($promoSrc, '36 APIs') && !str_contains($promoSrc, '32 APIs')
+        && is_array($pricingJson) && str_contains($pricingRaw, 'all 36 microservices') && !str_contains($pricingRaw, 'all 32 microservices'),
+        '4d. promo_pass.php e pricing.json atualizados para 36 APIs / 36 microservices e JSON valido'
     );
 
     // 5. Redirect 301 /verificador-email -> /verificador-email-b2b (P2)

@@ -54,6 +54,7 @@ require_once __DIR__ . '/services/prediction_markets.php';
 require_once __DIR__ . '/services/sec_company.php';
 require_once __DIR__ . '/services/vuln_audit.php';
 require_once __DIR__ . '/services/chain_telemetry.php';
+require_once __DIR__ . '/services/x402_guard.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/oracle_signer.php';
@@ -155,7 +156,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (37 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (38 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
         ]);
         break;
 
@@ -303,6 +304,7 @@ function mcp_tools_definitions(): array {
         ['name' => 'grid402_sec_company', 'description' => 'Query US SEC EDGAR company profile (CIK, SIC, exchanges), filtered 10-K/10-Q/8-K filings and optional bounded XBRL financial facts (0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['ticker' => ['type' => 'string', 'description' => 'US stock ticker symbol (e.g. AAPL).'], 'cik' => ['type' => 'string', 'description' => 'SEC 1-10 digit CIK identifier.'], 'forms' => ['type' => 'string', 'description' => 'Optional CSV SEC form filter (e.g. 10-K,10-Q,8-K).'], 'limit' => ['type' => 'integer', 'description' => 'Max filings (1-25, default 10).'], 'include_facts' => ['type' => 'boolean', 'description' => 'Optional US-GAAP XBRL metrics (8 MB cap).'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_vuln_audit', 'description' => 'Deterministic package (npm, PyPI, Go, Maven, Packagist, crates.io) or CVE/GHSA vulnerability audit crossing OSV.dev and CISA KEV (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['ecosystem' => ['type' => 'string', 'description' => 'Package ecosystem for package mode.'], 'package' => ['type' => 'string', 'description' => 'Package name for package mode.'], 'version' => ['type' => 'string', 'description' => 'Optional package version.'], 'id' => ['type' => 'string', 'description' => 'Direct CVE or GHSA identifier.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_chain_telemetry', 'description' => 'Real-time blockchain RPC telemetry (block/slot, gas/priority fees, latency) and DeFiLlama TVL across Base, Ethereum, Polygon, Arbitrum and Solana (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['chain' => ['type' => 'string', 'description' => 'Network: base (default), ethereum, polygon, arbitrum or solana.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
+        ['name' => 'grid402_x402_guard', 'description' => 'Stateless non-custodial pre-payment inspection for HTTP 402 v2 challenges: anti-SSRF, canonical Base USDC, payTo pinning, price ceiling, prompt injection, and optional sanctions/token enrichment (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['paymentRequiredHeader' => ['type' => 'string', 'description' => 'Optional Base64 PAYMENT-REQUIRED v2 header.'], 'challenge' => ['type' => 'object', 'description' => 'Optional decoded x402 v2 PaymentRequired object.'], 'targetUrl' => ['type' => 'string', 'description' => 'Optional target resource URL being called.'], 'policy' => ['type' => 'object', 'description' => 'Optional policy (maxAmountAtomic, expectedPayTo, trustedPayTo, blocklistDomains, blocklistPayTo).'], 'enrich' => ['type' => 'boolean', 'description' => 'Optional enrichment using local sanctions index and token-safety.'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $roAnn],
         ['name' => 'grid402_batch', 'description' => 'Execute 1 to 5 paid Grid402 data calls in one POST request (max 2 items in sandbox), dynamically summed with automatic Session Pass partial refund on sub-item failure.', 'inputSchema' => ['type' => 'object', 'properties' => ['items' => ['type' => 'array', 'description' => '1 to 5 sub-requests [{"service":"dns","params":{"domain":"base.org"}}].', 'items' => ['type' => 'object', 'properties' => ['service' => ['type' => 'string'], 'params' => ['type' => 'object']], 'required' => ['service']]], 'payment_tx_hash' => $payProp], 'required' => ['items']], 'annotations' => $writeAnn],
         ['name' => 'grid402_pass', 'description' => 'x402 Prepaid Session Pass issuance (Starter 2 USDC = 400 credits/180d, Pro 5 USDC = 1,200 credits/180d, Fleet 20 USDC = 6,000 credits/365d; requires real USDC payment, demo/pass-for-pass not allowed) or status check.', 'inputSchema' => ['type' => 'object', 'properties' => ['status' => ['type' => 'string', 'description' => 'Optional existing pass_g402_... token to check status without issuing a new pass.'], 'payment_tx_hash' => $payPropPass], 'required' => []], 'annotations' => $writeAnn],
         ['name' => 'grid402_pass_balance', 'description' => 'Free Session Pass balance and Spend Controls telemetry (free).', 'inputSchema' => ['type' => 'object', 'properties' => ['token' => ['type' => 'string', 'description' => 'Session Pass token (pass_g402_...) to inspect.']], 'required' => ['token']], 'annotations' => $localRoAnn],
@@ -580,6 +582,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_sec_company' => ['sec-company', null, 10000],
         'grid402_vuln_audit' => ['vuln-audit', null, 5000],
         'grid402_chain_telemetry' => ['chain-telemetry', null, 5000],
+        'grid402_x402_guard' => ['x402-guard', null, 5000],
         'grid402_batch' => ['batch', 'items', 5000],
         'grid402_pass' => ['pass', null, 2000000],
     ];
@@ -639,6 +642,13 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         $emailCheck = grid402_email_verify_validate_input((string) $arguments['email']);
         if (!$emailCheck['ok']) {
             mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $emailCheck['error'], 'message' => $emailCheck['message']]);
+        }
+    }
+    if ($service === 'x402-guard') {
+        $guardEncoded = json_encode($arguments, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $guardCheck = grid402_x402_guard_validate_input(is_string($guardEncoded) ? $guardEncoded : '', $arguments);
+        if (!$guardCheck['ok']) {
+            mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $guardCheck['error'] ?? 'INVALID_CHALLENGE', 'message' => $guardCheck['message'] ?? 'Desafio x402 invalido.']);
         }
     }
     if ($service === 'token-safety' && !empty($arguments['address'])) {
@@ -1035,6 +1045,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             (string)($arguments['id'] ?? '')
         ),
         'chain-telemetry' => grid402_service_chain_telemetry((string)($arguments['chain'] ?? 'base')),
+        'x402-guard' => grid402_service_x402_guard($arguments, $isSandbox),
         'batch' => grid402_batch_execute_items(
             is_array($batchPreCheck) ? $batchPreCheck : ['ok' => true, 'items' => []],
             static function (string $subSvc, array $subParams, bool $subSandbox): array {
@@ -1071,6 +1082,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'abn' => grid402_service_abn((string)($subParams['abn'] ?? ''), (string)($subParams['acn'] ?? '')),
                     'vuln-audit' => grid402_service_vuln_audit((string)($subParams['ecosystem'] ?? ''), (string)($subParams['package'] ?? ''), (string)($subParams['version'] ?? ''), (string)($subParams['id'] ?? '')),
                     'chain-telemetry' => grid402_service_chain_telemetry((string)($subParams['chain'] ?? 'base')),
+                    'x402-guard' => grid402_service_x402_guard($subParams, $subSandbox),
                     default => ['code' => 400, 'error' => 'UnsupportedBatchService', 'message' => "Servico '{$subSvc}' nao suportado em lote."],
                 };
             },

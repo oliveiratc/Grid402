@@ -486,9 +486,9 @@ try {
     );
 
     // -------------------------------------------------------------------------
-    // [5] Paridade Ecossistema (35 servicos, 37 MCP tools v2.3.2, Discovery)
+    // [5] Paridade Ecossistema (36 servicos, 38 MCP tools v2.3.2, Discovery)
     // -------------------------------------------------------------------------
-    echo "\n[5/5] Paridade de ecossistema (35 servicos, MCP v2.3.2 37 tools, llms.txt):\n";
+    echo "\n[5/5] Paridade de ecossistema (36 servicos, MCP v2.3.2 38 tools, llms.txt):\n";
 
     $rMcpInit = $httpReq('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
@@ -502,8 +502,8 @@ try {
     ]));
     $toolsList = $rMcpTools['json']['result']['tools'] ?? [];
     $toolNames = array_column($toolsList, 'name');
-    t_assert('Hosted MCP tools/list expoe 37 ferramentas incluindo token_safety, prediction_markets, batch e BCB SGS',
-        count($toolsList) === 37
+    t_assert('Hosted MCP tools/list expoe 38 ferramentas incluindo token_safety, prediction_markets, batch e BCB SGS',
+        count($toolsList) === 38
         && in_array('grid402_token_safety', $toolNames, true)
         && in_array('grid402_prediction_markets', $toolNames, true)
         && in_array('grid402_batch', $toolNames, true)
@@ -518,16 +518,16 @@ try {
             break;
         }
     }
-    t_assert('/.well-known/x402.json lista 34 endpoints pagos com /api/v1/batch em method POST',
-        count($xResources) === 34 && is_array($batchResEntry) && ($batchResEntry['method'] ?? '') === 'POST'
+    t_assert('/.well-known/x402.json lista 35 endpoints pagos com /api/v1/batch em method POST',
+        count($xResources) === 35 && is_array($batchResEntry) && ($batchResEntry['method'] ?? '') === 'POST'
     );
 
     $llmsContent = (string) @file_get_contents(__DIR__ . '/../public_html/llms.txt');
-    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 35 servicos / 37 tools',
+    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 36 servicos / 38 tools',
         !str_contains($llmsContent, '&')
         && stripos($llmsContent, 'solana') === false
-        && str_contains($llmsContent, '35 Services')
-        && str_contains($llmsContent, '37 tools')
+        && str_contains($llmsContent, '36 Services')
+        && str_contains($llmsContent, '38 tools')
     );
 
 } finally {
