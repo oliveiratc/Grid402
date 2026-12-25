@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T03:29:11.261Z",
+  "updated_at": "2026-12-25T15:34:53.754Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -271,6 +271,16 @@
       "external_url": "https://dev.to/oliveiratc/how-to-inspect-x402-v2-payment-challenges-before-your-ai-agent-pays-2e9n",
       "error": null,
       "updated_at": "2026-12-25T03:29:11.261Z"
+    },
+    "x402guard-sdk-li-oss": {
+      "id": "x402guard-sdk-li-oss",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-25",
+      "status": "published",
+      "external_id": "urn:li:share:7542251531891318784",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7542251531891318784",
+      "error": null,
+      "updated_at": "2026-12-25T15:34:53.754Z"
     }
   }
 }
