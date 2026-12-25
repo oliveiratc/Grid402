@@ -353,7 +353,7 @@ See [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Smithery.ai 1-click MCP manifest
-├── mcp/                     # Official MCP server package (grid402-mcp, 37 tools)
+├── mcp/                     # Official MCP server package (grid402-mcp, 38 tools)
 ├── sdk/                     # Official JavaScript/TypeScript SDK (npm: grid402)
 ├── python/                  # Official Python SDK (PyPI: grid402)
 ├── integrations/            # Coinbase CDP AgentKit and ElizaOS plugins
@@ -362,6 +362,8 @@ See [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 ├── docs/                    # Architecture and Base Grants / CDP dossier
 └── tests/                   # Automated maturity, concurrency, E2E and integration suites
 ```
+
+**Pre-payment agent firewall (MIT):** protect autonomous `fetch` clients calling `POST /api/v1/x402-guard` (or any x402 v2 endpoint) with [`402guard-sdk`](https://www.npmjs.com/package/402guard-sdk) and [`402guard-core`](https://www.npmjs.com/package/402guard-core) ([source on GitHub](https://github.com/oliveiratc/402guard)).
 
 Run the local test suites (PHP 8.1+ and Node.js):
 
