@@ -4,6 +4,7 @@ ServerSignature Off
 
 <IfModule mod_mime.c>
     AddType application/manifest+json .webmanifest
+    AddType "application/json; charset=utf-8" .json
 </IfModule>
 
 # Proteção de arquivos sensíveis e módulos internos PHP
