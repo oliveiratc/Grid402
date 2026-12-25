@@ -36,14 +36,14 @@ if (!function_exists('grid402_pass_reengagement_banner')) {
                 'body'    => 'Seu(s) pass(s) não foi(ram) usado(s) ainda. Os créditos não expiram imediatamente, mas vale a pena começar a usar antes que o saldo fique esquecido.',
                 'cta'     => 'Ver meus passes',
                 'url'     => '/payment-dashboard',
-                'subtitle'=> 'Consulte forex, cnpj, dossier e mais de 25 serviços em <15ms.',
+                'subtitle'=> 'Consulte forex, cnpj, dossier e 36 serviços em <15ms.',
             ],
             'en' => [
                 'title'   => 'You have idle Session Pass credits',
                 'body'    => 'Your pass(es) have not been used yet. Credits do not expire immediately, but it is worth starting to use them before the balance is forgotten.',
                 'cta'     => 'View my passes',
                 'url'     => '/payment-dashboard',
-                'subtitle'=> 'Query forex, cnpj, dossier and 25+ services in <15ms.',
+                'subtitle'=> 'Query forex, cnpj, dossier and 36 services in <15ms.',
             ],
         ];
         $t = $texts[$isPt ? 'pt-BR' : 'en'];

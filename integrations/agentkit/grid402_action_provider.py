@@ -2,7 +2,7 @@
 Grid402 Action Provider para Coinbase AgentKit (Python)
 
 Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
-na rede Base ou Session Pass pre-pago consultem todos os 31 micro-servicos
+na rede Base ou Session Pass pre-pago consultem todos os 36 micro-servicos
 do Grid402 com auto-liquidacao x402 e confirmacao on-chain.
 """
 

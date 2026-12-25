@@ -595,7 +595,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
         </div>
 
         <!-- Tabela de Endpoints -->
-        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 35 Global Endpoints and Fees</h2>
+        <h2 class="section-title" data-i18n="agents.table.title">Catalog of All 36 Global Endpoints and Fees</h2>
         <p class="section-sub" data-i18n="agents.table.sub">Per-call pricing in USDC across 3 gasless PayAI x402 EVM chains (Base, Polygon, Arbitrum) or in Session Pass credits.</p>
 
         <div class="table-wrap">

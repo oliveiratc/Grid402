@@ -4,7 +4,7 @@ description: >-
   Conhecimento arquitetural completo, regras invariantes, protocolo HTTP x402 v2
   (Base, Polygon, Arbitrum e Solana USDC), Session Pass, Spend Controls, Idempotency-Key, assinatura
   de oráculo ECDSA secp256k1 (_oracle_proof + _meta), armazenamento Zero-DB,
-  servidor MCP v2.3.2 (37 tools), SDKs e fluxo de testes/deploy da plataforma Grid402
+  servidor MCP v2.3.2 (38 tools), SDKs e fluxo de testes/deploy da plataforma Grid402
   (https://grid402.online). Use sempre que criar, manter, auditar, testar ou
   integrar endpoints, micro-serviços, MCP, SDKs ou páginas do projeto Grid402.
 ---
@@ -42,7 +42,7 @@ Esta skill consolida todo o conhecimento técnico, regras de negócio, invariant
   - **Fleet:** `20.0000 USDC` (`20.000.000 raw units` / `R$ 115,00`) $\rightarrow$ **6.000 créditos** (`4.000 base + 2.000 de bônus (+50%)`, validade 365 dias)
 - **Retrocompatibilidade (`grid402_normalize_pass_entry`):** Passes antigos gravados na escala legada `100x` (sem `'credit_scale' => 'v2_5000'`) são normalizados automaticamente em tempo de leitura dividindo `credits_total` e `credits_remaining` por `100`.
 
-### Tabela de Custo por Endpoint (35 Micro-Serviços no Catálogo)
+### Tabela de Custo por Endpoint (36 Micro-Serviços no Catálogo)
 Consulte a tabela completa com fontes *upstream* e TTL de cache em [`references/catalog-and-pricing.md`](./references/catalog-and-pricing.md):
 - **1 crédito (`0.0050 USDC` / `5000 raw`):** `forex`, `crypto`, `dns`, `ssl`, `asn`, `cep`, `indicators`, `bcb-sgs`, `inflation-br`, `macro-br`, `holidays`, `workdays`, `notarize`, `global-markets`, `extract`, `email-verify`, `vuln-audit`, `chain-telemetry`
 - **2 créditos (`0.0100 USDC` / `10000 raw`):** `cnpj`, `lei`, `abn`, `sanctions`, `simples`, `prediction-markets`, `sec-company`
@@ -54,7 +54,7 @@ Consulte a tabela completa com fontes *upstream* e TTL de cache em [`references/
 - **Dinâmico (1 a 5 itens):** `batch` (`POST /api/v1/batch`, soma exata dos itens)
 - **Gratuitos (`0 USDC`):** `/status` (`/api/v1/summary`), `/api/v1/verify`, `/api/v1/pass/balance` (ou `/api/v1/pass?status=...`), `/api/v1/pass/statement` (`format=json|csv`), `/catalog`, `/trust`, `/payment-dashboard`, `/dossie-kyb`
 
-> **REGRA DE OURO #2 (`35/35 UP`):** Sempre que adicionar ou alterar um serviço em `grid402_get_utility_services()` (`public_html/config.php`), atualize também:
+> **REGRA DE OURO #2 (`36/36 UP`):** Sempre que adicionar ou alterar um serviço em `grid402_get_utility_services()` (`public_html/config.php`), atualize também:
 > 1. `public_html/collector.php` (para popular `summary_free.json` com `status: "UP"`, `upstream_source`, `cache_ttl_sec`, `latency_ms`)
 > 2. `public_html/index.php` (roteamento `$apiParam`, preços `$servicePrices`, teasers HTTP 402 e enriquecimento de `/status`)
 > 3. `public_html/catalog.php` e `public_html/trust.php`
@@ -106,28 +106,28 @@ c:\Antigravity\Projetos\Grid402
 ├── README.md                             # Documentação principal (ATENÇÃO: proibido usar '&')
 ├── smithery.yaml                         # Manifesto Smithery.ai para instalação MCP em 1 clique
 ├── public_html/                          # DocumentRoot de produção (Hostinger)
-│   ├── config.php                        # Constantes, 35 serviços, _meta, uptime_30d, idempotência
+│   ├── config.php                        # Constantes, 36 serviços, _meta, uptime_30d, idempotência
 │   ├── index.php                         # Porteiro x402, roteador de APIs e Landing Page / Playground
 │   ├── x402.php                          # Validador on-chain Multi-Chain RPC (6 redes) + Replay Protection
 │   ├── facilitator.php                   # Liquidação gasless PayAI x402 v2 exact (Base, Polygon, Arbitrum, Solana)
 │   ├── collector.php                     # Cron collector (<400ms) -> summary_free.json + uptime_history.json
-│   ├── catalog.php                       # Catálogo público HTML/M2M (/catalog) com 35 serviços UP
+│   ├── catalog.php                       # Catálogo público HTML/M2M (/catalog) com 36 serviços UP
 │   ├── trust.php                         # Trust Center (/trust): governança, SLA 30d, proveniência, p95
 │   ├── pass.php                          # Portal Web3/Pix de compra e gestão de Session Pass
 │   ├── payment_dashboard.php             # Painel de acompanhamento e extrato Zero-PII CSV/JSON por Session Pass
 │   ├── logger.php                        # Observabilidade estruturada JSONL Zero-PII (X-Request-Id + rotação 10 MB)
-│   ├── mcp.php                           # Servidor MCP HTTP Streamable público (/mcp - 37 tools, v2.3.2)
+│   ├── mcp.php                           # Servidor MCP HTTP Streamable público (/mcp - 38 tools, v2.3.2)
 │   ├── openapi.json                      # Especificação OpenAPI 3.1.0
 │   ├── llms.txt / llms-full.txt          # Manifestos de descoberta para LLMs e agentes
 │   ├── robots.txt / robots.php           # Diretivas RFC 9309 permitindo GPTBot, ClaudeBot, OAI-SearchBot
 │   ├── .well-known/security.txt          # Política de divulgação de vulnerabilidades RFC 9116
 │   └── services/                         # Micro-serviços, pass_repository.php (PassStorageInterface) e oracle_signer.php
 ├── mcp/                                  # Pacote npm oficial grid402-mcp (stdio v2.3.2)
-│   ├── index.mjs                         # Servidor MCP stdio (37 ferramentas + instructions)
+│   ├── index.mjs                         # Servidor MCP stdio (38 ferramentas + instructions)
 │   ├── tools.mjs                         # Definições MCP_TOOLS_DEFINITIONS (37) e cliente HTTP x402
 │   └── test_mcp.mjs                      # Bateria de testes automatizados do MCP
 ├── scripts/
-│   ├── verify_storage_integrity.php      # Verifica UTF-8/JSON e 35/35 UP em GRID402_PRIVATE_DIR (+ --backup)
+│   ├── verify_storage_integrity.php      # Verifica UTF-8/JSON e 36/36 UP em GRID402_PRIVATE_DIR (+ --backup)
 │   └── package_deploy.ps1                # Gera dist/grid402_hostinger_deploy.zip com caminhos POSIX
 └── tests/
     ├── test_maturity_and_m2m_controls.php # Suíte de maturidade, passes, Spend Controls, Idempotency e _meta
@@ -147,8 +147,8 @@ Antes de concluir qualquer alteração no projeto, verifique estas 5 regras crí
    - O teste `tests/test_agentkit_integration.php` falha se encontrar o caractere `&` em `README.md`, `mcp/README.md`, `integrations/agentkit/README.md` ou `smithery.yaml`. Sempre escreva `e` ou `and` (nunca `&`) nesses 4 arquivos!
 2. **Assinatura por Referência em `grid402_sign_data`:**
    - `grid402_sign_data(array &$data, bool $isSandbox = false): void` modifica `$data` **por referência** e retorna `void`. Nunca faça `$signed = grid402_sign_data($data)`.
-3. **Paridade de 37 Ferramentas MCP (`v2.3.2`):**
-   - `mcp/tools.mjs`, `mcp/index.mjs`, `mcp/test_mcp.mjs`, `public_html/mcp.php`, `public_html/.well-known/mcp.json` e `public_html/.well-known/mcp/server-card.json` devem expor exatamente as mesmas **37 ferramentas** (`grid402_summary` + 35 micro-serviços + `grid402_pass_balance`).
+3. **Paridade de 38 Ferramentas MCP (`v2.3.2`):**
+   - `mcp/tools.mjs`, `mcp/index.mjs`, `mcp/test_mcp.mjs`, `public_html/mcp.php`, `public_html/.well-known/mcp.json` e `public_html/.well-known/mcp/server-card.json` devem expor exatamente as mesmas **38 ferramentas** (`grid402_summary` + 36 micro-serviços + `grid402_pass_balance`).
 4. **Execução da Bateria de Homologação (PowerShell):**
    ```powershell
    php scripts/verify_storage_integrity.php

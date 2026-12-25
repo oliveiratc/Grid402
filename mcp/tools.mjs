@@ -7,7 +7,7 @@ import { settleX402Payment } from './x402_payer.mjs';
 export const DEFAULT_ENDPOINT = process.env.GRID402_ENDPOINT || process.env.GRID402_API_URL || 'https://grid402.online';
 
 /**
- * Definições formais das 37 ferramentas no padrão MCP (35 serviços Grid402 + summary + pass_balance)
+ * Definições formais das 38 ferramentas no padrão MCP (35 serviços pagos + summary + pass_balance + verify)
  */
 export const MCP_TOOLS_DEFINITIONS = [
   {

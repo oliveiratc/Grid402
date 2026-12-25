@@ -1,6 +1,6 @@
 # Grid402 // Templates Prontos (PLG) e Exemplos de Agentes Autônomos (M2M x402)
 
-Esta pasta reúne templates de adoção imediata (**1-clique**) e exemplos de código para integrar os **31 serviços** do **Grid402** via **Session Pass** (`<15ms`), **x402 v2** (Base / Polygon / Arbitrum / Solana quando habilitada) ou **Modo Sandbox** (`X-Payment: demo`, até 3 chamadas/dia por IP).
+Esta pasta reúne templates de adoção imediata (**1-clique**) e exemplos de código para integrar os **36 serviços** do **Grid402** via **Session Pass** (`<15ms`), **x402 v2** (Base / Polygon / Arbitrum / Solana quando habilitada) ou **Modo Sandbox** (`X-Payment: demo`, até 3 chamadas/dia por IP).
 
 ---
 

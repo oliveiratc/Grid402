@@ -2,7 +2,7 @@
 
 /**
  * Grid402 Official Model Context Protocol (MCP) Server
- * Exposes 37 tools for real-time open data, SEC EDGAR, vulnerability audits, chain telemetry, token security, prediction markets and batch orchestration with Multi-Chain x402 USDC settlement.
+ * Exposes 38 tools for real-time open data, SEC EDGAR, vulnerability audits, chain telemetry, token security, prediction markets and batch orchestration with Multi-Chain x402 USDC settlement.
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';

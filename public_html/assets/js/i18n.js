@@ -109,7 +109,7 @@ const GRID402_I18N = {
         'topup.manual.activate_btn': '⚡ Validar e Ativar Passe',
         'topup.footer.console_btn': '💻 Ver Console e Documentação Técnica',
 
-        // Cards dos 23 Servicos Publicos
+        // Cards dos 36 Servicos Publicos
         'svc.forex.name': 'Câmbio e Moedas',
         'svc.forex.category': 'Mercado',
         'svc.forex.desc': 'Cotações em tempo real de USD, EUR, GBP para BRL com variação diária',
@@ -462,7 +462,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'agents.nav.home': 'Início',
         'agents.hero.badge': 'x402 Global Autonomous Agent Hub • 36 Serviços',
         'agents.hero.title': 'Infraestrutura Global de Dados e Utilitários M2M para Agentes de IA',
-        'agents.hero.lead': 'O Grid402 permite que agentes autônomos de IA (Claude, Cursor, LangChain, CrewAI e Coinbase AgentKit) consultem 32 endpoints globais e brasileiros de domínio público via <strong>HTTP 402</strong> ou <strong>Session Pass pré-pago (&lt;15ms)</strong>, liquidando micropagamentos em USDC Multi-Chain EVM (Base, Polygon e Arbitrum), CAUD (Polygon Permit2) e Solana com <strong>prova criptográfica ECDSA</strong>.',
+        'agents.hero.lead': 'O Grid402 permite que agentes autônomos de IA (Claude, Cursor, LangChain, CrewAI e Coinbase AgentKit) consultem 36 endpoints globais e brasileiros de domínio público via <strong>HTTP 402</strong> ou <strong>Session Pass pré-pago (&lt;15ms)</strong>, liquidando micropagamentos em USDC Multi-Chain EVM (Base, Polygon e Arbitrum), CAUD (Polygon Permit2) e Solana com <strong>prova criptográfica ECDSA</strong>.',
         'agents.f1.title': 'Zero Cadastro Humano',
         'agents.f1.desc': 'Não requer chaves estáticas de API, cartão de crédito ou login. Agentes de IA contratam serviços diretamente via carteira Web3 on-chain (MetaMask, Rabby, Coinbase Wallet e outras).',
         'agents.f2.title': 'Oráculo Criptográfico',
@@ -991,7 +991,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'topup.manual.activate_btn': '⚡ Validate and Activate Pass',
         'topup.footer.console_btn': '💻 View Console and Technical Docs',
 
-        // 23 Services Cards
+        // 36 Services Cards
         'svc.forex.name': 'Forex and Currencies',
         'svc.forex.category': 'Market',
         'svc.forex.desc': 'Real-time exchange rates for USD, EUR, GBP to BRL with daily fluctuation',
@@ -1255,7 +1255,7 @@ const ssl = await client.getSsl('base.org');
 console.log('Days remaining:', ssl.certificate.days_remaining);
 
 // 3. Free Sandbox ('X-Payment': 'demo') or Prepaid Session Pass ('X-Payment': 'pass_g402_...')`,
-        'console.curl.code': `# 1. Free status summary of all 31 microservices
+        'console.curl.code': `# 1. Free status summary of all 36 microservices
 curl -i https://grid402.online/status
 
 # 2. HTTP 402 Challenge with Free Teaser Sample (GLEIF LEI or OFAC)
@@ -1352,7 +1352,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'agents.f3.title': 'x402 Session Pass (<15ms)',
         'agents.f3.desc': 'Purchase 400 to 6,000 prepaid credits (1 credit = 0.0050 USDC) in a single Multi-Chain USDC transaction and execute high-frequency M2M calls in under 15ms with zero block wait.',
         'agents.s1.title': '1. Model Context Protocol (MCP) Integration',
-        'agents.s1.sub': 'Add all 34 MCP tools (32 global and regional oracle services + summary + pass balance) to Claude Desktop or Cursor in 1 click.',
+        'agents.s1.sub': 'Add all 38 MCP tools (35 paid oracle services + 3 free: summary, pass balance, verify) to Claude Desktop or Cursor in 1 click.',
         'agents.s2.title': '2. Python Code for Autonomous Agents',
         'agents.s2.sub': 'Direct consumption handling HTTP 402 challenges or using a Prepaid Session Pass (pass_g402_...).',
         'agents.s3.title': '3. Quick Terminal Test (cURL)',
@@ -1399,7 +1399,7 @@ curl "https://grid402.online/api/v1/lei?lei=5493006MHB84DD0ZWV18" \\
         'catalog.title': 'Complete Service Catalog',
         'catalog.subtitle': 'Services, prices, limits, and examples on a single page. Paid queries via <code>POST</code>/<code>GET</code> with <code>X-Payment</code>.',
         'catalog.sub': 'Single source of truth for pricing, Session Pass credit consumption, request examples, and response format. Reference exchange rate shown: <strong>1 USDC ≈ R$ {rate}</strong>.',
-        'catalog.pill.active': '35 active endpoints',
+        'catalog.pill.active': '36 active endpoints',
         'catalog.pill.price': '0.0050 USDC standard',
         'catalog.pill.sandbox': 'Free Sandbox: 3 queries/day per IP',
         'catalog.pill.unit': 'Base unit: <strong>1 credit = 0.0050 USDC</strong> (≈ R$ {brl})',

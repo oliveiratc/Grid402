@@ -62,7 +62,7 @@ foreach ($files as $file) {
     echo "  [OK] {$basename} (" . strlen($raw) . " bytes, valid UTF-8 & JSON)\n";
 }
 
-// 2. Verify 22/22 service coverage in summary_free.json and uptime_history.json
+// 2. Verify 36/36 service coverage in summary_free.json and uptime_history.json
 $summary = json_decode((string) file_get_contents($privateDir . '/summary_free.json'), true);
 $catalogServices = array_keys(grid402_get_utility_services());
 $missingInSummary = [];

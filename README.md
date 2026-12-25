@@ -82,7 +82,7 @@ Example signed response (truncated):
 }
 ```
 
-### Add All 37 Tools to Claude, Cursor, or Windsurf
+### Add All 38 Tools to Claude, Cursor, or Windsurf
 
 #### Option 1: Remote MCP HTTP (Zero Install — Recommended)
 
@@ -138,7 +138,7 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock sub-15ms c
 | **B2B Lead + KYB 360 Enrichment (Email Verify + Dossier + Extract)** | n8n (1-click JSON import) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **CNPJ Compliance 360 + CEP Automation** | n8n (no-code workflow) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **CNPJ Compliance + Pix Session Pass** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **Claude Desktop / Cursor MCP (37 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **Claude Desktop / Cursor MCP (38 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **LangChain and CrewAI Tools** | Python (`@tool` wrappers) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit Auto-Pay** | TypeScript and Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **ElizaOS Autonomous Character Plugin** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -185,7 +185,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 
 | Service | Endpoint | Price (USDC / Credits) | Description |
 |---|---|---|---|
-| **Operational Status** | `GET /status` | Free | Live health, latencies, 30-day uptime and 32 active services |
+| **Operational Status** | `GET /status` | Free | Live health, latencies, 30-day uptime and 36 active services |
 | **Multi-Service Batch** | `POST /api/v1/batch` | Dynamic item sum (1-5 items) | Bundle multiple paid endpoints in one HTTP request with automatic Session Pass partial refund |
 | **Token Safety Audit** | `GET /api/v1/token-safety?address=...` | `0.0150` (3 cr) | Multi-chain GoPlus and DexScreener risk score (0–100), honeypot/tax flags and liquidity (Base/ETH/Polygon/Arbitrum/Solana) |
 | **Prediction Markets** | `GET /api/v1/prediction-markets?q=...` | `0.0100` (2 cr) | Normalized odds (0–100%), volume and liquidity from Polymarket Gamma and Kalshi Trade API v2 |

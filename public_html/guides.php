@@ -67,7 +67,7 @@ if ($slug !== '' && !isset($catalog[$slug])) {
 <main class="wrap">
     <div class="card">
         <h1>404 — Guia não encontrado</h1>
-        <p>O guia técnico solicitado não existe ou foi movido. Explore nosso hub editorial ou o catálogo completo de 32 APIs.</p>
+        <p>O guia técnico solicitado não existe ou foi movido. Explore nosso hub editorial ou o catálogo completo de 36 APIs.</p>
         <div class="actions">
             <a class="btn btn-primary" href="/guias">Ver todos os Guias</a>
             <a class="btn btn-outline" href="/catalog">Catálogo de APIs</a>
@@ -175,7 +175,7 @@ if ($slug === '') {
 <main class="wrap">
     <span class="badge">Hub Editorial Técnico · 100% SSR · SEO &amp; GEO</span>
     <h1>Guias Técnicos de Automação, KYB, ANBIMA e Agentes de IA</h1>
-    <p style="max-width:780px;font-size:1.03rem;">Tutoriais diretos ao ponto com exemplos copiáveis em cURL, Python, n8n e MCP para integrar as 32 APIs Zero-PII do Grid402 sem mensalidade (Pix BRL, Stripe USD e x402 USDC).</p>
+    <p style="max-width:780px;font-size:1.03rem;">Tutoriais diretos ao ponto com exemplos copiáveis em cURL, Python, n8n e MCP para integrar as 36 APIs Zero-PII do Grid402 sem mensalidade (Pix BRL, Stripe USD e x402 USDC).</p>
 
     <nav class="filters" aria-label="Filtrar guias por idioma">
         <a class="pill<?php echo $langFilter === 'all' ? ' active' : ''; ?>" href="/guias">Todos (<?php echo count($catalog); ?>)</a>

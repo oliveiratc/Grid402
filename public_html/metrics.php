@@ -895,7 +895,7 @@ function grid402_get_page_views_by_route_summary(array $metrics, string $today):
         '/lote-cnpj' => 'Consulta CNPJ em Lote',
         '/verificador-email-b2b' => 'Isca Email Verify Zero-PII',
         '/' => 'Landing Principal',
-        '/catalog' => 'Catálogo 32 APIs',
+        '/catalog' => 'Catálogo 36 APIs',
         '/payment-dashboard' => 'Extrato Session Pass',
         '/agent-hub' => 'Agent Hub (MCP/x402)',
         '/api-cnpj' => 'SEO API CNPJ',

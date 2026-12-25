@@ -6322,7 +6322,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                     <img src="https://img.shields.io/badge/Glama-Verified_MCP_(38_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(35_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(36_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/RapidAPI-3_Live_APIs-0055DA?logo=rapidapi" alt="RapidAPI 3 Live APIs" loading="lazy" style="height:22px;">

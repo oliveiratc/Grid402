@@ -7,9 +7,9 @@
 ## 1. Premissa e Posicionamento
 
 ### O que o Grid402 é hoje
-- Provedor 1st-party em produção com **35 APIs verificáveis** (dados públicos brasileiros: CNPJ, Simples/MEI, CGU CEIS/CNEP, CEP, BCB/IBGE, ANBIMA, Dossiê KYB 360; além de ABN/ACN, SEC EDGAR, vuln-audit, token-safety, prediction-markets, chain-telemetry, DNS/SSL/ASN e utilitários).
+- Provedor 1st-party em produção com **36 APIs verificáveis** (dados públicos brasileiros: CNPJ, Simples/MEI, CGU CEIS/CNEP, CEP, BCB/IBGE, ANBIMA, Dossiê KYB 360; além de ABN/ACN, SEC EDGAR, vuln-audit, token-safety, prediction-markets, chain-telemetry, DNS/SSL/ASN e utilitários).
 - Camada de confiança com provas criptográficas ECDSA `secp256k1` (`_oracle_proof`), política **Fail-Closed** (`HTTP 503` sem cobrança em falha de upstream), Privacy by Design (LGPD/GDPR) e governança machine-readable (`/.well-known/trust.json`).
-- Pagamentos híbridos operando em produção: **HTTP x402 v2** gasless em USDC/CAUD (Base, Polygon, Arbitrum, Solana), **Session Passes** sub-15ms (recarregáveis via Pix/Mercado Pago e USDC) com controles iniciais (`daily_credit_limit`, `allowed_endpoints`, `Idempotency-Key`), e **MCP Server** (37 tools via HTTP remoto e `npx grid402-mcp`).
+- Pagamentos híbridos operando em produção: **HTTP x402 v2** gasless em USDC/CAUD (Base, Polygon, Arbitrum, Solana), **Session Passes** sub-15ms (recarregáveis via Pix/Mercado Pago e USDC) com controles iniciais (`daily_credit_limit`, `allowed_endpoints`, `Idempotency-Key`), e **MCP Server** (38 tools via HTTP remoto e `npx grid402-mcp`).
 
 ### Para onde o Grid402 vai
 Evoluir de um provedor 1st-party para o **Gateway da Economia Agêntica Brasileira** e camada de **Governança M2M**, conectando APIs, SaaS e conteúdos digitais brasileiros a agentes de IA globais — capturando tração imediata via **Pix + MCP + Governança** enquanto prepara a infraestrutura para escala multi-provedor e *Pay-per-Crawl* em 2027+.

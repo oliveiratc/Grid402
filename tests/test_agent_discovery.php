@@ -151,7 +151,7 @@ try {
     assert_test(str_contains($resAgents['body'], 'grid402-mcp'), "Snippet do Claude Desktop MCP presente");
     assert_test(str_contains($resAgents['body'], 'query_oracle'), "Snippet Python para agentes presente");
     assert_test(str_contains($resAgents['body'], 'copySnippet'), "Script interativo de copia presente");
-    assert_test(str_contains($resAgents['body'], 'Catalog of All 35 Global Endpoints and Fees'), "Tabela de endpoints e precos presente");
+    assert_test(str_contains($resAgents['body'], 'Catalog of All 36 Global Endpoints and Fees'), "Tabela de endpoints e precos presente");
 
     // 6. Teste de Ausencia do Caractere Comercial Ampersand nos Arquivos
     echo "\n6. Validando conformidade estrita da regra de caracteres...\n";

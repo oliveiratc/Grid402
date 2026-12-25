@@ -4,7 +4,7 @@
  *
  * Responsável por:
  * - Recortes de Hoje e Ontem no fuso America/Sao_Paulo.
- * - Agregação consolidada de Saúde Operacional (25/25 UP, uptime 30d, p50/p95, integrações).
+ * - Agregação consolidada de Saúde Operacional (36/36 UP, uptime 30d, p50/p95, integrações).
  * - Avaliação determinística das 7 regras de Pontos de Atenção (severidades high, medium e low).
  * - Despacho de notificações no Telegram exclusivo para severidade high com cooldown Zero-DB (flock).
  */

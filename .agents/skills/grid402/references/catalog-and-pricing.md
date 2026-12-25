@@ -1,4 +1,4 @@
-# Catálogo Oficial dos 35 Micro-Serviços, Preços, Fontes Upstream e 37 Ferramentas MCP
+# Catálogo Oficial dos 36 Micro-Serviços, Preços, Fontes Upstream e 38 Ferramentas MCP
 
 Unidade de Crédito Session Pass: **`1 crédito = 0.0050 USDC` (`5.000 raw units`)**
 

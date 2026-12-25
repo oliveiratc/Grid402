@@ -2,7 +2,7 @@
 /**
  * Grid402 - Micro-Servico de Inspecao Pre-Pagamento x402 v2 (/api/v1/x402-guard)
  *
- * Porta as regras deterministicas puras e sem custodia de @402guard/core v0.1.0:
+ * Porta as regras deterministicas puras e sem custodia de 402guard-core v0.1.0:
  * - Parser estrito PAYMENT-REQUIRED (Base64/Base64url JSON) ou objeto JSON x402 v2 (teto 64 KB)
  * - Protecao anti-SSRF estrita (esquemas, credenciais, hosts internos, IPv4/IPv6 privados e IPs ofuscados)
  * - Validacao de USDC canonico na Base Mainnet (eip155:8453) e Base Sepolia (eip155:84532)

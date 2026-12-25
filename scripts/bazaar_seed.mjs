@@ -2,7 +2,7 @@
 /**
  * Grid402 // Bazaar Batch Seeder (Multi-Chain x402 v2: Polygon/Arbitrum/Solana -> PayAI Bazaar; Base -> CDP)
  *
- * Descobre os 34 endpoints pagos de `/.well-known/x402.json` (com fallback canonico),
+ * Descobre os 35 endpoints pagos de `/.well-known/x402.json` (com fallback canonico),
  * verifica quais ja estao indexados no Bazaar alvo (PayAI para Polygon/Arbitrum/Solana
  * ou Coinbase CDP `/v2/x402/validate` para Base) e executa 1 liquidacao gasless x402 v2
  * real por rota faltante (EIP-3009 em EVM ou SPL USDC TransferChecked em Solana)

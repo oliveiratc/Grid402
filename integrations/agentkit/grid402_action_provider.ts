@@ -200,7 +200,7 @@ export class Grid402ActionProvider {
     return json;
   }
 
-  // --- Ferramentas Expostas ao Agente (31 Servicos + Summary + Verify) ---
+  // --- Ferramentas Expostas ao Agente (35 Paid Services + Summary + Verify) ---
 
   async queryCnpj(cnpj: string, walletProvider?: any): Promise<any> {
     return this.executeWithAutoSettlement('/api/v1/cnpj', { cnpj }, walletProvider);

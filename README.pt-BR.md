@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <strong>35 APIs em produção de dados públicos, ABN/ACN da Austrália, SEC EDGAR, auditoria de vulnerabilidades, telemetria on-chain, token-safety, mercados preditivos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC e <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC, recargas via Pix e assinatura mensal), <strong>Lote CSV KYB</strong> no-code (até 500 CNPJs) e <strong>Servidor MCP com 34 ferramentas</strong>.
+  <strong>36 APIs em produção de dados públicos, ABN/ACN da Austrália, SEC EDGAR, auditoria de vulnerabilidades, telemetria on-chain, token-safety, mercados preditivos, compliance KYB e inteligência de rede</strong> com prova criptográfica ECDSA <code>secp256k1</code> (<code>_oracle_proof</code>), micropagamentos nativos <strong>HTTP x402 v2</strong> em USDC e <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), <strong>Session Passes</strong> sub-15ms (USDC, recargas via Pix e assinatura mensal), <strong>Lote CSV KYB</strong> no-code (até 500 CNPJs) e <strong>Servidor MCP com 38 ferramentas</strong>.
 </p>
 
 <p align="center">
@@ -75,7 +75,7 @@ Exemplo resumido de resposta assinada com valores ilustrativos. O trecho de `_or
 }
 ```
 
-### Adicione as 37 Ferramentas no Claude, Cursor ou Windsurf
+### Adicione as 38 Ferramentas no Claude, Cursor ou Windsurf
 
 #### Opção 1: Remote MCP HTTP (Zero Install — Recomendado)
 
@@ -131,7 +131,7 @@ O servidor MCP libera 3 consultas Sandbox grátis por dia automaticamente. Para 
 | **Enriquecimento B2B + KYB 360 (Email Verify + Dossiê + Extract)** | n8n (importação JSON em 1 clique) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **Compliance 360 de CNPJ + CEP Automático** | n8n (workflow pronto) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **Compliance CNPJ + Session Pass via Pix** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **MCP para Claude Desktop e Cursor (37 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **MCP para Claude Desktop e Cursor (38 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **Ferramentas para LangChain e CrewAI** | Python (wrappers `@tool`) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit (Auto-Settlement)** | TypeScript e Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **Plugin Oficial para ElizaOS** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -177,7 +177,7 @@ Opere fluxos de KYB direto no navegador sem escrever código, ou teste nossos ut
 
 | Serviço | Rota da API | Custo (USDC / Créditos) | Descrição Técnica |
 |---|---|---|---|
-| **Resumo Operacional** | `GET /status` | Gratuito | Saúde geral, latências médias, uptime 30d e 35 serviços ativos |
+| **Resumo Operacional** | `GET /status` | Gratuito | Saúde geral, latências médias, uptime 30d e 36 serviços ativos |
 | **Lote Multi-Serviço** | `POST /api/v1/batch` | Soma dinâmica (1–5 itens) | Agrupa múltiplos endpoints pagos em uma única chamada HTTP com estorno parcial automático no Session Pass |
 | **Auditoria de Segurança de Token** | `GET /api/v1/token-safety?address=...` | `0.0150` (3 cr) | Score de risco multi-chain GoPlus + DexScreener (0–100), flags de honeypot/taxas e liquidez (Base/ETH/Polygon/Arbitrum/Solana) |
 | **Mercados Preditivos** | `GET /api/v1/prediction-markets?q=...` | `0.0100` (2 cr) | Probabilidades normalizadas (0–100%), volume e liquidez via Polymarket Gamma e Kalshi Trade API v2 |
@@ -320,11 +320,11 @@ Veja [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 <br>
 
 [![PayAPI Market](https://img.shields.io/badge/PayAPI_Market-Verified-10B981?logo=checkmarx)](https://payapi.market/api/grid402-brazil-public-data-network-oracle)
-[![x402scan](https://img.shields.io/badge/x402scan-Verified_Server_(24_APIs)-00F0FF)](https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50)
+[![x402scan](https://img.shields.io/badge/x402scan-Verified_Server_(36_APIs)-00F0FF)](https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50)
 [![Grid402 Gateway de Créditos Verificado x402 Brasil](https://x402brasil.com.br/api/badge/grid402-api.svg)](https://x402brasil.com.br/pt/ecossistema)
-[![Glama](https://img.shields.io/badge/Glama-Verified_MCP_(27_Tools)-0052FF)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
+[![Glama](https://img.shields.io/badge/Glama-Verified_MCP_(38_Tools)-0052FF)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 [![PayCensus Trust](https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981)](https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html)
-[![SealKeeper](https://img.shields.io/badge/SealKeeper-Verified_Owner_(27_Tools)-10B981)](https://sealkeeper.run/agents/grid402.online/grid402-online)
+[![SealKeeper](https://img.shields.io/badge/SealKeeper-Verified_Owner_(38_Tools)-10B981)](https://sealkeeper.run/agents/grid402.online/grid402-online)
 [![RapidAPI](https://img.shields.io/badge/RapidAPI-3_Live_APIs-0055DA?logo=rapidapi)](https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities)
 [![mcptry](https://mcptry.com/badge/io.github.oliveiratc/grid402)](https://mcptry.com/servers/io.github.oliveiratc/grid402)
 [![Wellknown](https://wellknown.network/agents/grid402-mcp/badge.svg)](https://wellknown.network/agents/grid402-mcp)
@@ -340,7 +340,7 @@ Veja [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Manifesto Smithery.ai para instalação MCP em 1 clique
-├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 37 tools)
+├── mcp/                     # Pacote oficial do servidor MCP (grid402-mcp, 38 tools)
 ├── sdk/                     # SDK oficial JavaScript/TypeScript (npm: grid402)
 ├── python/                  # SDK oficial Python (PyPI: grid402)
 ├── integrations/            # Provedor Coinbase CDP AgentKit e plugin ElizaOS

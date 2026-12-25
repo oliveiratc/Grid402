@@ -9,7 +9,7 @@
  *  - Persiste o último estado/contagem em `scripts/bazaar_watch_state.json`;
  *  - Grava no log `scripts/bazaar_watch.log` o estado atual (0 itens / N itens);
  *  - Compara o catálogo indexado no PayAI Bazaar (EVM + Solana, com limit=100)
- *    contra os 34 endpoints pagos de `grid402_get_utility_services()` (excluindo
+ *    contra os 35 endpoints pagos de `grid402_get_utility_services()` (excluindo
  *    `/api/v1/verify` gratuito) e reporta faltantes e eventuais rotas gratuitas;
  *  - Em `--dry-run`, apenas imprime o diagnóstico JSON/texto sem gravar estado, log ou Telegram;
  *  - Envia alerta no Telegram SOMENTE quando houver mudança real (expansão, atualização
