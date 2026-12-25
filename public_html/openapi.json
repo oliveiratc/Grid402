@@ -2200,11 +2200,49 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "paymentRequiredHeader": { "type": "string" },
-                  "challenge": { "type": "object" },
-                  "targetUrl": { "type": "string" },
-                  "policy": { "type": "object" },
-                  "enrich": { "type": "boolean" }
+                  "paymentRequiredHeader": {
+                    "type": "string",
+                    "description": "Raw Base64 or Base64url PAYMENT-REQUIRED header value from an HTTP 402 response."
+                  },
+                  "challenge": {
+                    "type": "object",
+                    "description": "Decoded x402 v2 challenge object (used when paymentRequiredHeader is omitted)."
+                  },
+                  "targetUrl": {
+                    "type": "string",
+                    "description": "Target API URL being requested, checked against SSRF and resource origin mismatch."
+                  },
+                  "policy": {
+                    "type": "object",
+                    "description": "Optional policy overrides for spend ceiling, networks, payTo pinning and blocklists.",
+                    "properties": {
+                      "maxAmountAtomic": { "type": "string" },
+                      "expectedPayTo": { "type": "string" },
+                      "allowedNetworks": { "type": "array", "items": { "type": "string" } },
+                      "trustedPayTo": { "type": "array", "items": { "type": "string" } },
+                      "blocklistDomains": { "type": "array", "items": { "type": "string" } },
+                      "blocklistPayTo": { "type": "array", "items": { "type": "string" } }
+                    }
+                  },
+                  "enrich": {
+                    "type": "boolean",
+                    "description": "Optional enrichment via local sanctions index and Base token safety check."
+                  }
+                },
+                "example": {
+                  "targetUrl": "https://api.example.com/v1/data",
+                  "challenge": {
+                    "x402Version": 2,
+                    "resource": { "url": "https://api.example.com/v1/data" },
+                    "accepts": [{
+                      "scheme": "exact",
+                      "network": "eip155:8453",
+                      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                      "amount": "10000",
+                      "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"
+                    }]
+                  },
+                  "enrich": false
                 }
               }
             }

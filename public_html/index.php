@@ -2181,7 +2181,9 @@ if ($isValidApiAction) {
     } elseif ($apiParam === 'x402-guard') {
         $hasGuardPayCred = ($paymentProof !== '')
             || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
-        if ($reqMethodUpperApi === 'POST' || $hasGuardPayCred || trim($rawRequestBody) !== '') {
+        $guardTrimmedBody = trim($rawRequestBody);
+        $isGuardPreflightProbe = !$hasGuardPayCred && ($guardTrimmedBody === '' || $guardTrimmedBody === '{}');
+        if (!$isGuardPreflightProbe && ($reqMethodUpperApi === 'POST' || $hasGuardPayCred || $guardTrimmedBody !== '')) {
             $guardCheck = grid402_x402_guard_validate_input($rawRequestBody);
             if (!$guardCheck['ok']) {
                 http_response_code((int) ($guardCheck['code'] ?? 400));

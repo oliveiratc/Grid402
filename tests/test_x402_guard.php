@@ -113,4 +113,13 @@ $preview = grid402_service_x402_guard_preview(['challenge' => $validChallenge]);
 assert_true(($preview['preview']['service'] ?? '') === 'x402-guard', 'Preview deve identificar x402-guard');
 assert_true(in_array('verdict', $preview['locked_fields'], true), 'verdict deve constar em locked_fields');
 
+// 10. Extensao Bazaar / x402scan expoe inputSchema detalhado e exemplo valido
+require_once __DIR__ . '/../public_html/x402.php';
+$bazaarExt = grid402_build_bazaar_extension(null, 'x402-guard', 'POST');
+$bodySchemaProps = $bazaarExt['schema']['properties']['input']['properties']['body']['properties'] ?? [];
+foreach (['paymentRequiredHeader', 'challenge', 'targetUrl', 'policy', 'enrich'] as $prop) {
+    assert_true(isset($bodySchemaProps[$prop]), "Bazaar input schema deve declarar {$prop}");
+}
+assert_true(!empty($bazaarExt['info']['input']['body']['challenge'] ?? null), 'Bazaar info.input.body deve conter exemplo challenge');
+
 echo "OK: todos os testes de x402_guard.php passaram!\n";

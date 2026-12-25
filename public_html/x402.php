@@ -1037,6 +1037,11 @@ function grid402_bazaar_service_metadata(?string $serviceName): array {
             'tags' => ['email-verification', 'b2b', 'deliverability', 'dns', 'anti-fraud', 'x402'],
             'output_example' => ['deliverable' => true, 'score' => 95, 'mx_valid' => true, 'spf_present' => true, 'dmarc_present' => true, 'disposable' => false, '_oracle_proof' => $oracleProofSample],
         ],
+        'x402-guard' => [
+            'description' => 'Stateless non-custodial pre-payment inspection of HTTP 402 (x402 v2) challenges: anti-SSRF (including obfuscated IPs), canonical Base USDC, payTo pinning, price ceiling, prompt injection heuristics and optional local sanctions/token enrichment.',
+            'tags' => ['x402', 'security', 'firewall', 'anti-ssrf', 'prompt-injection', 'ai-agents', 'base'],
+            'output_example' => ['verdict' => 'ALLOW', 'risk_score' => 0, 'reasons' => [], 'suggested_max_amount' => '500000', 'checked_at' => '2026-12-25T12:00:00Z', 'network' => 'eip155:8453', 'canonical_asset' => true, 'enrichment' => ['mode' => 'deterministic_only', 'sanctions_checked' => false, 'token_safety_checked' => false, 'enrichment_warnings' => []], '_oracle_proof' => $oracleProofSample],
+        ],
         'token-safety' => [
             'description' => 'Multi-chain token and smart contract safety audit across Base, Ethereum, Polygon, Arbitrum, and Solana returning deterministic 0-100 risk score, honeypot/tax flags, DEX liquidity and ECDSA proof.',
             'tags' => ['token-safety', 'defi', 'security', 'honeypot', 'base', 'solana', 'x402'],
@@ -1317,6 +1322,56 @@ function grid402_build_bazaar_extension(?array $exampleOutput = null, ?string $s
                 'required' => ['email'],
                 'properties' => [
                     'email' => ['type' => 'string'],
+                ],
+            ];
+        } elseif ($slugLower === 'x402-guard') {
+            $inputInfo['body'] = [
+                'targetUrl' => 'https://api.example.com/v1/data',
+                'challenge' => [
+                    'x402Version' => 2,
+                    'resource' => ['url' => 'https://api.example.com/v1/data'],
+                    'accepts' => [[
+                        'scheme' => 'exact',
+                        'network' => 'eip155:8453',
+                        'asset' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+                        'amount' => '10000',
+                        'payTo' => defined('GRID402_ORACLE_WALLET') ? GRID402_ORACLE_WALLET : '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
+                    ]],
+                ],
+                'enrich' => false,
+            ];
+            $inputSchemaProps['bodyType'] = ['type' => 'string', 'enum' => ['json']];
+            $inputSchemaProps['body'] = [
+                'type' => 'object',
+                'properties' => [
+                    'paymentRequiredHeader' => [
+                        'type' => 'string',
+                        'description' => 'Raw Base64 or Base64url PAYMENT-REQUIRED header from an HTTP 402 response.',
+                    ],
+                    'challenge' => [
+                        'type' => 'object',
+                        'description' => 'Decoded x402 v2 challenge object (alternative to paymentRequiredHeader).',
+                    ],
+                    'targetUrl' => [
+                        'type' => 'string',
+                        'description' => 'Target API URL being called, checked for SSRF and origin mismatch.',
+                    ],
+                    'policy' => [
+                        'type' => 'object',
+                        'description' => 'Optional policy overrides: maxAmountAtomic, allowedNetworks, expectedPayTo, trustedPayTo, blocklistDomains, blocklistPayTo.',
+                        'properties' => [
+                            'maxAmountAtomic' => ['type' => 'string'],
+                            'expectedPayTo' => ['type' => 'string'],
+                            'allowedNetworks' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'trustedPayTo' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'blocklistDomains' => ['type' => 'array', 'items' => ['type' => 'string']],
+                            'blocklistPayTo' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        ],
+                    ],
+                    'enrich' => [
+                        'type' => 'boolean',
+                        'description' => 'Optional enrichment using the local sanctions index and token safety check.',
+                    ],
                 ],
             ];
         } else {
