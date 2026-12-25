@@ -552,6 +552,87 @@ async function main() {
         && refillIgnoringMuted.pendingCount === 0,
         'GRID402_AUTOPILOT_SKIP_CHANNELS silencia canal X no modo all e em refill_queue sem alertas no Telegram'
       );
+
+      // 8. Fallback automático para Telegram: Hashnode retornando HTML e Farcaster sem signer
+      const fbMock = await startMockServer((req, res) => {
+        if ((req.url || '').startsWith('/hashnode-html')) {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end('<!DOCTYPE html><html><body>Hashnode announcement</body></html>');
+          return;
+        }
+        if ((req.url || '').startsWith('/telegram/bot')) {
+          recorded.telegram.push({ url: req.url, body: { text: 'mock' } });
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, result: { message_id: 777 } }));
+          return;
+        }
+        res.writeHead(404);
+        res.end('Not found');
+      });
+      try {
+        const fbQueuePath = path.join(tmpDir, 'queue_tg_fallback.json');
+        const fbStatePath = path.join(tmpDir, 'state_tg_fallback.json');
+        fs.writeFileSync(fbQueuePath, JSON.stringify({
+          version: '1.0',
+          items: [
+            {
+              id: 'w99-hn-html',
+              week: 99,
+              scheduled_for: '2026-12-01',
+              channel: 'hashnode',
+              lang: 'en',
+              payload: {
+                title: 'Zero-DB KYB Verification with ECDSA on Grid402',
+                description: 'Offline verification guide for production PDFs.',
+                canonical_url: 'https://grid402.online/guias',
+                tags: ['api', 'security'],
+                body_markdown: 'Complete guide for verifying ECDSA secp256k1 oracle proofs from https://grid402.online/verificar with zero server-side storage and fail-closed HTTP 503 billing.',
+              },
+            },
+            {
+              id: 'w99-fc-nosigner',
+              week: 99,
+              scheduled_for: '2026-12-01',
+              channel: 'farcaster',
+              lang: 'en',
+              payload: {
+                channel_id: 'dev',
+                posts: ['Check SSL, SPF, and DMARC free at https://grid402.online/diagnostico-dominio before paying per call.'],
+              },
+            },
+          ],
+        }, null, 2));
+        fs.writeFileSync(fbStatePath, JSON.stringify({ items: {} }, null, 2));
+        const fbSummary = await runPublish({
+          queuePath: fbQueuePath,
+          statePath: fbStatePath,
+          date: '2026-12-10',
+          channel: 'all',
+          sendSummary: false,
+          env: {
+            HASHNODE_TOKEN: 'hn_secret_should_not_leak',
+            HASHNODE_PUBLICATION_ID: 'pub_123',
+            NEYNAR_API_KEY: 'neynar_only_key',
+            GRID402_TELEGRAM_BOT_TOKEN: 'tg_tok',
+            GRID402_TELEGRAM_CHAT_ID: '12345',
+            GRID402_AUTOPILOT_ENDPOINTS_JSON: JSON.stringify({
+              hashnode: `${fbMock.baseUrl}/hashnode-html`,
+              telegram: `${fbMock.baseUrl}/telegram`,
+            }),
+          },
+        });
+        const hnRes = fbSummary.results.find((r) => r.id === 'w99-hn-html');
+        const fcRes = fbSummary.results.find((r) => r.id === 'w99-fc-nosigner');
+        tAssert(
+          hnRes?.status === 'dispatched_telegram'
+          && hnRes?.external_url === 'https://hashnode.com/draft'
+          && fcRes?.status === 'dispatched_telegram'
+          && fcRes?.external_url === 'https://warpcast.com/~/channel/dev',
+          'Hashnode HTML e Farcaster sem NEYNAR_SIGNER_UUID enviam rascunhos prontos ao Telegram (dispatched_telegram)'
+        );
+      } finally {
+        fbMock.server.close();
+      }
     } finally {
       rotMock.server.close();
     }

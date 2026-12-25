@@ -3,6 +3,7 @@
  */
 
 import { httpRequest, sanitizeError } from '../lib/http.mjs';
+import { sendTelegramMessage } from '../lib/telegram.mjs';
 
 export async function publish(item, { env, endpoints, dryRun }) {
   const apiKey = String(env?.NEYNAR_API_KEY || '').trim();
@@ -10,6 +11,31 @@ export async function publish(item, { env, endpoints, dryRun }) {
   const secrets = [apiKey, signerUuid];
 
   if (!apiKey || !signerUuid) {
+    const tgToken = String(env?.GRID402_TELEGRAM_BOT_TOKEN || '').trim();
+    const tgChat = String(env?.GRID402_TELEGRAM_CHAT_ID || '').trim();
+    if (!dryRun && tgToken && tgChat) {
+      const posts = Array.isArray(item.payload?.posts) ? item.payload.posts : [];
+      const channelId = item.payload?.channel_id ? String(item.payload.channel_id) : '';
+      const composerUrl = channelId
+        ? `https://warpcast.com/~/channel/${encodeURIComponent(channelId)}`
+        : 'https://warpcast.com/';
+      const msg = [
+        '🟣 Cast Farcaster pronto para publicação manual',
+        `ID: ${item.id}${channelId ? ` | Canal: /${channelId}` : ''}`,
+        `Motivo: NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente`,
+        `Link: ${composerUrl}`,
+        '',
+        ...posts.map((text, idx) => (posts.length > 1 ? `[${idx + 1}/${posts.length}] ${String(text)}` : String(text))),
+      ].join('\n');
+      const tgRes = await sendTelegramMessage(msg, env, endpoints);
+      if (tgRes.ok) {
+        return {
+          status: 'dispatched_telegram',
+          external_id: String(tgRes.message_id || 'sent'),
+          external_url: composerUrl,
+        };
+      }
+    }
     return { status: 'skipped_missing_secret', error: 'NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente' };
   }
 

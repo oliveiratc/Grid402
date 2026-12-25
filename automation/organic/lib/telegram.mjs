@@ -84,7 +84,7 @@ export function formatDailyReport(summary) {
     `🤖 Grid402 Organic Autopilot (${date})${dryRun ? ' [DRY-RUN]' : ''}`,
     '',
     `✅ Publicados: ${counts.published}`,
-    `📨 Reddit enviados ao Telegram: ${counts.dispatched_telegram}`,
+    `📨 Enviados ao Telegram (postagem manual): ${counts.dispatched_telegram}`,
     `⏭️ Pulados (sem secret): ${counts.skipped_missing_secret}`,
     `🔐 Erros de autenticação (401/403): ${counts.auth_error}`,
     `❌ Falhas transitórias: ${counts.failed}`,

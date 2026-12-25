@@ -3,6 +3,9 @@
  */
 
 import { httpRequest, sanitizeError } from '../lib/http.mjs';
+import { sendTelegramMessage } from '../lib/telegram.mjs';
+
+const HASHNODE_DRAFT_URL = 'https://hashnode.com/draft';
 
 const PUBLISH_MUTATION = `
 mutation PublishPost($input: PublishPostInput!) {
@@ -16,12 +19,63 @@ mutation PublishPost($input: PublishPostInput!) {
 }
 `;
 
+function isHtmlFallbackResponse(res) {
+  const txt = String(res?.text || '').trimStart().toLowerCase();
+  const ct = String(res?.headers?.['content-type'] || '').toLowerCase();
+  return ct.includes('text/html') || txt.startsWith('<!doctype html') || txt.startsWith('<html');
+}
+
+async function dispatchHashnodeToTelegram(item, env, endpoints, reason) {
+  const tgToken = String(env?.GRID402_TELEGRAM_BOT_TOKEN || '').trim();
+  const tgChat = String(env?.GRID402_TELEGRAM_CHAT_ID || '').trim();
+  if (!tgToken || !tgChat) {
+    return null;
+  }
+
+  const p = item.payload || {};
+  const tagsLine = Array.isArray(p.tags) && p.tags.length > 0 ? p.tags.slice(0, 5).join(', ') : '';
+  const msg = [
+    '📝 Artigo Hashnode pronto para publicação manual',
+    `ID: ${item.id}`,
+    `Motivo do envio manual: ${reason}`,
+    `Editor: ${HASHNODE_DRAFT_URL}`,
+    p.canonical_url ? `Canonical URL: ${p.canonical_url}` : '',
+    tagsLine ? `Tags: ${tagsLine}` : '',
+    '',
+    '📌 TÍTULO:',
+    String(p.title || ''),
+    p.description ? `\nSubtítulo: ${String(p.description)}` : '',
+    '',
+    '📄 MARKDOWN:',
+    String(p.body_markdown || ''),
+  ].filter(Boolean).join('\n');
+
+  const tgRes = await sendTelegramMessage(msg, env, endpoints);
+  if (!tgRes.ok) {
+    return null;
+  }
+  return {
+    status: 'dispatched_telegram',
+    external_id: String(tgRes.message_id || 'sent'),
+    external_url: HASHNODE_DRAFT_URL,
+  };
+}
+
 export async function publish(item, { env, endpoints, dryRun }) {
   const token = String(env?.HASHNODE_TOKEN || '').trim();
   const publicationId = String(env?.HASHNODE_PUBLICATION_ID || '').trim();
   const secrets = [token];
 
   if (!token || !publicationId) {
+    if (!dryRun) {
+      const dispatched = await dispatchHashnodeToTelegram(
+        item,
+        env,
+        endpoints,
+        'HASHNODE_TOKEN ou HASHNODE_PUBLICATION_ID ausente',
+      );
+      if (dispatched) return dispatched;
+    }
     return { status: 'skipped_missing_secret', error: 'HASHNODE_TOKEN ou HASHNODE_PUBLICATION_ID ausente' };
   }
 
@@ -73,6 +127,15 @@ export async function publish(item, { env, endpoints, dryRun }) {
 
   const post = res.data?.data?.publishPost?.post;
   if (!res.ok || !post?.id) {
+    if (isHtmlFallbackResponse(res)) {
+      const dispatched = await dispatchHashnodeToTelegram(
+        item,
+        env,
+        endpoints,
+        'API GraphQL pública do Hashnode retornou HTML (redirect/descontinuada)',
+      );
+      if (dispatched) return dispatched;
+    }
     return { status: 'failed', error: sanitizeError(`Hashnode HTTP ${res.status}: ${res.text}`, secrets) };
   }
 
