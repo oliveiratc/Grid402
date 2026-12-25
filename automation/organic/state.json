@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T03:28:23.539Z",
+  "updated_at": "2026-12-25T03:29:11.261Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -261,6 +261,16 @@
       "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7542068701286699008",
       "error": null,
       "updated_at": "2026-12-25T03:28:23.539Z"
+    },
+    "x402-guard-devto-launch": {
+      "id": "x402-guard-devto-launch",
+      "channel": "devto",
+      "scheduled_for": "2026-12-25",
+      "status": "published",
+      "external_id": "5363639",
+      "external_url": "https://dev.to/oliveiratc/how-to-inspect-x402-v2-payment-challenges-before-your-ai-agent-pays-2e9n",
+      "error": null,
+      "updated_at": "2026-12-25T03:29:11.261Z"
     }
   }
 }
