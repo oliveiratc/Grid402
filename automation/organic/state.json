@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T15:35:48.031Z",
+  "updated_at": "2026-12-25T18:46:02.964Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -36,11 +36,11 @@
       "id": "w01-fc-1",
       "channel": "farcaster",
       "scheduled_for": "2026-12-11",
-      "status": "skipped_missing_secret",
-      "external_id": null,
-      "external_url": null,
-      "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-18T17:44:27.007Z"
+      "status": "dispatched_telegram",
+      "external_id": "387",
+      "external_url": "https://warpcast.com/~/channel/base",
+      "error": null,
+      "updated_at": "2026-12-25T18:46:01.296Z"
     },
     "bcb-sgs-li-launch": {
       "id": "bcb-sgs-li-launch",
@@ -66,11 +66,11 @@
       "id": "bcb-sgs-fc-launch",
       "channel": "farcaster",
       "scheduled_for": "2026-12-11",
-      "status": "skipped_missing_secret",
-      "external_id": null,
-      "external_url": null,
-      "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-18T17:44:27.008Z"
+      "status": "dispatched_telegram",
+      "external_id": "389",
+      "external_url": "https://warpcast.com/~/channel/base",
+      "error": null,
+      "updated_at": "2026-12-25T18:46:02.049Z"
     },
     "bcb-sgs-devto-migration": {
       "id": "bcb-sgs-devto-migration",
@@ -226,11 +226,11 @@
       "id": "w14-fc-domain-check",
       "channel": "farcaster",
       "scheduled_for": "2026-12-23",
-      "status": "skipped_missing_secret",
-      "external_id": null,
-      "external_url": null,
-      "error": "NEYNAR_API_KEY ou NEYNAR_SIGNER_UUID ausente",
-      "updated_at": "2026-12-23T19:04:39.374Z"
+      "status": "dispatched_telegram",
+      "external_id": "390",
+      "external_url": "https://warpcast.com/~/channel/dev",
+      "error": null,
+      "updated_at": "2026-12-25T18:46:02.319Z"
     },
     "w03-li-2": {
       "id": "w03-li-2",
@@ -246,11 +246,11 @@
       "id": "w14-hashnode-kyb-verificar",
       "channel": "hashnode",
       "scheduled_for": "2026-12-24",
-      "status": "failed",
-      "external_id": null,
-      "external_url": null,
-      "error": "Hashnode HTTP 200: <!DOCTYPE html><html data-dpl-id=\"dpl_HXGK4pybHbosDMDdkyoWS47GcUcv\" lang=\"en\" class=\"YQbTPW_variable apple\" data-scroll-behavior=\"smooth\"><head><meta charSet=\"utf-8\"/><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/><link rel=\"stylesheet\" href=\"/_next/static/immutable/chunks/1nopyo759gnh0.css\" data-precedence=\"next\"/><link rel=\"stylesheet\" href=\"/_next/static/immutable/chunks/3v-jwjwfe_rq8.css\" data-precedence=\"next\"/><link rel=\"stylesheet\" href=\"/_next/sta",
-      "updated_at": "2026-12-24T18:51:35.698Z"
+      "status": "dispatched_telegram",
+      "external_id": "391",
+      "external_url": "https://hashnode.com/draft",
+      "error": null,
+      "updated_at": "2026-12-25T18:46:02.963Z"
     },
     "x402-guard-li-launch": {
       "id": "x402-guard-li-launch",
@@ -291,6 +291,16 @@
       "external_url": "https://dev.to/oliveiratc/releasing-402guard-sdk-mit-local-spend-caps-and-pre-payment-guardrails-for-x402-v2-agents-1d52",
       "error": null,
       "updated_at": "2026-12-25T15:35:48.031Z"
+    },
+    "w03-fc-1": {
+      "id": "w03-fc-1",
+      "channel": "farcaster",
+      "scheduled_for": "2026-12-25",
+      "status": "dispatched_telegram",
+      "external_id": "388",
+      "external_url": "https://warpcast.com/~/channel/ai-agents",
+      "error": null,
+      "updated_at": "2026-12-25T18:46:01.790Z"
     }
   }
 }
