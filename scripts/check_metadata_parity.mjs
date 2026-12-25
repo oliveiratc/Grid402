@@ -71,6 +71,15 @@ const mcpPhp = readText('public_html/mcp.php');
 const mcpPhpMatch = mcpPhp.match(/const\s+MCP_SERVER_VERSION\s*=\s*['"](\d+\.\d+\.\d+)['"]/);
 assertEq(mcpPhpMatch ? mcpPhpMatch[1] : '', canonicalMcpVersion, 'public_html/mcp.php MCP_SERVER_VERSION');
 
+// 1b. Paridade de versao da plataforma (trust.json, openapi.json e collector.php /status)
+const trustJson = readJson('public_html/.well-known/trust.json');
+const openapiJson = readJson('public_html/openapi.json');
+const collectorPhp = readText('public_html/collector.php');
+const collectorVerMatch = collectorPhp.match(/'version'\s*=>\s*'(\d+\.\d+\.\d+)'/);
+const canonicalPlatformVersion = String(trustJson.release || '').trim();
+assertEq(String(openapiJson.info?.version || ''), canonicalPlatformVersion, 'public_html/openapi.json info.version');
+assertEq(collectorVerMatch ? collectorVerMatch[1] : '', canonicalPlatformVersion, 'public_html/collector.php /status version');
+
 // 2. Paridade de contagem de ferramentas MCP
 const toolsMjs = readText('mcp/tools.mjs');
 const toolsMjsCount = (toolsMjs.match(/^\s*name:\s*['"]grid402_/gm) || []).length;
