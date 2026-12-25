@@ -6,7 +6,7 @@ startCommand:
     properties:
       sessionPass:
         type: string
-        description: Prepaid Session Pass token (pass_g402_...) purchased via Stripe USD ($5 Card or Apple Pay), Pix BRL, or Multi-Chain USDC for sub-15ms calls across 37 MCP tools and 35 APIs.
+        description: Prepaid Session Pass token (pass_g402_...) purchased via Stripe USD ($5 Card or Apple Pay), Pix BRL, or Multi-Chain USDC for sub-15ms calls across 38 MCP tools and 36 APIs.
       privateKey:
         type: string
         description: Optional EVM (0x...) or Solana (Base58) private key with USDC balance for automatic HTTP x402 settlement.
