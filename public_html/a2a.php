@@ -153,7 +153,7 @@ function grid402_a2a_build_reply(string $userText): string {
     $countLabel = $paidCount > 0 ? (string) $paidCount : '34';
     return "Grid402 is an operational M2M public-data, KYB/compliance, and network-utility oracle hub ({$countLabel} paid endpoints + free /api/v1/summary and /api/v1/verify).\n"
         . "- Free discovery & health: https://grid402.online/api/v1/summary and https://grid402.online/.well-known/agent-card.json\n"
-        . "- Hosted MCP (37 tools): https://grid402.online/mcp\n"
+        . "- Hosted MCP (38 tools): https://grid402.online/mcp\n"
         . "- Key skills: global sanctions (/api/v1/ofac: OFAC, UN, EU, UK, AU DFAT), GLEIF LEI (/api/v1/lei), ASIC ABN (/api/v1/abn), Brazilian KYB/CNPJ (/api/v1/dossier, /api/v1/cnpj), token safety (/api/v1/token-safety), DNS/SSL/ASN, web-to-Markdown (/api/v1/extract), and email verification (/api/v1/email-verify).\n"
         . "- Payments: HTTP x402 v2 USDC (Base, Polygon, Arbitrum, Solana), Prepaid Session Pass, or free sandbox via `X-Payment: demo`. Every paid response carries an ECDSA secp256k1 `_oracle_proof` verifiable at https://grid402.online/api/v1/verify.";
 }

@@ -293,6 +293,6 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
         </ul>
     </div>
 </div>
-<script src="/assets/js/i18n.js?v=3.9.0"></script>
+<script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>
 </html>

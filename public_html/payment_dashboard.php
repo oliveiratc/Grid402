@@ -393,6 +393,6 @@ async function cancelLinkedSub(subId, btn) {
     }
 })();
 </script>
-<script src="/assets/js/i18n.js?v=3.5.0"></script>
+<script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>
 </html>

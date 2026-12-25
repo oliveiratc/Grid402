@@ -490,7 +490,7 @@ function grid402_render_page_html(string $title, string $metaDesc, string $canon
         </footer>
     </div>
     <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
-    <script src="/assets/js/i18n.js?v=3.11.0"></script>
+    <script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>
 </html>
     <?php
@@ -5409,7 +5409,7 @@ grid402_log_public_visit('/');
                 <span data-i18n-count="<?php echo count($servicesCatalog); ?>" data-solana-enabled="<?php echo (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? '1' : '0'; ?>" id="badge-live-text"><?php echo $heroNetsPipe; ?> · <?php echo count($servicesCatalog); ?>/<?php echo count($servicesCatalog); ?> Services Operational</span>
             </div>
             <h1 data-i18n="hero.title">Public data and verification for AI agents and humans</h1>
-            <p data-i18n="hero.desc">35 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
+            <p data-i18n="hero.desc">36 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
             <div class="cta-group">
                 <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section" class="btn btn-primary" data-i18n="hero.btn.stripe">Stripe USD $5 (1,000 credits)</a>
                 <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 credits)</a>
@@ -5417,7 +5417,7 @@ grid402_log_public_visit('/');
                 <a href="#playground" class="btn btn-outline" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
             </div>
             <div class="hero-secondary-links" aria-label="Primary destinations">
-                <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 35 Endpoints →</a>
+                <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 36 Endpoints →</a>
                 <a href="/agents" data-i18n="hero.btn.agents">AI Agents Hub (x402)</a>
                 <a href="/console" data-i18n="hero.btn.console">Console &amp; SDKs</a>
                 <a href="/llms.txt" data-i18n="hero.btn.llms">llms.txt Documentation</a>
@@ -5431,7 +5431,7 @@ grid402_log_public_visit('/');
         <section class="audience-tracks" aria-label="Integration paths for AI agents, M2M pipelines, and humans">
             <article class="audience-track">
                 <h2 data-i18n="tracks.agents.title">AI agents and MCP clients</h2>
-                <p data-i18n="tracks.agents.desc">Connect Claude Desktop, Cursor, or LangChain via 37 typed MCP tools and machine-readable manifests.</p>
+                <p data-i18n="tracks.agents.desc">Connect Claude Desktop, Cursor, or LangChain via 38 typed MCP tools and machine-readable manifests.</p>
                 <div class="audience-track-meta">GET /.well-known/mcp.json · /llms.txt</div>
                 <a class="audience-track-link" href="/agents" data-i18n="tracks.agents.link">Open AI Agents Hub →</a>
             </article>
@@ -5439,7 +5439,7 @@ grid402_log_public_visit('/');
                 <h2 data-i18n="tracks.m2m.title">M2M pipelines over HTTP x402</h2>
                 <p data-i18n="tracks.m2m.desc">Settle per request with gasless x402 headers, safe 300s idempotency, and secp256k1 oracle proofs.</p>
                 <div class="audience-track-meta">GET /openapi.json · _oracle_proof</div>
-                <a class="audience-track-link" href="/catalog" data-i18n="tracks.m2m.link">Inspect 35 API endpoints →</a>
+                <a class="audience-track-link" href="/catalog" data-i18n="tracks.m2m.link">Inspect 36 API endpoints →</a>
             </article>
             <article class="audience-track">
                 <h2 data-i18n="tracks.humans.title">Humans and compliance teams</h2>
@@ -6158,7 +6158,7 @@ grid402_log_public_visit('/');
                         <span class="card-category">Claude • Cursor • Windsurf • TryPoncho</span>
                     </div>
                     <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; line-height: 1.5;">
-                        Connect directly to the hosted Grid402 MCP endpoint (37 tools, 1 free daily trial per IP + x402 v2 / Session Pass) without installing Node.js packages.
+                        Connect directly to the hosted Grid402 MCP endpoint (38 tools, 1 free daily trial per IP + x402 v2 / Session Pass) without installing Node.js packages.
                     </p>
                     
                     <div style="margin-bottom: 1rem;">
@@ -6308,18 +6308,18 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         <!-- Selos Oficiais Verificados (Diretórios MCP, x402 & API Hubs) -->
         <section aria-label="Verified MCP Directory Listings" style="display:flex; flex-direction:column; align-items:center; gap:1rem; margin:2rem 0 2.5rem;">
             <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="display:inline-flex; flex-direction:column; align-items:center; gap:0.45rem; text-decoration:none; line-height:0; border-radius:12px; transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (37 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
-                <span style="font-size:0.82rem; color:var(--text-muted); line-height:1.4; font-family:var(--font-mono);">mcprush • Grade A (37 Tools)</span>
+                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (38 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
+                <span style="font-size:0.82rem; color:var(--text-muted); line-height:1.4; font-family:var(--font-mono);">mcprush • Grade A (38 Tools)</span>
             </a>
             <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.65rem;">
                 <a href="https://sealkeeper.run/agents/grid402.online/grid402-online" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(37_Tools)-10B981" alt="SealKeeper Verified Owner (37 Tools)" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(38_Tools)-10B981" alt="SealKeeper Verified Owner (38 Tools)" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981" alt="PayCensus Trust Multi-Chain Verified" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(37_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(38_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/x402scan-Verified_Server_(35_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
@@ -9014,7 +9014,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Objeto e Fornecimento AS-IS</h3>
                 <p>O <strong>Grid402</strong> é uma infraestrutura global de micro-serviços de dados públicos e utilitários M2M para agentes autônomos e desenvolvedores, fornecida "NO ESTADO EM QUE SE ENCONTRA" (AS-IS).</p>
                 <h3>2. Direito de Uso de Informações Públicas e Licenças Abertas</h3>
-                <p>Todas as 35 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>Todas as 36 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. Pagamentos x402 e Session Passes</h3>
                 <p>Os micropagamentos e passes pré-pagos em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) remuneram exclusivamente o processamento computacional e a assinatura criptográfica ECDSA do Oráculo, sendo definitivos e irreversíveis.</p>
                 <h3>4. Direitos Autorais e Propriedade Intelectual Reservados</h3>
@@ -9032,7 +9032,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Purpose and "AS-IS" Provision</h3>
                 <p><strong>Grid402</strong> is a global open-data microservices and M2M network utility gateway for autonomous AI agents and developers, provided strictly "AS-IS".</p>
                 <h3>2. Open Data Legal Basis and Public Domain Rights</h3>
-                <p>All 35 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>All 36 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. x402 Micropayments and Session Passes</h3>
                 <p>USDC micropayments and Session Passes settled across supported chains (Base, Arbitrum, Polygon, Optimism, Ethereum, and Solana SPL) compensate strictly for computational processing and ECDSA cryptographic attestation, with immediate on-chain finality.</p>
                 <h3>4. Copyright and All Rights Reserved</h3>
@@ -9335,6 +9335,6 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         }
     </script>
     <script src="/assets/js/pass_storage.js?v=3.5.0"></script>
-    <script src="/assets/js/i18n.js?v=3.11.0"></script>
+    <script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>
 </html>

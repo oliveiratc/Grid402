@@ -392,11 +392,12 @@ try {
         '4e. /pass remove position:sticky do clickwrap (evita sobrepor botoes Pix) e encurta placeholder do topup Stripe'
     );
     g2_assert(
-        str_contains($homeHtml, 'mcprush • Grade A (37 Tools)')
+        str_contains($homeHtml, 'mcprush • Grade A (38 Tools)')
+        && !str_contains($homeHtml, 'mcprush • Grade A (37 Tools)')
         && !str_contains($homeHtml, 'mcprush • Grade A (30 Tools)')
         && !str_contains($homeHtml, 'Todas as 32 APIs')
         && !str_contains($homeHtml, '27_APIs'),
-        '4b. Home atualizou badges para 37 Tools / 35 APIs e removeu contagens antigas'
+        '4b. Home atualizou badges para 38 Tools / 36 APIs e removeu contagens antigas'
     );
 
     preg_match_all('/data-service-card="([^"]+)"/', $homeHtml, $cardMatches);

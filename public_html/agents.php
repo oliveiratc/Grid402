@@ -449,7 +449,7 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
     <div class="container">
 
         <section class="hero">
-            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 35 Services</div>
+            <div class="badge" data-i18n="agents.hero.badge">x402 Global Autonomous Agent Hub • 36 Services</div>
             <h1 data-i18n="agents.hero.title">Global Data and M2M Utility Infrastructure for AI Agents</h1>
             <p class="lead" data-i18n-html="agents.hero.lead">
                 Grid402 empowers autonomous AI agents (Claude, Cursor, LangChain, CrewAI, and Coinbase AgentKit) to query 35 global and Brazilian public-domain endpoints via <strong>gasless HTTP x402 (Base, Polygon, Arbitrum, Solana)</strong> or a <strong>Prepaid Session Pass (&lt;15ms)</strong>, settling USDC micropayments with <strong>ECDSA cryptographic proof</strong>.
@@ -482,7 +482,7 @@ header('Link: </llms.txt>; rel="help"; type="text/markdown", </.well-known/mcp.j
 
         <!-- 1. Model Context Protocol (MCP) -->
         <h2 class="section-title" data-i18n="agents.s1.title">1. Model Context Protocol (MCP) Integration</h2>
-        <p class="section-sub" data-i18n="agents.s1.sub">Add all 37 MCP tools (35 endpoints + summary + pass balance) to Claude Desktop or Cursor with 1 click.</p>
+        <p class="section-sub" data-i18n="agents.s1.sub">Add all 38 MCP tools (35 paid + 3 free: summary, pass balance, verify) to Claude Desktop or Cursor with 1 click.</p>
         <p style="margin:-0.5rem 0 1.25rem; font-size:0.9rem; color:#CBD5E1;">
             ⚡ Prefer testing in the browser first? <a href="https://tryponcho.com/m/grid402.online" target="_blank" rel="noopener noreferrer" style="color:#A78BFA; font-weight:700; text-decoration:underline;">Try Grid402 MCP live on Poncho (1 click) ↗</a>
         </p>
@@ -866,7 +866,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
             });
         }
     </script>
-    <script src="/assets/js/i18n.js?v=3.8.0"></script>
+    <script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>
 </html>
 

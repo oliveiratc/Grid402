@@ -290,7 +290,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                 'slug' => 'how-ai-agents-pay-for-apis-with-x402-and-mcp',
                 'lang' => 'en',
                 'category' => 'AI Agents & x402',
-                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (37 Tools) · Stripe $5 USD',
+                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (38 Tools) · Stripe $5 USD',
                 'title' => 'How AI Agents Pay for APIs Automatically with HTTP x402 and MCP | Grid402',
                 'description' => 'Complete architecture guide showing how autonomous AI agents discover, authenticate, and pay per call for 32 public-data and compliance APIs using HTTP x402 v2, MCP, and $5 USD Stripe Session Passes.',
                 'h1' => 'How AI Agents Pay for APIs Automatically Using HTTP x402 and MCP',
@@ -362,7 +362,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'a' => 'Grid402 is strictly fail-closed: it returns HTTP 503 with zero USDC or Session Pass credit deduction and never fabricates mock responses.',
                     ],
                     [
-                        'q' => 'Where can AI agents inspect all 35 services and schemas automatically?',
+                        'q' => 'Where can AI agents inspect all 36 services and schemas automatically?',
                         'a' => 'Agents can read https://grid402.online/llms.txt, https://grid402.online/openapi.json, https://grid402.online/.well-known/mcp.json, and https://grid402.online/.well-known/trust.json.',
                     ],
                 ],
