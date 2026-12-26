@@ -233,6 +233,35 @@ function grid402_x402_guard_check_url_ssrf(string $rawUrl): array {
         if (grid402_x402_guard_is_blocked_ipv6($host)) {
             return ['safe' => false, 'reason' => "Endereco IPv6 privado ou reservado bloqueado: {$host}."];
         }
+    } else {
+        // Bloqueia dominios wildcard/loopback conhecidos que apontam para IPs arbitrarios
+        foreach (['.nip.io', '.sslip.io', '.xip.io', '.localtest.me', '.lvh.me', '.vcap.me', '.traefik.me'] as $wildcardSuffix) {
+            if (str_ends_with($host, $wildcardSuffix) || $host === ltrim($wildcardSuffix, '.')) {
+                return ['safe' => false, 'reason' => "Dominio wildcard/loopback bloqueado: {$host}."];
+            }
+        }
+
+        // Resolucao DNS para impedir que hostnames apontem para IPs privados/metadata (ex.: 169.254.169.254)
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+        if (is_array($records)) {
+            foreach ($records as $rec) {
+                if (!empty($rec['ip']) && grid402_x402_guard_is_blocked_ipv4((string) $rec['ip'])) {
+                    return ['safe' => false, 'reason' => "Hostname resolve para IPv4 privado ou reservado ({$rec['ip']})."];
+                }
+                if (!empty($rec['ipv6']) && grid402_x402_guard_is_blocked_ipv6((string) $rec['ipv6'])) {
+                    return ['safe' => false, 'reason' => "Hostname resolve para IPv6 privado ou reservado ({$rec['ipv6']})."];
+                }
+            }
+        } else {
+            $ips = @gethostbynamel($host);
+            if (is_array($ips)) {
+                foreach ($ips as $ip) {
+                    if (grid402_x402_guard_is_blocked_ipv4((string) $ip)) {
+                        return ['safe' => false, 'reason' => "Hostname resolve para IPv4 privado ou reservado ({$ip})."];
+                    }
+                }
+            }
+        }
     }
 
     $portSuffix = '';
