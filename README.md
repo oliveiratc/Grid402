@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <strong>32 live public-data, Australian ABN/ACN, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> payments in USDC and <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> (USDC, Pix top-ups and monthly subscriptions), no-code <strong>CSV Batch KYB</strong> (up to 500 CNPJs), and a <strong>34-tool MCP Server</strong>.
+  <strong>36 live public-data, Web3 security (<code>x402-guard</code>), Australian ABN/ACN, SEC EDGAR, vuln-audit, chain-telemetry, token-safety, prediction-market, KYB compliance and network-intelligence APIs</strong> with cryptographic ECDSA <code>secp256k1</code> proofs (<code>_oracle_proof</code>), native <strong>HTTP x402 v2</strong> payments in USDC and <strong>CAUD</strong> (Base, Polygon Permit2, Arbitrum, Solana), sub-15ms <strong>Session Passes</strong> ($5 USD Stripe, Pix top-ups, USDC and monthly subscriptions), no-code <strong>CSV Batch KYB</strong> (up to 500 CNPJs), and a <strong>38-tool MCP Server</strong>.
 </p>
 
 <p align="center">
