@@ -50,7 +50,10 @@ $passHtml = (string) file_get_contents(__DIR__ . '/../public_html/pass.php');
 assertTrue(str_contains($passHtml, 'async function tryEvmGaslessX402('), 'pass.php implementa fluxo EVM Gasless EIP-3009');
 assertTrue(str_contains($passHtml, 'async function paySolanaPass1Click('), 'pass.php implementa fluxo Solana 1-Click');
 assertTrue(str_contains($passHtml, '/api/v1/pass/solana-context?owner='), 'pass.php consulta /api/v1/pass/solana-context');
-assertTrue(str_contains($passHtml, 'if (!ensurePassClickwrapAccepted(fb)) return;'), 'connectAndPayWeb3Pass valida clickwrap antes de abrir carteira');
+assertTrue(
+    str_contains($passHtml, 'if (!ensurePassClickwrapAccepted(fb, () => connectAndPayWeb3Pass(btn), buildClickwrapContext(\'web3\','),
+    'connectAndPayWeb3Pass valida clickwrap antes de abrir carteira'
+);
 assertTrue(str_contains($passHtml, "selectedPassChain === 'ethereum' ? 15 : 10"), 'pass.php usa polling ampliado (15 tentativas Ethereum / 10 L2)');
 
 $htaccess = (string) file_get_contents(__DIR__ . '/../public_html/.htaccess');
