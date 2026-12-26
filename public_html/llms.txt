@@ -94,6 +94,9 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 
 - [Technical Guides Hub](https://grid402.online/guias): Server-rendered developer guides covering n8n automation, corporate KYB, ANBIMA workdays, and autonomous agent payments
 - [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 38 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
+- [x402 Pre-Payment Security Guard for AI Agents (EN)](https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents): Two-layer x402 v2 protection combining MIT 402guard-sdk offline spend caps with POST /api/v1/x402-guard ($0.0050 USDC) anti-SSRF and signed proofs
+- [Como Proteger Agentes de IA com x402 Guard (PT-BR)](https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard): Guia em portugues sobre protecao contra desafios HTTP 402 v2 maliciosos usando 402guard-sdk (MIT), Pix R$ 12 e assinatura ECDSA
+- [Token Safety, OFAC, and KYB APIs for AI Agents (EN)](https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide): High-trust compliance workflows combining token-safety ($0.0150), 5-block OFAC ($0.0200), kyb-audit ($0.0250), dossier ($0.0500), and batch refunds
 - [Firecrawl Alternative Comparison](https://grid402.online/alternativa-firecrawl-url-markdown): Honest comparison of SSRF-hardened stateless URL-to-Markdown extraction ($0.005/page) versus headless-browser subscriptions
 - [No-Subscription Brazil CNPJ API Comparison](https://grid402.online/alternativa-api-cnpj-sem-mensalidade): Comparison of pay-per-call Pix Zero-PII CNPJ lookup versus monthly enterprise contracts
 - [Zero-PII Email Verification Comparison](https://grid402.online/alternativa-zerobounce-zero-pii): Comparison of RAM-only DNS email verification (MX, SPF, DMARC) versus traditional cloud validators

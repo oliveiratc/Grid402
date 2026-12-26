@@ -1,7 +1,7 @@
 {
   "version": 1,
   "campaign": "grid402-organic-90d",
-  "updated_at": "2026-12-10",
+  "updated_at": "2026-12-26",
   "items": [
     {
       "id": "w01-li-1",
@@ -23,7 +23,7 @@
       "lang": "en",
       "payload": {
         "posts": [
-          "1/ Grid402 exposes 35 Zero-PII data & compliance APIs + 37 MCP tools with zero monthly lock-in. Now you can grab a $5 USD Stripe Starter Pass (1,000 credits, no crypto wallet) alongside HTTP x402 v2 USDC on Base, Polygon & Arbitrum.",
+          "1/ Grid402 exposes 36 Zero-PII data & compliance APIs + 38 MCP tools with zero monthly lock-in. Now you can grab a $5 USD Stripe Starter Pass (1,000 credits, no crypto wallet) alongside HTTP x402 v2 USDC on Base, Polygon & Arbitrum.",
           "2/ Every HTTP 200 payload includes ECDSA secp256k1 _oracle_proof (free offline verify) & fail-closed HTTP 503 with zero billing. Try `npx -y grid402-mcp`: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp"
         ]
       }
@@ -224,7 +224,7 @@
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
-        "text": "Bastidores de engenharia do Grid402: PHP 8.1+ Zero-DB, 100% SSR sem fontes externas nem cookies de anúncios, 35 APIs M2M, 34 ferramentas MCP e assinatura ECDSA secp256k1 em todas as respostas.\n\nSe você indica o Grid402 para outros devs ou integra em projetos públicos, o programa /growth credita +25 créditos por indicação e +100 créditos para builders:\nhttps://grid402.online/growth",
+        "text": "Bastidores de engenharia do Grid402: PHP 8.1+ Zero-DB, 100% SSR sem fontes externas nem cookies de anúncios, 36 APIs M2M, 38 ferramentas MCP e assinatura ECDSA secp256k1 em todas as respostas.\n\nSe você indica o Grid402 para outros devs ou integra em projetos públicos, o programa /growth credita +25 créditos por indicação e +100 créditos para builders:\nhttps://grid402.online/growth",
         "article_url": "https://grid402.online/growth",
         "article_title": "Programa de Créditos e Builders /growth | Grid402"
       }
@@ -287,7 +287,7 @@
       "payload": {
         "channel_id": "dev",
         "posts": [
-          "Building autonomous agents on Base, Polygon, or Arbitrum? Grid402 bundles 32 pay-per-call APIs (OFAC, GLEIF LEI, SEC EDGAR, CVE/OSV, Token Safety, URL-to-Markdown) with 37 MCP tools and fail-closed HTTP 503 protection: https://grid402.online/agents"
+          "Building autonomous agents on Base, Polygon, or Arbitrum? Grid402 bundles 36 pay-per-call APIs (OFAC, GLEIF LEI, SEC EDGAR, CVE/OSV, Token Safety, URL-to-Markdown) with 38 MCP tools and fail-closed HTTP 503 protection: https://grid402.online/agents"
         ]
       }
     },
@@ -324,7 +324,7 @@
       "payload": {
         "posts": [
           "1/ Why we built Grid402 with strict Zero-DB PHP SSR, zero tracking cookies, and fail-closed HTTP 503 billing: reliability beats hype when AI agents call your endpoints autonomously.",
-          "2/ Try 37 MCP tools in 15 seconds (`npx -y grid402-mcp`) or grab a $5 USD Stripe Pass (1,000 credits): https://grid402.online/agents"
+          "2/ Try 38 MCP tools in 15 seconds (`npx -y grid402-mcp`) or grab a $5 USD Stripe Pass (1,000 credits): https://grid402.online/agents"
         ]
       }
     },
@@ -403,7 +403,7 @@
       "lang": "en",
       "payload": {
         "subreddit": "LocalLLaMA",
-        "title": "Running 34 deterministic external data & compliance tools from local LLM clients via MCP (zero monthly subscription)",
+        "title": "Running 38 deterministic external data & compliance tools from local LLM clients via MCP (zero monthly subscription)",
         "body_markdown": "When pairing local LLMs with MCP clients, external grounding tools (SEC EDGAR filings, GLEIF LEI, OSV/CISA KEV CVE checks, clean URL-to-Markdown) dramatically cut hallucinations.\n\nWe open-sourced the MCP wrapper (`npx -y grid402-mcp`) with 3 free daily sandbox calls and a $5 prepaid pass (no crypto wallet required) or x402 USDC settlement, plus offline ECDSA signature verification so you can audit every tool output.\n\nTechnical walkthrough: https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp",
         "note": "Postar manualmente em r/LocalLLaMA respeitando regras anti-autopromoção."
       }
@@ -459,7 +459,7 @@
       "channel": "linkedin",
       "lang": "pt-BR",
       "payload": {
-        "text": "Fechando o ciclo de 90 dias da campanha orgânica do Grid402: 35 APIs Zero-PII, 37 tools MCP, 4 ferramentas gratuitas, hub /guias SSR e comparativos honestos — tudo rodando sem Ads e sem cookies de rastreamento.\n\nExplore todas as ferramentas e guias técnicos em: https://grid402.online/guias",
+        "text": "Fechando o ciclo de 90 dias da campanha orgânica do Grid402: 36 APIs Zero-PII, 38 tools MCP, 4 ferramentas gratuitas, hub /guias SSR e comparativos honestos — tudo rodando sem Ads e sem cookies de rastreamento.\n\nExplore todas as ferramentas e guias técnicos em: https://grid402.online/guias",
         "article_url": "https://grid402.online/guias",
         "article_title": "Guias Técnicos e Ferramentas | Grid402"
       }
@@ -472,7 +472,7 @@
       "lang": "en",
       "payload": {
         "posts": [
-          "90 days building Grid402 organically: 35 Zero-PII APIs, 37 MCP tools, SSR guides, $5 Stripe Starter Pass & multi-chain HTTP x402 USDC. Earn +25 referral or +100 builder credits at https://grid402.online/growth"
+          "90 days building Grid402 organically: 36 Zero-PII APIs, 38 MCP tools, SSR guides, $5 Stripe Starter Pass & multi-chain HTTP x402 USDC. Earn +25 referral or +100 builder credits at https://grid402.online/growth"
         ]
       }
     },
@@ -496,7 +496,7 @@
       "lang": "en",
       "payload": {
         "posts": [
-          "1/ Brazil Central Bank (BCB) is retiring its legacy SGS SOAP API on Jan 15, 2027 and launching OData on Dec 15, 2026. Grid402 now ships 35 APIs + 37 MCP tools with 3 new BCB SGS endpoints at 0.0050 USDC (1 credit).",
+          "1/ Brazil Central Bank (BCB) is retiring its legacy SGS SOAP API on Jan 15, 2027 and launching OData on Dec 15, 2026. Grid402 now ships 36 APIs + 38 MCP tools with 3 new BCB SGS endpoints at 0.0050 USDC (1 credit).",
           "2/ Live now: /api/v1/bcb-sgs (any SGS series), /api/v1/inflation-br (IPCA/INPC/IGP-M/IGP-DI), and /api/v1/macro-br (IBC-Br/TR/Reserves/Credit). Primary OData driver activates Dec 15 with automatic REST fallback + ECDSA _oracle_proof: https://grid402.online/catalog"
         ]
       }
@@ -752,6 +752,139 @@
           "aiagents"
         ],
         "body_markdown": "Autonomous AI agents paying `HTTP 402` APIs need two layers of protection: **hard client-side limits** that run locally in milliseconds, and optional **remote verification** when talking to unknown servers.\n\nEarlier we shipped the hosted `POST /api/v1/x402-guard` endpoint on Grid402 and upgraded the free x402 Brasil validator. Today we open-sourced the client packages under the **MIT license** so any team can protect their own agents with zero vendor lock-in.\n\n## What Shipped\n\n- **`402guard-core@0.1.0` (MIT, zero runtime dependencies):** strict `PAYMENT-REQUIRED` parser (64 KB cap), canonical Base USDC verification (`eip155:8453` / `eip155:84532`), `payTo` validation and pinning, static anti-SSRF (including decimal/hex/octal IPs), punycode checks, and prompt injection heuristics.\n- **`402guard-sdk@0.1.0` (MIT):** `createGuardedFetch()` wrapper with atomic spend caps (per call, hour, and day), TTL cache, `Idempotency-Key`, custom `guardHeaders` / `guardExtraBody`, snake_case/camelCase normalization, and **`fail-closed` defaults**.\n- **Bilingual security guide (PT / EN)** published on x402 Brasil.\n- **Zero-warning directory verification:** `36/36` paid resources registered on **x402scan** with **0 warnings** (after adding full Draft 2020-12 Bazaar `inputSchema`), and `38` MCP tools indexed live on **Glama**, **SealKeeper**, and **mcptry**.\n\n## 5-Line Quick Start (Provider-Agnostic)\n\n```bash\nnpm install 402guard-sdk\n```\n\n```javascript\nimport { createGuardedFetch } from \"402guard-sdk\";\n\nconst guardedFetch = createGuardedFetch({\n  maxPerCallAtomic: \"500000\",   // $0.50 USDC per call\n  maxPerHourAtomic: \"2000000\",  // $2.00 USDC per hour\n  onPaymentRequired: async ({ challenge, targetUrl }) =>\n    payWithX402(targetUrl, challenge),\n});\n\nconst res = await guardedFetch(\"https://api.example.com/v1/data\");\n```\n\nAll static validation and budget tracking execute **offline with zero network calls and zero fees** before `onPaymentRequired` is ever invoked.\n\n## Optional Remote Inspection (e.g. Grid402)\n\nIf you want remote enrichment (local sanctions index lookups and signed ECDSA `_oracle_proof`), point `guardUrl` at any compatible x402 v2 inspection endpoint. One hosted example is Grid402 (`0.0050 USDC` per check on Base, or prepaid Session Pass via USDC, Stripe, or Pix in Brazil):\n\n```javascript\nimport { createGuardedFetch } from \"402guard-sdk\";\n\nconst guardedFetch = createGuardedFetch({\n  guardUrl: \"https://grid402.online/api/v1/x402-guard\",\n  guardHeaders: process.env.GRID402_SESSION_PASS\n    ? { \"X-Grid402-Session-Pass\": process.env.GRID402_SESSION_PASS }\n    : undefined,\n  guardExtraBody: { enrich: true },\n  maxPerCallAtomic: \"500000\",\n  timeoutMs: 800,\n  failOpen: false, // default: block payment on guard timeout/error\n  onPaymentRequired: async ({ challenge, targetUrl }) =>\n    payWithX402(targetUrl, challenge),\n});\n```\n\n## How We Caught and Fixed Drift Across 36 APIs / 38 MCP Tools\n\nWhile publishing, we noticed stale `35` / `37` counts lingering in UI copy and manifests while production was already serving `36/36`. We audited all active files and upgraded `scripts/check_metadata_parity.mjs` in CI to derive the truth directly from `config.php` and `mcp/tools.mjs` (plus `server-card.json` parity and unified `i18n.js?v=` cache-busting).\n\n## Links\n\n- **GitHub (MIT):** https://github.com/oliveiratc/402guard\n- **npm `402guard-sdk`:** https://www.npmjs.com/package/402guard-sdk\n- **npm `402guard-core`:** https://www.npmjs.com/package/402guard-core\n- **Guide (EN):** https://x402brasil.com.br/en/documentation/x402-agent-security-guard\n- **Guide (PT-BR):** https://x402brasil.com.br/pt/documentacao/seguranca-agentes-x402-guard\n- **x402scan (36/36, 0 warnings):** https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50\n- **Glama (38 tools):** https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402\n\nWhat is the hardest guardrail you have had to add to an autonomous agent calling paid APIs?"
+      }
+    },
+    {
+      "id": "w15-li-x402guard-wave2",
+      "week": 15,
+      "scheduled_for": "2026-12-27",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Você não precisa pagar nenhum serviço para travar o gasto de um agente de IA.\n\nLiberei o núcleo inteiro grátis sob licença MIT no npm (402guard-sdk).\n\nAntes de um agente assinar qualquer pagamento HTTP 402, ele precisa barrar 5 falhas básicas:\n\n1. Contrato falso no lugar do USDC canônico na Base.\n2. Endereço recebedor payTo trocado no meio do caminho.\n3. Valor acima do teto por chamada ($0.50 padrão), hora ou dia.\n4. SSRF disfarçado em IP decimal, hex ou octal (ex: http://2130706433/internal).\n5. Prompt injection escondido dentro de resource.description.\n\nNo 402guard-sdk, essas 5 travas rodam 100% offline e sem taxa.\n\nQuando você quer prova auditável com assinatura ECDSA secp256k1 e consulta local de sanções (enrich: true), basta apontar para POST /api/v1/x402-guard: 1 crédito ($0.0050 ou cerca de R$ 0,03 no Pix Starter de R$ 12).\n\nO mesmo token abre todas as 36 APIs e 38 ferramentas MCP do Grid402.\n\nQual é o teto diário máximo que você deixaria um agente gastar sem aprovação humana?\n\n#InteligenciaArtificial #x402",
+        "article_url": "https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard",
+        "article_title": "Como Proteger Agentes de IA com x402 Guard | Grid402"
+      }
+    },
+    {
+      "id": "w15-hashnode-x402guard-en",
+      "week": 15,
+      "scheduled_for": "2026-12-28",
+      "channel": "hashnode",
+      "lang": "en",
+      "payload": {
+        "title": "How to Protect Autonomous AI Agents from Malicious HTTP x402 v2 Challenges",
+        "description": "Inspect HTTP 402 v2 challenges before your AI agent pays. Stop SSRF, fake USDC, payTo swaps and prompt injection using 402guard-sdk and x402-guard.",
+        "tags": [
+          "x402",
+          "security",
+          "ai-agents",
+          "opensource"
+        ],
+        "canonical_url": "https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents",
+        "body_markdown": "Autonomous AI agents hitting unknown HTTP 402 (x402 v2) endpoints need two layers of protection before signing an EIP-3009 USDC authorization.\n\n1. **Layer 1 (MIT, offline, zero fees):** install `402guard-sdk` and `402guard-core` (zero runtime dependencies) for atomic per-call, hourly, and daily spend caps, canonical Base USDC verification (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), `payTo` pinning, static anti-SSRF, punycode detection, and prompt-injection blocking.\n2. **Layer 2 (optional hosted, `$0.0050 USDC` / 1 credit):** call `POST https://grid402.online/api/v1/x402-guard` with `failOpen: false` for pre-paywall SSRF blocking (`HTTP 400 SSRF_BLOCKED` at zero charge), 64 KB cap (`HTTP 413`), optional local sanctions lookup, and ECDSA secp256k1 `_oracle_proof`.\n\nLive cross-site check scored `100/100`, verdict `ALLOW`, `140 ms` latency. Full guide, check matrix, and runnable curl examples (plus `$5.00 USD` Stripe Starter Pass option with zero crypto wallet needed): https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents"
+      }
+    },
+    {
+      "id": "w15-fc-x402guard-base",
+      "week": 15,
+      "scheduled_for": "2026-12-28",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "base",
+        "posts": [
+          "Built a 2-layer security gate for Base AI agents paying HTTP 402 (x402 v2) APIs:\n1) 402guard-sdk (MIT, offline spend caps + canonical Base USDC + anti-SSRF + prompt injection)\n2) POST /api/v1/x402-guard ($0.0050, fail-closed, ECDSA _oracle_proof)\n\nGuide + free curl SSRF test: https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents"
+        ]
+      }
+    },
+    {
+      "id": "w16-hashnode-x402guard-pt",
+      "week": 16,
+      "scheduled_for": "2026-12-30",
+      "channel": "hashnode",
+      "lang": "pt-BR",
+      "payload": {
+        "title": "Como Proteger Agentes de IA Contra Desafios HTTP x402 v2 Maliciosos",
+        "description": "Evite que agentes de IA paguem desafios HTTP 402 falsos ou entrem em loop caro com 402guard-sdk (MIT) e x402-guard assinado, a partir de R$ 12 no Pix.",
+        "tags": [
+          "seguranca",
+          "ia",
+          "api",
+          "brasil"
+        ],
+        "canonical_url": "https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard",
+        "body_markdown": "Agentes de IA consumindo APIs HTTP 402 (x402 v2) precisam barrar contrato USDC falso, endereço payTo trocado, SSRF ofuscado (ex.: `http://2130706433/internal`) e prompt injection antes de assinar qualquer pagamento.\n\n- **Camada 1 (MIT, offline e grátis):** `402guard-sdk` e `402guard-core` com tetos por chamada/hora/dia e validações estáticas sem chamadas externas.\n- **Camada 2 (opcional remota):** `POST /api/v1/x402-guard` no Grid402 (`$0.0050` ou 1 crédito no Pix Starter de R$ 12), bloqueando SSRF com `HTTP 400 SSRF_BLOCKED` antes do paywall e devolvendo prova ECDSA `secp256k1` (`_oracle_proof`).\n\nGuia completo em PT-BR com exemplos copiáveis em cURL e JavaScript: https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard"
+      }
+    },
+    {
+      "id": "w16-li-x402guard-post-fix",
+      "week": 16,
+      "scheduled_for": "2027-01-02",
+      "channel": "linkedin",
+      "lang": "pt-BR",
+      "payload": {
+        "text": "Se um desenvolvedor tentar testar GET /api/v1/x402-guard hoje, vai encontrar o aviso certo na Home agora.\n\nCorrigimos um detalhe pequeno que gera dor de cabeça grande: os cards de endpoints que exigem corpo JSON agora mostram POST claramente na tela principal (x402-guard, batch e email-verify).\n\nQuando você junta 36 APIs Zero-PII com 38 ferramentas MCP, detalhe técnico bobo faz diferença na hora do dev testar em 30 segundos.\n\nO resumo do que você já testa sem cartão e sem carteira cripto:\n\n1. Modo sandbox grátis com X-Payment: demo (3 req/dia por IP).\n2. Starter Pass Pix de R$ 12 (400 créditos válidos por 180 dias).\n3. Verificador público ECDSA em /verificar sem guardar payload no servidor.\n\nVocê prefere começar testando por cURL, SDK Node ou direto no n8n?\n\n#APIs #n8n",
+        "article_url": "https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard",
+        "article_title": "Guia PT-BR: x402-guard + 36 APIs Grid402"
+      }
+    },
+    {
+      "id": "w16-rd-x402guard-mcp",
+      "week": 16,
+      "scheduled_for": "2027-01-03",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "mcp",
+        "title": "Hardening autonomous agents that pay HTTP 402 (x402 v2) APIs: lessons from 402guard-sdk (MIT) and pre-paywall SSRF checks",
+        "body_markdown": "When an MCP agent hits an unknown HTTP 402 endpoint, trusting the PAYMENT-REQUIRED header blindly opens three immediate failure modes: non-canonical USDC contracts or swapped payTo addresses, obfuscated numeric IP SSRF targets (like `http://2130706433/internal`), and prompt injection inside `resource.description`.\n\nWe split our fix into MIT-licensed offline client checks (`402guard-core` with 0 deps + `402guard-sdk` spend caps) and an optional remote endpoint (`POST /api/v1/x402-guard`, pre-paywall HTTP 400 SSRF block, explicit `sanctions_checked: false` when local index is unavailable instead of pretending clean).\n\nWrite-up with check matrix and runnable curl test: https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents\n\nWhat other HTTP 402 edge cases are you guarding against in agent tool loops?",
+        "note": "Postar manualmente em r/mcp respeitando as regras da comunidade e respondendo dúvidas técnicas nos comentários."
+      }
+    },
+    {
+      "id": "w16-hashnode-token-ofac-en",
+      "week": 16,
+      "scheduled_for": "2027-01-05",
+      "channel": "hashnode",
+      "lang": "en",
+      "payload": {
+        "title": "High-Trust Compliance APIs for AI Agents: Token Safety, OFAC, LEI, and KYB",
+        "description": "Add deterministic token safety, 5-block OFAC sanctions, GLEIF LEI and Brazil KYB dossiers to AI agents via MCP or x402 with a $5 USD Stripe Pass.",
+        "tags": [
+          "ai-agents",
+          "mcp",
+          "compliance",
+          "web3"
+        ],
+        "canonical_url": "https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide",
+        "body_markdown": "Pre-payment guards stop bad HTTP 402 challenges, and compliance endpoints protect what happens after your agent connects.\n\nAcross 36 APIs and 38 typed MCP tools, a single `$5.00 USD` Stripe Starter Pass (1,000 credits, 180-day TTL, no wallet required) or x402 v2 USDC unlocks:\n\n- `GET /api/v1/token-safety` (`$0.0150` / 3 cr): GoPlus + DexScreener across EVM and SPL\n- `GET /api/v1/ofac` (`$0.0200` / 4 cr): 5-block OFAC/UN/EU/UK/DFAT + Web3 AML\n- `GET /api/v1/kyb-audit` (`$0.0250` / 5 cr) and `GET /api/v1/dossier` (`$0.0500` / 10 cr): Zero-PII Brazil KYB 360 with deterministic verdict\n- `POST /api/v1/batch`: exact dynamic sum pricing and automatic Session Pass partial refund on HTTP 503\n\nFull guide with curl examples: https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide"
+      }
+    },
+    {
+      "id": "w16-fc-compliance-agents",
+      "week": 16,
+      "scheduled_for": "2027-01-07",
+      "channel": "farcaster",
+      "lang": "en",
+      "payload": {
+        "channel_id": "ai-agents",
+        "posts": [
+          "Beyond payment guards: pair POST /api/v1/x402-guard ($0.005) with /token-safety ($0.015), 5-block /ofac ($0.02), and /dossier ($0.05) across 36 APIs & 38 MCP tools. $5 Stripe Pass = 1,000 credits (no wallet needed): https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide"
+        ]
+      }
+    },
+    {
+      "id": "w16-rd-ssrf-prepaywall",
+      "week": 16,
+      "scheduled_for": "2027-01-09",
+      "channel": "reddit",
+      "lang": "en",
+      "payload": {
+        "subreddit": "webdev",
+        "title": "Blocking decimal, hex, and octal IP SSRF payloads before an API paywall triggers (HTTP 400 vs 402)",
+        "body_markdown": "When exposing a URL-inspecting API behind HTTP 402 micropayments, running anti-SSRF only after billing creates an awkward edge case (charging a caller for an invalid or malicious input).\n\nIn our stateless guard (`POST /api/v1/x402-guard`), we parse and reject non-HTTP(S) schemes, embedded credentials, private IPv4/IPv6 ranges, cloud metadata hosts, and obfuscated decimal/hex/octal IPs (`http://2130706433/internal`) plus payloads over 64 KB strictly prior to the paywall (HTTP 400 / 413 with zero charge).\n\nFull write-up and zero-cost curl repro: https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents\n\nCurious what obfuscation or DNS-rebinding edge cases folks here have caught in production validators.",
+        "note": "Postar manualmente em r/webdev focando na discussão técnica de SSRF pré-paywall."
       }
     }
   ]

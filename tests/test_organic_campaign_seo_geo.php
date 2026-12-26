@@ -82,6 +82,9 @@ try {
         '/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil' => ['lang' => 'pt-BR', 'type' => 'guide'],
         '/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api' => ['lang' => 'pt-BR', 'type' => 'guide'],
         '/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp' => ['lang' => 'en', 'type' => 'guide'],
+        '/guias/x402-pre-payment-security-guard-for-ai-agents' => ['lang' => 'en', 'type' => 'guide', 'wave2' => true, 'cta_en' => true],
+        '/guias/como-proteger-agentes-ia-com-x402-guard' => ['lang' => 'pt-BR', 'type' => 'guide', 'wave2' => true, 'cta_pt' => true],
+        '/guias/ai-agent-token-safety-ofac-and-kyb-api-guide' => ['lang' => 'en', 'type' => 'guide', 'wave2' => true, 'cta_en' => true],
     ];
 
     $seenTitles = [];
@@ -147,8 +150,48 @@ try {
             );
             $articleNode = $jsonLd['@graph'][0] ?? [];
             oc_assert(!empty($articleNode['datePublished']) && !empty($articleNode['dateModified']), "Metadados datePublished/dateModified em {$route}");
+            if (!empty($meta['wave2'])) {
+                $uLen = static fn(string $s): int => (int) preg_match_all('/./u', html_entity_decode($s, ENT_QUOTES, 'UTF-8'));
+                if (preg_match('#<title>(.*?)</title>#is', $html, $twm) === 1) {
+                    $tl = $uLen(trim($twm[1]));
+                    oc_assert($tl >= 50 && $tl <= 60, "Title 50-60 chars em {$route}", "Len={$tl}");
+                }
+                if (preg_match('#<meta\s+name="description"\s+content="([^"]+)"#i', $html, $dwm) === 1) {
+                    $dl = $uLen(trim($dwm[1]));
+                    oc_assert($dl >= 140 && $dl <= 160, "Meta description 140-160 chars em {$route}", "Len={$dl}");
+                }
+                $faqNode = null;
+                foreach ((array) ($jsonLd['@graph'] ?? []) as $node) {
+                    if (($node['@type'] ?? '') === 'FAQPage') {
+                        $faqNode = $node;
+                        break;
+                    }
+                }
+                $faqItems = (array) ($faqNode['mainEntity'] ?? []);
+                oc_assert(count($faqItems) === 5, "Exatamente 5 FAQs em {$route}", 'Count=' . count($faqItems));
+                foreach ($faqItems as $fi => $fq) {
+                    $ans = trim((string) ($fq['acceptedAnswer']['text'] ?? ''));
+                    $awc = count((array) preg_split('/\s+/u', $ans));
+                    oc_assert($awc > 0 && $awc <= 50, "FAQ #{$fi} <=50 palavras em {$route}", "Words={$awc}");
+                }
+                if (!empty($meta['cta_en'])) {
+                    oc_assert(str_contains($html, '/pass?lang=en&amp;tier=starter_usd'), "CTA Stripe USD $5 em {$route}");
+                }
+                if (!empty($meta['cta_pt'])) {
+                    oc_assert(str_contains($html, '/pass?tier=starter&amp;method=pix'), "CTA Pix R$ 12 em {$route}");
+                }
+            }
         }
     }
+
+    // 1b. Método HTTP preciso nos cards da Home
+    echo "\n1b. Validando método HTTP real nos cards da Home (/)...\n";
+    $homeRes = oc_http_get($baseUrl . '/');
+    oc_assert($homeRes['code'] === 200, 'HTTP 200 na Home /');
+    oc_assert(str_contains($homeRes['body'], '<div class="card-route">POST /api/v1/x402-guard</div>'), 'Home exibe POST /api/v1/x402-guard');
+    oc_assert(str_contains($homeRes['body'], '<div class="card-route">POST /api/v1/batch</div>'), 'Home exibe POST /api/v1/batch');
+    oc_assert(str_contains($homeRes['body'], '<div class="card-route">POST /api/v1/email-verify</div>'), 'Home exibe POST /api/v1/email-verify');
+    oc_assert(str_contains($homeRes['body'], '<div class="card-route">GET /api/v1/cnpj</div>'), 'Home mantém GET /api/v1/cnpj');
 
     // 2. HTTP 404 amigável para guia inexistente
     echo "\n2. Validando HTTP 404 para slug inválido em /guias...\n";
@@ -187,10 +230,14 @@ try {
         'https://grid402.online/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil',
         'https://grid402.online/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api',
         'https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp',
+        'https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents',
+        'https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard',
+        'https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide',
     ];
     foreach ($expectedSitemapUrls as $u) {
         oc_assert(in_array($u, $locs, true), "Sitemap contém {$u}");
     }
+    oc_assert(count($locs) === 42, 'Sitemap possui exatamente 42 URLs HTML', 'Count=' . count($locs));
 
     $robotsRes = oc_http_get($baseUrl . '/robots.txt');
     oc_assert($robotsRes['code'] === 200 && str_contains($robotsRes['body'], 'Allow: /guias'), "robots.txt contém Allow: /guias");
@@ -200,6 +247,9 @@ try {
     oc_assert(!str_contains($llmsRes['body'], '&'), "llms.txt mantém ZERO ocorrências do caractere &");
     oc_assert(str_contains($llmsRes['body'], 'https://grid402.online/guias'), "llms.txt lista /guias");
     oc_assert(str_contains($llmsRes['body'], 'https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp'), "llms.txt lista guia EN x402/MCP");
+    oc_assert(str_contains($llmsRes['body'], 'https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents'), "llms.txt lista guia EN x402-guard");
+    oc_assert(str_contains($llmsRes['body'], 'https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard'), "llms.txt lista guia PT-BR x402-guard");
+    oc_assert(str_contains($llmsRes['body'], 'https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide'), "llms.txt lista guia EN token-safety/OFAC/KYB");
 
     // 5. Script IndexNow --dry-run
     echo "\n5. Validando scripts/ping_indexnow.php --dry-run...\n";
@@ -221,6 +271,7 @@ try {
         'CONTENT-CALENDAR.md' => ['12 Semanas', '5 a 10 horas'],
         'GROWTH-LOOPS.md' => ['AARRR', 'K-Factor'],
         'CONTENT-KIT.md' => ['LinkedIn', 'canonical_url'],
+        'X402-GUARD-LAUNCH-KIT.md' => ['Show HN', 'TabNews', 'Directory Update Kit', '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90', 'bestmcp.it', 'x402station.io'],
     ];
     foreach ($docs as $file => $mustContain) {
         $path = $rootDir . '/docs/organic-campaign/' . $file;

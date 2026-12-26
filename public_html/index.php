@@ -5511,6 +5511,14 @@ grid402_log_public_visit('/');
             <h2 data-i18n="services.heading.title">Live API catalog</h2>
             <p data-i18n="services.heading.desc">Flagship KYB, sanctions, SEC filings, macro data, and network utilities.</p>
         </div>
+        <?php
+        $homeMethodOverrides = [
+            'x402-guard' => 'POST',
+            'batch' => 'POST',
+            'email-verify' => 'POST',
+            'verify' => 'GET/POST',
+        ];
+        ?>
         <div id="services" class="grid-services">
             <?php foreach ($homeServicesCatalog as $svc): ?>
             <div class="card" data-service-card="<?php echo htmlspecialchars($svc['id']); ?>">
@@ -5519,7 +5527,7 @@ grid402_log_public_visit('/');
                     <span class="card-category" data-i18n="svc.<?php echo $svc['id']; ?>.category"><?php echo htmlspecialchars($svc['category']); ?></span>
                 </div>
                 <div class="card-desc" data-i18n="svc.<?php echo $svc['id']; ?>.desc"><?php echo htmlspecialchars($svc['description']); ?></div>
-                <div class="card-route">GET <?php echo htmlspecialchars($svc['endpoint']); ?></div>
+                <div class="card-route"><?php echo htmlspecialchars($homeMethodOverrides[(string) ($svc['id'] ?? '')] ?? 'GET'); ?> <?php echo htmlspecialchars($svc['endpoint']); ?></div>
             </div>
             <?php endforeach; ?>
         </div>
