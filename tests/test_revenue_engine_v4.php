@@ -405,9 +405,9 @@ try {
     );
 
     // -----------------------------------------------------------------
-    // 6. Hosted MCP POST /mcp (version 2.3.2 e 38 tools)
+    // 6. Hosted MCP POST /mcp (version 2.3.3 e 38 tools)
     // -----------------------------------------------------------------
-    echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.2 e 38 tools):\n";
+    echo "\n[6/7] Hosted MCP POST /mcp (version 2.3.3 e 38 tools):\n";
     $routerSrc = (string) file_get_contents(__DIR__ . '/../public_html/router.php');
     t_assert('router.php mapeia rota limpa /mcp para mcp.php',
         str_contains($routerSrc, "'/mcp' => 'mcp.php'")
@@ -417,8 +417,8 @@ try {
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
     ]));
     $jMcpInit = json_decode($rMcpInit['body'], true);
-    t_assert('POST /mcp initialize retorna version=2.3.2',
-        $rMcpInit['code'] === 200 && ($jMcpInit['result']['serverInfo']['version'] ?? '') === '2.3.2',
+    t_assert('POST /mcp initialize retorna version=2.3.3',
+        $rMcpInit['code'] === 200 && ($jMcpInit['result']['serverInfo']['version'] ?? '') === '2.3.3',
         $rMcpInit['body']
     );
 

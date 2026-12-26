@@ -390,7 +390,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     }) + '\n');
   });
 
-  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.2', 'Versao MCP initialize deve ser 2.3.2');
+  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.3', 'Versao MCP initialize deve ser 2.3.3');
   assert.ok(typeof rpcResult.init?.result?.instructions === 'string' && rpcResult.init.result.instructions.includes('GRID402_SESSION_PASS'), 'Handshake initialize deve retornar instructions com orientacoes de Session Pass e sandbox');
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
@@ -398,7 +398,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
   assert.deepStrictEqual(rpcResult.list.result.tools, MCP_TOOLS_DEFINITIONS, 'tools/list deve preservar os schemas publicados');
   const stdioSummary = JSON.parse(rpcResult.summary.result.content[0].text);
   assert.deepStrictEqual(stdioSummary, summary, 'Chamada via stdio deve consumir a mesma fixture HTTP');
-  console.log('  ✓ Handshake stdio retornou version=2.3.2, instructions nativas e 38 ferramentas!');
+  console.log('  ✓ Handshake stdio retornou version=2.3.3, instructions nativas e 38 ferramentas!');
 
 }
 

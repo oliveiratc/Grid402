@@ -42,6 +42,13 @@ if ($normalizedUri === '/.well-known/x402') {
     exit;
 }
 
+// Alias /.well-known/mcp -> /.well-known/mcp.json (compatibilidade com crawlers como mcprating.io)
+if ($normalizedUri === '/.well-known/mcp') {
+    header('Content-Type: application/json; charset=utf-8');
+    readfile(__DIR__ . '/.well-known/mcp.json');
+    exit;
+}
+
 $filePath = __DIR__ . $uri;
 
 // 1. Arquivos estáticos reais (llms.txt, assets, manifestos públicos) são servidos diretamente pelo PHP

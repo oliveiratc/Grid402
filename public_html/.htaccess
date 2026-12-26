@@ -130,6 +130,7 @@ ServerSignature Off
 
     # Manifestos well-known e Hosted MCP (streamable HTTP) publico e anonimo — /mcp
     RewriteRule ^\.well-known/x402(?:\.json)?/?$ well_known_x402.php [L]
+    RewriteRule ^\.well-known/mcp/?$ .well-known/mcp.json [L,T=application/json]
     RewriteRule ^mcp/\.well-known/glama\.json$ .well-known/glama.json [L]
     RewriteRule ^mcp/?$ mcp.php [QSA,L]
 

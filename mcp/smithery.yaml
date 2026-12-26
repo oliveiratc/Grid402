@@ -1,5 +1,5 @@
 name: "grid402-mcp"
-version: 2.3.2
+version: 2.3.3
 description: "Official Model Context Protocol (MCP) Server for Grid402 - 38 on-chain oracle tools across 36 public open-data microservices (x402 Guard, Web-to-Markdown, Email Verify, KYB Dossier 360, CNPJ, GLEIF LEI, OFAC, SEC EDGAR, ABN, Vuln Audit, Token Safety, Prediction Markets, Chain Telemetry, Forex, Crypto, DNS, SSL, ASN, CEP) with Multi-Chain x402 USDC micropayments."
 startCommand:
   type: stdio
