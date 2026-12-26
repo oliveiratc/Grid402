@@ -186,8 +186,14 @@ async function run() {
             await restore(state,{expires_at:new Date(Date.now()+ms).toISOString()});
             if (state==='pending' && ms>0) await qr.waitFor();
             await page.waitForFunction(k=>!sessionStorage.getItem(k),key);
-            assert.ok(await page.evaluate(()=> !document.querySelector('#mp-qr-img').hasAttribute('src')
-                && !document.querySelector('#mp-pix-code').value && !pendingPix && !mpCurrentOrderId && !window.name));
+            assert.ok(await page.evaluate(([s, ord]) => {
+                const baseClean = !document.querySelector('#mp-qr-img').hasAttribute('src')
+                    && !document.querySelector('#mp-pix-code').value && !pendingPix && !mpCurrentOrderId;
+                if (s !== 'approved') return baseClean && !window.name;
+                // Commit 570cf11 intentionally retains window.name for g402_approved_mp_order recovery on reload.
+                const approved = JSON.parse(sessionStorage.getItem('g402_approved_mp_order') || 'null');
+                return baseClean && approved?.order_id === ord && approved?.tabName === window.name;
+            }, [state, fixture.order_id]));
             assert.equal(await qr.isVisible(),false);
             if (state==='approved') assert.ok(await page.locator('#mp-success-area').isVisible());
             else if (state==='expired'||state==='pending') assert.match(await page.locator('#mp-status-pill').textContent(),/expir/i);

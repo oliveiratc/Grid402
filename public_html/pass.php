@@ -41,7 +41,11 @@ $preferBrlFirst = !$isUsdExplicit && (
     || in_array($reqTierParam, ['micro', 'starter', 'pro', 'fleet', 'finance_pack'], true)
     || $reqLangParam === 'pt'
 );
-$initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-BR' : 'en';
+$initialHtmlLang = (
+    $reqLangParam === 'pt'
+    || $reqLangParam === 'pt-br'
+    || $preferBrlFirst
+) ? 'pt-BR' : 'en';
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo $initialHtmlLang; ?>">
@@ -115,6 +119,35 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
         .pix-actions-row { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; margin:.55rem 0 .65rem; }
         .pix-steps { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.65rem; font-size:.78rem; color:#94A3B8; }
         .pix-steps span { background:rgba(15,23,42,.7); border:1px solid rgba(148,163,184,.2); border-radius:999px; padding:.22rem .6rem; }
+        .stripe-poll-progress-wrap { display:none; margin-top:.7rem; }
+        .stripe-poll-progress-wrap.active { display:block; }
+        .stripe-poll-progress-track { width:100%; height:6px; border-radius:999px; background:rgba(148,163,184,.2); overflow:hidden; }
+        .stripe-poll-progress-bar { width:12%; height:100%; border-radius:999px; background:linear-gradient(90deg,var(--blue),var(--cyan)); transition:width .35s ease; }
+        .stripe-poll-progress-text { margin-top:.35rem; font-size:.8rem; color:#CBD5E1; }
+        .g402-cw-modal-backdrop { position:fixed; inset:0; background:rgba(2,6,23,.76); display:flex; align-items:center; justify-content:center; padding:1rem; z-index:9999; }
+        .g402-cw-modal-backdrop[hidden] { display:none; }
+        .g402-cw-modal-dialog { width:100%; max-width:520px; background:var(--surface); border:1px solid rgba(0,240,255,.45); border-radius:14px; padding:1.25rem; box-shadow:0 20px 60px rgba(0,0,0,.55); color:var(--text); }
+        .g402-cw-modal-header { display:flex; justify-content:space-between; align-items:flex-start; gap:.75rem; margin-bottom:.6rem; }
+        .g402-cw-modal-title { margin:0; font-size:1.1rem; font-weight:800; color:#fff; }
+        .g402-cw-modal-close { min-width:44px; min-height:44px; border:1px solid var(--border); border-radius:10px; background:rgba(15,23,42,.85); color:#E2E8F0; font-size:1.25rem; line-height:1; cursor:pointer; }
+        .g402-cw-modal-close:hover { border-color:var(--cyan); color:var(--cyan); }
+        .g402-cw-modal-summary { margin:0 0 .85rem; padding:.6rem .75rem; border-radius:8px; background:rgba(6,11,25,.8); border:1px solid var(--border); font-size:.88rem; color:#E2E8F0; font-weight:600; }
+        .g402-cw-modal-check { display:flex; align-items:flex-start; gap:.65rem; padding:.75rem; border-radius:10px; background:rgba(15,23,42,.82); border:1px solid rgba(56,189,248,.35); font-size:.82rem; line-height:1.45; color:#CBD5E1; cursor:pointer; }
+        .g402-cw-modal-check input { width:18px; height:18px; margin-top:.15rem; accent-color:#10B981; flex-shrink:0; }
+        .g402-cw-modal-alert { display:none; margin-top:.6rem; padding:.5rem .7rem; border-radius:8px; background:rgba(245,158,11,.18); border:1px solid rgba(245,158,11,.55); color:#FDE68A; font-size:.82rem; font-weight:600; }
+        .g402-cw-modal-alert.visible { display:block; }
+        .g402-cw-modal-actions { display:flex; gap:.65rem; margin-top:1rem; justify-content:flex-end; flex-wrap:wrap; }
+        .g402-cw-modal-actions .btn { min-height:44px; width:auto; padding:.65rem 1.15rem; }
+        @media (max-width: 639px) {
+            .g402-cw-modal-backdrop { align-items:flex-end; padding:0; }
+            .g402-cw-modal-dialog { max-width:none; border-radius:16px 16px 0 0; padding:1.15rem 1rem calc(1.15rem + env(safe-area-inset-bottom, 0px)); border-bottom:none; }
+            .g402-cw-modal-actions { flex-direction:column-reverse; }
+            .g402-cw-modal-actions .btn { width:100%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .pix-live-dot { animation:none !important; }
+            .stripe-poll-progress-bar, .g402-clickwrap-box { transition:none !important; }
+        }
         a { color:var(--cyan); }
     </style>
 </head>
@@ -195,6 +228,10 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
             <span id="mp-status-pill" class="status-pill" data-i18n="pass.panel.waiting">Awaiting payment...</span>
         </div>
         <p id="mp-panel-msg" style="margin:.5rem 0 0;font-size:.9rem;"></p>
+        <div id="stripe-poll-progress-wrap" class="stripe-poll-progress-wrap" role="status" aria-live="polite">
+            <div class="stripe-poll-progress-track"><div id="stripe-poll-progress-bar" class="stripe-poll-progress-bar"></div></div>
+            <div id="stripe-poll-progress-text" class="stripe-poll-progress-text"></div>
+        </div>
         <div id="stripe-pending-actions" style="display:none;margin-top:.75rem;">
             <button type="button" id="btn-stripe-retry-status" class="btn btn-card" style="width:auto;padding:.58rem 1rem;" onclick="retryStripeSessionCheck(this)" data-i18n="pass.stripe.retry_btn">Refresh Payment Status</button>
         </div>
@@ -203,8 +240,8 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
             <div class="qr-box"><img id="mp-qr-img" src="" alt="Pix QR Code for Grid402 Session Pass payment" /></div>
             <div class="pix-info">
                 <div id="mp-pix-meta-bar" class="pix-meta-bar">
-                    <span class="pix-live-status"><span class="pix-live-dot" aria-hidden="true"></span><span id="mp-pix-live-text">Verificando pagamento automaticamente a cada 2s</span></span>
-                    <span id="mp-pix-countdown" class="pix-countdown">Expira em 30:00</span>
+                    <span class="pix-live-status"><span class="pix-live-dot" aria-hidden="true"></span><span id="mp-pix-live-text" data-i18n="pass.pix.live_text"><?php echo $initialHtmlLang === 'pt-BR' ? 'Verificando pagamento automaticamente a cada 2s' : 'Auto-checking payment every 2s'; ?></span></span>
+                    <span id="mp-pix-countdown" class="pix-countdown" data-i18n="pass.pix.countdown_initial"><?php echo $initialHtmlLang === 'pt-BR' ? 'Expira em 30:00' : 'Expires in 30:00'; ?></span>
                 </div>
                 <div style="font-size:.88rem;color:var(--muted);" data-i18n="pass.pix.code_label">Pix Copy and Paste Code:</div>
                 <div class="copy-row">
@@ -212,14 +249,14 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
                     <button type="button" id="btn-mp-copy-pix" class="btn btn-pix" style="width:auto;min-width:155px;padding:.72rem 1.15rem;" onclick="copyText('mp-pix-code', this)" data-i18n="pass.pix.copy_btn">Copy Pix</button>
                 </div>
                 <div class="pix-actions-row">
-                    <button type="button" id="btn-mp-verify-now" class="btn btn-outline" style="width:auto;padding:.55rem .95rem;font-size:.84rem;" onclick="verifyMpPixNow(this)">🔄 Já paguei — Verificar agora</button>
+                    <button type="button" id="btn-mp-verify-now" class="btn btn-outline" style="width:auto;padding:.55rem .95rem;font-size:.84rem;" onclick="verifyMpPixNow(this)" data-i18n="pass.pix.verify_now_btn"><?php echo $initialHtmlLang === 'pt-BR' ? '🔄 Já paguei — Verificar agora' : '🔄 I already paid — Check now'; ?></button>
                     <span id="mp-verify-feedback" style="font-size:.82rem;color:var(--muted);"></span>
                 </div>
                 <div style="font-size:.82rem;color:var(--muted);" data-i18n-html="pass.pix.instructions">After paying in your bank app, your <code>pass_g402_...</code> token will appear here automatically in a few seconds. Do not close this tab.</div>
                 <div class="pix-steps" aria-label="Pix payment steps">
-                    <span>1. Copie ou escaneie o QR</span>
-                    <span>2. Pague no app do banco</span>
-                    <span>3. Token liberado aqui na hora</span>
+                    <span data-i18n="pass.pix.step1"><?php echo $initialHtmlLang === 'pt-BR' ? '1. Copie ou escaneie o QR' : '1. Copy or scan the QR'; ?></span>
+                    <span data-i18n="pass.pix.step2"><?php echo $initialHtmlLang === 'pt-BR' ? '2. Pague no app do banco' : '2. Pay in your bank app'; ?></span>
+                    <span data-i18n="pass.pix.step3"><?php echo $initialHtmlLang === 'pt-BR' ? '3. Token liberado aqui na hora' : '3. Token unlocked right here'; ?></span>
                 </div>
                 <div id="mp-sandbox-actions" style="display:none;margin-top:.85rem;">
                     <button type="button" id="btn-mp-sandbox-approve" class="btn btn-card" style="width:auto;" onclick="approveSandboxOrder()" data-i18n="pass.pix.sandbox_approve">Simulate Pix Approval (Sandbox)</button>
@@ -247,6 +284,25 @@ $initialHtmlLang = ($reqLangParam === 'pt' || $reqLangParam === 'pt-br') ? 'pt-B
     </div>
 
     <?php echo grid402_render_clickwrap_consent('pass-clickwrap-consent'); ?>
+
+    <div id="g402-clickwrap-modal" class="g402-cw-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="g402-cw-modal-title" hidden>
+        <div class="g402-cw-modal-dialog" role="document">
+            <div class="g402-cw-modal-header">
+                <h2 id="g402-cw-modal-title" class="g402-cw-modal-title" data-i18n="pass.cw_modal.title"><?php echo $initialHtmlLang === 'pt-BR' ? 'Confirme os termos para continuar' : 'Confirm terms to continue'; ?></h2>
+                <button type="button" id="btn-cw-modal-close" class="g402-cw-modal-close" aria-label="<?php echo $initialHtmlLang === 'pt-BR' ? 'Fechar' : 'Close'; ?>">×</button>
+            </div>
+            <p id="g402-cw-modal-summary" class="g402-cw-modal-summary"></p>
+            <label for="pass-clickwrap-modal-consent" class="g402-cw-modal-check">
+                <input type="checkbox" id="pass-clickwrap-modal-consent" name="legal_consent_modal" value="1" />
+                <span data-i18n-html="legal.clickwrap.label"><?php if ($initialHtmlLang === 'pt-BR'): ?>Li e concordo com os <a href="/terms" target="_blank" rel="noopener" style="color:#00F0FF;">Termos de Uso</a>, <a href="/privacy" target="_blank" rel="noopener" style="color:#00F0FF;">Política de Privacidade</a> e <a href="/cookies" target="_blank" rel="noopener" style="color:#00F0FF;">Política de Cookies</a>. Para consumidores no Brasil, aplica-se o direito de arrependimento em 7 dias corridos (CDC Art. 49) para saldo não utilizado; para consumidores na União Europeia, solicito e consinto com a execução digital imediata ciente da perda do direito de desistência após o consumo dos créditos (Diretiva 2011/83/UE Art. 16(m)).<?php else: ?>I have read and agree to the <a href="/terms" target="_blank" rel="noopener" style="color:#00F0FF;">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener" style="color:#00F0FF;">Privacy Policy</a>, and <a href="/cookies" target="_blank" rel="noopener" style="color:#00F0FF;">Cookies Policy</a>. For consumers in Brazil, a 7-day cooling-off right applies (CDC Art. 49) to unused credits; for consumers in the European Union, I request and consent to immediate digital execution and acknowledge the loss of withdrawal rights for consumed credits (Directive 2011/83/EU Art. 16(m)).<?php endif; ?></span>
+            </label>
+            <div id="g402-cw-modal-alert" class="g402-cw-modal-alert" role="alert"></div>
+            <div class="g402-cw-modal-actions">
+                <button type="button" id="btn-cw-modal-cancel" class="btn btn-outline" data-i18n="pass.cw_modal.cancel"><?php echo $initialHtmlLang === 'pt-BR' ? 'Cancelar' : 'Cancel'; ?></button>
+                <button type="button" id="btn-cw-modal-continue" class="btn btn-pix" data-i18n="pass.cw_modal.continue"><?php echo $initialHtmlLang === 'pt-BR' ? 'Concordar e continuar' : 'Agree and continue'; ?></button>
+            </div>
+        </div>
+    </div>
 
     <div id="payment-sections-flow" style="display:flex;flex-direction:column;gap:1.5rem;">
     <!-- Checkout Cartão Internacional / Apple Pay (USD via Stripe) -->
@@ -560,9 +616,58 @@ function clearApprovedMpOrder() {
         sessionStorage.removeItem(MP_APPROVED_PIX_KEY);
     } catch (_) { try { sessionStorage.removeItem(MP_APPROVED_PIX_KEY); } catch (_) {} }
 }
+function generatePixUuid() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+    }
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return '';
+}
+
+function getPixEntryKey(createIfMissing = false) {
+    const navKey = window.navigation?.currentEntry?.key;
+    if (navKey) return String(navKey);
+    try {
+        const stateObj = (window.history && window.history.state && typeof window.history.state === 'object')
+            ? window.history.state
+            : null;
+        if (stateObj && typeof stateObj.g402PixEntryKey === 'string' && stateObj.g402PixEntryKey.startsWith('hs:')) {
+            return stateObj.g402PixEntryKey;
+        }
+        if (createIfMissing && window.history && typeof window.history.replaceState === 'function') {
+            const uuid = generatePixUuid();
+            if (!uuid) return '';
+            const hsKey = 'hs:' + uuid;
+            const nextState = Object.assign({}, stateObj || {}, { g402PixEntryKey: hsKey });
+            window.history.replaceState(nextState, '', window.location.href);
+            return hsKey;
+        }
+    } catch (_) {}
+    return '';
+}
+
+function getPixTabName(createIfMissing = false, existingTabName = '') {
+    if (existingTabName) return existingTabName;
+    if (createIfMissing && !window.name) {
+        const uuid = generatePixUuid();
+        if (!uuid) return '';
+        const name = 'g402-pix-' + uuid;
+        window.name = name;
+        return name;
+    }
+    return '';
+}
+
 function rememberApprovedMpOrder(orderId) {
     try {
-        const entryKey = window.navigation?.currentEntry?.key;
+        const entryKey = getPixEntryKey(false);
         if (!pendingPix || pendingPix.order_id !== orderId || !entryKey ||
             pendingPix.entryKey !== entryKey || !pendingPix.tabName ||
             pendingPix.tabName !== window.name) return '';
@@ -1029,7 +1134,7 @@ async function tryEvmGaslessX402(provider, fromAddr, cfg, amountRaw, btn, status
 async function connectAndPayWeb3Pass(btn) {
     const statusEl = document.getElementById('pass-wallet-status');
     const fb = document.getElementById('pass-mc-feedback');
-    if (!ensurePassClickwrapAccepted(fb)) return;
+    if (!ensurePassClickwrapAccepted(fb, () => connectAndPayWeb3Pass(btn), buildClickwrapContext('web3', selectedWeb3Tier, btn), btn)) return;
     const inp = document.getElementById('pass-mc-tx-input');
     const cfg = PASS_MULTICHAIN[selectedPassChain] || PASS_MULTICHAIN.base;
     const amountRaw = Math.round(selectedWeb3Usdc * 1e6);
@@ -1528,10 +1633,161 @@ function syncPassClickwrapUi(warn = false, warnMsg = '') {
     }
 }
 
-function ensurePassClickwrapAccepted(feedbackEl) {
+let pendingClickwrapAction = null;
+let clickwrapTriggerEl = null;
+let clickwrapActionRunning = false;
+
+function buildClickwrapContext(channel, tierOrPlan, btn) {
+    const label = btn ? (btn.textContent || '').trim().replace(/\s+/g, ' ') : '';
+    const isPt = isPtPassUi();
+    const map = {
+        stripe: isPt ? 'Cartão Internacional (USD / Stripe)' : 'International Card (USD / Stripe)',
+        pix: 'Pix BRL (Mercado Pago)',
+        card_mp: isPt ? 'Cartão / Checkout Pro (BRL)' : 'Card / Checkout Pro (BRL)',
+        sub_mp: isPt ? 'Assinatura Mensal BRL (Mercado Pago)' : 'Monthly Subscription BRL (Mercado Pago)',
+        web3: isPt ? 'Carteira Web3 (USDC)' : 'Web3 Wallet (USDC)',
+    };
+    const channelLabel = map[channel] || '';
+    const detail = label || String(tierOrPlan || '');
+    return [channelLabel, detail].filter(Boolean).join(' — ');
+}
+
+function getClickwrapModalFocusable() {
+    const modal = document.getElementById('g402-clickwrap-modal');
+    if (!modal || modal.hidden) return [];
+    return Array.from(modal.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+        .filter(el => el.offsetParent !== null);
+}
+
+function closeClickwrapModal(restoreFocus = true) {
+    const modal = document.getElementById('g402-clickwrap-modal');
+    const alertEl = document.getElementById('g402-cw-modal-alert');
+    if (alertEl) {
+        alertEl.textContent = '';
+        alertEl.classList.remove('visible');
+    }
+    if (modal) modal.hidden = true;
+    const prevTrigger = clickwrapTriggerEl;
+    clickwrapTriggerEl = null;
+    pendingClickwrapAction = null;
+    if (restoreFocus && prevTrigger && typeof prevTrigger.focus === 'function') {
+        try { prevTrigger.focus({ preventScroll: true }); } catch (_) { prevTrigger.focus(); }
+    }
+}
+
+function openClickwrapModal(onContinue, contextLabel, triggerEl) {
+    const modal = document.getElementById('g402-clickwrap-modal');
+    const modalCb = document.getElementById('pass-clickwrap-modal-consent');
+    const summaryEl = document.getElementById('g402-cw-modal-summary');
+    const alertEl = document.getElementById('g402-cw-modal-alert');
+    const isPt = isPtPassUi();
+    if (!modal || !modalCb) {
+        return false;
+    }
+    pendingClickwrapAction = typeof onContinue === 'function' ? onContinue : null;
+    clickwrapTriggerEl = triggerEl || document.activeElement || null;
+    modalCb.checked = false;
+    if (summaryEl) {
+        const prefix = trPass('pass.cw_modal.summary_prefix', isPt ? 'Ação selecionada: ' : 'Selected action: ');
+        summaryEl.textContent = contextLabel ? (prefix + contextLabel) : (isPt ? 'Confirme os termos antes de gerar a cobrança.' : 'Confirm the terms before creating your payment.');
+    }
+    if (alertEl) {
+        alertEl.textContent = '';
+        alertEl.classList.remove('visible');
+    }
+    modal.hidden = false;
+    try { modalCb.focus({ preventScroll: true }); } catch (_) { modalCb.focus(); }
+    return true;
+}
+
+function confirmClickwrapModal() {
+    const modalCb = document.getElementById('pass-clickwrap-modal-consent');
+    const inlineCb = document.getElementById('pass-clickwrap-consent');
+    const alertEl = document.getElementById('g402-cw-modal-alert');
+    const isPt = isPtPassUi();
+    if (!modalCb || !modalCb.checked) {
+        if (alertEl) {
+            alertEl.textContent = trPass(
+                'pass.cw_modal.required_alert',
+                isPt
+                    ? 'Marque a caixa de aceite acima para concordar e continuar.'
+                    : 'Check the consent box above to agree and continue.'
+            );
+            alertEl.classList.add('visible');
+        }
+        if (modalCb) {
+            try { modalCb.focus({ preventScroll: true }); } catch (_) { modalCb.focus(); }
+        }
+        return;
+    }
+    if (clickwrapActionRunning) return;
+    clickwrapActionRunning = true;
+    if (inlineCb) inlineCb.checked = true;
+    syncPassClickwrapUi(false);
+    const action = pendingClickwrapAction;
+    pendingClickwrapAction = null;
+    const modal = document.getElementById('g402-clickwrap-modal');
+    if (modal) modal.hidden = true;
+    clickwrapTriggerEl = null;
+    try {
+        if (typeof action === 'function') action();
+    } finally {
+        clickwrapActionRunning = false;
+    }
+}
+
+function initClickwrapModalEvents() {
+    const modal = document.getElementById('g402-clickwrap-modal');
+    const closeBtn = document.getElementById('btn-cw-modal-close');
+    const cancelBtn = document.getElementById('btn-cw-modal-cancel');
+    const continueBtn = document.getElementById('btn-cw-modal-continue');
+    const modalCb = document.getElementById('pass-clickwrap-modal-consent');
+    const alertEl = document.getElementById('g402-cw-modal-alert');
+    if (!modal) return;
+    if (closeBtn) closeBtn.addEventListener('click', () => closeClickwrapModal(true));
+    if (cancelBtn) cancelBtn.addEventListener('click', () => closeClickwrapModal(true));
+    if (continueBtn) continueBtn.addEventListener('click', confirmClickwrapModal);
+    if (modalCb) {
+        modalCb.addEventListener('change', () => {
+            if (modalCb.checked && alertEl) {
+                alertEl.textContent = '';
+                alertEl.classList.remove('visible');
+            }
+        });
+    }
+    modal.addEventListener('click', (ev) => {
+        if (ev.target === modal) closeClickwrapModal(true);
+    });
+    document.addEventListener('keydown', (ev) => {
+        if (modal.hidden) return;
+        if (ev.key === 'Escape') {
+            ev.preventDefault();
+            closeClickwrapModal(true);
+            return;
+        }
+        if (ev.key === 'Tab') {
+            const focusables = getClickwrapModalFocusable();
+            if (!focusables.length) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (ev.shiftKey && document.activeElement === first) {
+                ev.preventDefault();
+                last.focus();
+            } else if (!ev.shiftKey && document.activeElement === last) {
+                ev.preventDefault();
+                first.focus();
+            }
+        }
+    });
+}
+
+function ensurePassClickwrapAccepted(feedbackEl, onContinue = null, contextLabel = '', triggerEl = null) {
     const cb = document.getElementById('pass-clickwrap-consent');
     if (cb && !cb.checked) {
-        const isPt = (typeof currentLanguage !== 'undefined' && currentLanguage === 'pt') || !!window.__g402PreferBrlFirst;
+        if (typeof onContinue === 'function' && openClickwrapModal(onContinue, contextLabel, triggerEl)) {
+            return false;
+        }
+        const isPt = isPtPassUi();
         const title = isPt ? 'Confirmação obrigatória' : 'Confirmation required';
         const msg = isPt
             ? 'Marque a caixa de aceite dos Termos, Privacidade e CDC Art. 49 / UE Art. 16(m) acima para liberar o checkout.'
@@ -1576,7 +1832,7 @@ async function startStripeUsdCheckout(tier, btn) {
         fb.style.color = 'var(--muted)';
         fb.textContent = '';
     }
-    if (!ensurePassClickwrapAccepted(fb)) return;
+    if (!ensurePassClickwrapAccepted(fb, () => startStripeUsdCheckout(tier, btn), buildClickwrapContext('stripe', tier, btn), btn)) return;
 
     const starterTopupEl = document.getElementById('stripe-starter-topup');
     const explicitStarterTopup = (tier === 'starter_usd' && starterTopupEl) ? starterTopupEl.value.trim() : '';
@@ -1688,8 +1944,38 @@ async function pollStripeSessionStatus(sessionId) {
     return 'pending';
 }
 
+const STRIPE_POLL_DELAYS_MS = [2000, 2000, 3000, 5000, 8000, 10000, 15000, 15000];
+
+function setStripePollProgress(visible, attempt = 0, total = 0) {
+    const wrap = document.getElementById('stripe-poll-progress-wrap');
+    const bar = document.getElementById('stripe-poll-progress-bar');
+    const text = document.getElementById('stripe-poll-progress-text');
+    if (!wrap) return;
+    wrap.classList.toggle('active', !!visible);
+    if (!visible) {
+        if (text) text.textContent = '';
+        if (bar) bar.style.width = '12%';
+        return;
+    }
+    const safeTotal = Math.max(1, total);
+    const pct = Math.min(100, Math.max(12, Math.round((attempt / safeTotal) * 100)));
+    if (bar) bar.style.width = pct + '%';
+    if (text) {
+        const isPt = isPtPassUi();
+        const tpl = trPass(
+            'pass.stripe.attempt_progress',
+            isPt
+                ? 'Tentativa {attempt}/{total} — aguardando confirmação da Stripe...'
+                : 'Attempt {attempt}/{total} — waiting for Stripe confirmation...'
+        );
+        text.textContent = tpl.replace('{attempt}', String(attempt)).replace('{total}', String(safeTotal));
+    }
+}
+
 async function checkStripeSessionWithPolling(sessionId) {
     stripeCurrentSessionId = sessionId;
+    const spActInit = document.getElementById('stripe-pending-actions');
+    if (spActInit) spActInit.style.display = 'none';
     showPanel(
         trPass('pass.stripe.checking_title', 'Confirming USD Card Payment...'),
         trPass('pass.stripe.checking_msg', 'Checking Stripe session status and issuing your Session Pass...')
@@ -1697,19 +1983,22 @@ async function checkStripeSessionWithPolling(sessionId) {
     const panel = document.getElementById('mp-status-panel');
     if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    const maxAttempts = 5;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const totalAttempts = STRIPE_POLL_DELAYS_MS.length + 1;
+    for (let attempt = 1; attempt <= totalAttempts; attempt++) {
+        setStripePollProgress(true, attempt, totalAttempts);
         try {
             const state = await pollStripeSessionStatus(sessionId);
             if (state === 'issued' || state === 'terminal') {
+                setStripePollProgress(false);
                 return;
             }
         } catch (_) {}
-        if (attempt < maxAttempts) {
-            await new Promise(r => setTimeout(r, 2000));
+        if (attempt < totalAttempts) {
+            await new Promise(r => setTimeout(r, STRIPE_POLL_DELAYS_MS[attempt - 1]));
         }
     }
 
+    setStripePollProgress(false);
     const spAct = document.getElementById('stripe-pending-actions');
     if (spAct) spAct.style.display = 'block';
     showPanel(
@@ -1766,16 +2055,20 @@ async function cancelMpSubAlt(btn) {
 function savePendingPix(pix) {
     try {
         // A new window can inherit sessionStorage. Bind to both this window and
-        // this history entry. Never put payment information in the window name.
-        if (!pix.tabName && !window.name && window.navigation?.currentEntry?.key && window.crypto?.randomUUID) {
-            pix.tabName = 'g402-pix-' + crypto.randomUUID();
-            window.name = pix.tabName;
+        // this history entry (Navigation API primary, history.state fallback for
+        // Safari/iOS, Firefox and in-app browsers). Never put payment info in window.name.
+        const entryKey = getPixEntryKey(true);
+        if (!entryKey) {
+            sessionStorage.removeItem(MP_PENDING_PIX_KEY);
+            return;
         }
-        if (pix.tabName && pix.tabName === window.name && window.navigation?.currentEntry?.key) {
-            pix.entryKey = window.navigation.currentEntry.key;
+        pix.tabName = getPixTabName(true, pix.tabName || '');
+        if (pix.tabName && pix.tabName === window.name) {
+            pix.entryKey = entryKey;
             sessionStorage.setItem(MP_PENDING_PIX_KEY, JSON.stringify(pix));
+        } else {
+            sessionStorage.removeItem(MP_PENDING_PIX_KEY);
         }
-        else sessionStorage.removeItem(MP_PENDING_PIX_KEY);
     }
     catch (_) { try { sessionStorage.removeItem(MP_PENDING_PIX_KEY); } catch (_) {} }
 }
@@ -1855,7 +2148,8 @@ function displayMpPix(pix, resumed) {
 }
 
 async function startMpPix(tier, btn) {
-    if (!ensurePassClickwrapAccepted(null)) return;
+    if (!ensurePassClickwrapAccepted(null, () => startMpPix(tier, btn), buildClickwrapContext('pix', tier, btn), btn)) return;
+    setStripePollProgress(false);
     clearApprovedMpOrder();
     mpCurrentOrderId = null;
     const topupToken = getSelectedTopupToken();
@@ -1917,7 +2211,7 @@ async function startMpPix(tier, btn) {
 }
 
 async function startMpCheckoutPro(tier, btn) {
-    if (!ensurePassClickwrapAccepted(null)) return;
+    if (!ensurePassClickwrapAccepted(null, () => startMpCheckoutPro(tier, btn), buildClickwrapContext('card_mp', tier, btn), btn)) return;
     const topupToken = getSelectedTopupToken();
     const orig = btn.textContent;
     btn.disabled = true;
@@ -1961,7 +2255,7 @@ async function approveSandboxOrder() {
 
 async function startMpSubscription(plan, btn) {
     const fb = document.getElementById('mp-sub-feedback');
-    if (!ensurePassClickwrapAccepted(fb)) return;
+    if (!ensurePassClickwrapAccepted(fb, () => startMpSubscription(plan, btn), buildClickwrapContext('sub_mp', plan, btn), btn)) return;
     const emailEl = document.getElementById('mp-sub-email') || document.getElementById('mp-email');
     const email = emailEl ? emailEl.value.trim() : '';
     const topupToken = getSelectedTopupToken();
@@ -2238,6 +2532,18 @@ const PASS_I18N_EXTRA = {
         'pass.mode.target_placeholder': 'pass_g402_...',
         'pass.mode.check_btn': 'Consultar Saldo',
         'pass.panel.title': 'Status do Pagamento',
+        'pass.pix.live_text': 'Verificando pagamento automaticamente a cada 2s',
+        'pass.pix.countdown_initial': 'Expira em 30:00',
+        'pass.pix.verify_now_btn': '🔄 Já paguei — Verificar agora',
+        'pass.pix.step1': '1. Copie ou escaneie o QR',
+        'pass.pix.step2': '2. Pague no app do banco',
+        'pass.pix.step3': '3. Token liberado aqui na hora',
+        'pass.cw_modal.title': 'Confirme os termos para continuar',
+        'pass.cw_modal.summary_prefix': 'Ação selecionada: ',
+        'pass.cw_modal.cancel': 'Cancelar',
+        'pass.cw_modal.continue': 'Concordar e continuar',
+        'pass.cw_modal.required_alert': 'Marque a caixa de aceite acima para concordar e continuar.',
+        'pass.stripe.attempt_progress': 'Tentativa {attempt}/{total} — aguardando confirmação da Stripe...',
         'pass.success.copy_snippet': 'Copiar cURL + MCP',
         'pass.success.test_btn': '⚡ Testar Pass Agora (1 crédito)',
         'pass.success.github': '⭐ Favoritar Grid402 no GitHub (receitas MCP e n8n)',
@@ -2365,6 +2671,18 @@ const PASS_I18N_EXTRA = {
         'pass.mode.target_placeholder': 'pass_g402_...',
         'pass.mode.check_btn': 'Check Balance',
         'pass.panel.title': 'Payment Status',
+        'pass.pix.live_text': 'Auto-checking payment every 2s',
+        'pass.pix.countdown_initial': 'Expires in 30:00',
+        'pass.pix.verify_now_btn': '🔄 I already paid — Check now',
+        'pass.pix.step1': '1. Copy or scan the QR',
+        'pass.pix.step2': '2. Pay in your bank app',
+        'pass.pix.step3': '3. Token unlocked right here',
+        'pass.cw_modal.title': 'Confirm terms to continue',
+        'pass.cw_modal.summary_prefix': 'Selected action: ',
+        'pass.cw_modal.cancel': 'Cancel',
+        'pass.cw_modal.continue': 'Agree and continue',
+        'pass.cw_modal.required_alert': 'Check the consent box above to agree and continue.',
+        'pass.stripe.attempt_progress': 'Attempt {attempt}/{total} — waiting for Stripe confirmation...',
         'pass.success.copy_snippet': 'Copy cURL + MCP',
         'pass.success.test_btn': '⚡ Test Pass Now (1 credit)',
         'pass.success.github': '⭐ Star Grid402 on GitHub (MCP & n8n recipes)',
@@ -2486,6 +2804,27 @@ function toggleBrlVisibility() {
     applyLang(typeof currentLanguage !== 'undefined' ? currentLanguage : 'en');
 }
 
+function updatePixDynamicTexts(norm) {
+    const isPt = norm === 'pt';
+    const liveEl = document.getElementById('mp-pix-live-text');
+    if (liveEl) {
+        liveEl.textContent = isPt
+            ? 'Verificando pagamento automaticamente a cada 2s'
+            : 'Auto-checking payment every 2s';
+    }
+    const cdEl = document.getElementById('mp-pix-countdown');
+    if (cdEl) {
+        const match = (cdEl.textContent || '').match(/(\d{2}:\d{2})/);
+        if (match) {
+            cdEl.textContent = (isPt ? 'Expira em ' : 'Expires in ') + match[1];
+        }
+    }
+    const closeBtn = document.getElementById('btn-cw-modal-close');
+    if (closeBtn) {
+        closeBtn.setAttribute('aria-label', isPt ? 'Fechar' : 'Close');
+    }
+}
+
 function applyLang(lang) {
     const norm = (lang === 'pt' || lang === 'pt-BR') ? 'pt' : 'en';
     if (typeof currentLanguage !== 'undefined' && currentLanguage !== norm && typeof window.__g402OrigSetLanguage === 'function' && !window.__g402InApplyLang) {
@@ -2496,6 +2835,7 @@ function applyLang(lang) {
             window.__g402InApplyLang = false;
         }
     }
+    updatePixDynamicTexts(norm);
 
     const flow = document.getElementById('payment-sections-flow');
     const stripeSec = document.getElementById('stripe-usd-section');
@@ -2565,13 +2905,18 @@ document.addEventListener('DOMContentLoaded', () => {
         cw.addEventListener('change', () => syncPassClickwrapUi(false));
         syncPassClickwrapUi(false);
     }
+    initClickwrapModalEvents();
     updateClickwrapStickyOffset();
     window.addEventListener('resize', updateClickwrapStickyOffset);
     const resolvedInitialLang = (qLang === 'pt' || qLang === 'pt-br')
         ? 'pt'
         : ((qLang === 'en' || qLang === 'en-us')
             ? 'en'
-            : (typeof currentLanguage !== 'undefined' ? currentLanguage : (window.__g402PreferBrlFirst ? 'pt' : 'en')));
+            : (window.__g402PreferBrlFirst
+                ? 'pt'
+                : (window.__g402ForceUsdFirst
+                    ? 'en'
+                    : (typeof currentLanguage !== 'undefined' ? currentLanguage : 'en'))));
     applyLang(resolvedInitialLang);
     initFromQuery();
     document.addEventListener('visibilitychange', () => {
@@ -2581,10 +2926,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     if (!['order_id', 'mp_order', 'stripe_session_id', 'mp_sub'].some(key => qParams.get(key))) {
         try {
+            const currentEntryKey = getPixEntryKey(false);
             const rawPending = sessionStorage.getItem(MP_PENDING_PIX_KEY);
             if (rawPending) {
                 const saved = JSON.parse(rawPending);
-                const sameEntry = saved?.entryKey && saved.entryKey === window.navigation?.currentEntry?.key;
+                const sameEntry = Boolean(currentEntryKey && saved?.entryKey && saved.entryKey === currentEntryKey);
                 if (sameEntry && saved.tabName && saved.tabName === window.name &&
                     saved.order_id && (Date.now() - Number(saved.ts || 0)) < 35 * 60 * 1000) {
                     mpCurrentOrderId = saved.order_id;
@@ -2597,7 +2943,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } else {
                 const approved = JSON.parse(sessionStorage.getItem(MP_APPROVED_PIX_KEY) || 'null');
-                const sameEntry = approved?.entryKey && approved.entryKey === window.navigation?.currentEntry?.key;
+                const sameEntry = Boolean(currentEntryKey && approved?.entryKey && approved.entryKey === currentEntryKey);
                 if (sameEntry && approved.tabName && approved.tabName === window.name && approved.order_id) {
                     mpCurrentOrderId = approved.order_id;
                     pollOrderStatus(approved.order_id, null, true);
