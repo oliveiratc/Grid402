@@ -26,11 +26,11 @@ ksort($services);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Complete and live catalog of all 31 Grid402 microservices: pricing, limits, examples, and status.">
+    <meta name="description" content="Explore the live catalog of all 36 Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.">
     <title>Grid402 // Complete Service Catalog</title>
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
     'title' => 'Grid402 // Complete Service Catalog',
-    'description' => 'Complete and live catalog of all 31 Grid402 microservices: pricing, limits, examples, and status.',
+    'description' => 'Explore the live catalog of all 36 Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.',
     'path' => '/catalog',
     'card' => 'global',
     'locale' => 'en_US',

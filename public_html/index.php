@@ -1407,17 +1407,30 @@ $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', 
 // 3. Rota Inexistente: Retorna HTTP 404 Real (Issue 3)
 if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalRoute && !$isVerifyRoute) {
     http_response_code(404);
+    // Sanitiza estritamente o path (sem query string / Zero-PII) para auditar rotas 404 recorrentes (ex.: /status/v1/models)
+    $safeNotFoundPath = substr((string) preg_replace('/[^a-zA-Z0-9\/._-]/', '', $requestPath), 0, 80);
+    if ($safeNotFoundPath === '') {
+        $safeNotFoundPath = '/';
+    }
+    grid402_log_request([
+        'service' => 'not_found',
+        'status' => 404,
+        'payment_source' => 'none',
+        'error' => 'NotFound:' . $safeNotFoundPath,
+    ]);
     if (str_contains($acceptHeader, 'text/html') && !str_starts_with($userAgent, 'curl/')) {
         header('Content-Type: text/html; charset=utf-8');
         echo '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="theme-color" content="#060B19"><link rel="icon" href="/favicon.ico?v=3" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=3"><link rel="manifest" href="/site.webmanifest?v=3"><title>404 - Pagina Nao Encontrada | Grid402</title><style>body{background:#060B19;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;flex-direction:column;text-align:center;padding:1rem}h1{font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;font-size:4rem;margin:0.5rem 0 0.25rem;color:#00F0FF;letter-spacing:-1px}p{color:#94A3B8;font-size:1.1rem;margin:0.5rem 0 1.5rem}a{background:#0052FF;color:#FFF;padding:0.75rem 1.5rem;border-radius:8px;text-decoration:none;font-weight:600;transition:opacity 0.2s}a:hover{opacity:0.9}</style></head><body><img src="/assets/favicon.svg?v=3" alt="Grid402" width="64" height="64"><h1>404</h1><p>A pagina ou rota solicitada nao existe no Grid402.</p><p><a href="/">Voltar a pagina inicial</a></p></body></html>';
     } else {
         header('Content-Type: application/json; charset=utf-8');
-        grid402_log_request(['service' => 'not_found', 'status' => 404, 'payment_source' => 'none', 'error' => 'NotFound']);
         echo json_encode([
             'error' => 'NotFound',
             'status' => 404,
             'message' => 'A rota solicitada nao existe no hub Grid402.',
             'documentation' => 'https://grid402.online/llms.txt',
+            'catalog' => 'https://grid402.online/catalog',
+            'mcp_endpoint' => 'https://grid402.online/mcp',
+            'openapi' => 'https://grid402.online/openapi.json',
             'valid_endpoints' => [
                 '/',
                 '/status',
