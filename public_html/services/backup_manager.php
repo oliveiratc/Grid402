@@ -45,6 +45,7 @@ function grid402_backup_allowlist(): array {
         'admin_auth.json',
         'admin_recovery_rate.json',
         'metrics.json',
+        'mcp_metrics.json',
         'growth.json',
         'trends_history.json',
         'uptime_history.json',

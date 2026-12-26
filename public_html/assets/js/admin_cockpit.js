@@ -1099,6 +1099,7 @@ async function fetchLiveStats(isManual = false) {
             }
         }
         if (data.x402scan) renderX402scanPanel(data.x402scan);
+        if (data.mcp_funnel) renderMcpFunnel(data.mcp_funnel);
         if (data.subscriptions) {
             const sb = data.subscriptions;
             const sv = document.getElementById('health-sub-val');
@@ -1632,9 +1633,125 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+/* ====== Funil /mcp (Zero-DB / Zero-PII) ====== */
+let currentMcpWindow = 'last_7d';
+let currentMcpFunnel = (window.GRID402_ADMIN_INIT && window.GRID402_ADMIN_INIT.mcpFunnel) || null;
+
+function escMcpHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+function fmtMcpInt(n) {
+    return Number(n || 0).toLocaleString('pt-BR');
+}
+
+function fmtMcpPct(n) {
+    return Number(n || 0).toFixed(1).replace('.', ',') + '%';
+}
+
+function renderMcpFunnel(funnel) {
+    if (!funnel || typeof funnel !== 'object') return;
+    currentMcpFunnel = funnel;
+    const w7 = funnel.last_7d || {};
+    const avail = Boolean(funnel.available);
+
+    const badge = document.getElementById('mcp-summary-badge');
+    if (badge) {
+        badge.textContent = avail ? 'ATIVO · Zero-PII' : 'AGUARDANDO TRÁFEGO';
+        badge.style.borderColor = avail ? '#10B981' : '#94A3B8';
+        badge.style.color = avail ? '#34D399' : '#94A3B8';
+    }
+    const sumMetrics = document.getElementById('mcp-summary-metrics');
+    if (sumMetrics) {
+        sumMetrics.innerHTML = `<strong>${fmtMcpInt(w7.initialize)}</strong> init · `
+            + `<strong>${fmtMcpInt(w7.tools_list)}</strong> list · `
+            + `<strong>${fmtMcpInt(w7.free_calls)}</strong> free · `
+            + `<strong>${fmtMcpInt(w7.challenges_402)}</strong> 402 · `
+            + `<strong style="color: #34D399;">${fmtMcpInt(w7.paid_calls_ok)}</strong> pagas · `
+            + `<strong style="color: #00F0FF;">${fmtMcpPct(w7.conversion_rate_pct)}</strong> conv.`;
+    }
+
+    const sub = document.getElementById('mcp-funnel-subtitle');
+    if (sub) {
+        const upd = funnel.updated_at ? ` · atualizado ${new Date(funnel.updated_at).toLocaleString('pt-BR')}` : '';
+        sub.textContent = (avail ? 'Contadores dedicados em mcp_metrics.json (resistentes à rotação de logs)' : 'Aguardando primeiras chamadas ao /mcp após deploy (zeros honestos)')
+            + ` · auto-trial: ${Number(funnel.auto_trial_daily_limit || 0)}/dia${upd}`;
+    }
+
+    const win = funnel[currentMcpWindow] || w7;
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt('mcp-kpi-init', fmtMcpInt(win.initialize));
+    setTxt('mcp-kpi-list', fmtMcpInt(win.tools_list));
+    setTxt('mcp-kpi-free', fmtMcpInt(win.free_calls));
+    setTxt('mcp-kpi-402', fmtMcpInt(win.challenges_402));
+    setTxt('mcp-kpi-failures', fmtMcpInt(win.payment_failures));
+    setTxt('mcp-kpi-paid', fmtMcpInt(win.paid_calls_ok));
+    setTxt('mcp-kpi-sandbox', fmtMcpInt(win.sandbox_calls));
+    setTxt('mcp-kpi-conv', fmtMcpPct(win.conversion_rate_pct));
+    setTxt('mcp-kpi-disc', fmtMcpPct(win.discovery_to_call_pct));
+
+    const toolsBody = document.getElementById('mcp-top-tools-tbody');
+    if (toolsBody) {
+        const rows = Array.isArray(funnel.top_tools) ? funnel.top_tools : [];
+        if (rows.length === 0) {
+            toolsBody.innerHTML = '<tr><td colspan="5" style="color: var(--text-muted); text-align: center; padding: 0.9rem;">Nenhuma chamada /mcp registrada ainda.</td></tr>';
+        } else {
+            toolsBody.innerHTML = rows.map((r) => `<tr><td><strong>${escMcpHtml(r.tool || '_unknown')}</strong></td><td>${fmtMcpInt(r.free)}</td><td style="color: #F59E0B;">${fmtMcpInt(r.challenges_402)}</td><td style="color: #FCA5A5;">${fmtMcpInt(r.failures)}</td><td style="color: #34D399;"><strong>${fmtMcpInt(r.paid_ok)}</strong></td></tr>`).join('');
+        }
+    }
+
+    const failsBody = document.getElementById('mcp-failures-tbody');
+    if (failsBody) {
+        const labels = funnel.failure_category_labels || {};
+        const fTot = (funnel.failure_categories && funnel.failure_categories.total) || {};
+        const f7d = (funnel.failure_categories && funnel.failure_categories.last_7d) || {};
+        const keys = Object.keys(labels);
+        if (keys.length === 0) {
+            failsBody.innerHTML = '<tr><td colspan="3" style="color: var(--text-muted); text-align: center; padding: 0.9rem;">Sem categorias registradas.</td></tr>';
+        } else {
+            failsBody.innerHTML = keys.map((k) => {
+                const v7 = Number(f7d[k] || 0);
+                const vt = Number(fTot[k] || 0);
+                const isHot = (k === 'insufficient_funds' || k === 'sandbox_rate_limited') && (v7 > 0 || vt > 0);
+                return `<tr><td style="font-family: var(--font-sans); color: ${isHot ? '#FDE68A' : '#E2E8F0'};">${escMcpHtml(labels[k])}</td><td style="color: ${v7 > 0 ? '#FCA5A5' : 'var(--text-muted)'};">${fmtMcpInt(v7)}</td><td>${fmtMcpInt(vt)}</td></tr>`;
+            }).join('');
+        }
+    }
+}
+
+document.querySelectorAll('.mcp-win-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const w = btn.getAttribute('data-mcp-win');
+        if (!w) return;
+        currentMcpWindow = w;
+        document.querySelectorAll('.mcp-win-btn').forEach((b) => {
+            const active = (b === btn);
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+            b.style.borderColor = active ? 'var(--accent)' : '';
+            b.style.color = active ? 'var(--accent)' : '';
+        });
+        if (currentMcpFunnel) renderMcpFunnel(currentMcpFunnel);
+    });
+});
+
+const mcpSummaryOpenBtn = document.getElementById('mcp-summary-open-btn');
+if (mcpSummaryOpenBtn) {
+    mcpSummaryOpenBtn.addEventListener('click', () => {
+        if (typeof activateTab === 'function') activateTab('tab-audiencia');
+        setTimeout(() => {
+            const el = document.getElementById('panel-mcp-funnel');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+    });
+}
+
 /* ====== Inicialização ====== */
 syncTabFromHash();
 renderDailyChart14d(currentDailyHistory);
+if (currentMcpFunnel) renderMcpFunnel(currentMcpFunnel);
 applyFeedFilterAndSearch();
 fetchLiveStats(false);
 fetchGrowthAdmin(false);

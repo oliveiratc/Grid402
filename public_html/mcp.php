@@ -58,6 +58,8 @@ require_once __DIR__ . '/services/x402_guard.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/oracle_signer.php';
+require_once __DIR__ . '/services/mcp_metrics.php';
+require_once __DIR__ . '/services/payment_recovery.php';
 
 const MCP_PROTOCOL_VERSION = '2024-11-05';
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -139,9 +141,24 @@ if ($jsonrpc !== '2.0' || $method === '') {
 }
 
 $responseId = $id;
+$mcpClientIp = function_exists('grid402_get_trusted_client_ip')
+    ? grid402_get_trusted_client_ip()
+    : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 
 switch ($method) {
     case 'initialize':
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('initialize');
+        }
+        if (function_exists('grid402_log_request')) {
+            grid402_log_request([
+                'service' => 'mcp_initialize',
+                'status' => 200,
+                'payment_source' => 'free',
+                'method' => 'POST',
+                'ip' => $mcpClientIp,
+            ]);
+        }
         $requestedVersion = is_array($params) && isset($params['protocolVersion']) ? trim((string) $params['protocolVersion']) : '';
         $negotiatedVersion = MCP_PROTOCOL_VERSION;
         if ($requestedVersion !== '') {
@@ -170,6 +187,18 @@ switch ($method) {
         break;
 
     case 'tools/list':
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('tools_list');
+        }
+        if (function_exists('grid402_log_request')) {
+            grid402_log_request([
+                'service' => 'mcp_tools_list',
+                'status' => 200,
+                'payment_source' => 'free',
+                'method' => 'POST',
+                'ip' => $mcpClientIp,
+            ]);
+        }
         mcp_result($responseId, ['tools' => mcp_tools_definitions()]);
         break;
 
@@ -391,11 +420,14 @@ function mcp_build_service_preview(string $service): ?array {
     return $preview;
 }
 
-function mcp_payment_required_result($id, string $service, int $rawCost, ?string $reason = null): never {
+function mcp_payment_required_result($id, string $service, int $rawCost, ?string $reason = null, ?array $recovery = null): never {
     $unpaid = mcp_accepts_unpaid($service, $rawCost, $reason);
     $preview = mcp_build_service_preview($service);
     if ($preview !== null) {
         $unpaid['preview'] = $preview;
+    }
+    if (is_array($recovery) && !empty($recovery)) {
+        $unpaid['recovery_options'] = $recovery;
     }
     $x402Error = [
         'x402Version' => 2,
@@ -430,6 +462,17 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
 
     $solanaOn = function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled();
     $chainsText = $solanaOn ? 'Base, Polygon, Arbitrum, Solana' : 'Base, Polygon, Arbitrum';
+    $recoveryLine = '';
+    if (is_array($recovery) && !empty($recovery['summary'])) {
+        $recoveryLine = "\nRecovery (" . ($recovery['reason_category'] ?? 'payment') . "): " . $recovery['summary'] . "\n";
+        if (!empty($recovery['pricing_shortcuts']['micro_pix_brl'])) {
+            $recoveryLine .= "- Micro Pix (R$ 4.90 / 50 cr): " . $recovery['pricing_shortcuts']['micro_pix_brl'] . "\n";
+        }
+        if (!empty($recovery['pricing_shortcuts']['starter_stripe_usd'])) {
+            $recoveryLine .= "- Starter Stripe ($5.00 USD / 1,000 cr): " . $recovery['pricing_shortcuts']['starter_stripe_usd'] . "\n";
+        }
+    }
+
     $humanMessage = "Payment Required for Grid402 tool '{$service}' ({$unpaid['price_usdc']} USDC / {$rawCost} raw units / {$credits} credit(s)).\n"
         . $reasonLine
         . "How to unlock immediately:\n"
@@ -437,8 +480,16 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
         . "2) Prepaid Session Pass via Stripe USD Card/Apple Pay (Starter $5 = 1,000 cr: {$domain}/pass?tier=starter_usd&lang=en), Pix/Card BRL (Micro R$ 4.90 = 50 cr | Starter R$ 12 = 400 cr, <15ms: {$domain}/pass?tier=starter&method=pix), or Multi-Chain USDC: {$domain}/pass -> `X-Payment: pass_g402_...`\n"
         . "3) RapidAPI Hub (International Credit Card in USD): https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities\n"
         . $sandboxLine
+        . $recoveryLine
         . "\nMachine-readable x402 v2 challenge:\n"
         . json_encode($unpaid, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+
+    $metaPayload = [
+        'x402/error' => $x402Error,
+    ];
+    if (is_array($recovery) && !empty($recovery)) {
+        $metaPayload['grid402/recovery'] = $recovery;
+    }
 
     mcp_result($id, [
         'isError' => true,
@@ -446,9 +497,7 @@ function mcp_payment_required_result($id, string $service, int $rawCost, ?string
             'type' => 'text',
             'text' => $humanMessage,
         ]],
-        '_meta' => [
-            'x402/error' => $x402Error,
-        ],
+        '_meta' => $metaPayload,
     ]);
     exit;
 }
@@ -527,8 +576,17 @@ function mcp_consume_auto_trial(string $clientIp): array {
 }
 
 function mcp_tool_call($responseId, string $tool, array $arguments, array $params): void {
+    $freeClientIp = function_exists('grid402_get_trusted_client_ip')
+        ? grid402_get_trusted_client_ip()
+        : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     // Free tools
     if ($tool === 'grid402_summary') {
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('free_call', 'grid402_summary');
+        }
+        if (function_exists('grid402_log_request')) {
+            grid402_log_request(['service' => 'mcp_free_grid402_summary', 'status' => 200, 'payment_source' => 'free', 'method' => 'POST', 'ip' => $freeClientIp]);
+        }
         $data = @json_decode((string) @file_get_contents(GRID402_FILE_FREE), true);
         mcp_result($responseId, mcp_content_text(is_array($data) ? $data : ['status' => 'unavailable']));
     }
@@ -537,6 +595,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         if (!is_array($payload)) {
             mcp_error($responseId, -32602, 'InvalidArguments', ['message' => 'payload deve ser um objeto JSON com _oracle_proof.']);
         }
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('free_call', 'grid402_verify');
+        }
+        if (function_exists('grid402_log_request')) {
+            grid402_log_request(['service' => 'mcp_free_grid402_verify', 'status' => 200, 'payment_source' => 'free', 'method' => 'POST', 'ip' => $freeClientIp]);
+        }
         $t0 = microtime(true);
         $verification = grid402_verify_oracle_proof($payload);
         $elapsedMs = round((microtime(true) - $t0) * 1000, 3);
@@ -544,6 +608,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     }
 
     if ($tool === 'grid402_pass_balance' || ($tool === 'grid402_pass' && !empty($arguments['status']))) {
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('free_call', 'grid402_pass_balance');
+        }
+        if (function_exists('grid402_log_request')) {
+            grid402_log_request(['service' => 'mcp_free_grid402_pass_balance', 'status' => 200, 'payment_source' => 'free', 'method' => 'POST', 'ip' => $freeClientIp]);
+        }
         $token = trim((string)($arguments['token'] ?? $arguments['status'] ?? ''));
         $statusRes = grid402_get_session_pass_status($token);
         mcp_result($responseId, mcp_content_text($statusRes));
@@ -783,6 +853,9 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             }
         }
         if (!$usedAutoTrial) {
+            if (function_exists('grid402_record_mcp_event')) {
+                grid402_record_mcp_event('challenge_402', $tool);
+            }
             grid402_record_telemetry($service, 402, false, null, $clientIp, $priceUsdcFloat, 'challenge_402');
             if (function_exists('grid402_log_request')) {
                 grid402_log_request([
@@ -810,12 +883,22 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     }
 
     $proofIsPayload = !$usedAutoTrial && (grid402_classify_payment_proof($effectiveProof) === 'x402_payload');
-    $mcpFailPayment = static function (array $val) use ($responseId, $service, $rawCost, $priceUsdcFloat, $proofIsPayload, $effectiveProof, $clientIp): never {
+    $mcpFailPayment = static function (array $val) use ($responseId, $tool, $service, $rawCost, $priceUsdcFloat, $proofIsPayload, $effectiveProof, $clientIp): never {
         $failCode = (int)($val['code'] ?? 402);
         $failCategory = (string)($val['category'] ?? 'payment_rejected');
         $failSource = (string)($val['source'] ?? ($proofIsPayload ? 'facilitator' : 'unknown'));
         $failReason = (string)($val['reason'] ?? 'payment_rejected');
         $failType = ($failCode === 429 || $failCategory === 'sandbox_rate_limited') ? 'rate_limited_429' : null;
+        $normFailureCat = function_exists('grid402_mcp_normalize_failure_category')
+            ? grid402_mcp_normalize_failure_category($failCategory, $failReason, $failCode)
+            : $failCategory;
+        if (function_exists('grid402_record_mcp_event')) {
+            grid402_record_mcp_event('payment_failure', $tool, [
+                'failure_category' => $normFailureCat,
+                'reason' => $failReason,
+                'http_code' => $failCode,
+            ]);
+        }
         grid402_record_telemetry(
             $service,
             $failCode,
@@ -856,7 +939,22 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             ]);
         }
         $reason = (string)($val['reason'] ?? 'Payment validation failed.');
-        mcp_payment_required_result($responseId, $service, $rawCost, $reason);
+        $recovery = null;
+        if (
+            function_exists('grid402_build_payment_recovery_options')
+            && (in_array($failCode, [400, 402, 429], true) || in_array($normFailureCat, ['insufficient_funds', 'sandbox_rate_limited', 'invalid_proof', 'payment_rejected'], true))
+        ) {
+            $retryAfterOpt = isset($val['retry_after']) ? (int) $val['retry_after'] : ($failCode === 429 ? 3600 : null);
+            $recovery = grid402_build_payment_recovery_options(
+                $service,
+                $rawCost,
+                $failCode,
+                $normFailureCat,
+                $failReason,
+                $retryAfterOpt
+            );
+        }
+        mcp_payment_required_result($responseId, $service, $rawCost, $reason, $recovery);
     };
 
     $mcpIdemKey = trim((string) ($_SERVER['HTTP_IDEMPOTENCY_KEY'] ?? ''));
@@ -1189,6 +1287,14 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
     $mcpCountry = function_exists('grid402_resolve_client_country')
         ? grid402_resolve_client_country($clientIp, $isCommercialTelemetry)
         : null;
+
+    if (function_exists('grid402_record_mcp_event')) {
+        if ($isSandbox) {
+            grid402_record_mcp_event('sandbox_call', $tool);
+        } elseif ($isRealPayment) {
+            grid402_record_mcp_event('paid_ok', $tool);
+        }
+    }
 
     grid402_record_telemetry(
         $service,

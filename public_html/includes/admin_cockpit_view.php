@@ -334,6 +334,34 @@ $x402scanMaskAddr = static function (?string $addr): string {
                 </div>
             </div>
 
+            <!-- Indicador Compacto Funil /mcp (7d) -->
+            <?php
+            $mcpFunnelData = is_array($mcpFunnel ?? null) ? $mcpFunnel : [];
+            $mcp7 = is_array($mcpFunnelData['last_7d'] ?? null) ? $mcpFunnelData['last_7d'] : [];
+            $mcpAvail = !empty($mcpFunnelData['available']);
+            ?>
+            <div id="mcp-summary-card" class="panel" style="padding: 0.95rem 1.15rem; margin-bottom: 1rem;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem;">
+                        <span style="font-weight: 700; color: #fff;">Funil /mcp (Últimos 7 dias)</span>
+                        <span id="mcp-summary-badge" style="font-size: 0.72rem; font-family: var(--font-mono); padding: 0.18rem 0.55rem; border-radius: 999px; border: 1px solid <?php echo $mcpAvail ? '#10B981' : '#94A3B8'; ?>; color: <?php echo $mcpAvail ? '#34D399' : '#94A3B8'; ?>;">
+                            <?php echo $mcpAvail ? 'ATIVO · Zero-PII' : 'AGUARDANDO TRÁFEGO'; ?>
+                        </span>
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 1rem;">
+                        <span id="mcp-summary-metrics" style="font-family: var(--font-mono); font-size: 0.85rem; color: #E2E8F0;">
+                            <strong><?php echo number_format((int) ($mcp7['initialize'] ?? 0), 0, ',', '.'); ?></strong> init ·
+                            <strong><?php echo number_format((int) ($mcp7['tools_list'] ?? 0), 0, ',', '.'); ?></strong> list ·
+                            <strong><?php echo number_format((int) ($mcp7['free_calls'] ?? 0), 0, ',', '.'); ?></strong> free ·
+                            <strong><?php echo number_format((int) ($mcp7['challenges_402'] ?? 0), 0, ',', '.'); ?></strong> 402 ·
+                            <strong style="color: #34D399;"><?php echo number_format((int) ($mcp7['paid_calls_ok'] ?? 0), 0, ',', '.'); ?></strong> pagas ·
+                            <strong style="color: #00F0FF;"><?php echo number_format((float) ($mcp7['conversion_rate_pct'] ?? 0.0), 1, ',', '.'); ?>%</strong> conv.
+                        </span>
+                        <button type="button" id="mcp-summary-open-btn" class="btn-outline" style="font-size: 0.74rem; padding: 0.28rem 0.65rem; cursor: pointer;">Ver funil /mcp →</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Caixa de Pontos de Atenção -->
             <div id="alerts-panel" class="panel">
                 <div class="panel-title">
@@ -645,6 +673,116 @@ $x402scanMaskAddr = static function (?string $addr): string {
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Painel Dedicado: Funil /mcp (Zero-DB / Zero-PII) -->
+            <div class="panel" id="panel-mcp-funnel" aria-label="Funil MCP" style="margin-bottom: 1.25rem;">
+                <div class="panel-title">
+                    <div>
+                        <span>Funil /mcp (Hosted MCP · Zero-DB / Zero-PII)</span>
+                        <span class="panel-subtitle" id="mcp-funnel-subtitle" style="display: block; margin-top: 0.2rem;">
+                            <?php echo !empty($mcpFunnelData['available']) ? 'Contadores dedicados em mcp_metrics.json (resistentes à rotação de logs)' : 'Aguardando primeiras chamadas ao /mcp após deploy (zeros honestos)'; ?>
+                            · auto-trial: <?php echo (int) ($mcpFunnelData['auto_trial_daily_limit'] ?? 0); ?>/dia
+                        </span>
+                    </div>
+                    <div role="group" aria-label="Janela de tempo do funil MCP" style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                        <button type="button" class="btn-outline mcp-win-btn" data-mcp-win="today" aria-pressed="false" style="font-size: 0.74rem; padding: 0.28rem 0.6rem;">Hoje</button>
+                        <button type="button" class="btn-outline mcp-win-btn is-active" data-mcp-win="last_7d" aria-pressed="true" style="font-size: 0.74rem; padding: 0.28rem 0.6rem; border-color: var(--accent); color: var(--accent);">Últimos 7 dias</button>
+                        <button type="button" class="btn-outline mcp-win-btn" data-mcp-win="total" aria-pressed="false" style="font-size: 0.74rem; padding: 0.28rem 0.6rem;">Acumulado</button>
+                    </div>
+                </div>
+                <div class="kpi-grid" id="mcp-kpi-grid" style="margin-bottom: 1rem;">
+                    <div class="kpi-card">
+                        <div class="kpi-title">initialize</div>
+                        <div class="kpi-value" id="mcp-kpi-init"><?php echo number_format((int) ($mcp7['initialize'] ?? 0), 0, ',', '.'); ?></div>
+                        <div class="kpi-sub">Sessões iniciadas</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-title">tools/list</div>
+                        <div class="kpi-value" id="mcp-kpi-list"><?php echo number_format((int) ($mcp7['tools_list'] ?? 0), 0, ',', '.'); ?></div>
+                        <div class="kpi-sub">Descoberta de catálogo</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-title">Calls Gratuitas</div>
+                        <div class="kpi-value" id="mcp-kpi-free"><?php echo number_format((int) ($mcp7['free_calls'] ?? 0), 0, ',', '.'); ?></div>
+                        <div class="kpi-sub">summary / verify / pass_balance</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-title">Desafios HTTP 402</div>
+                        <div class="kpi-value" id="mcp-kpi-402" style="color: #F59E0B;"><?php echo number_format((int) ($mcp7['challenges_402'] ?? 0), 0, ',', '.'); ?></div>
+                        <div class="kpi-sub">Falhas pagto: <span id="mcp-kpi-failures"><?php echo number_format((int) ($mcp7['payment_failures'] ?? 0), 0, ',', '.'); ?></span></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-title">Calls Pagas (OK)</div>
+                        <div class="kpi-value" id="mcp-kpi-paid" style="color: #34D399;"><?php echo number_format((int) ($mcp7['paid_calls_ok'] ?? 0), 0, ',', '.'); ?></div>
+                        <div class="kpi-sub">Sandbox: <span id="mcp-kpi-sandbox"><?php echo number_format((int) ($mcp7['sandbox_calls'] ?? 0), 0, ',', '.'); ?></span></div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-title">Conversão (402 → Pago)</div>
+                        <div class="kpi-value" id="mcp-kpi-conv" style="color: var(--accent);"><?php echo number_format((float) ($mcp7['conversion_rate_pct'] ?? 0.0), 1, ',', '.'); ?>%</div>
+                        <div class="kpi-sub">Calls / init: <span id="mcp-kpi-disc"><?php echo number_format((float) ($mcp7['discovery_to_call_pct'] ?? 0.0), 1, ',', '.'); ?>%</span></div>
+                    </div>
+                </div>
+                <div class="analytics-row" style="margin-bottom: 0;">
+                    <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+                        <table style="min-width: 440px;">
+                            <thead>
+                                <tr>
+                                    <th>Top Tool /mcp (acum.)</th>
+                                    <th>Free</th>
+                                    <th>402</th>
+                                    <th>Falhas</th>
+                                    <th>Pagas</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mcp-top-tools-tbody">
+                                <?php $mcpTopTools = is_array($mcpFunnelData['top_tools'] ?? null) ? $mcpFunnelData['top_tools'] : []; ?>
+                                <?php if (empty($mcpTopTools)): ?>
+                                <tr><td colspan="5" style="color: var(--text-muted); text-align: center; padding: 0.9rem;">Nenhuma chamada /mcp registrada ainda.</td></tr>
+                                <?php else: foreach ($mcpTopTools as $tRow): ?>
+                                <tr>
+                                    <td><strong><?php echo htmlspecialchars((string) ($tRow['tool'] ?? '_unknown'), ENT_QUOTES, 'UTF-8'); ?></strong></td>
+                                    <td><?php echo number_format((int) ($tRow['free'] ?? 0), 0, ',', '.'); ?></td>
+                                    <td style="color: #F59E0B;"><?php echo number_format((int) ($tRow['challenges_402'] ?? 0), 0, ',', '.'); ?></td>
+                                    <td style="color: #FCA5A5;"><?php echo number_format((int) ($tRow['failures'] ?? 0), 0, ',', '.'); ?></td>
+                                    <td style="color: #34D399;"><strong><?php echo number_format((int) ($tRow['paid_ok'] ?? 0), 0, ',', '.'); ?></strong></td>
+                                </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+                        <table style="min-width: 340px;">
+                            <thead>
+                                <tr>
+                                    <th>Falhas /mcp por Categoria</th>
+                                    <th>7 dias</th>
+                                    <th>Acum.</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mcp-failures-tbody">
+                                <?php
+                                $mcpFailLabels = is_array($mcpFunnelData['failure_category_labels'] ?? null) ? $mcpFunnelData['failure_category_labels'] : [];
+                                $mcpFailTot = is_array($mcpFunnelData['failure_categories']['total'] ?? null) ? $mcpFunnelData['failure_categories']['total'] : [];
+                                $mcpFail7d = is_array($mcpFunnelData['failure_categories']['last_7d'] ?? null) ? $mcpFunnelData['failure_categories']['last_7d'] : [];
+                                if (empty($mcpFailLabels)):
+                                ?>
+                                <tr><td colspan="3" style="color: var(--text-muted); text-align: center; padding: 0.9rem;">Sem categorias registradas.</td></tr>
+                                <?php else: foreach ($mcpFailLabels as $fk => $flbl):
+                                    $v7 = (int) ($mcpFail7d[$fk] ?? 0);
+                                    $vt = (int) ($mcpFailTot[$fk] ?? 0);
+                                    $isHot = in_array($fk, ['insufficient_funds', 'sandbox_rate_limited'], true) && ($v7 > 0 || $vt > 0);
+                                ?>
+                                <tr>
+                                    <td style="font-family: var(--font-sans); color: <?php echo $isHot ? '#FDE68A' : '#E2E8F0'; ?>;"><?php echo htmlspecialchars((string) $flbl, ENT_QUOTES, 'UTF-8'); ?></td>
+                                    <td style="color: <?php echo $v7 > 0 ? '#FCA5A5' : 'var(--text-muted)'; ?>;"><?php echo number_format($v7, 0, ',', '.'); ?></td>
+                                    <td><?php echo number_format($vt, 0, ',', '.'); ?></td>
+                                </tr>
+                                <?php endforeach; endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -1596,7 +1734,8 @@ $x402scanMaskAddr = static function (?string $addr): string {
         window.GRID402_ADMIN_INIT = {
             servicesCatalog: <?php echo json_encode($servicesCatalogOrder, JSON_HEX_TAG | JSON_HEX_AMP); ?>,
             servicesPricing: <?php echo json_encode($pricingLookup, JSON_HEX_TAG | JSON_HEX_AMP); ?>,
-            dailyHistory: <?php echo json_encode($dailyHistory14d, JSON_HEX_TAG | JSON_HEX_AMP); ?>
+            dailyHistory: <?php echo json_encode($dailyHistory14d, JSON_HEX_TAG | JSON_HEX_AMP); ?>,
+            mcpFunnel: <?php echo json_encode($mcpFunnelData, JSON_HEX_TAG | JSON_HEX_AMP); ?>
         };
     </script>
     <?php

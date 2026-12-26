@@ -35,6 +35,9 @@ if (is_file(__DIR__ . '/services/backup_manager.php')) {
 if (is_file(__DIR__ . '/services/mp_subscriptions.php')) {
     require_once __DIR__ . '/services/mp_subscriptions.php';
 }
+if (is_file(__DIR__ . '/services/mcp_metrics.php')) {
+    require_once __DIR__ . '/services/mcp_metrics.php';
+}
 require_once __DIR__ . '/includes/admin_auth_guard.php';
 
 /**
@@ -2652,6 +2655,7 @@ if ($apiParam === 'stats') {
         'paid_requests_per_service' => $growthMetrics['paid_requests_per_service'] ?? [],
         'growth_metrics' => $growthMetrics,
         'x402scan' => $x402scanStats,
+        'mcp_funnel' => function_exists('grid402_get_mcp_funnel_summary') ? grid402_get_mcp_funnel_summary() : null,
         'trends' => (function_exists('grid402_read_trends_history') ? grid402_read_trends_history() : null),
         'backup' => (function_exists('grid402_get_backup_health') ? grid402_get_backup_health(null, null, true) : null),
         'subscriptions' => (function_exists('grid402_mp_sub_admin_stats') ? grid402_mp_sub_admin_stats() : null),
@@ -2969,6 +2973,19 @@ $alertsBundle = grid402_admin_evaluate_alerts($metrics, $analytics, $operational
 $x402scanStats = function_exists('grid402_get_x402scan_stats')
     ? grid402_get_x402scan_stats(false)
     : null;
+$mcpFunnel = function_exists('grid402_get_mcp_funnel_summary')
+    ? grid402_get_mcp_funnel_summary()
+    : [
+        'available' => false,
+        'updated_at' => null,
+        'auto_trial_daily_limit' => 0,
+        'today' => ['initialize' => 0, 'tools_list' => 0, 'free_calls' => 0, 'paid_calls_ok' => 0, 'challenges_402' => 0, 'sandbox_calls' => 0, 'payment_failures' => 0, 'conversion_rate_pct' => 0.0, 'discovery_to_call_pct' => 0.0],
+        'last_7d' => ['initialize' => 0, 'tools_list' => 0, 'free_calls' => 0, 'paid_calls_ok' => 0, 'challenges_402' => 0, 'sandbox_calls' => 0, 'payment_failures' => 0, 'conversion_rate_pct' => 0.0, 'discovery_to_call_pct' => 0.0],
+        'total' => ['initialize' => 0, 'tools_list' => 0, 'free_calls' => 0, 'paid_calls_ok' => 0, 'challenges_402' => 0, 'sandbox_calls' => 0, 'payment_failures' => 0, 'conversion_rate_pct' => 0.0, 'discovery_to_call_pct' => 0.0],
+        'top_tools' => [],
+        'failure_categories' => ['total' => [], 'last_7d' => []],
+        'failure_category_labels' => [],
+    ];
 $backupHealth = function_exists('grid402_get_backup_health')
     ? grid402_get_backup_health(null, null, false)
     : null;

@@ -2778,7 +2778,12 @@ if ($isValidApiAction) {
         if (isset($valResult['sandbox'])) {
             $errPayload['sandbox'] = true;
         }
-        if (!empty($valResult['upgrade_url']) || $statusCode === 400) {
+        $isInsufficientFundsErr = str_contains(strtolower($errCategory . ' ' . (string) ($valResult['reason'] ?? '')), 'insufficient');
+        $isRecoverablePaymentErr = !empty($valResult['upgrade_url'])
+            || $statusCode === 400
+            || $statusCode === 429
+            || ($statusCode === 402 && ($isInsufficientFundsErr || in_array($errCategory, ['payment_rejected', 'insufficient_funds'], true)));
+        if ($isRecoverablePaymentErr) {
             $upgradeSessionUrl = !empty($valResult['upgrade_url']) ? (string) $valResult['upgrade_url'] : 'https://grid402.online/pass';
             $solanaOn = function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled();
             $chainsList = $solanaOn
@@ -2807,12 +2812,27 @@ if ($isValidApiAction) {
                 ],
                 'rapidapi_credit_card_usd' => [
                     'plans' => 'BASIC Free (25/mo) | PRO $9.90/mo (1,500 std calls) | ULTRA $29.00/mo (6,000 std calls) | MEGA $79.00/mo (25,000 std calls; dedicated KYB quotas for /dossier and /compliance)',
+                    'all_36_apis_url' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
                     'all_35_apis_url' => 'https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities',
                     'web_markdown_email_network_url' => 'https://rapidapi.com/oliveiratc/api/grid402-web-to-markdown-email-verify-network-utilities',
                     'brazil_kyb_cnpj_anbima_url' => 'https://rapidapi.com/oliveiratc/api/brazil-kyb-cnpj-cgu-sanctions-anbima-workdays-api',
                 ],
                 'supported_chains' => $chainsList,
             ];
+            if (!function_exists('grid402_build_payment_recovery_options') && is_file(__DIR__ . '/services/payment_recovery.php')) {
+                require_once __DIR__ . '/services/payment_recovery.php';
+            }
+            if (function_exists('grid402_build_payment_recovery_options')) {
+                $recoveryCategory = $isInsufficientFundsErr ? 'insufficient_funds' : $failureCategory;
+                $errPayload['recovery_options'] = grid402_build_payment_recovery_options(
+                    $serviceLabel,
+                    (int) $servicePriceRaw,
+                    $statusCode,
+                    $recoveryCategory,
+                    (string) ($valResult['reason'] ?? ''),
+                    $statusCode === 429 ? (int) ($valResult['retry_after'] ?? 3600) : null
+                );
+            }
         }
         $logPaySource = $proofIsPayload
             ? 'facilitator'

@@ -672,6 +672,7 @@ define('GRID402_FILE_USED_TXS', GRID402_PRIVATE_DIR . '/used_txs.json');
 define('GRID402_FILE_FOREX', GRID402_PRIVATE_DIR . '/forex_cache.json');
 define('GRID402_FILE_CRYPTO', GRID402_PRIVATE_DIR . '/crypto_cache.json');
 define('GRID402_FILE_METRICS', GRID402_PRIVATE_DIR . '/metrics.json');
+define('GRID402_FILE_MCP_METRICS', (string) grid402_env('GRID402_FILE_MCP_METRICS', GRID402_PRIVATE_DIR . '/mcp_metrics.json'));
 define('GRID402_FILE_ADMIN_AUTH', GRID402_PRIVATE_DIR . '/admin_auth.json');
 define('GRID402_FILE_CNPJ', GRID402_PRIVATE_DIR . '/cnpj_cache.json');
 define('GRID402_FILE_SANDBOX_RATES', (string) grid402_env('GRID402_FILE_SANDBOX_RATES', GRID402_PRIVATE_DIR . '/sandbox_rates.json'));
