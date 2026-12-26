@@ -456,14 +456,45 @@ $x402scanMaskAddr = static function (?string $addr): string {
             $aud = $latestTrend['audience'] ?? [];
             ?>
             <div class="panel" style="margin-bottom: 1.5rem;">
+                <?php
+                $umamiDiagStatus = (string) ($aud['umami_status'] ?? 'unavailable');
+                $umamiDiagHttp = isset($aud['umami_http_status']) ? (int) $aud['umami_http_status'] : 0;
+                $umamiDiagReason = (string) ($aud['umami_reason'] ?? '');
+                if ($umamiDiagStatus === 'live') {
+                    $umamiBadgeText = 'Umami API: LIVE';
+                    $umamiBadgeColor = '#34D399';
+                    $umamiBadgeBorder = '#10B981';
+                } elseif ($umamiDiagReason === 'missing_env') {
+                    $umamiBadgeText = 'Umami API: UNAVAILABLE · sem .env/API key';
+                    $umamiBadgeColor = '#FDE68A';
+                    $umamiBadgeBorder = '#F59E0B';
+                } elseif ($umamiDiagHttp > 0) {
+                    $umamiBadgeText = 'Umami API: UNAVAILABLE · HTTP ' . $umamiDiagHttp;
+                    $umamiBadgeColor = '#FCA5A5';
+                    $umamiBadgeBorder = '#EF4444';
+                } elseif ($umamiDiagReason === 'network_error' || $umamiDiagReason === 'curl_init_failed') {
+                    $umamiBadgeText = 'Umami API: UNAVAILABLE · erro de rede';
+                    $umamiBadgeColor = '#FCA5A5';
+                    $umamiBadgeBorder = '#EF4444';
+                } else {
+                    $umamiBadgeText = 'Umami API: UNAVAILABLE';
+                    $umamiBadgeColor = '#FDE68A';
+                    $umamiBadgeBorder = '#F59E0B';
+                }
+                ?>
                 <div class="panel-title">
                     <div>
                         <span>Relatório Executivo de Tendências (Diário)</span>
                         <span class="panel-subtitle">Consolidação multi-canal: Umami Web + Grid402 M2M + Índice On-Chain x402scan</span>
                     </div>
-                    <button type="button" class="btn-outline" id="btn-force-trend-report" onclick="triggerManualTrendReport()" style="font-size: 0.76rem; padding: 0.35rem 0.75rem; border-color: var(--accent); color: var(--accent);">
-                        ⚡ Gerar Relatório Agora
-                    </button>
+                    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+                        <span id="trend-umami-api-badge" style="font-size: 0.72rem; font-family: var(--font-mono); padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid <?php echo $umamiBadgeBorder; ?>; color: <?php echo $umamiBadgeColor; ?>;">
+                            <?php echo htmlspecialchars($umamiBadgeText, ENT_QUOTES, 'UTF-8'); ?>
+                        </span>
+                        <button type="button" class="btn-outline" id="btn-force-trend-report" onclick="triggerManualTrendReport()" style="font-size: 0.76rem; padding: 0.35rem 0.75rem; border-color: var(--accent); color: var(--accent);">
+                            ⚡ Gerar Relatório Agora
+                        </button>
+                    </div>
                 </div>
 
                 <div class="kpi-grid" style="margin-top: 1rem;">

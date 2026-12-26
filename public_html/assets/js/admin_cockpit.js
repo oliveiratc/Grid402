@@ -45,6 +45,27 @@ function renderTrendsPanel(snapshot, trends) {
         const revSub = document.getElementById('trend-kpi-rev-sub');
         if (revSub) revSub.textContent = Number(rev.paid_requests || 0) + ' registros pagos (legado)';
 
+        const umamiBadge = document.getElementById('trend-umami-api-badge');
+        if (umamiBadge) {
+            const uSt = String(aud.umami_status || 'unavailable');
+            const uHttp = Number(aud.umami_http_status || 0);
+            const uReason = String(aud.umami_reason || '');
+            let uText = 'Umami API: UNAVAILABLE';
+            let uClr = '#FDE68A';
+            let uBdr = '#F59E0B';
+            if (uSt === 'live') {
+                uText = 'Umami API: LIVE'; uClr = '#34D399'; uBdr = '#10B981';
+            } else if (uReason === 'missing_env') {
+                uText = 'Umami API: UNAVAILABLE · sem .env/API key';
+            } else if (uHttp > 0) {
+                uText = 'Umami API: UNAVAILABLE · HTTP ' + uHttp; uClr = '#FCA5A5'; uBdr = '#EF4444';
+            } else if (uReason === 'network_error' || uReason === 'curl_init_failed') {
+                uText = 'Umami API: UNAVAILABLE · erro de rede'; uClr = '#FCA5A5'; uBdr = '#EF4444';
+            }
+            umamiBadge.textContent = uText;
+            umamiBadge.style.color = uClr;
+            umamiBadge.style.borderColor = uBdr;
+        }
         const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
         const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
         const visLabelEl = document.getElementById('trend-kpi-visitors-label');

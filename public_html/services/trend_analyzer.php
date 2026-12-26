@@ -615,6 +615,8 @@ function grid402_fetch_umami_stats(string $date): array {
     if ($endpoint === '' || $websiteId === '' || $apiKey === '') {
         return [
             'status' => 'unavailable',
+            'reason' => 'missing_env',
+            'http_status' => null,
             'visitors' => 0,
             'visits' => 0,
             'pageviews' => 0,
@@ -644,6 +646,8 @@ function grid402_fetch_umami_stats(string $date): array {
     if (!$ch) {
         return [
             'status' => 'unavailable',
+            'reason' => 'curl_init_failed',
+            'http_status' => null,
             'error' => 'curl_init_failed',
             'visitors' => 0,
             'visits' => 0,
@@ -693,7 +697,8 @@ function grid402_fetch_umami_stats(string $date): array {
 
     return [
         'status' => 'unavailable',
-        'http_status' => $httpCode,
+        'reason' => $httpCode > 0 ? ('http_' . $httpCode) : 'network_error',
+        'http_status' => $httpCode > 0 ? $httpCode : null,
         'visitors' => 0,
         'visits' => 0,
         'pageviews' => 0,
@@ -873,6 +878,8 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
         ],
         'audience' => [
             'umami_status' => $umamiStatus,
+            'umami_http_status' => isset($umami['http_status']) && (int) $umami['http_status'] > 0 ? (int) $umami['http_status'] : null,
+            'umami_reason' => isset($umami['reason']) && is_string($umami['reason']) ? $umami['reason'] : ($umamiStatus === 'live' ? 'ok' : 'unavailable'),
             'umami_visitors' => $umamiVisitors,
             'umami_visits' => max(0, (int) ($umami['visits'] ?? 0)),
             'umami_pageviews' => $umamiPageviews,
