@@ -3714,7 +3714,8 @@ if ($isValidApiAction) {
         header('X-Pass-Credits-Debited: ' . ($validation['credits_debited'] ?? 1));
         header('X-Pass-Credits-Remaining: ' . $creditsRemaining);
         header('X-Grid402-Credits-Remaining: ' . $creditsRemaining);
-        if (($retentionHeaders['X-Pass-Low-Balance'] ?? '') === 'true') {
+        $lowBalanceThreshold = $creditsTotal > 0 ? max(20, (int) ceil($creditsTotal * 0.15)) : 20;
+        if (($retentionHeaders['X-Pass-Low-Balance'] ?? '') === 'true' || $creditsRemaining <= $lowBalanceThreshold) {
             $canonicalBase = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
             $activePassToken = isset($paymentProof) && grid402_pass_verify_token_format((string) $paymentProof) !== null
                 ? strtolower(trim((string) $paymentProof))

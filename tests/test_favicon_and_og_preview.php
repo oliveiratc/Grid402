@@ -132,8 +132,8 @@ try {
         $b = $r['body'];
         og_check($r['code'] === 200, "{$rt['path']} responde HTTP 200");
         og_check(
-            str_contains($b, '<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">')
-            && str_contains($b, '<link rel="manifest" href="/site.webmanifest?v=3">')
+            str_contains($b, '<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">')
+            && str_contains($b, '<link rel="manifest" href="/site.webmanifest?v=4">')
             && str_contains($b, '<meta name="theme-color" content="#060B19">'),
             "{$rt['path']} inclui favicon.svg, site.webmanifest e theme-color"
         );
@@ -142,11 +142,11 @@ try {
             && str_contains($b, '<meta property="og:description"')
             && str_contains($b, '<meta property="og:url" content="' . $rt['url'] . '">')
             && str_contains($b, '<meta property="og:locale" content="' . $rt['locale'] . '">')
-            && str_contains($b, 'https://grid402.online/assets/' . $rt['card'] . '?v=3')
+            && str_contains($b, 'https://grid402.online/assets/' . $rt['card'] . '?v=4')
             && str_contains($b, '<meta property="og:image:width" content="1200">')
             && str_contains($b, '<meta property="og:image:height" content="630">')
             && str_contains($b, '<meta name="twitter:card" content="summary_large_image">')
-            && str_contains($b, '<meta name="twitter:image" content="https://grid402.online/assets/' . $rt['card'] . '?v=3">'),
+            && str_contains($b, '<meta name="twitter:image" content="https://grid402.online/assets/' . $rt['card'] . '?v=4">'),
             "{$rt['path']} emite Open Graph + Twitter Card válidos ({$rt['card']} / {$rt['locale']})"
         );
     }
@@ -154,7 +154,7 @@ try {
     $rAdmin = $httpGet($baseUrl . '/admin');
     og_check(
         $rAdmin['code'] === 200
-        && str_contains($rAdmin['body'], '/favicon.svg?v=3')
+        && str_contains($rAdmin['body'], '/favicon.svg?v=4')
         && str_contains($rAdmin['body'], '<meta name="robots" content="noindex, nofollow">')
         && !str_contains($rAdmin['body'], 'property="og:image"'),
         '/admin mantém favicons, emite noindex/nofollow e não expõe OG social público'
