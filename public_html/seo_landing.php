@@ -28,8 +28,14 @@ $domain = defined('GRID402_CANONICAL_DOMAIN') ? rtrim(GRID402_CANONICAL_DOMAIN, 
 $pages = [
     'api-cnpj' => [
         'path' => '/api-cnpj',
-        'title' => 'API de Consulta CNPJ Receita Federal via Pix e Zero Mensalidade | Grid402',
-        'description' => 'Consulte dados cadastrais de CNPJ na Receita Federal via API REST rápida (<15ms), Zero-PII (LGPD), sem mensalidade e sem contrato. Pague via Pix a partir de R$ 12 (400 créditos) ou x402 USDC.',
+        'title' => 'API de Consulta CNPJ Receita Federal via Pix | Grid402',
+        'description' => 'Consulte CNPJ na Receita Federal via API REST (<15ms), Zero-PII (LGPD) e sem mensalidade. Pague por Pix (R$ 12 = 200 consultas) ou x402 USDC. Teste grátis.',
+        'geo_direct' => 'A API de Consulta CNPJ do Grid402 retorna dados públicos da Receita Federal (razão social, situação cadastral, CNAE, porte e endereço) em menos de 15ms com Session Pass. Opera sem mensalidade via Pix (R$ 12 por 200 consultas), descarta CPFs na origem (LGPD Zero-PII) e assina cada resposta com ECDSA secp256k1.',
+        'contextual_links' => [
+            ['before' => 'Precisa auditar dezenas de empresas de uma vez? Use a ', 'href' => '/lote-cnpj', 'anchor' => 'consulta de CNPJ em lote CSV', 'after' => ' sem subir o arquivo ao servidor.'],
+            ['before' => 'Para relatório completo com Simples Nacional e sanções federais, gere o ', 'href' => '/dossie-kyb', 'anchor' => 'Dossiê 360º KYB em PDF', 'after' => ' ou consulte apenas a '],
+            ['before' => '', 'href' => '/api-sancoes-cgu', 'anchor' => 'verificação de sanções CGU (CEIS e CNEP)', 'after' => '.'],
+        ],
         'badge' => 'Receita Federal · Zero-PII (LGPD Art. 1º) · Assinatura ECDSA',
         'h1' => 'API de Consulta CNPJ da Receita Federal sem Mensalidade e com Pix',
         'lead' => 'Enriqueça cadastros B2B, validações de onboarding e fluxos no n8n com dados oficiais de Pessoa Jurídica (razão social, situação cadastral, CNAE, capital social e endereço) pagando apenas pelo uso — a partir de R$ 0,06 por consulta no Starter Pass Pix.',
@@ -64,8 +70,13 @@ $pages = [
     ],
     'api-sancoes-cgu' => [
         'path' => '/api-sancoes-cgu',
-        'title' => 'API de Consulta Sanções CGU (CEIS e CNEP) em Tempo Real | Grid402',
-        'description' => 'Consulte automaticamente se um CNPJ possui punições ativas nos cadastros CEIS e CNEP da Controladoria-Geral da União (CGU) via API REST. Sem mensalidade: Pix R$ 12 = 200 consultas.',
+        'title' => 'API Sanções CGU (CEIS e CNEP) em Tempo Real | Grid402',
+        'description' => 'Consulte sanções federais CGU (CEIS e CNEP) por CNPJ via API REST para compliance e KYB. Sem mensalidade: Pix R$ 12 libera 200 consultas com prova ECDSA.',
+        'geo_direct' => 'A API de Sanções CGU do Grid402 verifica automaticamente se um CNPJ consta nos cadastros federais CEIS e CNEP sob a Lei 12.846/2013. Ideal para homologação de fornecedores e compliance KYB, custa R$ 0,06 por consulta no Pix (R$ 12 por 200 consultas), sem mensalidade e com prova criptográfica ECDSA.',
+        'contextual_links' => [
+            ['before' => 'Quer montar uma esteira completa de homologação? Leia o ', 'href' => '/guias/como-fazer-kyb-de-fornecedores-e-clientes-no-brasil', 'anchor' => 'guia prático de KYB de fornecedores no Brasil', 'after' => '.'],
+            ['before' => 'Para emitir evidência consolidada em PDF assinado (CNPJ, Simples e CGU), acesse o ', 'href' => '/dossie-kyb', 'anchor' => 'gerador de Dossiê 360º KYB', 'after' => '.'],
+        ],
         'badge' => 'CGU · CEIS e CNEP · Lei Anticorrupção 12.846/2013',
         'h1' => 'API de Consulta de Sanções CGU (CEIS e CNEP) para Compliance e KYB',
         'lead' => 'Automatize a homologação de fornecedores, compras B2B e due diligence anticorrupção consultando CEIS (Empresas Inidôneas e Suspensas) e CNEP (Empresas Punidas) em milissegundos, pagando apenas R$ 0,06 por consulta no Pix.',
@@ -100,8 +111,13 @@ $pages = [
     ],
     'api-dias-uteis-anbima' => [
         'path' => '/api-dias-uteis-anbima',
-        'title' => 'API de Dias Úteis ANBIMA e Feriados Bancários (D+N) | Grid402',
-        'description' => 'Calcule dias úteis bancários na convenção ANBIMA/Febraban, projeções D+N e vencimentos de boletos e renda fixa via API REST determinística (<15ms). Pix R$ 12 = 400 consultas.',
+        'title' => 'API Dias Úteis ANBIMA e Feriados Bancários | Grid402',
+        'description' => 'Calcule dias úteis na convenção ANBIMA/Febraban, projeções D+N e vencimentos de boletos via API (<15ms). Sem mensalidade: Pix R$ 12 = 400 cálculos.',
+        'geo_direct' => 'A API de Dias Úteis ANBIMA do Grid402 calcula intervalos bancários, projeções D+N e feriados móveis nacionais (Carnaval, Sexta-Feira Santa e Corpus Christi) na convenção Febraban entre 1900 e 2100. O motor determinístico responde em menos de 15ms sem scrapers, custando R$ 0,03 por chamada no Starter Pass Pix.',
+        'contextual_links' => [
+            ['before' => 'Quer validar datas antes de integrar no código? Abra a ', 'href' => '/calculadora-dias-uteis-anbima', 'anchor' => 'calculadora gratuita de dias úteis ANBIMA', 'after' => ' direto no navegador.'],
+            ['before' => 'Veja exemplos completos de vencimento D+N e base 252 no ', 'href' => '/guias/como-calcular-dias-uteis-anbima-e-boletos-via-api', 'anchor' => 'guia técnico de cálculo ANBIMA e boletos via API', 'after' => '.'],
+        ],
         'badge' => 'Convenção ANBIMA / Febraban · Cálculo Determinístico <15ms',
         'h1' => 'API de Dias Úteis ANBIMA e Calendário de Feriados Bancários',
         'lead' => 'Elimine tabelas manuais de feriados móveis (Carnaval, Páscoa, Corpus Christi) em sistemas financeiros, ERPs, emissão de boletos e precificação de renda fixa. Até 400 chamadas por R$ 12 via Pix (R$ 0,03 por cálculo).',
@@ -137,8 +153,8 @@ $pages = [
     'url-to-markdown-api' => [
         'lang' => 'en',
         'path' => '/url-to-markdown-api',
-        'title' => 'SSRF-Safe URL to Clean Markdown API for LLMs & RAG ($5 Stripe / $0.005/page) | Grid402',
-        'description' => 'Convert any public HTTP/HTTPS web page into clean, LLM-ready Markdown with metadata and absolute links. SSRF-hardened, zero headless browser maintenance. Pay with Stripe USD Starter Pass ($5 / 1,000 credits, no crypto wallet), Multi-Chain x402 USDC, or RapidAPI ($9.90/mo).',
+        'title' => 'SSRF-Safe URL to Markdown API for AI & RAG | Grid402',
+        'description' => 'Convert public web pages to clean LLM-ready Markdown with strict SSRF protection and zero retention. Start with a $5 Stripe Pass (1,000 pages) or x402 USDC.',
         'badge' => 'Web-to-Markdown · SSRF-Hardened · Stripe $5 USD & x402 · ECDSA Signed',
         'h1' => 'SSRF-Safe URL to Clean Markdown API for AI Agents & RAG',
         'lead' => 'Turn public web pages into clean, token-efficient Markdown with title, description, word count, and absolute links — without managing Playwright, Puppeteer, or rotating proxies. Start with a $5.00 USD Stripe Starter Pass (1,000 credits, no crypto wallet), $0.0050/page x402 USDC, or $9.90/mo on RapidAPI.',
@@ -175,8 +191,8 @@ $pages = [
     'global-kyb-api' => [
         'lang' => 'en',
         'path' => '/global-kyb-api',
-        'title' => 'Global KYB API: GLEIF LEI, OFAC Sanctions & Brazil CNPJ ($5 Stripe) | Grid402',
-        'description' => 'Automate global and LatAm corporate KYB with public registries: GLEIF LEI (200+ jurisdictions, CC0 1.0), 5-block OFAC/UN/EU/UK/DFAT Sanctions, SEC EDGAR, and Brazil CNPJ + CGU. Start with a $5.00 USD Stripe Starter Pass (1,000 credits), x402 USDC, or RapidAPI. GDPR Recital 14 Zero-PII.',
+        'title' => 'Global KYB API: LEI, OFAC and Brazil CNPJ | Grid402',
+        'description' => 'Verify companies in 200+ countries via GLEIF LEI, OFAC/UN/EU/UK/DFAT Sanctions, SEC EDGAR and Brazil CNPJ. Zero-PII, $5 Stripe Pass or x402 USDC.',
         'badge' => 'Global KYB · GLEIF LEI · 5-Block OFAC · Stripe $5 USD & x402 · Zero-PII',
         'h1' => 'Global & LatAm KYB API: GLEIF LEI, OFAC Sanctions & Brazil CNPJ',
         'lead' => 'Verify corporate entities across 200+ jurisdictions without $1,000/mo enterprise contracts. Combine official GLEIF LEI, 5-block OFAC/UN/EU/UK/DFAT Sanctions, SEC EDGAR, Web3 AML screening, and Brazil RFB + CGU compliance — starting with a $5.00 USD Stripe Starter Pass (1,000 credits, no crypto wallet) or x402 USDC.',
@@ -213,8 +229,8 @@ $pages = [
     'zero-pii-email-verification-api' => [
         'lang' => 'en',
         'path' => '/zero-pii-email-verification-api',
-        'title' => 'GDPR-Safe Zero-PII B2B Email Verification API ($5 Stripe / MX, SPF, DMARC) | Grid402',
-        'description' => 'Audit B2B email deliverability (RFC syntax, authoritative DNS MX, SPF, DMARC, disposable domain & role-based detection) with 100% Zero-PII and Zero-Retention. Pay with Stripe USD Starter Pass ($5 / 1,000 credits, no crypto wallet), x402 USDC, or RapidAPI.',
+        'title' => 'Zero-PII B2B Email Verification API (GDPR) | Grid402',
+        'description' => 'Check B2B email deliverability (MX, SPF, DMARC and disposable domains) in volatile RAM with Zero-PII. $5 Stripe Pass (1,000 checks) or x402 USDC.',
         'badge' => 'Zero-PII · RAM-Only · MX / SPF / DMARC · Stripe $5 USD & x402',
         'h1' => 'GDPR-Safe Zero-PII B2B Email Verification API (MX, SPF & DMARC)',
         'lead' => 'Block disposable signups, detect broken mail servers, and score B2B lead deliverability (0–100) without sending raw customer emails to third-party data brokers. Processed strictly in volatile RAM with SHA-256 hashed output only — $5.00 USD Stripe Starter Pass (1,000 checks) or $0.005/check via x402 USDC.',
@@ -371,8 +387,8 @@ $pages = [
     'alternativa-api-cnpj-sem-mensalidade' => [
         'type' => 'comparison',
         'path' => '/alternativa-api-cnpj-sem-mensalidade',
-        'title' => 'Alternativa de API de CNPJ sem Mensalidade (Grid402 vs Bureaus vs Grátis) | Grid402',
-        'description' => 'Comparativo honesto entre API de CNPJ pay-per-call via Pix (Grid402), bureaus corporativos com franquia mensal e APIs públicas gratuitas. Veja preços, LGPD Zero-PII, limites e quando não usar o Grid402.',
+        'title' => 'API de CNPJ sem Mensalidade: Comparativo | Grid402',
+        'description' => 'Compare API CNPJ via Pix sem mensalidade (Grid402), bureaus com contrato fixo e APIs grátis. Veja preços, LGPD Zero-PII e limites de cada opção.',
         'badge' => 'Comparativo Técnico · API CNPJ sem Mensalidade · Pix BRL & Zero-PII',
         'h1' => 'Alternativa de API de CNPJ sem Mensalidade: Grid402 vs. Bureaus Tradicionais vs. APIs Gratuitas',
         'lead' => 'Escolher uma API de CNPJ para onboarding B2B, n8n ou ERP normalmente força dois extremos: APIs gratuitas com bloqueios frequentes ou contratos mensais de R$ 300 a R$ 1.200/mês. Veja abaixo quando o modelo pay-per-call via Pix do Grid402 compensa — e quando outra opção faz mais sentido.',
@@ -427,8 +443,8 @@ $pages = [
         'type' => 'comparison',
         'lang' => 'en',
         'path' => '/alternativa-firecrawl-url-markdown',
-        'title' => 'Firecrawl Alternative: Pay-Per-Page SSRF-Safe URL to Markdown API ($5 Stripe) | Grid402',
-        'description' => 'Honest comparison between Grid402 stateless URL-to-Markdown API ($0.005/page, $5 Stripe Starter Pass or x402 USDC, SSRF-hardened) and subscription scrapers like Firecrawl or Browserless.',
+        'title' => 'Firecrawl Alternative: URL to Markdown API | Grid402',
+        'description' => 'Compare Grid402 stateless URL-to-Markdown API ($0.005/page, $5 Stripe Pass, SSRF-safe) vs Firecrawl and Browserless subscriptions. Try free today.',
         'badge' => 'Comparison · Firecrawl Alternative · $0.005/page · SSRF-Hardened & MCP',
         'h1' => 'Firecrawl Alternative for AI Agents & RAG: Pay-Per-Page URL-to-Markdown API',
         'lead' => 'If your AI agents or RAG pipelines extract public articles, docs, and static HTML pages without needing heavy headless browsers every month, paying $19–$83/mo in fixed scraping subscriptions is unnecessary. Here is an honest breakdown of Grid402 vs. Firecrawl/Browserless.',
@@ -616,6 +632,33 @@ $jsonLd = [
 ]); ?>
     <!-- Tipografia system font stack sem Google Fonts externo (LGPD/GDPR Privacy by Design) -->
     <script type="application/ld+json"><?php echo json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); ?></script>
+    <?php
+    $breadcrumbLd = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BreadcrumbList',
+        'itemListElement' => [
+            [
+                '@type' => 'ListItem',
+                'position' => 1,
+                'name' => $isEn ? 'Home' : 'Início',
+                'item' => $domain . '/',
+            ],
+            [
+                '@type' => 'ListItem',
+                'position' => 2,
+                'name' => $isEn ? 'Catalog' : 'Catálogo',
+                'item' => $domain . '/catalog',
+            ],
+            [
+                '@type' => 'ListItem',
+                'position' => 3,
+                'name' => (string) $page['h1'],
+                'item' => $domain . $page['path'],
+            ],
+        ],
+    ];
+    ?>
+    <script type="application/ld+json"><?php echo json_encode($breadcrumbLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); ?></script>
     <style>
         :root { --bg:#060B19; --surface:#0B132B; --border:#1E2C4F; --text:#F8FAFC; --muted:#94A3B8; --cyan:#00F0FF; --blue:#0052FF; --green:#10B981; }
         * { box-sizing:border-box; }
@@ -759,6 +802,19 @@ $jsonLd = [
         <h2 style="margin-top:0;font-size:1.15rem;"><?php echo $isEn ? 'Direct Answer: Why Developers Compare These Options' : 'Resumo Direto: Quando Escolher o Grid402'; ?></h2>
         <p style="margin-bottom:0;color:#E2E8F0;"><?php echo htmlspecialchars((string) $page['geo_summary'], ENT_QUOTES, 'UTF-8'); ?></p>
     </section>
+    <?php elseif (!empty($page['geo_direct'])): ?>
+    <section class="card geo-direct" aria-label="<?php echo $isEn ? 'Direct Summary' : 'Resposta Direta'; ?>" style="border-color:rgba(0,240,255,.35);">
+        <h2 style="margin-top:0;font-size:1.15rem;"><?php echo $isEn ? 'Quick Answer' : 'Resumo Rápido'; ?></h2>
+        <p style="margin-bottom:<?php echo !empty($page['contextual_links']) ? '.75rem' : '0'; ?>;color:#E2E8F0;"><?php echo htmlspecialchars((string) $page['geo_direct'], ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if (!empty($page['contextual_links']) && is_array($page['contextual_links'])): ?>
+        <p style="margin-bottom:0;font-size:.93rem;color:#CBD5E1;">
+            <?php foreach ($page['contextual_links'] as $idx => $cl): ?>
+                <?php if ($idx > 0 && ($cl['before'] ?? '') !== ''): ?> <?php endif; ?>
+                <?php echo htmlspecialchars((string) ($cl['before'] ?? ''), ENT_QUOTES, 'UTF-8'); ?><a href="<?php echo htmlspecialchars((string) ($cl['href'] ?? '/catalog'), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars((string) ($cl['anchor'] ?? ''), ENT_QUOTES, 'UTF-8'); ?></a><?php echo htmlspecialchars((string) ($cl['after'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>
+            <?php endforeach; ?>
+        </p>
+        <?php endif; ?>
+    </section>
     <?php endif; ?>
 
     <div class="card">
@@ -901,22 +957,35 @@ $jsonLd = [
 ]); ?>
 
     <nav class="crosslinks" aria-label="<?php echo $isEn ? 'Related pages' : 'Páginas relacionadas'; ?>">
-        <strong><?php echo $isEn ? 'Explore more:' : 'Explore também:'; ?></strong>
+        <?php if ($isEn): ?>
+        <strong>Explore more:</strong>
+        <a href="/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp">x402 and MCP Guide</a>
+        <a href="/url-to-markdown-api">URL-to-Markdown API</a>
+        <a href="/global-kyb-api">Global KYB API</a>
+        <a href="/zero-pii-email-verification-api">Zero-PII Email API</a>
+        <a href="/alternativa-firecrawl-url-markdown">Firecrawl Alternative</a>
+        <a href="/api-cnpj">Brazil CNPJ API</a>
+        <a href="/api-sancoes-cgu">Brazil Sanctions API</a>
+        <a href="/api-dias-uteis-anbima">ANBIMA Workdays API</a>
+        <a href="/catalog">Catalog (36 APIs)</a>
+        <a href="/pass?lang=en&amp;tier=starter_usd">Session Pass ($5 USD)</a>
+        <?php else: ?>
+        <strong>Explore também:</strong>
         <a href="/guias">Guias Técnicos</a>
         <a href="/api-dossie-kyb">API Dossiê KYB</a>
         <a href="/api-lote-cnpj">API Lote CNPJ</a>
         <a href="/api-n8n-cnpj">API n8n CNPJ</a>
         <a href="/alternativa-api-cnpj-sem-mensalidade">Alternativa CNPJ</a>
-        <a href="/alternativa-firecrawl-url-markdown">Firecrawl Alternative</a>
         <a href="/alternativa-zerobounce-zero-pii">Alternativa ZeroBounce</a>
-        <a href="/url-to-markdown-api">URL-to-Markdown API</a>
-        <a href="/global-kyb-api">Global KYB API</a>
-        <a href="/zero-pii-email-verification-api">Zero-PII Email API</a>
+        <a href="/calculadora-dias-uteis-anbima">Calculadora ANBIMA</a>
+        <a href="/verificador-email-b2b">Verificador de E-mail</a>
         <a href="/dossie-kyb">Dossiê 360º KYB</a>
         <a href="/api-cnpj">API CNPJ</a>
         <a href="/api-sancoes-cgu">API Sanções CGU</a>
         <a href="/api-dias-uteis-anbima">API ANBIMA</a>
+        <a href="/catalog">Catálogo (36 APIs)</a>
         <a href="/pass">Session Pass</a>
+        <?php endif; ?>
     </nav>
 </main>
 <script>

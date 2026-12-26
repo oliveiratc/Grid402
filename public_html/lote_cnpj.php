@@ -37,12 +37,12 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consulta e Dossiê KYB de CNPJ em Lote CSV (até 500 CNPJs via Pix) | Grid402</title>
-    <meta name="description" content="Suba um CSV ou cole até 500 CNPJs para consultar situação na Receita Federal, Simples Nacional, Sanções CGU (CEIS/CNEP) e Veredito KYB em lote. Zero-PII, sem mensalidade, pague via Pix e baixe Excel/CSV e PDF.">
+    <title>Consulta e KYB de CNPJ em Lote CSV via Pix | Grid402</title>
+    <meta name="description" content="Envie CSV ou cole até 500 CNPJs no navegador (Zero-PII) para consultar Receita, Simples e CGU. Prévia grátis de 3 CNPJs e exportação Excel/PDF.">
     <link rel="canonical" href="<?php echo htmlspecialchars($domain . '/lote-cnpj', ENT_QUOTES, 'UTF-8'); ?>">
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Consulta e Dossiê KYB de CNPJ em Lote CSV (até 500 CNPJs via Pix) | Grid402',
-    'description' => 'Suba um CSV ou cole até 500 CNPJs para consultar Receita Federal, Simples/MEI e Sanções CGU (CEIS/CNEP) com exportação Excel/CSV e PDF via Pix.',
+    'title' => 'Consulta e KYB de CNPJ em Lote CSV via Pix | Grid402',
+    'description' => 'Envie CSV ou cole até 500 CNPJs no navegador (Zero-PII) para consultar Receita, Simples e CGU. Prévia grátis de 3 CNPJs e exportação Excel/PDF.',
     'path' => '/lote-cnpj',
     'card' => 'dossie-kyb',
     'locale' => 'pt_BR',
@@ -58,6 +58,17 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
       "operatingSystem": "Web",
       "inLanguage": "pt-BR",
       "description": "Processamento em lote de até 500 CNPJs via CSV no navegador (Zero-PII) com Receita Federal, Simples Nacional, Sanções CGU e exportação CSV/PDF."
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://grid402.online/" },
+        { "@type": "ListItem", "position": 2, "name": "Catálogo", "item": "https://grid402.online/catalog" },
+        { "@type": "ListItem", "position": 3, "name": "CNPJ em Lote CSV", "item": "https://grid402.online/lote-cnpj" }
+      ]
     }
     </script>
     <style>

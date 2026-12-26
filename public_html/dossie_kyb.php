@@ -54,12 +54,12 @@ $cleanSolicitante = trim($cleanSolicitante);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gerar Dossiê 360º KYB de CNPJ com PDF e Pix (a partir de R$ 4,90) | Grid402</title>
-    <meta name="description" content="Consulte qualquer CNPJ na Receita Federal, Simples Nacional/MEI e Sanções CGU (CEIS/CNEP) com Veredito de Risco e assinatura criptográfica. Veja um exemplo real em PDF e pague via Pix (R$ 4,90 = 5 dossiês ou R$ 12 = 40 dossiês).">
+    <title>Gerar Dossiê 360º KYB de CNPJ com Pix e PDF | Grid402</title>
+    <meta name="description" content="Consulte CNPJ na Receita Federal, Simples/MEI e sanções CGU (CEIS/CNEP) com veredito de risco e PDF assinado. Pague no Pix a partir de R$ 4,90.">
     <link rel="canonical" href="<?php echo htmlspecialchars($domain . '/dossie-kyb', ENT_QUOTES, 'UTF-8'); ?>">
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Gerar Dossiê 360º KYB de CNPJ com PDF e Pix (a partir de R$ 4,90) | Grid402',
-    'description' => 'Consulte qualquer CNPJ na Receita Federal, Simples Nacional/MEI e Sanções CGU (CEIS/CNEP) com Veredito de Risco e assinatura criptográfica. Veja um exemplo real em PDF e pague via Pix (R$ 4,90 = 5 dossiês ou R$ 12 = 40 dossiês).',
+    'title' => 'Gerar Dossiê 360º KYB de CNPJ com Pix e PDF | Grid402',
+    'description' => 'Consulte CNPJ na Receita Federal, Simples/MEI e sanções CGU (CEIS/CNEP) com veredito de risco e PDF assinado. Pague no Pix a partir de R$ 4,90.',
     'path' => '/dossie-kyb',
     'card' => 'dossie-kyb',
     'locale' => 'pt_BR',
@@ -83,6 +83,17 @@ $cleanSolicitante = trim($cleanSolicitante);
         "availability": "https://schema.org/InStock",
         "url": "https://grid402.online/pass?tier=starter&method=pix"
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://grid402.online/" },
+        { "@type": "ListItem", "position": 2, "name": "Catálogo", "item": "https://grid402.online/catalog" },
+        { "@type": "ListItem", "position": 3, "name": "Dossiê 360º KYB", "item": "https://grid402.online/dossie-kyb" }
+      ]
     }
     </script>
     <style>

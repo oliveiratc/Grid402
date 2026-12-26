@@ -558,12 +558,12 @@ $initialHtmlLang = (
             <?php endif; ?>
         </div>
 
-        <div id="pass-selected-net-info" style="font-size:.85rem; color:#CBD5E1; margin-bottom:.85rem;">
-            Active chain: <strong style="color:var(--cyan);">Base Mainnet</strong> • USDC Contract: <code><?php echo htmlspecialchars((string) $supportedNets['base']['usdc_contract'], ENT_QUOTES, 'UTF-8'); ?></code>
+        <div id="pass-selected-net-info" style="font-size:.85rem; color:#CBD5E1; margin-bottom:.85rem; overflow-wrap:anywhere; word-break:break-word;">
+            <span data-i18n="pass.web3.active_chain_label"><?php echo $initialHtmlLang === 'pt-BR' ? 'Rede ativa:' : 'Active chain:'; ?></span> <strong style="color:var(--cyan);">Base Mainnet</strong> • <span data-i18n="pass.web3.usdc_contract_label"><?php echo $initialHtmlLang === 'pt-BR' ? 'Contrato USDC:' : 'USDC Contract:'; ?></span> <code style="overflow-wrap:anywhere; word-break:break-all;"><?php echo htmlspecialchars((string) $supportedNets['base']['usdc_contract'], ENT_QUOTES, 'UTF-8'); ?></code>
         </div>
 
         <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center;">
-            <input type="text" id="pass-mc-tx-input" placeholder="<?php echo $solanaEnabled ? 'Paste your USDC tx_hash (0x...) or Solana Base58 signature' : 'Paste your EVM USDC tx_hash (0x...)'; ?>" aria-label="USDC transaction hash" style="flex:1; min-width:240px; padding:.65rem .85rem; border-radius:8px; border:1px solid var(--border); background:#060B19; color:#fff; font-family:monospace; font-size:.86rem;">
+            <input type="text" id="pass-mc-tx-input" placeholder="<?php echo $initialHtmlLang === 'pt-BR' ? ($solanaEnabled ? 'Cole seu tx_hash USDC (0x...) ou assinatura Base58 Solana' : 'Cole seu tx_hash USDC EVM (0x...)') : ($solanaEnabled ? 'Paste your USDC tx_hash (0x...) or Solana Base58 signature' : 'Paste your EVM USDC tx_hash (0x...)'); ?>" data-i18n-placeholder="pass.web3.tx_placeholder" aria-label="USDC transaction hash" style="flex:1; min-width:240px; padding:.65rem .85rem; border-radius:8px; border:1px solid var(--border); background:#060B19; color:#fff; font-family:monospace; font-size:.86rem;">
             <button type="button" class="btn btn-pix" style="width:auto;" onclick="validateMultiChainPass(this)" data-i18n="pass.web3.validate_btn">⚡ Validate Transaction &amp; Issue Pass</button>
         </div>
         <div id="pass-mc-feedback" style="margin-top:.65rem; font-size:.86rem; color:var(--muted);"></div>
@@ -835,23 +835,28 @@ function selectPassNetwork(slug) {
         btn.style.color = active ? '#fff' : 'var(--text)';
     });
     const info = document.getElementById('pass-selected-net-info');
+    const isPt = isPtPassUi();
     if (info) {
         info.textContent = '';
-        info.appendChild(document.createTextNode('Active chain: '));
+        info.style.overflowWrap = 'anywhere';
+        info.style.wordBreak = 'break-word';
+        info.appendChild(document.createTextNode(trPass('pass.web3.active_chain_label', isPt ? 'Rede ativa:' : 'Active chain:') + ' '));
         const netStrong = document.createElement('strong');
         netStrong.style.color = 'var(--cyan)';
         netStrong.textContent = String(cfg.display_name || '');
         info.appendChild(netStrong);
-        info.appendChild(document.createTextNode(' • USDC Contract/Mint: '));
+        info.appendChild(document.createTextNode(' • ' + trPass('pass.web3.contract_mint_label', isPt ? 'Contrato/Mint USDC:' : 'USDC Contract/Mint:') + ' '));
         const contractCode = document.createElement('code');
+        contractCode.style.overflowWrap = 'anywhere';
+        contractCode.style.wordBreak = 'break-all';
         contractCode.textContent = String(cfg.usdc_contract || '');
         info.appendChild(contractCode);
     }
     const inp = document.getElementById('pass-mc-tx-input');
     if (inp) {
         inp.placeholder = cfg.type === 'solana'
-            ? 'Paste the Base58 signature of your Solana SPL USDC transfer'
-            : ('Paste the tx_hash (0x...) of your USDC transfer on ' + cfg.display_name);
+            ? trPass('pass.web3.tx_placeholder_sol', isPt ? 'Cole a assinatura Base58 da transferência Solana SPL USDC' : 'Paste the Base58 signature of your Solana SPL USDC transfer')
+            : trPass('pass.web3.tx_placeholder_evm_tpl', isPt ? 'Cole o tx_hash (0x...) da transferência USDC na {chain}' : 'Paste the tx_hash (0x...) of your USDC transfer on {chain}').replace('{chain}', String(cfg.display_name || ''));
     }
 }
 
@@ -2651,6 +2656,12 @@ const PASS_I18N_EXTRA = {
         'pass.web3.copy_evm': 'Copiar EVM',
         'pass.web3.sol_label': 'Carteira Solana (SPL USDC):',
         'pass.web3.copy_sol': 'Copiar Solana',
+        'pass.web3.active_chain_label': 'Rede ativa:',
+        'pass.web3.usdc_contract_label': 'Contrato USDC:',
+        'pass.web3.contract_mint_label': 'Contrato/Mint USDC:',
+        'pass.web3.tx_placeholder': '<?php echo $solanaEnabled ? 'Cole seu tx_hash USDC (0x...) ou assinatura Base58 Solana' : 'Cole seu tx_hash USDC EVM (0x...)'; ?>',
+        'pass.web3.tx_placeholder_sol': 'Cole a assinatura Base58 da transferência Solana SPL USDC',
+        'pass.web3.tx_placeholder_evm_tpl': 'Cole o tx_hash (0x...) da transferência USDC na {chain}',
         'pass.web3.validate_btn': '⚡ Validar Transação e Emitir Passe'
     },
     en: {
@@ -2790,6 +2801,12 @@ const PASS_I18N_EXTRA = {
         'pass.web3.copy_evm': 'Copy EVM',
         'pass.web3.sol_label': 'Solana Wallet (SPL USDC):',
         'pass.web3.copy_sol': 'Copy Solana',
+        'pass.web3.active_chain_label': 'Active chain:',
+        'pass.web3.usdc_contract_label': 'USDC Contract:',
+        'pass.web3.contract_mint_label': 'USDC Contract/Mint:',
+        'pass.web3.tx_placeholder': '<?php echo $solanaEnabled ? 'Paste your USDC tx_hash (0x...) or Solana Base58 signature' : 'Paste your EVM USDC tx_hash (0x...)'; ?>',
+        'pass.web3.tx_placeholder_sol': 'Paste the Base58 signature of your Solana SPL USDC transfer',
+        'pass.web3.tx_placeholder_evm_tpl': 'Paste the tx_hash (0x...) of your USDC transfer on {chain}',
         'pass.web3.validate_btn': '⚡ Validate Transaction & Issue Pass'
     }
 };
@@ -2836,6 +2853,9 @@ function applyLang(lang) {
         }
     }
     updatePixDynamicTexts(norm);
+    if (typeof selectPassChain === 'function' && typeof selectedPassChain !== 'undefined' && PASS_MULTICHAIN && PASS_MULTICHAIN[selectedPassChain]) {
+        selectPassChain(selectedPassChain);
+    }
 
     const flow = document.getElementById('payment-sections-flow');
     const stripeSec = document.getElementById('stripe-usd-section');

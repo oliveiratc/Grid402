@@ -37,12 +37,12 @@ $initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCal
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Calculadora Gratuita de Dias Úteis ANBIMA e Vencimento D+N (Feriados Bancários) | Grid402</title>
-    <meta name="description" content="Calcule dias úteis bancários na convenção ANBIMA/Febraban, projete vencimentos D+N e consulte feriados nacionais (Carnaval, Páscoa, Corpus Christi) gratuitamente. Automatize via API ou n8n.">
+    <title>Calculadora de Dias Úteis ANBIMA Gratuita | Grid402</title>
+    <meta name="description" content="Calcule dias úteis bancários na convenção ANBIMA/Febraban, projete vencimentos D+N e consulte feriados nacionais grátis. Integre via API REST.">
     <link rel="canonical" href="<?php echo htmlspecialchars($domain . '/calculadora-dias-uteis-anbima', ENT_QUOTES, 'UTF-8'); ?>">
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Calculadora Gratuita de Dias Úteis ANBIMA e Vencimento D+N (Feriados Bancários) | Grid402',
-    'description' => 'Calcule dias úteis bancários na convenção ANBIMA/Febraban, projete vencimentos D+N e veja feriados bancários do período grátis.',
+    'title' => 'Calculadora de Dias Úteis ANBIMA Gratuita | Grid402',
+    'description' => 'Calcule dias úteis bancários na convenção ANBIMA/Febraban, projete vencimentos D+N e consulte feriados nacionais grátis. Integre via API REST.',
     'path' => '/calculadora-dias-uteis-anbima',
     'card' => 'global',
     'locale' => 'pt_BR',
@@ -63,6 +63,17 @@ $initialHols = is_array($initialCalc['holidays_in_range'] ?? null) ? $initialCal
         "price": "0",
         "priceCurrency": "BRL"
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://grid402.online/" },
+        { "@type": "ListItem", "position": 2, "name": "Catálogo", "item": "https://grid402.online/catalog" },
+        { "@type": "ListItem", "position": 3, "name": "Calculadora ANBIMA", "item": "https://grid402.online/calculadora-dias-uteis-anbima" }
+      ]
     }
     </script>
     <style>

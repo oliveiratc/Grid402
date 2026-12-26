@@ -5452,7 +5452,7 @@ grid402_log_public_visit('/');
             <div class="hero-secondary-links" aria-label="Primary destinations">
                 <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 36 Endpoints →</a>
                 <a href="/agents" data-i18n="hero.btn.agents">AI Agents Hub (x402)</a>
-                <a href="/console" data-i18n="hero.btn.console">Console &amp; SDKs</a>
+                <a href="#console" data-i18n="hero.btn.console">Console &amp; SDKs</a>
                 <a href="/llms.txt" data-i18n="hero.btn.llms">llms.txt Documentation</a>
             </div>
             <p style="margin: 1rem auto 0; font-size: var(--text-sm); color: var(--text-muted); text-align: center;" data-i18n-html="hero.subnote">

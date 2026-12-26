@@ -33,12 +33,12 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador Gratuito de E-mail B2B (MX, SPF, DMARC e Descartáveis) | Grid402</title>
-    <meta name="description" content="Valide gratuitamente se um e-mail corporativo ou lead é válido, descartável ou sem MX/SPF/DMARC. 100% Zero-PII (LGPD): seu e-mail nunca é salvo em disco ou listas.">
+    <title>Verificador Gratuito de E-mail B2B (LGPD) | Grid402</title>
+    <meta name="description" content="Cheque entregabilidade de e-mails B2B (RFC, MX, SPF, DMARC e descartáveis) grátis e Zero-PII: nenhum endereço é salvo em disco, logs ou listas.">
     <link rel="canonical" href="<?php echo htmlspecialchars($domain . '/verificador-email-b2b', ENT_QUOTES, 'UTF-8'); ?>">
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Verificador Gratuito de E-mail B2B (MX, SPF, DMARC e Descartáveis) | Grid402',
-    'description' => 'Cheque entregabilidade de e-mails B2B (MX, SPF, DMARC e bloqueio de domínios temporários) grátis e em conformidade Zero-PII LGPD.',
+    'title' => 'Verificador Gratuito de E-mail B2B (LGPD) | Grid402',
+    'description' => 'Cheque entregabilidade de e-mails B2B (RFC, MX, SPF, DMARC e descartáveis) grátis e Zero-PII: nenhum endereço é salvo em disco, logs ou listas.',
     'path' => '/verificador-email-b2b',
     'card' => 'global',
     'locale' => 'pt_BR',
@@ -59,6 +59,17 @@ $quotaNow = grid402_tools_rate_limit_check('email_check', null, $dailyLimit, fal
         "price": "0",
         "priceCurrency": "BRL"
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://grid402.online/" },
+        { "@type": "ListItem", "position": 2, "name": "Catálogo", "item": "https://grid402.online/catalog" },
+        { "@type": "ListItem", "position": 3, "name": "Verificador de E-mail B2B", "item": "https://grid402.online/verificador-email-b2b" }
+      ]
     }
     </script>
     <style>
