@@ -818,6 +818,7 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
 
     $dayRequests = max(0, (int) ($dayRow['requests'] ?? 0));
     $dayHumanPageViews = max(0, (int) ($dayRow['page_views'] ?? 0));
+    $dayUniqueVisitors = max(0, (int) ($dayRow['unique_visitors'] ?? 0));
     $m2mRequests = max(0, (int) ($metrics['total_requests'] ?? 0));
     $challenges402 = max(0, (int) ($metrics['status_counts']['402'] ?? 0));
 
@@ -881,6 +882,7 @@ function grid402_generate_trend_snapshot(?string $targetDate = null, bool $force
             'umami_http_status' => isset($umami['http_status']) && (int) $umami['http_status'] > 0 ? (int) $umami['http_status'] : null,
             'umami_reason' => isset($umami['reason']) && is_string($umami['reason']) ? $umami['reason'] : ($umamiStatus === 'live' ? 'ok' : 'unavailable'),
             'umami_visitors' => $umamiVisitors,
+            'unique_visitors_local' => $dayUniqueVisitors,
             'umami_visits' => max(0, (int) ($umami['visits'] ?? 0)),
             'umami_pageviews' => $umamiPageviews,
             'umami_bounce_rate_pct' => (float) ($umami['bounce_rate'] ?? 0.0),

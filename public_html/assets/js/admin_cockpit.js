@@ -56,7 +56,7 @@ function renderTrendsPanel(snapshot, trends) {
             if (uSt === 'live') {
                 uText = 'Umami API: LIVE'; uClr = '#34D399'; uBdr = '#10B981';
             } else if (uReason === 'missing_env') {
-                uText = 'Umami API: UNAVAILABLE · sem .env/API key';
+                uText = 'Umami Hobby (API exige Pro) · Visitantes via Zero-DB'; uClr = '#38BDF8'; uBdr = '#0284C7';
             } else if (uHttp > 0) {
                 uText = 'Umami API: UNAVAILABLE · HTTP ' + uHttp; uClr = '#FCA5A5'; uBdr = '#EF4444';
             } else if (uReason === 'network_error' || uReason === 'curl_init_failed') {
@@ -67,16 +67,20 @@ function renderTrendsPanel(snapshot, trends) {
             umamiBadge.style.borderColor = uBdr;
         }
         const umamiLive = (String(aud.umami_status || '') === 'live' || Number(aud.umami_visitors || 0) > 0);
+        const localUv = Number(aud.unique_visitors_local || 0);
+        const showLocalUv = !umamiLive && localUv > 0;
         const viewsDisplay = Number(aud.umami_pageviews || 0) > 0 ? Number(aud.umami_pageviews || 0) : Number(aud.human_page_views || 0);
         const visLabelEl = document.getElementById('trend-kpi-visitors-label');
-        if (visLabelEl) visLabelEl.textContent = umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)';
+        if (visLabelEl) visLabelEl.textContent = umamiLive ? 'Visitantes Web (Umami 24h)' : (showLocalUv ? 'Visitantes Únicos 24h (Zero-DB)' : 'Audiência Web 24h (Zero-DB)');
         const visEl = document.getElementById('trend-kpi-visitors');
-        if (visEl) visEl.textContent = String(umamiLive ? Number(aud.umami_visitors || 0) : viewsDisplay);
+        if (visEl) visEl.textContent = String(umamiLive ? Number(aud.umami_visitors || 0) : (showLocalUv ? localUv : viewsDisplay));
         const visSub = document.getElementById('trend-kpi-visitors-sub');
         if (visSub) {
             const suffix = umamiLive
                 ? (viewsDisplay + ' views')
-                : 'views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a>';
+                : (showLocalUv
+                    ? (viewsDisplay + ' views HTML · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Hobby ↗</a>')
+                    : 'views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Hobby ↗</a>');
             visSub.innerHTML = suffix;
         }
 
@@ -107,7 +111,13 @@ function renderTrendsPanel(snapshot, trends) {
                     + '<td style="padding: 0.6rem; font-weight: 700; color: ' + clr + ';">' + safeHtmlText(dScore) + '</td>'
                     + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">US$ ' + Number(dRev.today_usdc || 0).toFixed(4) + '</td>'
                     + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dRev.paid_requests || 0) + '</td>'
-                    + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + Number(dAud.umami_visitors || 0) + '</td>'
+                    + '<td style="padding: 0.6rem; font-family: var(--font-mono);">'
+                    + (Number(dAud.umami_visitors || 0) > 0
+                        ? Number(dAud.umami_visitors || 0)
+                        : (Number(dAud.unique_visitors_local || 0) > 0
+                            ? (Number(dAud.unique_visitors_local || 0) + ' <small style="color: var(--text-muted); font-size: 0.68rem;">Zero-DB</small>')
+                            : '0'))
+                    + '</td>'
                     + '<td style="padding: 0.6rem; font-family: var(--font-mono);">' + rowViews + '</td>'
                     + '<td style="padding: 0.6rem; font-family: var(--font-mono); color: var(--text-muted);">US$ ' + Number(dRev.wallets_balance_total_usdc || 0).toFixed(4) + '</td>'
                     + '</tr>';

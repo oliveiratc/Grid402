@@ -465,9 +465,9 @@ $x402scanMaskAddr = static function (?string $addr): string {
                     $umamiBadgeColor = '#34D399';
                     $umamiBadgeBorder = '#10B981';
                 } elseif ($umamiDiagReason === 'missing_env') {
-                    $umamiBadgeText = 'Umami API: UNAVAILABLE · sem .env/API key';
-                    $umamiBadgeColor = '#FDE68A';
-                    $umamiBadgeBorder = '#F59E0B';
+                    $umamiBadgeText = 'Umami Hobby (API exige Pro) · Visitantes via Zero-DB';
+                    $umamiBadgeColor = '#38BDF8';
+                    $umamiBadgeBorder = '#0284C7';
                 } elseif ($umamiDiagHttp > 0) {
                     $umamiBadgeText = 'Umami API: UNAVAILABLE · HTTP ' . $umamiDiagHttp;
                     $umamiBadgeColor = '#FCA5A5';
@@ -520,11 +520,13 @@ $x402scanMaskAddr = static function (?string $addr): string {
                             ? (int) $aud['umami_pageviews']
                             : (int) ($aud['human_page_views'] ?? 0);
                         $umamiLive = (($aud['umami_status'] ?? 'unavailable') === 'live') || ((int) ($aud['umami_visitors'] ?? 0) > 0);
+                        $localUv = (int) ($aud['unique_visitors_local'] ?? 0);
+                        $showLocalUv = !$umamiLive && $localUv > 0;
                         ?>
-                        <div class="kpi-label" id="trend-kpi-visitors-label"><?php echo $umamiLive ? 'Visitantes Web (Umami 24h)' : 'Audiência Web 24h (Zero-DB)'; ?></div>
-                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo $umamiLive ? (int) ($aud['umami_visitors'] ?? 0) : $viewsDisplay; ?></div>
+                        <div class="kpi-label" id="trend-kpi-visitors-label"><?php echo $umamiLive ? 'Visitantes Web (Umami 24h)' : ($showLocalUv ? 'Visitantes Únicos 24h (Zero-DB)' : 'Audiência Web 24h (Zero-DB)'); ?></div>
+                        <div class="kpi-value" id="trend-kpi-visitors"><?php echo $umamiLive ? (int) ($aud['umami_visitors'] ?? 0) : ($showLocalUv ? $localUv : $viewsDisplay); ?></div>
                         <div class="kpi-sub" id="trend-kpi-visitors-sub">
-                            <?php if ($umamiLive): ?><?php echo $viewsDisplay; ?> views<?php else: ?>views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Web ↗</a><?php endif; ?>
+                            <?php if ($umamiLive): ?><?php echo $viewsDisplay; ?> views<?php elseif ($showLocalUv): ?><?php echo $viewsDisplay; ?> views HTML · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Hobby ↗</a><?php else: ?>views HTML humanos · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Umami Hobby ↗</a><?php endif; ?>
                         </div>
                     </div>
 
@@ -556,7 +558,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 } elseif (($aud['umami_status'] ?? 'unavailable') === 'live') {
                                     echo 'Umami conectado (sem UTM no período)';
                                 } else {
-                                    echo 'Tracker web ativo (Hobby) · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Abrir Umami Cloud ↗</a>';
+                                    echo 'Tracker web ativo (Hobby · API exige Pro) · <a href="https://cloud.umami.is" target="_blank" rel="noopener noreferrer" style="color: var(--accent);">Abrir Umami Cloud ↗</a>';
                                 }
                             ?></strong></div>
                         </div>
@@ -578,7 +580,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                 <th style="padding: 0.6rem;">Tendência</th>
                                 <th style="padding: 0.6rem;">Telemetria (USDC)</th>
                                 <th style="padding: 0.6rem;">Registros pagos (legado)</th>
-                                <th style="padding: 0.6rem;">Visitantes (Umami)</th>
+                                <th style="padding: 0.6rem;" title="Umami Pro quando ativo; senão contador diário Zero-DB/Zero-PII sem cookies">Visitantes Únicos</th>
                                 <th style="padding: 0.6rem;">Visualizações</th>
                                 <th style="padding: 0.6rem;">Saldo Total</th>
                             </tr>
@@ -603,7 +605,19 @@ $x402scanMaskAddr = static function (?string $addr): string {
                                         <td style="padding: 0.6rem; font-weight: 700; color: <?php echo $scoreColor; ?>;"><?php echo htmlspecialchars($dScore, ENT_QUOTES, 'UTF-8'); ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono); color: #00F0FF; font-weight: 700;">US$ <?php echo number_format((float) ($dRev['today_usdc'] ?? 0), 4); ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo (int) ($dRev['paid_requests'] ?? 0); ?></td>
-                                        <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo (int) ($dAud['umami_visitors'] ?? 0); ?></td>
+                                        <?php
+                                        $rowUmamiUv = (int) ($dAud['umami_visitors'] ?? 0);
+                                        $rowLocalUv = (int) ($dAud['unique_visitors_local'] ?? 0);
+                                        ?>
+                                        <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php
+                                            if ($rowUmamiUv > 0) {
+                                                echo $rowUmamiUv;
+                                            } elseif ($rowLocalUv > 0) {
+                                                echo $rowLocalUv . ' <small style="color: var(--text-muted); font-size: 0.68rem;">Zero-DB</small>';
+                                            } else {
+                                                echo '0';
+                                            }
+                                        ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono);"><?php echo $rowViews; ?></td>
                                         <td style="padding: 0.6rem; font-family: var(--font-mono); color: var(--text-muted);">US$ <?php echo number_format((float) ($dRev['wallets_balance_total_usdc'] ?? 0), 4); ?></td>
                                     </tr>

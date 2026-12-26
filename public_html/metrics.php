@@ -999,6 +999,32 @@ function grid402_record_page_visit(?string $path = null, ?string $ip = null, ?st
                 arsort($metrics['daily'][$today]['routes']);
                 $metrics['daily'][$today]['routes'] = array_slice($metrics['daily'][$today]['routes'], 0, 60, true);
             }
+
+            // Visitantes únicos diários Zero-DB / Zero-PII (HMAC rotativo por dia, sem cookies, LGPD)
+            $uvIp = $ip !== null
+                ? trim($ip)
+                : (function_exists('grid402_get_trusted_client_ip') ? grid402_get_trusted_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+            $uvSecret = function_exists('grid402_ip_hash_secret')
+                ? grid402_ip_hash_secret('grid402_daily_uv')
+                : (defined('GRID402_CRON_SECRET') ? (string) GRID402_CRON_SECRET : 'grid402_daily_uv');
+            $uvHash = substr(hash_hmac('sha256', $today . '|' . $uvIp . '|' . $effectiveUa, $uvSecret), 0, 12);
+            if (!isset($metrics['daily'][$today]['unique_human_hashes']) || !is_array($metrics['daily'][$today]['unique_human_hashes'])) {
+                $metrics['daily'][$today]['unique_human_hashes'] = [];
+            }
+            if (!isset($metrics['daily'][$today]['unique_visitors'])) {
+                $metrics['daily'][$today]['unique_visitors'] = count($metrics['daily'][$today]['unique_human_hashes']);
+            }
+            if (!isset($metrics['daily'][$today]['unique_human_hashes'][$uvHash]) && count($metrics['daily'][$today]['unique_human_hashes']) < 5000) {
+                $metrics['daily'][$today]['unique_human_hashes'][$uvHash] = 1;
+                $metrics['daily'][$today]['unique_visitors'] = (int) $metrics['daily'][$today]['unique_visitors'] + 1;
+            }
+        }
+
+        // Remove hashes rotativos de dias anteriores imediatamente (preserva apenas o inteiro unique_visitors)
+        foreach ($metrics['daily'] as $dKey => $dVal) {
+            if ($dKey !== $today && is_array($dVal) && array_key_exists('unique_human_hashes', $dVal)) {
+                unset($metrics['daily'][$dKey]['unique_human_hashes']);
+            }
         }
 
         // Rotação determinística: manter apenas os 14 dias mais recentes
