@@ -117,7 +117,7 @@ $slowChk = grid402_x402_guard_validate_input($noResolverBody, null, ['dns_resolv
 assert_dns(!$slowChk['ok'] && ($slowChk['code'] ?? 0) === 503 && ($slowChk['error'] ?? '') === 'DNS_RESOLUTION_TIMEOUT', 'Orcamento excedido deve falhar com 503 DNS_RESOLUTION_TIMEOUT');
 
 // 10. DNS indisponivel (false e excecao) -> DNS_RESOLUTION_UNAVAILABLE (503)
-$falseResolver = static fn (string $h, int $t): false => false;
+$falseResolver = static fn (string $h, int $t): bool => false;
 $falseChk = grid402_x402_guard_validate_input($noResolverBody, null, ['dns_resolver' => $falseResolver]);
 assert_dns(!$falseChk['ok'] && ($falseChk['code'] ?? 0) === 503 && ($falseChk['error'] ?? '') === 'DNS_RESOLUTION_UNAVAILABLE', 'DNS false deve falhar com 503 DNS_RESOLUTION_UNAVAILABLE');
 
