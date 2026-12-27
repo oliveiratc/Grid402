@@ -76,9 +76,10 @@ $cleanSolicitante = trim($cleanSolicitante);
       "inLanguage": "pt-BR",
       "description": "Gerador self-service de Dossiê 360º KYB de empresas brasileiras (Receita Federal, Simples Nacional/MEI, Sanções CGU CEIS/CNEP e Classificação Determinística de Regras) com exportação PDF e pagamento via Pix sem mensalidade.",
       "offers": {
-        "@type": "Offer",
-        "name": "Starter Pass (400 créditos = 40 Dossiês KYB)",
-        "price": "12.00",
+        "@type": "AggregateOffer",
+        "lowPrice": "4.90",
+        "highPrice": "12.00",
+        "offerCount": "2",
         "priceCurrency": "BRL",
         "availability": "https://schema.org/InStock",
         "url": "https://grid402.online/pass?tier=starter&method=pix"
@@ -576,7 +577,7 @@ $cleanSolicitante = trim($cleanSolicitante);
             <h2 class="section-h2">4. Verificação Criptográfica de Oráculo (_oracle_proof)</h2>
             <div id="report-proof-box" class="proof-code"></div>
             <p style="font-size:.8rem;color:var(--muted);margin:.6rem 0 0;">
-                Este relatório processa exclusivamente registros públicos empresariais (LGPD Art. 1º / Lei 12.527/2011 — Zero-PII) e pode ser auditado offline via assinatura ECDSA secp256k1 em <code>POST https://grid402.online/api/v1/verify</code>.
+                Este relatório processa exclusivamente registros públicos empresariais (LGPD Art. 1º / Lei 12.527/2011 — Zero-PII) e pode ser auditado offline via assinatura ECDSA secp256k1 em <code>POST https://grid402.online/api/v1/verify</code>. <strong>Limitações:</strong> não inclui QSA/CPF de sócios, certidões estaduais/municipais, protestos em cartório nem processos judiciais.
             </p>
         </div>
     </article>

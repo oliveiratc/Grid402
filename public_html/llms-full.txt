@@ -291,7 +291,7 @@ Resposta de verificacao:
 - Descricao: Extrai paginas web publicas HTTP/HTTPS com protecao rigorosa contra SSRF (resolucao DNS previa bloqueando loopback/LAN/metadata, max 3 redirects, limite 1 MB, timeout 5s) e devolve Markdown limpo, titulo, descricao e links absolutos assinados com `_oracle_proof`.
 
 ### 25. Auditoria de E-mail e Entregabilidade B2B (Zero-PII)
-- Rota: `GET /api/v1/email-verify?email={email}`
+- Rota: `POST /api/v1/email-verify` (corpo JSON `{"email":"contato@grid402.online"}`; `GET` apenas legado)
 - Tarifa: 0.0050 USDC (1 credito)
 - Exemplo: `/api/v1/email-verify?email=contato@grid402.online`
 - Descricao: Valida sintaxe RFC, registros DNS MX, politicas SPF e DMARC, dominios descartaveis (disposable), provedores gratuitos e enderecos role-based retornando `deliverability_score` (0 a 100) e `verdict` (`VALID`, `RISKY`, `INVALID`). Estritamente Zero-PII: nunca persiste o e-mail bruto em disco.

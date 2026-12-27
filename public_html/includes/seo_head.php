@@ -93,7 +93,7 @@ function grid402_render_seo_head(array $opts = []): void
     echo "      var cfg = {$adsCfgJson};\n";
     echo "      var CONSENT_KEY = 'grid402_ads_consent_v1';\n";
     echo "      var TIER_BRL = { micro: 4.9, starter: 12, pro: 29, finance_pack: 29.9, fleet: 115 };\n";
-    echo "      var PII_KEYS = { cnpj: 1, cpf: 1, email: 1, payer_email: 1, token: 1, pass_token: 1, name: 1, phone: 1, ip: 1 };\n";
+    echo "      var PII_KEYS = { cnpj: 1, cpf: 1, email: 1, payer_email: 1, token: 1, pass_token: 1, name: 1, phone: 1, ip: 1, url: 1, targeturl: 1, query: 1, challenge: 1, paymentrequiredheader: 1 };\n";
     echo "      window.dataLayer = window.dataLayer || [];\n";
     echo "      function gtag(){ window.dataLayer.push(arguments); }\n";
     echo "      window.gtag = window.gtag || gtag;\n";

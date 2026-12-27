@@ -169,7 +169,10 @@ elseif ($id === 'x402-guard') $curlCmd = 'curl -X POST https://grid402.online/ap
 </div>
 <script>
 const input=document.getElementById('filter');
-input.addEventListener('input',()=>{const q=input.value.toLowerCase();document.querySelectorAll('#catalog tbody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none');});
+function applyCatalogFilter(){const q=input.value.trim().toLowerCase();document.querySelectorAll('#catalog tbody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none');}
+input.addEventListener('input',applyCatalogFilter);
+const initialService=(new URLSearchParams(window.location.search).get('service')||'').trim();
+if(initialService!==''){input.value=initialService;applyCatalogFilter();}
 </script>
 <script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>

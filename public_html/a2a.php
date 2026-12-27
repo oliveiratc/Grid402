@@ -128,7 +128,9 @@ function grid402_a2a_build_reply(string $userText): string {
         'crypto' => ['/api/v1/crypto', '0.0050 USDC', 'Live BTC, ETH, and SOL spot market prices.'],
         'workdays' => ['/api/v1/workdays?start_date=2026-12-01&end_date=2026-12-31', '0.0050 USDC', 'ANBIMA Brazilian banking workdays calculator.'],
         'extract' => ['/api/v1/extract?url=<https_url>', '0.0050 USDC', 'Clean HTML-to-Markdown web extraction with SSRF protection.'],
-        'email' => ['/api/v1/email-verify?email=<address>', '0.0050 USDC', 'Zero-PII email syntax, MX, SPF, DMARC, and disposable domain verification.'],
+        'email' => ['/api/v1/email-verify (POST JSON {"email":"<address>"})', '0.0050 USDC', 'Zero-PII email syntax, MX, SPF, DMARC, and disposable domain verification.'],
+        'x402-guard' => ['/api/v1/x402-guard (POST JSON)', '0.0050 USDC', 'Stateless non-custodial pre-payment inspection of HTTP 402 v2 challenges (static anti-SSRF, canonical Base USDC, prompt injection).'],
+        'guard' => ['/api/v1/x402-guard (POST JSON)', '0.0050 USDC', 'Stateless non-custodial pre-payment inspection of HTTP 402 v2 challenges (static anti-SSRF, canonical Base USDC, prompt injection).'],
         'verify' => ['/api/v1/verify', 'FREE', 'Public cryptographic verifier for Grid402 ECDSA secp256k1 _oracle_proof payloads and settlement bindings.'],
     ];
 
@@ -150,11 +152,11 @@ function grid402_a2a_build_reply(string $userText): string {
         return implode("\n", $lines);
     }
 
-    $countLabel = $paidCount > 0 ? (string) $paidCount : '34';
+    $countLabel = $paidCount > 0 ? (string) $paidCount : '35';
     return "Grid402 is an operational M2M public-data, KYB/compliance, and network-utility oracle hub ({$countLabel} paid endpoints + free /api/v1/summary and /api/v1/verify).\n"
         . "- Free discovery & health: https://grid402.online/api/v1/summary and https://grid402.online/.well-known/agent-card.json\n"
         . "- Hosted MCP (38 tools): https://grid402.online/mcp\n"
-        . "- Key skills: global sanctions (/api/v1/ofac: OFAC, UN, EU, UK, AU DFAT), GLEIF LEI (/api/v1/lei), ASIC ABN (/api/v1/abn), Brazilian KYB/CNPJ (/api/v1/dossier, /api/v1/cnpj), token safety (/api/v1/token-safety), DNS/SSL/ASN, web-to-Markdown (/api/v1/extract), and email verification (/api/v1/email-verify).\n"
+        . "- Key skills: global sanctions (/api/v1/ofac: OFAC, UN, EU, UK, AU DFAT), GLEIF LEI (/api/v1/lei), ASIC ABN (/api/v1/abn), Brazilian KYB/CNPJ (/api/v1/dossier, /api/v1/cnpj), x402 pre-payment guard (POST /api/v1/x402-guard), token safety (/api/v1/token-safety), DNS/SSL/ASN, web-to-Markdown (/api/v1/extract), and email verification (POST /api/v1/email-verify).\n"
         . "- Payments: HTTP x402 v2 USDC (Base, Polygon, Arbitrum, Solana), Prepaid Session Pass, or free sandbox via `X-Payment: demo`. Every paid response carries an ECDSA secp256k1 `_oracle_proof` verifiable at https://grid402.online/api/v1/verify.";
 }
 
