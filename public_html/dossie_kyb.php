@@ -288,7 +288,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         <h1>Gerador de Dossiê 360º KYB de CNPJ com PDF</h1>
         <p class="lead">
             Audite qualquer empresa brasileira em segundos: <strong>Receita Federal (CNPJ)</strong> + <strong>Simples Nacional / MEI</strong> + <strong>Sanções Federais CGU (CEIS/CNEP)</strong> + <strong>Veredito de Risco (APPROVED / FLAGGED / REJECTED)</strong> e assinatura criptográfica ECDSA.
-            Confira o <strong>exemplo real completo (com PDF)</strong> abaixo e comece no Pix por <strong>R$ 4,90 (5 dossiês)</strong> ou <strong>R$ 12 (40 dossiês — R$ 0,30 cada)</strong>.
+            Confira a <strong>amostra demonstrativa (dados fictícios)</strong> abaixo e comece no Pix por <strong>R$ 4,90 (5 dossiês)</strong> ou <strong>R$ 12 (40 dossiês — R$ 0,30 cada)</strong>.
         </p>
     </div>
 
@@ -321,8 +321,8 @@ $cleanSolicitante = trim($cleanSolicitante);
     <!-- Passo 1: Formulário de CNPJ + Amostra Real Completa -->
     <section id="lookup-card" class="card card-highlight no-print" aria-labelledby="titulo-busca">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
-            <h2 id="titulo-busca" style="margin:0;font-size:1.15rem;">1. Informe o CNPJ ou abra o exemplo real completo</h2>
-            <button type="button" id="btn-open-sample-dossier" class="btn btn-outline" style="padding:.52rem .95rem;font-size:.86rem;border-color:rgba(0,240,255,.5);color:var(--cyan);">👁️ Ver Exemplo Real de Dossiê (com PDF)</button>
+            <h2 id="titulo-busca" style="margin:0;font-size:1.15rem;">1. Informe o CNPJ ou abra a amostra demonstrativa (dados fictícios)</h2>
+            <button type="button" id="btn-open-sample-dossier" class="btn btn-outline" style="padding:.52rem .95rem;font-size:.86rem;border-color:rgba(0,240,255,.5);color:var(--cyan);">👁️ Ver Amostra Demonstrativa (dados fictícios)</button>
         </div>
         <form id="cnpj-form" novalidate>
             <div class="form-grid">
@@ -534,6 +534,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         <div class="print-only-header">
             <div>
                 <strong style="font-size:15pt;">Grid402 — Dossiê 360º KYB Corporativo</strong><br>
+                <span id="print-demo-notice" style="display:none;color:#B45309;font-size:9.5pt;font-weight:700;">Amostra demonstrativa — dados fictícios (sem assinatura válida)</span>
                 <span style="font-size:9pt;color:#475569;">Auditoria Verificável de Dados Públicos (Receita Federal · Simples/MEI · CGU CEIS/CNEP)</span>
             </div>
             <div style="text-align:right;font-size:9pt;color:#475569;">
@@ -874,6 +875,18 @@ $cleanSolicitante = trim($cleanSolicitante);
         const verdictObj = data.verdict || {};
         const verdictStatus = String(verdictObj.decision || verdictObj.status || data.ai_verdict || 'APPROVED').toUpperCase();
         const score = verdictObj.score ?? data.compliance_score ?? data.score ?? '—';
+        const isDemo = Boolean(data && data.is_sample_demo);
+        const demoNotice = $('print-demo-notice');
+        if (demoNotice) demoNotice.style.display = isDemo ? 'inline' : 'none';
+        const pdfBtn = $('btn-download-pdf');
+        if (pdfBtn) {
+            pdfBtn.style.display = isDemo ? 'none' : '';
+            pdfBtn.textContent = '⬇️ Baixar PDF Oficial (A4)';
+        }
+        const jsonBtn = $('btn-download-json');
+        if (jsonBtn) {
+            jsonBtn.textContent = isDemo ? '⬇️ Baixar JSON Demonstrativo' : '⬇️ Baixar JSON Assinado';
+        }
         const summaryText = verdictObj.summary || verdictObj.reason || (Array.isArray(verdictObj.reasons) ? verdictObj.reasons.join(' · ') : 'Auditoria corporativa consolidada a partir de fontes públicas oficiais.');
 
         const banner = $('verdict-banner');
