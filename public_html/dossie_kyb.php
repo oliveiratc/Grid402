@@ -633,48 +633,48 @@ $cleanSolicitante = trim($cleanSolicitante);
 
     const SAMPLE_REAL_DOSSIER = {
         is_sample_demo: true,
-        cnpj: '00000000000191',
+        cnpj: '00000000000000',
         verdict: {
             decision: 'APPROVED',
             score: 100,
-            summary: 'AMOSTRA ILUSTRATIVA — Empresa com cadastro ATIVO na Receita Federal e Nada Consta nos cadastros federais CGU CEIS/CNEP.'
+            summary: 'DEMONSTRAÇÃO FICTÍCIA — Dados sintéticos apenas para visualização de layout. Não representa empresa real nem possui assinatura válida.'
         },
         cnpj_data: {
-            cnpj: '00000000000191',
-            razao_social: 'BANCO DO BRASIL SA',
-            nome_fantasia: 'DIRECAO GERAL',
-            situacao_cadastral: 'ATIVA',
-            data_abertura: '1966-08-01',
-            capital_social: 120000000000.00,
-            cnae_fiscal: '6422100',
-            cnae_fiscal_descricao: 'Bancos múltiplos, com carteira comercial',
-            logradouro: 'SAUN QUADRA 5 LOTE B TORRE I, II E III',
-            numero: 'S/N',
-            bairro: 'ASA NORTE',
-            municipio: 'BRASILIA',
-            uf: 'DF'
+            cnpj: '00000000000000',
+            razao_social: 'EMPRESA EXEMPLO DEMONSTRACAO LTDA (FICTICIA)',
+            nome_fantasia: 'EXEMPLO DEMO',
+            situacao_cadastral: 'ATIVA (EXEMPLO)',
+            data_abertura: '2020-01-15',
+            capital_social: 100000.00,
+            cnae_fiscal: '6201501',
+            cnae_fiscal_descricao: 'Desenvolvimento de programas de computador sob encomenda',
+            logradouro: 'RUA EXEMPLO FICTICIO',
+            numero: '100',
+            bairro: 'CENTRO',
+            municipio: 'SAO PAULO',
+            uf: 'SP'
         },
         simples: {
-            optante_simples: false,
+            optante_simples: true,
             optante_mei: false,
-            data_opcao_simples: '—',
+            data_opcao_simples: '2020-01-15',
             data_exclusao_simples: '—'
         },
         sanctions: {
             has_sanctions: false,
             total_sanctions: 0,
-            cadastros_consultados: ['CEIS', 'CNEP (CGU)'],
+            cadastros_consultados: ['CEIS', 'CNEP (CGU — exemplo fictício)'],
             sanctions: []
         },
         _meta: {
-            source_authority: 'Receita Federal + CGU CEIS/CNEP (Amostra Ilustrativa Estática)',
-            fetched_at: '2026-11-26T18:00:00Z'
+            source_authority: 'DEMONSTRAÇÃO FICTÍCIA ESTÁTICA (não é consulta oficial)',
+            fetched_at: '2026-01-01T00:00:00Z'
         },
         _oracle_proof: {
-            oracle_address: '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
-            algorithm: 'secp256k1-sha256',
-            data_hash: '0xSAMPLE_DEMONSTRATION_HASH_EMITIDO_COM_ASSINATURA_REAL_NO_DOSSIE_PAGO',
-            signature: '0xSAMPLE_DEMONSTRATION_ECDSA_SIGNATURE_VALIDAVEL_EM_POST_API_V1_VERIFY'
+            oracle_address: 'DEMONSTRACAO_SEM_CHAVE_APLICADA',
+            algorithm: 'secp256k1-sha256 (ilustrativo)',
+            data_hash: 'DEMONSTRACAO_FICTICIA_NAO_VALIDAVEL',
+            signature: 'DEMONSTRACAO_FICTICIA_NAO_VALIDA_PARA_AUDITORIA'
         }
     };
 
@@ -746,7 +746,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         hideAlert();
         lastDossierPayload = SAMPLE_REAL_DOSSIER;
         renderFullReport(SAMPLE_REAL_DOSSIER, null);
-        $('credits-after-badge').textContent = '👁️ AMOSTRA REAL ILUSTRATIVA (Banco do Brasil) — Teste o botão "Baixar PDF Oficial (A4)" ao lado ou desbloqueie seu CNPJ acima por R$ 4,90 ou R$ 12.';
+        $('credits-after-badge').textContent = '👁️ DEMONSTRAÇÃO FICTÍCIA (não é empresa real nem assinatura válida) — Teste o botão "Baixar PDF (A4)" ao lado ou consulte seu CNPJ real acima.';
     }
 
     async function loadPreview(cnpjDigits, options = {}) {

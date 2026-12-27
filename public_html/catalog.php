@@ -138,12 +138,13 @@ ksort($services);
                 elseif ($id === 'sec-company') $example .= '?ticker=AAPL&forms=10-K,10-Q&limit=5';
                 elseif ($id === 'vuln-audit') $example .= '?id=CVE-2021-44228';
                 elseif ($id === 'chain-telemetry') $example .= '?chain=base';
-elseif ($id === 'x402-guard') $curlCmd = 'curl -X POST https://grid402.online/api/v1/x402-guard -H "Content-Type: application/json" -H "X-Payment: demo" -d \'{"targetUrl":"https://api.exemplo.com/data","challenge":{"x402Version":2,"accepts":[{"scheme":"exact","network":"eip155:8453","asset":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913","amount":"5000","payTo":"0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"}]}}\'';
                 $priceDisplay = ($price === 'Gratuito') ? 'Free' : (string)$price;
                 if ($id === 'verify') {
                     $curlCmd = 'curl -X POST https://grid402.online/api/v1/verify -H "Content-Type: application/json" -d @oracle_response.json';
                 } elseif ($id === 'batch') {
                     $curlCmd = 'curl -X POST https://grid402.online/api/v1/batch -H "Content-Type: application/json" -H "X-Payment: $GRID402_SESSION_PASS" -d \'{"items":[{"service":"dns","params":{"domain":"base.org"}},{"service":"token-safety","params":{"chain":"base","address":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"}}]}\'';
+                } elseif ($id === 'x402-guard') {
+                    $curlCmd = 'curl -X POST https://grid402.online/api/v1/x402-guard -H "Content-Type: application/json" -H "X-Payment: demo" -d \'{"targetUrl":"https://api.example.com/data","challenge":{"x402Version":2,"accepts":[{"scheme":"exact","network":"eip155:8453","asset":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913","amount":"5000","payTo":"0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"}]}}\'';
                 } elseif ($id === 'pass') {
                     $curlCmd = 'curl -H "PAYMENT-SIGNATURE: $X402_SIGNED_PAYLOAD" https://grid402.online/api/v1/pass';
                 } else {
@@ -168,11 +169,12 @@ elseif ($id === 'x402-guard') $curlCmd = 'curl -X POST https://grid402.online/ap
     <a class="cta secondary" href="/agents" data-i18n="catalog.cta.agents">Agent guide →</a>
 </div>
 <script>
+const VALID_SERVICE_IDS = new Set(<?php echo json_encode(array_values(array_keys($services)), JSON_UNESCAPED_SLASHES); ?>);
 const input=document.getElementById('filter');
 function applyCatalogFilter(){const q=input.value.trim().toLowerCase();document.querySelectorAll('#catalog tbody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none');}
 input.addEventListener('input',applyCatalogFilter);
-const initialService=(new URLSearchParams(window.location.search).get('service')||'').trim();
-if(initialService!==''){input.value=initialService;applyCatalogFilter();}
+const rawService=(new URLSearchParams(window.location.search).get('service')||'').trim().toLowerCase();
+if(VALID_SERVICE_IDS.has(rawService)){input.value=rawService;applyCatalogFilter();}
 </script>
 <script src="/assets/js/i18n.js?v=3.12.0"></script>
 </body>

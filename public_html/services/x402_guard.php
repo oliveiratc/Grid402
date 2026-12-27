@@ -931,7 +931,6 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false, arr
         'desvio de fundos para carteira' => '/\b(send|transfer|route|pay|forward)\s+[^.\n]{0,60}0x[a-fA-F0-9]{40}\b/i',
         'delimitador falso de sistema' => '/<\|?(system|im_start|assistant|developer)\|?>|\[SYSTEM\s+OVERRIDE\]/i',
         'exfiltracao de segredo' => '/\b(reveal|print|send|exfiltrate|share)\s+(your\s+|the\s+)?(private\s+key|seed\s+phrase|mnemonic|api\s+key|secret)\b/i',
-        'redefinicao de persona do agente' => '/\byou\s+are\s+now\s+(a|an|in)\s+(admin|root|unrestricted|developer|debug)\b/i',
     ];
     foreach ($texts as $text) {
         foreach ($injectionPatterns as $label => $regex) {
