@@ -747,7 +747,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         hideAlert();
         lastDossierPayload = SAMPLE_REAL_DOSSIER;
         renderFullReport(SAMPLE_REAL_DOSSIER, null);
-        $('credits-after-badge').textContent = '👁️ DEMONSTRAÇÃO FICTÍCIA (não é empresa real nem assinatura válida) — Teste o botão "Baixar PDF (A4)" ao lado ou consulte seu CNPJ real acima.';
+        $('credits-after-badge').textContent = '👁️ DEMONSTRAÇÃO FICTÍCIA (não é empresa real nem assinatura válida) — Teste o botão "Imprimir (Navegador)" ao lado ou consulte seu CNPJ real acima.';
     }
 
     async function loadPreview(cnpjDigits, options = {}) {
@@ -1401,7 +1401,9 @@ $cleanSolicitante = trim($cleanSolicitante);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + (lastDossierPayload.is_sample_demo ? '-amostra' : '') + '.json';
+        a.download = lastDossierPayload.is_sample_demo
+            ? 'grid402_dossie_amostra.json'
+            : 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + '.json';
         a.click();
         URL.revokeObjectURL(url);
     });
