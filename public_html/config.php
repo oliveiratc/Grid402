@@ -209,9 +209,158 @@ if (!function_exists('grid402_atomic_write')) {
 }
 
 // 2. Parâmetros x402 e Blockchain (Base / USDC)
-define('GRID402_WALLET_ADDRESS', strtolower((string) grid402_env('GRID402_WALLET_ADDRESS', '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90')));
+if (!function_exists('grid402_legacy_evm_wallet_hashes')) {
+    /**
+     * Hashes SHA-256 dos endereços EVM legados desativados (lowercase),
+     * evitando literais legados no código-fonte e bloqueando reuso acidental.
+     *
+     * @return string[]
+     */
+    function grid402_legacy_evm_wallet_hashes(): array {
+        return [
+            '3bddd4418556da40c2f64a9d8291d849351945088fb266bc406da8cb7530e512',
+            'f0bd5ea67b7bcde4d9ea903e3a93995770c0249db6ffcc1b85316d3766f0c5e9',
+        ];
+    }
+}
+
+if (!function_exists('grid402_is_valid_evm_recipient')) {
+    function grid402_is_valid_evm_recipient(string $address): bool {
+        $addr = strtolower(trim($address));
+        if (preg_match('/^0x[a-f0-9]{40}$/', $addr) !== 1) {
+            return false;
+        }
+        if ($addr === '0x0000000000000000000000000000000000000000') {
+            return false;
+        }
+        $addrHash = hash('sha256', $addr);
+        foreach (grid402_legacy_evm_wallet_hashes() as $blockedHash) {
+            if (hash_equals($blockedHash, $addrHash)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+if (!function_exists('grid402_is_valid_solana_address')) {
+    function grid402_is_valid_solana_address(string $address): bool {
+        return preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', trim($address)) === 1;
+    }
+}
+
+if (!function_exists('grid402_hex_to_dec_string')) {
+    /**
+     * Converte string hexadecimal arbitraria (sem 0x, ate 64 hex chars / uint256)
+     * para string decimal exata sem depender de bcmath/gmp.
+     */
+    function grid402_hex_to_dec_string(string $hex): string {
+        $clean = ltrim(strtolower(trim($hex)), '0');
+        if ($clean === '') {
+            return '0';
+        }
+        if (strlen($clean) <= 14) {
+            return (string) hexdec($clean);
+        }
+        $dec = [0];
+        $len = strlen($clean);
+        for ($i = 0; $i < $len; $i++) {
+            $carry = hexdec($clean[$i]);
+            for ($j = count($dec) - 1; $j >= 0; $j--) {
+                $val = $dec[$j] * 16 + $carry;
+                $dec[$j] = $val % 10;
+                $carry = intdiv($val, 10);
+            }
+            while ($carry > 0) {
+                array_unshift($dec, $carry % 10);
+                $carry = intdiv($carry, 10);
+            }
+        }
+        return implode('', $dec);
+    }
+}
+
+if (!function_exists('grid402_dec_normalize')) {
+    function grid402_dec_normalize(string $dec): string {
+        $clean = ltrim(trim($dec), '0');
+        return $clean === '' ? '0' : $clean;
+    }
+}
+
+if (!function_exists('grid402_dec_cmp')) {
+    /**
+     * Comparacao exata de inteiros decimais nao negativos arbitrarios (-1, 0 ou 1).
+     */
+    function grid402_dec_cmp(string $a, string $b): int {
+        $na = grid402_dec_normalize($a);
+        $nb = grid402_dec_normalize($b);
+        if (strlen($na) !== strlen($nb)) {
+            return strlen($na) < strlen($nb) ? -1 : 1;
+        }
+        $cmp = strcmp($na, $nb);
+        return $cmp === 0 ? 0 : ($cmp < 0 ? -1 : 1);
+    }
+}
+
+if (!function_exists('grid402_dec_add')) {
+    /**
+     * Soma exata de inteiros decimais nao negativos arbitrarios sem overflow int64/float.
+     */
+    function grid402_dec_add(string $a, string $b): string {
+        $na = grid402_dec_normalize($a);
+        $nb = grid402_dec_normalize($b);
+        $i = strlen($na) - 1;
+        $j = strlen($nb) - 1;
+        $carry = 0;
+        $res = '';
+        while ($i >= 0 || $j >= 0 || $carry > 0) {
+            $da = $i >= 0 ? (ord($na[$i--]) - 48) : 0;
+            $db = $j >= 0 ? (ord($nb[$j--]) - 48) : 0;
+            $sum = $da + $db + $carry;
+            $res = chr(($sum % 10) + 48) . $res;
+            $carry = intdiv($sum, 10);
+        }
+        return grid402_dec_normalize($res);
+    }
+}
+
+if (!function_exists('grid402_parse_erc20_amount_dec')) {
+    /**
+     * Extrai string decimal exata (uint256) do campo `data` de um log ERC-20 Transfer.
+     * Retorna null para hex malformado ou superior a 256 bits.
+     */
+    function grid402_parse_erc20_amount_dec(string $dataHex): ?string {
+        $raw = strtolower(trim($dataHex));
+        if (str_starts_with($raw, '0x')) {
+            $raw = substr($raw, 2);
+        }
+        if ($raw === '') {
+            return '0';
+        }
+        if (preg_match('/^[a-f0-9]{1,64}$/', $raw) !== 1) {
+            return null;
+        }
+        return grid402_hex_to_dec_string($raw);
+    }
+}
+
+$grid402WalletRaw = strtolower(trim((string) grid402_env('GRID402_WALLET_ADDRESS', '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90')));
+if (!grid402_is_valid_evm_recipient($grid402WalletRaw)) {
+    throw new \RuntimeException('GRID402_WALLET_ADDRESS invalida, endereco zero ou carteira legada desativada.');
+}
+$grid402WalletPin = strtolower(trim((string) grid402_env('GRID402_WALLET_PIN_SHA256', '')));
+if ($grid402WalletPin !== '' && !hash_equals($grid402WalletPin, hash('sha256', $grid402WalletRaw))) {
+    throw new \RuntimeException('GRID402_WALLET_ADDRESS diverge do pin criptografico GRID402_WALLET_PIN_SHA256.');
+}
+define('GRID402_WALLET_ADDRESS', $grid402WalletRaw);
+unset($grid402WalletRaw, $grid402WalletPin);
 define('GRID402_BASE_RPC_URL', (string) grid402_env('GRID402_BASE_RPC_URL', 'https://mainnet.base.org'));
-define('GRID402_USDC_CONTRACT', strtolower((string) grid402_env('GRID402_USDC_CONTRACT', '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913')));
+$grid402UsdcRaw = strtolower(trim((string) grid402_env('GRID402_USDC_CONTRACT', '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913')));
+if (!preg_match('/^0x[a-f0-9]{40}$/', $grid402UsdcRaw) || $grid402UsdcRaw === '0x0000000000000000000000000000000000000000') {
+    throw new \RuntimeException('GRID402_USDC_CONTRACT invalido.');
+}
+define('GRID402_USDC_CONTRACT', $grid402UsdcRaw);
+unset($grid402UsdcRaw);
 define('GRID402_CHAIN_ID', 8453); // Base Mainnet
 define('GRID402_SEPOLIA_RPC_URL', (string) grid402_env('GRID402_SEPOLIA_RPC_URL', 'https://sepolia.base.org'));
 define('GRID402_SEPOLIA_CHAIN_ID', 84532); // Base Sepolia Testnet
@@ -239,7 +388,12 @@ if ($grid402X402Network === 'base-sepolia') {
     define('GRID402_X402_TOKEN_VERSION', '2');
 }
 unset($grid402X402Network);
-define('GRID402_SEPOLIA_USDC_CONTRACT', strtolower((string) grid402_env('GRID402_SEPOLIA_USDC_CONTRACT', '0x036cbd53842c5426634e7929541ec2318f3dcf7e')));
+$grid402SepUsdcRaw = strtolower(trim((string) grid402_env('GRID402_SEPOLIA_USDC_CONTRACT', '0x036cbd53842c5426634e7929541ec2318f3dcf7e')));
+if (!preg_match('/^0x[a-f0-9]{40}$/', $grid402SepUsdcRaw) || $grid402SepUsdcRaw === '0x0000000000000000000000000000000000000000') {
+    throw new \RuntimeException('GRID402_SEPOLIA_USDC_CONTRACT invalido.');
+}
+define('GRID402_SEPOLIA_USDC_CONTRACT', $grid402SepUsdcRaw);
+unset($grid402SepUsdcRaw);
 define('GRID402_SANDBOX_RATE_LIMIT', (int) grid402_env('GRID402_SANDBOX_RATE_LIMIT', 3)); // 3 consultas gratuitas por dia por IP (converte para Pix ou x402)
 define('GRID402_SANDBOX_WINDOW_SECONDS', (int) grid402_env('GRID402_SANDBOX_WINDOW_SECONDS', 86400)); // Janela de 24h (86400s) para cota sandbox
 define('GRID402_USDC_REQUIRED_RAW', (int) grid402_env('GRID402_USDC_REQUIRED_RAW', 5000)); // 0.005000 USDC
@@ -250,9 +404,26 @@ define('GRID402_PRICE_KYB_AUDIT', (string) grid402_env('GRID402_PRICE_KYB_AUDIT'
 define('GRID402_USDC_KYB_AUDIT_RAW', (int) grid402_env('GRID402_USDC_KYB_AUDIT_RAW', 25000)); // 0.025000 USDC (5 créditos)
 define('GRID402_PRICE_DOSSIER', (string) grid402_env('GRID402_PRICE_DOSSIER', '0.0500'));
 define('GRID402_USDC_DOSSIER_RAW', (int) grid402_env('GRID402_USDC_DOSSIER_RAW', 50000)); // 0.050000 USDC (10 créditos)
-define('GRID402_SOLANA_WALLET_ADDRESS', trim((string) grid402_env('GRID402_SOLANA_WALLET_ADDRESS', 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C')));
-define('GRID402_SOLANA_USDC_MINT', trim((string) grid402_env('GRID402_SOLANA_USDC_MINT', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v')));
-define('GRID402_PAYAI_SOLANA_FEE_PAYER', trim((string) grid402_env('GRID402_PAYAI_SOLANA_FEE_PAYER', 'CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww')));
+$grid402SolWalletRaw = trim((string) grid402_env('GRID402_SOLANA_WALLET_ADDRESS', 'CSgJyQTwehb3vF2vbsDMdUuBPdcuvx1vdEEhGvVCCF8C'));
+if (!grid402_is_valid_solana_address($grid402SolWalletRaw)) {
+    throw new \RuntimeException('GRID402_SOLANA_WALLET_ADDRESS invalida (esperado endereco Base58).');
+}
+$grid402SolWalletPin = strtolower(trim((string) grid402_env('GRID402_SOLANA_WALLET_PIN_SHA256', '')));
+if ($grid402SolWalletPin !== '' && !hash_equals($grid402SolWalletPin, hash('sha256', $grid402SolWalletRaw))) {
+    throw new \RuntimeException('GRID402_SOLANA_WALLET_ADDRESS diverge do pin criptografico GRID402_SOLANA_WALLET_PIN_SHA256.');
+}
+$grid402SolMintRaw = trim((string) grid402_env('GRID402_SOLANA_USDC_MINT', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'));
+if (!grid402_is_valid_solana_address($grid402SolMintRaw)) {
+    throw new \RuntimeException('GRID402_SOLANA_USDC_MINT invalido.');
+}
+$grid402SolFeePayerRaw = trim((string) grid402_env('GRID402_PAYAI_SOLANA_FEE_PAYER', 'CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww'));
+if (!grid402_is_valid_solana_address($grid402SolFeePayerRaw)) {
+    throw new \RuntimeException('GRID402_PAYAI_SOLANA_FEE_PAYER invalido.');
+}
+define('GRID402_SOLANA_WALLET_ADDRESS', $grid402SolWalletRaw);
+define('GRID402_SOLANA_USDC_MINT', $grid402SolMintRaw);
+define('GRID402_PAYAI_SOLANA_FEE_PAYER', $grid402SolFeePayerRaw);
+unset($grid402SolWalletRaw, $grid402SolWalletPin, $grid402SolMintRaw, $grid402SolFeePayerRaw);
 define('GRID402_CRON_SECRET', (string) grid402_env('GRID402_CRON_SECRET', 'grid402_secret_token_change_me'));
 define('GRID402_RAPIDAPI_PROXY_SECRET', trim((string) grid402_env('GRID402_RAPIDAPI_PROXY_SECRET', '')));
 define('GRID402_RAPIDAPI_DOSSIER_DAILY_CAP', max(0, (int) grid402_env('GRID402_RAPIDAPI_DOSSIER_DAILY_CAP', 15)));

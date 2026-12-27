@@ -258,7 +258,12 @@ $caudAccepted = [
         'version' => '1',
     ],
 ];
+putenv('GRID402_POLYGON_CAUD_ENABLED=true');
+$_ENV['GRID402_POLYGON_CAUD_ENABLED'] = 'true';
+$_SERVER['GRID402_POLYGON_CAUD_ENABLED'] = 'true';
 $caudReqs = grid402_build_payment_requirements(2, 10000, 'https://grid402.online/api/v1/abn', 'eip155:137', 'permit2', $caudAccepted['extra'], $caudAccepted);
+putenv('GRID402_POLYGON_CAUD_ENABLED');
+unset($_ENV['GRID402_POLYGON_CAUD_ENABLED'], $_SERVER['GRID402_POLYGON_CAUD_ENABLED']);
 t_assert(
     'CAUD Polygon Permit2 preserva asset CAUD e amount x150 sem sobrescrever com USDC',
     strtolower((string) ($caudReqs['asset'] ?? '')) === strtolower($caudAsset)

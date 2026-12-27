@@ -594,6 +594,17 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
         }
 
         if (in_array($payStatus, ['processed', 'approved', 'accredited'], true) || $payDetail === 'approved') {
+            $payCurr = strtoupper(trim((string) ($pay['currency_id'] ?? $pay['payment']['currency_id'] ?? '')));
+            if ($payCurr !== '' && $payCurr !== 'BRL') {
+                return ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda da assinatura diferente de BRL.'];
+            }
+            $expectedCol = function_exists('grid402_mp_expected_collector_id') ? grid402_mp_expected_collector_id() : '';
+            if ($expectedCol !== '') {
+                $actualCol = trim((string) ($pay['collector_id'] ?? $pay['payment']['collector_id'] ?? ''));
+                if ($actualCol === '' || !hash_equals($expectedCol, $actualCol)) {
+                    return ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente na assinatura.'];
+                }
+            }
             $amt = (float) ($pay['transaction_amount'] ?? $pay['payment']['transaction_amount'] ?? 0);
             $authId = (string) ($pay['id'] ?? $dataId);
             $isSbx = isset($pay['live_mode']) ? !$pay['live_mode'] : grid402_mp_is_sandbox();
@@ -656,6 +667,18 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
 
     if (!is_array($syncInfo)) {
         return ['ok' => false, 'code' => 404, 'error' => 'SubscriptionNotFound', 'message' => 'Assinatura correspondente nao encontrada.'];
+    }
+
+    $preCurrency = strtoupper(trim((string) ($pre['auto_recurring']['currency_id'] ?? '')));
+    if ($preCurrency !== '' && $preCurrency !== 'BRL') {
+        return ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda do preapproval diferente de BRL.'];
+    }
+    $expectedPreCol = function_exists('grid402_mp_expected_collector_id') ? grid402_mp_expected_collector_id() : '';
+    if ($expectedPreCol !== '') {
+        $actualPreCol = trim((string) ($pre['collector_id'] ?? ''));
+        if ($actualPreCol === '' || !hash_equals($expectedPreCol, $actualPreCol)) {
+            return ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente no preapproval.'];
+        }
     }
 
     $chargedQty = (int) ($pre['summarized']['charged_quantity'] ?? 0);

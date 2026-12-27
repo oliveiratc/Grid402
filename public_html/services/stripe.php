@@ -720,10 +720,16 @@ function grid402_stripe_finalize_payment_order(array $session): array {
         }
 
         $dirty = false;
-        if ($orderId === '') {
-            if ($sessionId === '' && $refOrderId === '') {
-                return [['done' => true, 'response' => ['ok' => false, 'code' => 400, 'error' => 'MissingSessionReference', 'message' => 'Checkout session missing id and order reference.']], false];
-            }
+            if ($orderId === '') {
+                $hasGrid402Ref = ($refOrderId !== '' && str_starts_with($refOrderId, 'st_ord_'))
+                    || isset($metadata['order_id'])
+                    || isset($metadata['tier']);
+                if (!$hasGrid402Ref) {
+                    return [['done' => true, 'response' => ['ok' => true, 'code' => 200, 'ignored' => true, 'reason' => 'UnrecognizedCheckoutSession']], false];
+                }
+                if ($sessionId === '' && $refOrderId === '') {
+                    return [['done' => true, 'response' => ['ok' => false, 'code' => 400, 'error' => 'MissingSessionReference', 'message' => 'Checkout session missing id and order reference.']], false];
+                }
             $orderId = $refOrderId !== '' ? $refOrderId : ('st_ord_' . substr(hash('sha256', $sessionId), 0, 16));
             $now = time();
             $validTopup = '';
@@ -788,14 +794,27 @@ function grid402_stripe_finalize_payment_order(array $session): array {
         }
 
         $expectedCents = (int) ($order['amount_cents'] ?? 0);
-        if ($amountTotal > 0 && $amountTotal < $expectedCents) {
+        if ($expectedCents <= 0 || $amountTotal <= 0 || $amountTotal < $expectedCents) {
             return [[
                 'done' => true,
                 'response' => [
                     'ok' => false,
                     'code' => 402,
                     'error' => 'InsufficientAmount',
-                    'message' => 'Paid amount is lower than the selected tier price.',
+                    'message' => 'Paid amount is missing, zero, or lower than the selected tier price.',
+                ],
+            ], $dirty];
+        }
+        $expectedCurrency = strtolower(trim((string) ($order['currency'] ?? grid402_stripe_currency())));
+        $actualCurrency = strtolower(trim($currency));
+        if ($actualCurrency === '' || $actualCurrency !== $expectedCurrency) {
+            return [[
+                'done' => true,
+                'response' => [
+                    'ok' => false,
+                    'code' => 402,
+                    'error' => 'CurrencyMismatch',
+                    'message' => 'Paid currency does not match the expected order currency.',
                 ],
             ], $dirty];
         }
@@ -1098,7 +1117,8 @@ function grid402_stripe_apply_subscription_paid_cycle(
     int $paidCents,
     ?string $customerEmail = null,
     ?string $customerName = null,
-    string $sessionId = ''
+    string $sessionId = '',
+    ?string $currency = null
 ): array {
     $cleanSubId = trim($localSubId);
     $cleanInvRef = trim($invoiceRef);
@@ -1106,7 +1126,7 @@ function grid402_stripe_apply_subscription_paid_cycle(
         return ['ok' => false, 'code' => 400, 'error' => 'InvalidSubscriptionCycle', 'message' => 'Missing subscription_id or invoice reference.'];
     }
 
-    $precheck = grid402_stripe_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanInvRef, $paidCents, $sessionId): array {
+    $precheck = grid402_stripe_with_subscriptions(static function (array &$store) use ($cleanSubId, $cleanInvRef, $paidCents, $sessionId, $currency): array {
         if (!isset($store['subscriptions'][$cleanSubId]) || !is_array($store['subscriptions'][$cleanSubId])) {
             return [['done' => true, 'response' => ['ok' => false, 'code' => 404, 'error' => 'SubscriptionNotFound', 'message' => 'Stripe subscription not found.']], false];
         }
@@ -1167,16 +1187,31 @@ function grid402_stripe_apply_subscription_paid_cycle(
         }
 
         $expectedCents = (int) ($sub['amount_cents'] ?? 0);
-        if ($paidCents > 0 && $paidCents < $expectedCents) {
+        if ($expectedCents <= 0 || $paidCents <= 0 || $paidCents < $expectedCents) {
             return [[
                 'done' => true,
                 'response' => [
                     'ok' => false,
                     'code' => 402,
                     'error' => 'InsufficientAmount',
-                    'message' => 'Paid amount is lower than the subscription plan price.',
+                    'message' => 'Paid amount is missing, zero, or lower than the subscription plan price.',
                 ],
             ], false];
+        }
+        if ($currency !== null) {
+            $expectedCurrency = strtolower(trim((string) ($sub['currency'] ?? grid402_stripe_currency())));
+            $actualCurrency = strtolower(trim($currency));
+            if ($actualCurrency === '' || $actualCurrency !== $expectedCurrency) {
+                return [[
+                    'done' => true,
+                    'response' => [
+                        'ok' => false,
+                        'code' => 402,
+                        'error' => 'CurrencyMismatch',
+                        'message' => 'Paid currency does not match the expected subscription currency.',
+                    ],
+                ], false];
+            }
         }
 
         return [['done' => false, 'sub' => $sub], false];
@@ -1489,6 +1524,10 @@ function grid402_stripe_process_checkout_session(array $session): array {
         $currency = strtolower(trim((string) ($session['currency'] ?? grid402_stripe_currency())));
         $rawTopupMeta = trim((string) ($metadata['topup_pass_token'] ?? ''));
 
+        $hasGrid402SubRef = ($refSubId !== '' && str_starts_with($refSubId, 'st_sub_'))
+            || isset($metadata['subscription_id'])
+            || isset($metadata['tier']);
+
         $localSubId = grid402_stripe_with_subscriptions(static function (array &$store) use (
             $sessionId,
             $stripeSubId,
@@ -1496,7 +1535,8 @@ function grid402_stripe_process_checkout_session(array $session): array {
             $pkgDefault,
             $isLivemode,
             $currency,
-            $rawTopupMeta
+            $rawTopupMeta,
+            $hasGrid402SubRef
         ): array {
             $foundId = '';
             if ($sessionId !== '' && isset($store['session_map'][$sessionId])) {
@@ -1509,6 +1549,9 @@ function grid402_stripe_process_checkout_session(array $session): array {
 
             $dirty = false;
             if ($foundId === '') {
+                if (!$hasGrid402SubRef) {
+                    return ['', false];
+                }
                 $foundId = $refSubId !== ''
                     ? $refSubId
                     : ('st_sub_' . substr(hash('sha256', $stripeSubId !== '' ? $stripeSubId : $sessionId), 0, 16));
@@ -1562,11 +1605,14 @@ function grid402_stripe_process_checkout_session(array $session): array {
             return [$foundId, $dirty];
         });
 
-        if (!is_string($localSubId) || $localSubId === '') {
+        if ($localSubId === '') {
+            return ['ok' => true, 'code' => 200, 'ignored' => true, 'reason' => 'UnrecognizedSubscriptionSession'];
+        }
+        if (!is_string($localSubId)) {
             return ['ok' => false, 'code' => 500, 'error' => 'StorageError', 'message' => 'Failed to register Stripe subscription.'];
         }
 
-        if ($paymentStatus === 'paid' || $paymentStatus === 'no_payment_required') {
+        if ($paymentStatus === 'paid') {
             $invoiceRef = $invoiceId !== '' ? $invoiceId : ('session_' . ($sessionId !== '' ? $sessionId : $localSubId));
             $customerEmail = trim((string) ($session['customer_details']['email'] ?? $session['customer_email'] ?? ''));
             $customerName = trim((string) ($session['customer_details']['name'] ?? ''));
@@ -1576,8 +1622,18 @@ function grid402_stripe_process_checkout_session(array $session): array {
                 $amountTotal,
                 $customerEmail !== '' ? $customerEmail : null,
                 $customerName !== '' ? $customerName : null,
-                $sessionId
+                $sessionId,
+                $currency
             );
+        }
+
+        if ($paymentStatus === 'no_payment_required') {
+            return [
+                'ok' => false,
+                'code' => 402,
+                'error' => 'ZeroAmountNotAccepted',
+                'message' => 'Zero-amount or 100% discounted checkout sessions are not accepted.',
+            ];
         }
 
         return [
@@ -1590,7 +1646,16 @@ function grid402_stripe_process_checkout_session(array $session): array {
         ];
     }
 
-    if ($paymentStatus !== '' && $paymentStatus !== 'paid' && $paymentStatus !== 'no_payment_required') {
+    if ($paymentStatus === 'no_payment_required') {
+        return [
+            'ok' => false,
+            'code' => 402,
+            'error' => 'ZeroAmountNotAccepted',
+            'message' => 'Zero-amount or 100% discounted checkout sessions are not accepted.',
+        ];
+    }
+
+    if ($paymentStatus !== '' && $paymentStatus !== 'paid') {
         return [
             'ok' => true,
             'code' => 200,
@@ -1703,7 +1768,9 @@ function grid402_stripe_process_invoice_paid(array $invoice): array {
         $invoiceId,
         $amountPaid,
         $customerEmail !== '' ? $customerEmail : null,
-        $customerName !== '' ? $customerName : null
+        $customerName !== '' ? $customerName : null,
+        '',
+        $currency
     );
 }
 
@@ -1852,7 +1919,7 @@ function grid402_stripe_get_session_status(string $sessionId): array {
             $resp = grid402_stripe_http('GET', '/v1/checkout/sessions/' . rawurlencode($cleanSessionId));
             if ($resp['http_code'] >= 200 && $resp['http_code'] < 300 && !empty($resp['data']['id'])) {
                 $pStatus = strtolower((string) ($resp['data']['payment_status'] ?? ''));
-                if ($pStatus === 'paid' || $pStatus === 'no_payment_required') {
+                if ($pStatus === 'paid') {
                     return grid402_stripe_process_checkout_session($resp['data']);
                 }
             }
@@ -1922,7 +1989,7 @@ function grid402_stripe_get_session_status(string $sessionId): array {
             $resp = grid402_stripe_http('GET', '/v1/checkout/sessions/' . rawurlencode($cleanSessionId));
             if ($resp['http_code'] >= 200 && $resp['http_code'] < 300 && !empty($resp['data']['id'])) {
                 $pStatus = strtolower((string) ($resp['data']['payment_status'] ?? ''));
-                if ($pStatus === 'paid' || $pStatus === 'no_payment_required') {
+                if ($pStatus === 'paid') {
                     return grid402_stripe_process_checkout_session($resp['data']);
                 }
             }

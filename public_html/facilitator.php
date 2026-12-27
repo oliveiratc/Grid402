@@ -235,32 +235,34 @@ function grid402_exact_supported_networks(): array {
     return $networks;
 }
 
-/**
- * Converte string hexadecimal arbitraria (sem 0x, ate 64 hex chars / uint256) para string decimal exata sem depender de bcmath/gmp.
- */
-function grid402_hex_to_dec_string(string $hex): string {
-    $clean = ltrim(strtolower(trim($hex)), '0');
-    if ($clean === '') {
-        return '0';
-    }
-    if (strlen($clean) <= 14) {
-        return (string) hexdec($clean);
-    }
-    $dec = [0];
-    $len = strlen($clean);
-    for ($i = 0; $i < $len; $i++) {
-        $carry = hexdec($clean[$i]);
-        for ($j = count($dec) - 1; $j >= 0; $j--) {
-            $val = $dec[$j] * 16 + $carry;
-            $dec[$j] = $val % 10;
-            $carry = intdiv($val, 10);
+if (!function_exists('grid402_hex_to_dec_string')) {
+    /**
+     * Converte string hexadecimal arbitraria (sem 0x, ate 64 hex chars / uint256) para string decimal exata sem depender de bcmath/gmp.
+     */
+    function grid402_hex_to_dec_string(string $hex): string {
+        $clean = ltrim(strtolower(trim($hex)), '0');
+        if ($clean === '') {
+            return '0';
         }
-        while ($carry > 0) {
-            array_unshift($dec, $carry % 10);
-            $carry = intdiv($carry, 10);
+        if (strlen($clean) <= 14) {
+            return (string) hexdec($clean);
         }
+        $dec = [0];
+        $len = strlen($clean);
+        for ($i = 0; $i < $len; $i++) {
+            $carry = hexdec($clean[$i]);
+            for ($j = count($dec) - 1; $j >= 0; $j--) {
+                $val = $dec[$j] * 16 + $carry;
+                $dec[$j] = $val % 10;
+                $carry = intdiv($val, 10);
+            }
+            while ($carry > 0) {
+                array_unshift($dec, $carry % 10);
+                $carry = intdiv($carry, 10);
+            }
+        }
+        return implode('', $dec);
     }
-    return implode('', $dec);
 }
 
 /**
@@ -788,7 +790,9 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
     }
 
     $auth = $decoded['authorization'];
-    $isCaudPolygon = ($netSpec['v2'] === 'eip155:137')
+    $caudEnabled = function_exists('grid402_is_polygon_caud_enabled') && grid402_is_polygon_caud_enabled();
+    $isCaudPolygon = $caudEnabled
+        && ($netSpec['v2'] === 'eip155:137')
         && (strtolower((string) ($decoded['asset'] ?? '')) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed')
         && (($decoded['auth_type'] ?? 'eip3009') === 'permit2');
 
@@ -813,8 +817,11 @@ function grid402_validate_exact_requirements(array $decoded, int $requiredRawUni
     }
     $valStr = ltrim((string) $auth['value'], '0');
     $valStr = $valStr === '' ? '0' : $valStr;
+    if (strlen($valStr) > 15) {
+        return $fail('Valor de autorizacao acima do limite seguro de precisao (maximo 15 digitos decimais).');
+    }
     $minExpectedUnits = $isCaudPolygon ? ($requiredRawUnits * 150) : $requiredRawUnits;
-    if (strlen($valStr) <= 18 && (int) $valStr < $minExpectedUnits) {
+    if ((int) $valStr < $minExpectedUnits) {
         $unitLabel = $isCaudPolygon ? 'CAUD (8 casas decimais)' : 'USDC (6 casas decimais)';
         return $fail('Valor insuficiente. Minimo exigido: ' . $minExpectedUnits . ' unidades de ' . $unitLabel . '.');
     }
@@ -1320,7 +1327,9 @@ function grid402_build_payment_requirements(int $version, int $requiredRawUnits,
         'extra' => ['name' => GRID402_X402_TOKEN_NAME, 'version' => GRID402_X402_TOKEN_VERSION],
     ];
 
-    $isCaudPolygon = ($netSpec['v2'] === 'eip155:137')
+    $caudEnabledReq = function_exists('grid402_is_polygon_caud_enabled') && grid402_is_polygon_caud_enabled();
+    $isCaudPolygon = $caudEnabledReq
+        && ($netSpec['v2'] === 'eip155:137')
         && ($authType === 'permit2')
         && is_array($clientAccepted)
         && (strtolower(trim((string) ($clientAccepted['asset'] ?? ''))) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed');
@@ -1567,6 +1576,20 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
         }
     }
 
+    $caudEnabledExact = function_exists('grid402_is_polygon_caud_enabled') && grid402_is_polygon_caud_enabled();
+    if (
+        in_array($serviceSlug, ['pass', 'pass-emitir'], true)
+        && ($netSpec['v2'] === 'eip155:137')
+        && (strtolower((string) ($decoded['asset'] ?? '')) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed')
+    ) {
+        return [
+            'valid' => false,
+            'code' => 402,
+            'category' => 'payment_rejected',
+            'reason' => 'CAUD na Polygon nao e aceito para compra/emissao de Session Pass (/api/v1/pass e /api/v1/pass-emitir). Use USDC.',
+        ];
+    }
+
     if ($authType === 'incentiv_eoa_tx') {
         if (in_array($serviceSlug, ['pass', 'pass-emitir'], true)) {
             return [
@@ -1596,8 +1619,19 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
             ? $baseKey
             : ($netSpec['v2'] . ':' . $baseKey);
         $payerAddress = $auth['from'];
+        $authValClean = ltrim((string) $auth['value'], '0');
+        $authValClean = $authValClean === '' ? '0' : $authValClean;
+        if ($authType !== 'permit2' && strlen($authValClean) > 15) {
+            return [
+                'valid' => false,
+                'code' => 402,
+                'category' => 'payment_rejected',
+                'auth_type' => $authType,
+                'reason' => 'Valor de autorizacao EIP-3009 acima do limite seguro de precisao.',
+            ];
+        }
         // Em Permit2, value representa o teto autorizado; o valor efetivamente liquidado é $requiredRawUnits
-        $rawPaidUnits = ($authType === 'permit2') ? $requiredRawUnits : (int) $auth['value'];
+        $rawPaidUnits = ($authType === 'permit2') ? $requiredRawUnits : (int) $authValClean;
     }
 
     if (!grid402_claim_nonce($nonceKey)) {
@@ -1617,7 +1651,8 @@ function grid402_verify_exact_payment(string $rawProof, int $requiredRawUnits, ?
     }
 
     $clientAccepted = is_array($paymentPayload['accepted'] ?? null) ? $paymentPayload['accepted'] : null;
-    $isCaudPolygonExact = ($netSpec['v2'] === 'eip155:137')
+    $isCaudPolygonExact = $caudEnabledExact
+        && ($netSpec['v2'] === 'eip155:137')
         && ($authType === 'permit2')
         && (strtolower((string) ($decoded['asset'] ?? '')) === '0xb1ef313e3119e13f827e14d7c90e03180ac828ed');
     $maxAcceptedAmount = $isCaudPolygonExact ? ($requiredRawUnits * 150) : $rawPaidUnits;

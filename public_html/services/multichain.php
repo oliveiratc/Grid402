@@ -576,11 +576,19 @@ function grid402_verify_evm_receipt_usdc(array $receipt, string $network, int $r
     }
 
     $allowedContracts = array_map('strtolower', (array) ($networks[$slug]['usdc_contracts'] ?? []));
-    $recipient = strtolower($expectedRecipient ?? (string) $networks[$slug]['recipient']);
-    $expectedRecipientHex = str_starts_with($recipient, '0x') ? substr($recipient, 2) : $recipient;
+    $recipient = strtolower(trim($expectedRecipient ?? (string) $networks[$slug]['recipient']));
+    if (preg_match('/^0x[a-f0-9]{40}$/', $recipient) !== 1 || $recipient === '0x0000000000000000000000000000000000000000') {
+        return [
+            'valid' => false,
+            'error' => 'InvalidRecipientWallet',
+            'message' => "Carteira recebedora EVM inválida para {$networks[$slug]['display_name']}.",
+            'code' => 503,
+        ];
+    }
+    $expectedRecipientHex = substr($recipient, 2);
     $transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
-    $totalUsdcRaw = 0;
+    $totalUsdcDec = '0';
     $matchedContract = null;
     $logs = is_array($receipt['logs'] ?? null) ? $receipt['logs'] : [];
 
@@ -605,17 +613,37 @@ function grid402_verify_evm_receipt_usdc(array $receipt, string $network, int $r
             continue;
         }
 
-        $dataHex = strtolower((string) ($log['data'] ?? '0x0'));
-        $cleanHex = str_starts_with($dataHex, '0x') ? substr($dataHex, 2) : $dataHex;
-        $cleanHex = ltrim($cleanHex, '0');
-        $val = ($cleanHex === '') ? 0 : (int) hexdec($cleanHex);
-        if ($val > 0) {
-            $totalUsdcRaw += $val;
-            $matchedContract = $logAddr;
+        $amtDec = function_exists('grid402_parse_erc20_amount_dec')
+            ? grid402_parse_erc20_amount_dec((string) ($log['data'] ?? '0x0'))
+            : null;
+        if ($amtDec === null || $amtDec === '0') {
+            continue;
         }
+        if (strlen($amtDec) > 15) {
+            return [
+                'valid' => false,
+                'error' => 'InvalidTransferAmount',
+                'message' => "Valor de transferência ERC-20 inválido ou acima do limite seguro de precisão na rede {$networks[$slug]['display_name']}.",
+                'code' => 403,
+                'network' => $slug,
+            ];
+        }
+        $totalUsdcDec = grid402_dec_add($totalUsdcDec, $amtDec);
+        if (strlen($totalUsdcDec) > 15) {
+            return [
+                'valid' => false,
+                'error' => 'InvalidTransferAmount',
+                'message' => "Soma de transferências ERC-20 acima do limite seguro de precisão na rede {$networks[$slug]['display_name']}.",
+                'code' => 403,
+                'network' => $slug,
+            ];
+        }
+        $matchedContract = $logAddr;
     }
 
-    if ($totalUsdcRaw < $requiredRawUnits) {
+    $totalUsdcRaw = (int) $totalUsdcDec;
+
+    if (grid402_dec_cmp($totalUsdcDec, (string) $requiredRawUnits) < 0) {
         $reqFormatted = number_format($requiredRawUnits / 1000000, 4, '.', '');
         $gotFormatted = number_format($totalUsdcRaw / 1000000, 4, '.', '');
         return [
@@ -1042,11 +1070,12 @@ function grid402_rpc_get_solana_checkout_context(string $ownerPubkey): array {
 /**
  * Consulta getTransaction (jsonParsed) na Solana Mainnet com failover automático de RPC.
  */
-function grid402_rpc_get_solana_transaction(string $signature): ?array {
+function grid402_rpc_get_solana_transaction(string $signature, string $commitment = 'confirmed'): ?array {
     if (!grid402_is_valid_solana_signature($signature)) {
         return null;
     }
 
+    $safeCommitment = in_array($commitment, ['confirmed', 'finalized'], true) ? $commitment : 'confirmed';
     $networks = grid402_supported_networks();
     $rpcs = $networks['solana']['rpcs'] ?? [];
     $payload = json_encode([
@@ -1057,7 +1086,7 @@ function grid402_rpc_get_solana_transaction(string $signature): ?array {
             $signature,
             [
                 'encoding' => 'jsonParsed',
-                'commitment' => 'confirmed',
+                'commitment' => $safeCommitment,
                 'maxSupportedTransactionVersion' => 0,
             ],
         ],

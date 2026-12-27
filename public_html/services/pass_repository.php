@@ -413,6 +413,20 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                             'usage_count' => 0,
                         ];
 
+                        if ($exact !== null && !empty($exact['allowed_endpoints']) && is_array($exact['allowed_endpoints'])) {
+                            $cleanEpList = [];
+                            foreach ($exact['allowed_endpoints'] as $epItem) {
+                                $epClean = strtolower(trim((string) $epItem));
+                                if ($epClean !== '') {
+                                    $cleanEpList[] = $epClean;
+                                }
+                            }
+                            $record['allowed_endpoints'] = array_values(array_unique($cleanEpList));
+                        }
+                        if ($exact !== null && isset($exact['locked_limits'])) {
+                            $record['locked_limits'] = (bool) $exact['locked_limits'];
+                        }
+
                         // The opening statement belongs to the issuance itself, not to each payment notification.
                         if ($exact !== null && $exact['statement'] !== null) {
                             $record['opening_statement'] = $this->statementEntry([
@@ -1032,7 +1046,17 @@ final class JsonFlockPassRepository implements PassStorageInterface {
     /**
      * Emite um Session Pass com quantidade exata de créditos e validade (usado por assinaturas/pacotes especiais).
      */
-    public function issueExactPass(string $txHash, int $credits, int $validityDays, string $tier, float $usdcAmount = 0.0, bool $isSandbox = false, ?array $openingStatement = null): array {
+    public function issueExactPass(
+        string $txHash,
+        int $credits,
+        int $validityDays,
+        string $tier,
+        float $usdcAmount = 0.0,
+        bool $isSandbox = false,
+        ?array $openingStatement = null,
+        ?array $allowedEndpoints = null,
+        ?bool $lockedLimits = null
+    ): array {
         return $this->issueConfiguredPass($txHash, 5000, $isSandbox, [
             'credits' => max(1, $credits),
             'validity_days' => max(1, $validityDays),
@@ -1040,6 +1064,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
             'tier' => $tier,
             'usdc_amount' => $usdcAmount,
             'statement' => $openingStatement,
+            'allowed_endpoints' => $allowedEndpoints,
+            'locked_limits' => $lockedLimits,
         ]);
     }
 

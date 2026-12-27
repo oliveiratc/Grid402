@@ -96,6 +96,13 @@ function grid402_mp_webhook_secret(): string {
     return defined('GRID402_MP_WEBHOOK_SECRET') ? trim((string) GRID402_MP_WEBHOOK_SECRET) : '';
 }
 
+function grid402_mp_expected_collector_id(): string {
+    if (isset($GLOBALS['grid402_mp_collector_id_override'])) {
+        return trim((string) $GLOBALS['grid402_mp_collector_id_override']);
+    }
+    return function_exists('grid402_env') ? trim((string) grid402_env('GRID402_MP_COLLECTOR_ID', '')) : '';
+}
+
 function grid402_mp_orders_file(): string {
     if (defined('GRID402_FILE_MP_ORDERS')) {
         return GRID402_FILE_MP_ORDERS;
@@ -994,9 +1001,8 @@ function grid402_mp_verify_webhook_signature(string $xSignature, string $xReques
         return false;
     }
 
-    // Validação temporal: rejeita timestamps com desvio superior a 300 segundos (5 minutos)
-    $tsNum = is_numeric($ts) ? (int) $ts : 0;
-    if ($tsNum > 0 && abs(time() - $tsNum) > 300) {
+    // Validação temporal estrita: exige timestamp inteiro positivo dentro de +/- 300 segundos (5 minutos)
+    if (!ctype_digit($ts) || (int) $ts <= 0 || abs(time() - (int) $ts) > 300) {
         return false;
     }
 
@@ -1176,13 +1182,31 @@ function grid402_mp_finalize_approved_order(
             } else {
                 $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], false);
             }
+        } elseif ($orderTier === 'finance_pack' && function_exists('grid402_pass_repository')) {
+            $repo = grid402_pass_repository();
+            $financeEndpoints = grid402_mp_finance_pack_endpoints();
+            if ($repo instanceof JsonFlockPassRepository) {
+                $issued = $repo->issueExactPass(
+                    'mp_pay_' . $mpPaymentId,
+                    10000,
+                    365,
+                    'finance_pack',
+                    ((int) ($orderSnapshot['raw_usdc_units'] ?? 5000000)) / 1000000.0,
+                    $isSandbox,
+                    null,
+                    $financeEndpoints,
+                    true
+                );
+            } else {
+                $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
+            }
         } else {
             $issued = grid402_issue_session_pass('mp_pay_' . $mpPaymentId, (int) $orderSnapshot['raw_usdc_units'], $isSandbox);
         }
         if (empty($issued['pass_token'])) {
             return ['ok' => false, 'code' => 500, 'error' => 'PassIssuanceFailed', 'message' => 'Falha ao emitir Session Pass.'];
         }
-        if (($orderSnapshot['tier'] ?? '') === 'finance_pack') {
+        if ($orderTier === 'finance_pack' && !(isset($repo) && $repo instanceof JsonFlockPassRepository)) {
             if (function_exists('grid402_update_session_pass_limits')) {
                 grid402_update_session_pass_limits((string) $issued['pass_token'], null, grid402_mp_finance_pack_endpoints());
             }
@@ -1417,6 +1441,17 @@ function grid402_mp_sync_payment(string $mpPaymentId, ?string $expectedOrderId =
     }
 
     if ($mpStatus === 'approved') {
+        $payCurrency = strtoupper(trim((string) ($payment['currency_id'] ?? '')));
+        if ($payCurrency !== '' && $payCurrency !== 'BRL') {
+            return ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda do pagamento Mercado Pago diferente de BRL.'];
+        }
+        $expectedCollector = grid402_mp_expected_collector_id();
+        if ($expectedCollector !== '') {
+            $actualCollector = trim((string) ($payment['collector_id'] ?? ''));
+            if ($actualCollector === '' || !hash_equals($expectedCollector, $actualCollector)) {
+                return ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente da configurada.'];
+            }
+        }
         $paidAmount = (float) ($payment['transaction_amount'] ?? 0);
         $isLive = isset($payment['live_mode']) ? !$payment['live_mode'] : grid402_mp_is_sandbox();
         $mpPayerEmail = trim((string) ($payment['payer']['email'] ?? ''));
@@ -1484,13 +1519,27 @@ function grid402_mp_sync_merchant_order(string $merchantOrderId): array {
             }
         }
         // Fallback resiliente quando GET /v1/payments/{id} falhar mas a merchant_order já trouxer pagamento aprovado
+        $fbCurrency = strtoupper(trim((string) ($p['currency_id'] ?? $orderData['currency_id'] ?? '')));
+        if ($fbCurrency !== '' && $fbCurrency !== 'BRL') {
+            return ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda da merchant_order diferente de BRL.'];
+        }
+        $expectedCollectorFb = grid402_mp_expected_collector_id();
+        if ($expectedCollectorFb !== '') {
+            $actualCollectorFb = trim((string) ($p['collector_id'] ?? $orderData['collector']['id'] ?? $orderData['collector_id'] ?? ''));
+            if ($actualCollectorFb === '' || !hash_equals($expectedCollectorFb, $actualCollectorFb)) {
+                return ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente na merchant_order.'];
+            }
+        }
         $paidAmt = (float) ($p['total_paid_amount'] ?? $p['transaction_amount'] ?? $orderData['paid_amount'] ?? 0);
+        $isFbSandbox = isset($p['live_mode'])
+            ? !$p['live_mode']
+            : (isset($orderData['live_mode']) ? !$orderData['live_mode'] : grid402_mp_is_sandbox());
         if ($extRef !== '' && $paidAmt > 0) {
             return grid402_mp_finalize_approved_order(
                 $extRef,
                 $pid !== '' ? $pid : ('mo_' . $merchantOrderId),
                 $paidAmt,
-                grid402_mp_is_sandbox()
+                $isFbSandbox
             );
         }
     }

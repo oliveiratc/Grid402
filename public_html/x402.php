@@ -620,7 +620,17 @@ function grid402_validate_payment(
     }
 
     $transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-    $targetWallet = substr(GRID402_WALLET_ADDRESS, 2); // sem 0x
+    $walletLower = strtolower(trim((string) GRID402_WALLET_ADDRESS));
+    if (preg_match('/^0x[a-f0-9]{40}$/', $walletLower) !== 1 || $walletLower === '0x0000000000000000000000000000000000000000') {
+        grid402_release_transaction_lock($txHash);
+        return [
+            'valid' => false,
+            'error' => 'InvalidRecipientWallet',
+            'reason' => 'Carteira recebedora configurada de forma invalida no servidor.',
+            'code' => 503,
+        ];
+    }
+    $targetWallet = substr($walletLower, 2); // sem 0x
     $requiredAmount = $requiredRawUnits ?? GRID402_USDC_REQUIRED_RAW;
     $displayAmount = ($requiredRawUnits !== null) ? number_format($requiredRawUnits / 1e6, 4) : GRID402_PRICE_DISPLAY;
 
@@ -648,10 +658,10 @@ function grid402_validate_payment(
                     if ($sRecipient !== $targetWallet) {
                         continue;
                     }
-                    $sDataHex = strtolower((string) ($sLog['data'] ?? '0x0'));
-                    $sCleanHex = ltrim(str_starts_with($sDataHex, '0x') ? substr($sDataHex, 2) : $sDataHex, '0');
-                    $sRawAmt = ($sCleanHex === '') ? 0 : (int) hexdec($sCleanHex);
-                    if ($sRawAmt >= $requiredAmount) {
+                    $sAmtDec = function_exists('grid402_parse_erc20_amount_dec')
+                        ? grid402_parse_erc20_amount_dec((string) ($sLog['data'] ?? '0x0'))
+                        : null;
+                    if ($sAmtDec !== null && strlen($sAmtDec) <= 15 && grid402_dec_cmp($sAmtDec, (string) $requiredAmount) >= 0) {
                         $sepoliaValidTransfer = true;
                         break;
                     }
@@ -750,12 +760,16 @@ function grid402_validate_payment(
             continue;
         }
 
-        // Dados = Quantidade em hexadecimal
-        $dataHex = strtolower((string)($log['data'] ?? '0x0'));
-        $cleanHex = ltrim(str_starts_with($dataHex, '0x') ? substr($dataHex, 2) : $dataHex, '0');
-        $rawAmount = ($cleanHex === '') ? 0 : (int) hexdec($cleanHex);
+        // Dados = Quantidade uint256 exata em decimal (evita overflow de hexdec/(int))
+        $amtDec = function_exists('grid402_parse_erc20_amount_dec')
+            ? grid402_parse_erc20_amount_dec((string) ($log['data'] ?? '0x0'))
+            : null;
+        if ($amtDec === null || strlen($amtDec) > 15) {
+            continue;
+        }
+        $rawAmount = (int) $amtDec;
 
-        if ($rawAmount >= $requiredAmount) {
+        if (grid402_dec_cmp($amtDec, (string) $requiredAmount) >= 0) {
             $validTransferFound = true;
             $matchedRawAmount = $rawAmount;
             break;

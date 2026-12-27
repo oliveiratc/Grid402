@@ -46,6 +46,20 @@ function grid402_emitir_passe_por_tx(string $txHash, ?string $network = null, ?s
                 'code' => 404,
             ];
         }
+        $topupTierLower = strtolower(trim((string) ($topupStatus['tier'] ?? '')));
+        if (
+            !empty($topupStatus['locked_limits'])
+            || ($topupStatus['mode'] ?? '') === 'sandbox'
+            || $topupTierLower === 'finance_pack'
+            || str_starts_with($topupTierLower, 'promo_')
+        ) {
+            return [
+                'ok' => false,
+                'error' => 'LockedLimitsTopupRejected',
+                'message' => 'Recarga Web3 não é permitida em Session Pass sandbox, promocional ou com limites travados (locked_limits).',
+                'code' => 400,
+            ];
+        }
         $cleanTopupToken = (string) ($topupStatus['pass_token'] ?? $cleanTopupToken);
     }
 

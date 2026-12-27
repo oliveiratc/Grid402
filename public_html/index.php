@@ -3355,6 +3355,21 @@ if ($isValidApiAction) {
                     ];
                     break;
                 }
+                $topupTierLower = strtolower(trim((string) ($topupLookup['tier'] ?? '')));
+                if (
+                    !empty($topupLookup['locked_limits'])
+                    || ($topupLookup['mode'] ?? '') === 'sandbox'
+                    || $topupTierLower === 'finance_pack'
+                    || str_starts_with($topupTierLower, 'promo_')
+                ) {
+                    $result = [
+                        'ok' => false,
+                        'error' => 'LockedLimitsTopupRejected',
+                        'message' => 'Recarga Web3 não é permitida em Session Pass sandbox, promocional ou com limites travados (locked_limits).',
+                        'code' => 400,
+                    ];
+                    break;
+                }
                 $cleanPassTopup = (string) ($topupLookup['pass_token'] ?? $cleanPassTopup);
             }
 
@@ -3364,11 +3379,11 @@ if ($isValidApiAction) {
                     $emitPaymentFailure($validation);
                 }
             }
-            // Proteção contra inflação: garante que os créditos correspondam estritamente ao preço tabelado do tier liquidado
+            // Proteção contra inflação: garante que os créditos correspondam estritamente ao valor tabelado/liquidado dentro de limite seguro
             $rawUnitsPaid = 0;
-            if (isset($validation['raw_amount']) && is_numeric($validation['raw_amount']) && (int) $validation['raw_amount'] > 0) {
+            if (isset($validation['raw_amount']) && is_numeric($validation['raw_amount']) && (int) $validation['raw_amount'] > 0 && strlen(ltrim((string) $validation['raw_amount'], '0')) <= 15) {
                 $rawUnitsPaid = (int) $validation['raw_amount'];
-            } elseif (isset($validation['settled_amount']) && is_numeric($validation['settled_amount']) && (int) $validation['settled_amount'] > 0) {
+            } elseif (isset($validation['settled_amount']) && is_numeric($validation['settled_amount']) && (int) $validation['settled_amount'] > 0 && strlen(ltrim((string) $validation['settled_amount'], '0')) <= 15) {
                 $rawUnitsPaid = (int) $validation['settled_amount'];
             } else {
                 $rawUnitsPaid = $servicePriceRaw;
@@ -3378,11 +3393,13 @@ if ($isValidApiAction) {
             if ($cleanPassTopup !== '') {
                 $creditUnitRaw = defined('GRID402_CREDIT_UNIT_RAW') ? max(5000, (int) GRID402_CREDIT_UNIT_RAW) : 5000;
                 if ($rawUnitsPaid >= 20000000) {
-                    $creditsToAdd = 6000;
+                    $baseCr = intdiv($rawUnitsPaid, $creditUnitRaw);
+                    $creditsToAdd = max(6000, $baseCr + max(2000, intdiv($baseCr, 2)));
                     $extendDays = 365;
                     $topupTier = 'fleet';
                 } elseif ($rawUnitsPaid >= 5000000) {
-                    $creditsToAdd = 1200;
+                    $baseCr = intdiv($rawUnitsPaid, $creditUnitRaw);
+                    $creditsToAdd = max(1200, $baseCr + max(200, intdiv($baseCr, 5)));
                     $extendDays = 180;
                     $topupTier = 'pro';
                 } elseif ($rawUnitsPaid >= 2000000) {
