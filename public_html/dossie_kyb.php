@@ -318,7 +318,7 @@ $cleanSolicitante = trim($cleanSolicitante);
     </section>
     <?php endif; ?>
 
-    <!-- Passo 1: Formulário de CNPJ + Amostra Real Completa -->
+    <!-- Passo 1: Formulário de CNPJ + Amostra Demonstrativa Fictícia -->
     <section id="lookup-card" class="card card-highlight no-print" aria-labelledby="titulo-busca">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
             <h2 id="titulo-busca" style="margin:0;font-size:1.15rem;">1. Informe o CNPJ ou abra a amostra demonstrativa (dados fictícios)</h2>
@@ -1401,7 +1401,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + '.json';
+        a.download = 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + (lastDossierPayload.is_sample_demo ? '-amostra' : '') + '.json';
         a.click();
         URL.revokeObjectURL(url);
     });
