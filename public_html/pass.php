@@ -1124,7 +1124,8 @@ async function tryEvmGaslessX402(provider, fromAddr, cfg, amountRaw, btn, status
     }
 
     const topupToken = getSelectedTopupToken();
-    const res = await fetch('/api/v1/pass', {
+    const gaslessTier = encodeURIComponent(selectedWeb3Tier || 'starter');
+    const res = await fetch('/api/v1/pass?tier=' + gaslessTier, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

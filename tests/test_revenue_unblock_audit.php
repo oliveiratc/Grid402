@@ -67,10 +67,18 @@ $txTest = '0x' . bin2hex(random_bytes(32));
 $passIssued = grid402_issue_session_pass($txTest, 2000000, false);
 $passToken = (string) ($passIssued['pass_token'] ?? '');
 
+$testOraclePriv = "-----BEGIN PRIVATE KEY-----\\nMIGEAgEAMBAGByqGSM49AgEGBSuBBAAKBG0wawIBAQQgbx7yBcDIEAJOTpIxrSji\\nFuMG+zevhna+MX1NMJ1+yZ+hRANCAARmHsUjjU6W0zb8/uaJbQv8PQ4ToXMRBGTZ\\ngmgw8Rc7+YqJnqhKLmX0wIi9L9bsigil7fPURX2thUSwAM6AceQn\\n-----END PRIVATE KEY-----";
+$testOraclePub = "-----BEGIN PUBLIC KEY-----\\nMFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEZh7FI41OltM2/P7miW0L/D0OE6FzEQRk\\n2YJoMPEXO/mKiZ6oSi5l9MCIvS/W7IoIpe3z1EV9rYVEsADOgHHkJw==\\n-----END PUBLIC KEY-----";
+
 $server = grid402_start_server([
     'docroot' => __DIR__ . '/../public_html',
     'probe' => '/',
-    'env' => ['GRID402_STORAGE_DIR' => $tmpDir],
+    'env' => [
+        'GRID402_STORAGE_DIR' => $tmpDir,
+        'GRID402_ORACLE_PRIVATE_KEY' => $testOraclePriv,
+        'GRID402_ORACLE_PUBLIC_KEY' => $testOraclePub,
+        'GRID402_DISABLE_TELEGRAM' => '1',
+    ],
 ]);
 $baseUrl = $server['base_url'];
 

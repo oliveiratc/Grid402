@@ -322,6 +322,81 @@ $mpColRes = grid402_mp_sync_payment('777002', 'mp_ord_col');
 h_assert(empty($mpColRes['ok']) && ($mpColRes['error'] ?? '') === 'CollectorMismatch', 'MP rejeita collector_id divergente quando configurado', json_encode($mpColRes));
 
 unset($GLOBALS['grid402_mp_collector_id_override']);
+
+// Mercado Pago zero/<=0 guard e webhook preapproval rejeitando moeda/collector sem mutar status=active
+$zeroOrdId = 'mp_ord_zero_' . bin2hex(random_bytes(3));
+grid402_mp_with_orders(static function (array &$store) use ($zeroOrdId): array {
+    $store['orders'][$zeroOrdId] = [
+        'order_id' => $zeroOrdId,
+        'tier' => 'starter',
+        'label' => 'Starter',
+        'credits' => 400,
+        'ttl_days' => 180,
+        'amount_brl' => 12.0,
+        'raw_usdc_units' => 2000000,
+        'status' => 'pending',
+        'sandbox' => false,
+    ];
+    return [true, true];
+});
+$zeroFinRes = grid402_mp_finalize_approved_order($zeroOrdId, 'mp_zero_pay_1', 0.0, false);
+h_assert(empty($zeroFinRes['ok']) && ($zeroFinRes['error'] ?? '') === 'InsufficientAmount', 'MP ordem rejeita paidAmount <= 0 com InsufficientAmount', json_encode($zeroFinRes));
+
+$GLOBALS['grid402_mp_token_override'] = 'APP_USR-test-sub-hardening';
+$GLOBALS['grid402_mp_collector_id_override'] = '999888777';
+$GLOBALS['grid402_mp_http_transport'] = static fn(string $m, string $p, ?array $b = null, ?string $ik = null): array => [
+    'status' => 201,
+    'data' => ['id' => 'pre_hard_001', 'init_point' => 'https://mp.test/pre_hard_001'],
+    'error' => '',
+];
+$subHard = grid402_mp_sub_create('pro_monthly', 'subhard@example.com');
+$subHardId = (string) ($subHard['subscription_id'] ?? '');
+$zeroCycleRes = grid402_mp_sub_apply_paid_cycle($subHardId, 'auth_zero_1', 0.0, false);
+h_assert(empty($zeroCycleRes['ok']) && ($zeroCycleRes['error'] ?? '') === 'InsufficientAmount', 'MP assinatura rejeita ciclo com paidAmount <= 0', json_encode($zeroCycleRes));
+
+$GLOBALS['grid402_mp_http_transport'] = static fn(string $m, string $p, ?array $b = null, ?string $ik = null): array => [
+    'status' => 200,
+    'data' => [
+        'id' => 'pre_hard_001',
+        'status' => 'authorized',
+        'external_reference' => $subHardId,
+        'collector_id' => '999888777',
+        'auto_recurring' => ['currency_id' => 'USD', 'transaction_amount' => 29.0],
+    ],
+    'error' => '',
+];
+$preCurrRes = grid402_mp_sub_handle_webhook_event('subscription_preapproval', 'pre_hard_001');
+$subSnapshotAfterCurr = grid402_mp_with_subscriptions(static fn(array &$s): array => [$s['subscriptions'][$subHardId] ?? null, false]);
+h_assert(
+    empty($preCurrRes['ok'])
+        && ($preCurrRes['error'] ?? '') === 'CurrencyMismatch'
+        && ($subSnapshotAfterCurr['status'] ?? '') === 'pending',
+    'MP preapproval webhook rejeita CurrencyMismatch sem marcar status=active',
+    json_encode(['res' => $preCurrRes, 'status' => $subSnapshotAfterCurr['status'] ?? null])
+);
+
+$GLOBALS['grid402_mp_http_transport'] = static fn(string $m, string $p, ?array $b = null, ?string $ik = null): array => [
+    'status' => 200,
+    'data' => [
+        'id' => 'pre_hard_001',
+        'status' => 'authorized',
+        'external_reference' => $subHardId,
+        'collector_id' => '111222333',
+        'auto_recurring' => ['currency_id' => 'BRL', 'transaction_amount' => 29.0],
+    ],
+    'error' => '',
+];
+$preColRes = grid402_mp_sub_handle_webhook_event('subscription_preapproval', 'pre_hard_001');
+$subSnapshotAfterCol = grid402_mp_with_subscriptions(static fn(array &$s): array => [$s['subscriptions'][$subHardId] ?? null, false]);
+h_assert(
+    empty($preColRes['ok'])
+        && ($preColRes['error'] ?? '') === 'CollectorMismatch'
+        && ($subSnapshotAfterCol['status'] ?? '') === 'pending',
+    'MP preapproval webhook rejeita CollectorMismatch sem marcar status=active',
+    json_encode(['res' => $preColRes, 'status' => $subSnapshotAfterCol['status'] ?? null])
+);
+unset($GLOBALS['grid402_mp_token_override'], $GLOBALS['grid402_mp_collector_id_override']);
+
 $GLOBALS['grid402_mp_sandbox_override'] = true;
 $GLOBALS['grid402_mp_http_transport'] = static function (string $m, string $p, ?array $b = null, ?string $ik = null): array {
     if ($m === 'POST' && $p === '/v1/payments') {

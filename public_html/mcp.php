@@ -1383,7 +1383,13 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
             'network' => $validation['network'] ?? GRID402_X402_NETWORK_V2,
             'payer' => $validation['payer'] ?? null,
         ];
-    } elseif ($isRealPayment && !empty($settlementTx)) {
+    } elseif (
+        $isRealPayment
+        && $paymentSourceVal !== 'pass'
+        && empty($validation['session_pass'])
+        && !empty($settlementTx)
+        && !str_starts_with(strtolower(trim((string) $settlementTx)), 'pass_g402_')
+    ) {
         $responseMeta['x402/payment-response'] = [
             'success' => true,
             'transaction' => $settlementTx,

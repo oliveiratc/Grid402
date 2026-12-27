@@ -97,18 +97,26 @@ assertTrue(
     'Cache atômico de checkout Solana grava e relê blockhash corretamente'
 );
 
-// 3. Teste HTTP local via servidor embutido PHP
-$port = 18402;
-$docRoot = realpath(__DIR__ . '/../public_html');
-$cmd = sprintf('php -S 127.0.0.1:%d -t %s', $port, escapeshellarg((string) $docRoot));
-$descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-$proc = proc_open($cmd, $descriptors, $pipes);
-assertTrue(is_resource($proc), 'Servidor HTTP local PHP iniciado para testes de rota');
+// 3. Teste HTTP local via servidor embutido PHP (usando helpers_server para teardown seguro no Windows)
+require_once __DIR__ . '/helpers_server.php';
+$tmpWeb3Dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'g402_web3_http_' . getmypid() . '_' . bin2hex(random_bytes(3));
+@mkdir($tmpWeb3Dir, 0775, true);
+$server = null;
+try {
+    $server = grid402_start_server([
+        'docroot' => __DIR__ . '/../public_html',
+        'router' => __DIR__ . '/router.php',
+        'probe' => '/status',
+        'env' => [
+            'GRID402_STORAGE_DIR' => $tmpWeb3Dir,
+            'GRID402_FILE_SOLANA_CTX_RATE_LIMIT' => $tmpSolRlFile,
+            'GRID402_FILE_SOLANA_CTX_CACHE' => $tmpSolCacheFile,
+            'GRID402_DISABLE_TELEGRAM' => '1',
+        ],
+    ]);
+    assertTrue(true, 'Servidor HTTP local PHP iniciado para testes de rota');
 
-if (is_resource($proc)) {
-    usleep(450000);
-
-    $ch = curl_init("http://127.0.0.1:{$port}/api/v1/pass/solana-context?owner=bad");
+    $ch = curl_init($server['base_url'] . '/api/v1/pass/solana-context?owner=bad');
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5]);
     $body = (string) curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -116,7 +124,7 @@ if (is_resource($proc)) {
     $json = @json_decode($body, true);
     assertTrue($status === 400 && ($json['error'] ?? '') === 'InvalidSolanaAddress', 'GET /api/v1/pass/solana-context?owner=bad retorna HTTP 400 InvalidSolanaAddress');
 
-    $ch2 = curl_init("http://127.0.0.1:{$port}/api/v1/pass");
+    $ch2 = curl_init($server['base_url'] . '/api/v1/pass');
     curl_setopt_array($ch2, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => json_encode(['topup_token' => 'token_invalido']),
@@ -128,12 +136,14 @@ if (is_resource($proc)) {
     $status2 = (int) curl_getinfo($ch2, CURLINFO_HTTP_CODE);
     curl_close($ch2);
     assertTrue(in_array($status2, [400, 403], true), 'POST /api/v1/pass rejeita topup_token/sandbox inválido antes de emitir passe (HTTP ' . $status2 . ')');
-
-    foreach ($pipes as $p) {
-        @fclose($p);
+} finally {
+    if ($server !== null) {
+        grid402_stop_server($server);
     }
-    @proc_terminate($proc);
-    @proc_close($proc);
+    foreach (glob($tmpWeb3Dir . '/*') ?: [] as $f) {
+        @unlink($f);
+    }
+    @rmdir($tmpWeb3Dir);
 }
 
 @unlink($tmpSolRlFile);

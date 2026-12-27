@@ -18,6 +18,7 @@ $tmpDir = t_bootstrap('settle');
 $tmpLogFile = $tmpDir . DIRECTORY_SEPARATOR . 'requests.jsonl';
 putenv('GRID402_FILE_REQUEST_LOGS=' . $tmpLogFile);
 require_once __DIR__ . '/../public_html/logger.php';
+require_once __DIR__ . '/../public_html/services/pass.php';
 
 echo "=== TESTES DE CORRECAO DE VAZAMENTO x402 E DIAGNOSTICO ZERO-PII ===\n\n";
 
@@ -154,7 +155,7 @@ $server = grid402_start_server([
     'router' => __DIR__ . '/router.php',
     'probe' => '/status',
     'env' => [
-        'GRID402_STORAGE_DIR' => $serverStorage,
+        'GRID402_STORAGE_DIR' => $tmpDir,
         'GRID402_FILE_REQUEST_LOGS' => $serverStorage . DIRECTORY_SEPARATOR . 'requests.jsonl',
         'GRID402_DISABLE_TELEGRAM' => '1',
     ],
@@ -195,6 +196,37 @@ try {
     $rBearerPretty = $httpCall($server['base_url'] . '/api/v1/forex', ['Authorization: Bearer ' . $prettyB64]);
     $jsonBearer = json_decode($rBearerPretty['body'], true);
     t_assert('Authorization: Bearer <base64 JSON ew...> entra no fluxo x402 (400 sem payload, nao 402 vazio)', $rBearerPretty['code'] === 400 && ($jsonBearer['error'] ?? '') === 'PaymentFailed');
+
+    // Session Pass no MCP nunca pode vazar o token portador em _meta["x402/payment-response"]
+    $issuedLeakPass = grid402_issue_session_pass('0x' . str_repeat('42', 32), 2000000, false);
+    $leakPassTok = (string) ($issuedLeakPass['pass_token'] ?? '');
+    t_assert('Pass de teste emitido para checagem anti-vazamento no MCP', str_starts_with($leakPassTok, 'pass_g402_'));
+    $mcpCh = curl_init($server['base_url'] . '/mcp');
+    curl_setopt_array($mcpCh, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Payment: ' . $leakPassTok],
+        CURLOPT_POSTFIELDS => (string) json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 91,
+            'method' => 'tools/call',
+            'params' => ['name' => 'grid402_forex', 'arguments' => []],
+        ]),
+        CURLOPT_TIMEOUT => 6,
+    ]);
+    $mcpRaw = (string) curl_exec($mcpCh);
+    $mcpCode = (int) curl_getinfo($mcpCh, CURLINFO_HTTP_CODE);
+    curl_close($mcpCh);
+    $mcpJson = json_decode($mcpRaw, true);
+    $mcpRespMeta = $mcpJson['result']['_meta']['x402/payment-response'] ?? null;
+    t_assert(
+        'MCP com Session Pass retorna HTTP 200 sem vazar pass_g402_ em _meta[x402/payment-response] nem no corpo',
+        $mcpCode === 200
+            && empty($mcpJson['result']['isError'])
+            && $mcpRespMeta === null
+            && !str_contains($mcpRaw, $leakPassTok),
+        'body=' . substr($mcpRaw, 0, 260)
+    );
 } finally {
     grid402_stop_server($server);
     t_rmdir($serverStorage);

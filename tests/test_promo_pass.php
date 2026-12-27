@@ -33,19 +33,23 @@ echo "=== Testando Cupons Promocionais de Session Pass (MCPTRY50) ===\n";
 
 $now = strtotime('2026-11-30T15:00:00Z');
 
-// 0. Validacao dos valores default sem override (250 vagas disponiveis iniciando em 30/11/2026 00:00:00Z)
+// 0. Validacao dos valores default sem override (desativada por padrao em producao)
+$defaultCampaigns = grid402_promo_campaigns();
 $defaultStatus = grid402_promo_get_status('MCPTRY50', strtotime('2026-11-29T23:59:59Z'));
 assertTrue(
+    ($defaultCampaigns['MCPTRY50']['enabled'] ?? true) === false &&
     ($defaultStatus['campaign']['max_claims'] ?? 0) === 250 &&
     ($defaultStatus['campaign']['remaining_claims'] ?? 0) === 250 &&
     ($defaultStatus['campaign']['starts_at'] ?? '') === '2026-11-30T00:00:00Z' &&
-    ($defaultStatus['campaign']['ends_at'] ?? '') === '2026-12-08T08:00:00Z' &&
+    ($defaultStatus['campaign']['ends_at'] ?? '') === '2027-12-31T23:59:59Z' &&
     empty($defaultStatus['campaign']['active']) &&
     !empty($defaultStatus['campaign']['upcoming']) &&
     empty($defaultStatus['campaign']['expired']),
-    'Default de MCPTRY50 inicia em 2026-11-30T00:00:00Z com 250 vagas e upcoming=true antes da data'
+    'Default de MCPTRY50 inicia desativado (enabled=false) com 250 vagas e ends_at 2027-12-31T23:59:59Z'
 );
 
+putenv('GRID402_PROMO_MCPTRY50_ENABLED=true');
+putenv('GRID402_PROMO_MCPTRY50_ENDS_AT=2026-12-08T08:00:00Z');
 putenv('GRID402_PROMO_MCPTRY50_MAX_CLAIMS=2');
 
 // 0b. Antes de 30/11/2026 00:00:00Z, claim bloqueia com PromoNotStarted (HTTP 400); no instante exato ativa

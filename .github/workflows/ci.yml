@@ -123,9 +123,11 @@ jobs:
 
       - name: Run Billing, Checkout, Multichain & Revenue Suites
         run: |
+          php tests/test_wallet_and_amount_hardening.php
           php tests/test_billing_audit_definitive_gateway.php
           php tests/test_billing_audit_definitive_x402.php
           php tests/test_payment_audit_fixes.php
+          php tests/test_payment_leak_fixes.php
           php tests/test_mercadopago_checkout.php
           php tests/test_multichain_payments.php
           php tests/test_pass_web3_checkout.php
@@ -137,6 +139,8 @@ jobs:
           php tests/test_fast_revenue_challenger.php
           php tests/test_fast_revenue_levers.php
           php tests/test_monetization_unblock.php
+          php tests/test_promo_pass.php
+          php tests/test_revenue_unblock_audit.php
 
       - name: Run Services, Compliance, Sanctions, Growth & SEO Suites
         run: |

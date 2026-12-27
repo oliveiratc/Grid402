@@ -328,7 +328,7 @@ function grid402_mp_sub_apply_paid_cycle(string $subscriptionId, string $payment
         }
 
         $expectedBrl = (float) ($sub['amount_brl'] ?? 0);
-        if ($paidAmount + 0.01 < $expectedBrl) {
+        if ($expectedBrl <= 0.0 || $paidAmount <= 0.0 || ($paidAmount + 0.01) < $expectedBrl) {
             return [['done' => true, 'response' => [
                 'ok' => false,
                 'code' => 402,
@@ -639,8 +639,12 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
     $pre = $resp['data'];
     $mpStatus = strtolower(trim((string) ($pre['status'] ?? 'pending')));
     $extRef = trim((string) ($pre['external_reference'] ?? ''));
+    $preCurrency = strtoupper(trim((string) ($pre['auto_recurring']['currency_id'] ?? '')));
+    $expectedPreCol = function_exists('grid402_mp_expected_collector_id') ? grid402_mp_expected_collector_id() : '';
+    $actualPreCol = trim((string) ($pre['collector_id'] ?? ''));
 
-    $syncInfo = grid402_mp_with_subscriptions(static function (array &$store) use ($extRef, $dataId, $mpStatus): array {
+    // Valida moeda e collector_id antes de persistir status active em mp_subscriptions.json
+    $syncInfo = grid402_mp_with_subscriptions(static function (array &$store) use ($extRef, $dataId, $mpStatus, $preCurrency, $expectedPreCol, $actualPreCol): array {
         $subId = '';
         if ($extRef !== '' && isset($store['subscriptions'][$extRef])) {
             $subId = $extRef;
@@ -649,6 +653,12 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
         }
         if ($subId === '') {
             return [null, false];
+        }
+        if ($preCurrency !== '' && $preCurrency !== 'BRL') {
+            return [['_webhook_error' => ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda do preapproval diferente de BRL.']], false];
+        }
+        if ($expectedPreCol !== '' && ($actualPreCol === '' || !hash_equals($expectedPreCol, $actualPreCol))) {
+            return [['_webhook_error' => ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente no preapproval.']], false];
         }
         $mapped = match ($mpStatus) {
             'authorized' => 'active',
@@ -668,17 +678,8 @@ function grid402_mp_sub_handle_webhook_event(string $topic, string $dataId, arra
     if (!is_array($syncInfo)) {
         return ['ok' => false, 'code' => 404, 'error' => 'SubscriptionNotFound', 'message' => 'Assinatura correspondente nao encontrada.'];
     }
-
-    $preCurrency = strtoupper(trim((string) ($pre['auto_recurring']['currency_id'] ?? '')));
-    if ($preCurrency !== '' && $preCurrency !== 'BRL') {
-        return ['ok' => false, 'code' => 402, 'error' => 'CurrencyMismatch', 'message' => 'Moeda do preapproval diferente de BRL.'];
-    }
-    $expectedPreCol = function_exists('grid402_mp_expected_collector_id') ? grid402_mp_expected_collector_id() : '';
-    if ($expectedPreCol !== '') {
-        $actualPreCol = trim((string) ($pre['collector_id'] ?? ''));
-        if ($actualPreCol === '' || !hash_equals($expectedPreCol, $actualPreCol)) {
-            return ['ok' => false, 'code' => 403, 'error' => 'CollectorMismatch', 'message' => 'Conta recebedora (collector_id) divergente no preapproval.'];
-        }
+    if (isset($syncInfo['_webhook_error'])) {
+        return $syncInfo['_webhook_error'];
     }
 
     $chargedQty = (int) ($pre['summarized']['charged_quantity'] ?? 0);

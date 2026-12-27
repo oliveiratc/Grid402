@@ -413,7 +413,7 @@ try {
         && str_contains($rCalcPage['body'], '<html lang="pt-BR">')
         && str_contains($rCalcPage['body'], 'WebApplication')
         && str_contains($rCalcPage['body'], 'id="anbima-limit-card"')
-        && str_contains($rCalcPage['body'], '/pass?tier=finance_pack&method=pix')
+        && str_contains($rCalcPage['body'], '/pass?tier=finance_pack&amp;method=pix')
     );
 
     $rEmailPage = f1_http('GET', $base . '/verificador-email-b2b');
@@ -421,13 +421,13 @@ try {
         $rEmailPage['code'] === 200
         && str_contains($rEmailPage['body'], '<html lang="pt-BR">')
         && str_contains($rEmailPage['body'], 'WebApplication')
-        && str_contains($rEmailPage['body'], '/pass?tier=starter&method=pix')
+        && str_contains($rEmailPage['body'], '/pass?tier=starter&amp;method=pix')
     );
 
     $rPassTopup = f1_http('GET', $base . '/pass?topup=' . rawurlencode($tok));
-    t_assert('/pass?topup=... exibe 32 APIs, seletor de recarga, planos mensais e remove email obrigatorio do banner',
+    t_assert('/pass?topup=... exibe 36 APIs, seletor de recarga, planos mensais e remove email obrigatorio do banner',
         $rPassTopup['code'] === 200
-        && str_contains($rPassTopup['body'], 'Browse all 32 APIs')
+        && str_contains($rPassTopup['body'], 'Browse all 36 APIs')
         && !str_contains($rPassTopup['body'], 'Fill in your email above')
         && str_contains($rPassTopup['body'], 'pro_monthly')
         && str_contains($rPassTopup['body'], 'fleet_monthly')
@@ -473,4 +473,4 @@ grid402_render_public_nav(['active' => '/lote-cnpj']);
 $navHtml = (string) ob_get_clean();
 t_assert('nav.php inclui atalho /lote-cnpj', str_contains($navHtml, 'href="/lote-cnpj"'));
 
-echo "\nTodos os testes da Fase 1 passaram com sucesso!\n";
+t_finish('RESULTADO FASE 1 REVENUE EXPANSION');

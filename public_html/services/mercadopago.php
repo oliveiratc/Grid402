@@ -1101,7 +1101,7 @@ function grid402_mp_finalize_approved_order(
         }
 
         $expectedBrl = (float) ($order['amount_brl'] ?? 0);
-        if ($paidAmount + 0.01 < $expectedBrl) {
+        if ($expectedBrl <= 0.0 || $paidAmount <= 0.0 || ($paidAmount + 0.01) < $expectedBrl) {
             return [['done' => true, 'response' => ['ok' => false, 'code' => 402, 'error' => 'InsufficientAmount', 'message' => 'Valor pago inferior ao valor do pacote.']], false];
         }
 
