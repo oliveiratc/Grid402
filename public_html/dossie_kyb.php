@@ -76,9 +76,10 @@ $cleanSolicitante = trim($cleanSolicitante);
       "inLanguage": "pt-BR",
       "description": "Gerador self-service de Dossiê 360º KYB de empresas brasileiras (Receita Federal, Simples Nacional/MEI, Sanções CGU CEIS/CNEP e Classificação Determinística de Regras) com exportação PDF e pagamento via Pix sem mensalidade.",
       "offers": {
-        "@type": "Offer",
-        "name": "Starter Pass (400 créditos = 40 Dossiês KYB)",
-        "price": "12.00",
+        "@type": "AggregateOffer",
+        "lowPrice": "4.90",
+        "highPrice": "12.00",
+        "offerCount": "2",
         "priceCurrency": "BRL",
         "availability": "https://schema.org/InStock",
         "url": "https://grid402.online/pass?tier=starter&method=pix"
@@ -287,7 +288,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         <h1>Gerador de Dossiê 360º KYB de CNPJ com PDF</h1>
         <p class="lead">
             Audite qualquer empresa brasileira em segundos: <strong>Receita Federal (CNPJ)</strong> + <strong>Simples Nacional / MEI</strong> + <strong>Sanções Federais CGU (CEIS/CNEP)</strong> + <strong>Veredito de Risco (APPROVED / FLAGGED / REJECTED)</strong> e assinatura criptográfica ECDSA.
-            Confira o <strong>exemplo real completo (com PDF)</strong> abaixo e comece no Pix por <strong>R$ 4,90 (5 dossiês)</strong> ou <strong>R$ 12 (40 dossiês — R$ 0,30 cada)</strong>.
+            Confira a <strong>amostra demonstrativa (dados fictícios)</strong> abaixo e comece no Pix por <strong>R$ 4,90 (5 dossiês)</strong> ou <strong>R$ 12 (40 dossiês — R$ 0,30 cada)</strong>.
         </p>
     </div>
 
@@ -317,11 +318,11 @@ $cleanSolicitante = trim($cleanSolicitante);
     </section>
     <?php endif; ?>
 
-    <!-- Passo 1: Formulário de CNPJ + Amostra Real Completa -->
+    <!-- Passo 1: Formulário de CNPJ + Amostra Demonstrativa Fictícia -->
     <section id="lookup-card" class="card card-highlight no-print" aria-labelledby="titulo-busca">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.65rem;margin-bottom:.85rem;">
-            <h2 id="titulo-busca" style="margin:0;font-size:1.15rem;">1. Informe o CNPJ ou abra o exemplo real completo</h2>
-            <button type="button" id="btn-open-sample-dossier" class="btn btn-outline" style="padding:.52rem .95rem;font-size:.86rem;border-color:rgba(0,240,255,.5);color:var(--cyan);">👁️ Ver Exemplo Real de Dossiê (com PDF)</button>
+            <h2 id="titulo-busca" style="margin:0;font-size:1.15rem;">1. Informe o CNPJ ou abra a amostra demonstrativa (dados fictícios)</h2>
+            <button type="button" id="btn-open-sample-dossier" class="btn btn-outline" style="padding:.52rem .95rem;font-size:.86rem;border-color:rgba(0,240,255,.5);color:var(--cyan);">👁️ Ver Amostra Demonstrativa (dados fictícios)</button>
         </div>
         <form id="cnpj-form" novalidate>
             <div class="form-grid">
@@ -533,6 +534,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         <div class="print-only-header">
             <div>
                 <strong style="font-size:15pt;">Grid402 — Dossiê 360º KYB Corporativo</strong><br>
+                <span id="print-demo-notice" style="display:none;color:#B45309;font-size:9.5pt;font-weight:700;">Amostra demonstrativa — dados fictícios (sem assinatura válida)</span>
                 <span style="font-size:9pt;color:#475569;">Auditoria Verificável de Dados Públicos (Receita Federal · Simples/MEI · CGU CEIS/CNEP)</span>
             </div>
             <div style="text-align:right;font-size:9pt;color:#475569;">
@@ -576,7 +578,7 @@ $cleanSolicitante = trim($cleanSolicitante);
             <h2 class="section-h2">4. Verificação Criptográfica de Oráculo (_oracle_proof)</h2>
             <div id="report-proof-box" class="proof-code"></div>
             <p style="font-size:.8rem;color:var(--muted);margin:.6rem 0 0;">
-                Este relatório processa exclusivamente registros públicos empresariais (LGPD Art. 1º / Lei 12.527/2011 — Zero-PII) e pode ser auditado offline via assinatura ECDSA secp256k1 em <code>POST https://grid402.online/api/v1/verify</code>.
+                Este relatório processa exclusivamente registros públicos empresariais (LGPD Art. 1º / Lei 12.527/2011 — Zero-PII) e pode ser auditado offline via assinatura ECDSA secp256k1 em <code>POST https://grid402.online/api/v1/verify</code>. <strong>Limitações:</strong> não inclui QSA/CPF de sócios, certidões estaduais/municipais, protestos em cartório nem processos judiciais.
             </p>
         </div>
     </article>
@@ -632,48 +634,48 @@ $cleanSolicitante = trim($cleanSolicitante);
 
     const SAMPLE_REAL_DOSSIER = {
         is_sample_demo: true,
-        cnpj: '00000000000191',
+        cnpj: '00000000000000',
         verdict: {
             decision: 'APPROVED',
             score: 100,
-            summary: 'AMOSTRA ILUSTRATIVA — Empresa com cadastro ATIVO na Receita Federal e Nada Consta nos cadastros federais CGU CEIS/CNEP.'
+            summary: 'DEMONSTRAÇÃO FICTÍCIA — Dados sintéticos apenas para visualização de layout. Não representa empresa real nem possui assinatura válida.'
         },
         cnpj_data: {
-            cnpj: '00000000000191',
-            razao_social: 'BANCO DO BRASIL SA',
-            nome_fantasia: 'DIRECAO GERAL',
-            situacao_cadastral: 'ATIVA',
-            data_abertura: '1966-08-01',
-            capital_social: 120000000000.00,
-            cnae_fiscal: '6422100',
-            cnae_fiscal_descricao: 'Bancos múltiplos, com carteira comercial',
-            logradouro: 'SAUN QUADRA 5 LOTE B TORRE I, II E III',
-            numero: 'S/N',
-            bairro: 'ASA NORTE',
-            municipio: 'BRASILIA',
-            uf: 'DF'
+            cnpj: '00000000000000',
+            razao_social: 'EMPRESA EXEMPLO DEMONSTRACAO LTDA (FICTICIA)',
+            nome_fantasia: 'EXEMPLO DEMO',
+            situacao_cadastral: 'ATIVA (EXEMPLO)',
+            data_abertura: '2020-01-15',
+            capital_social: 100000.00,
+            cnae_fiscal: '6201501',
+            cnae_fiscal_descricao: 'Desenvolvimento de programas de computador sob encomenda',
+            logradouro: 'RUA EXEMPLO FICTICIO',
+            numero: '100',
+            bairro: 'CENTRO',
+            municipio: 'SAO PAULO',
+            uf: 'SP'
         },
         simples: {
-            optante_simples: false,
+            optante_simples: true,
             optante_mei: false,
-            data_opcao_simples: '—',
+            data_opcao_simples: '2020-01-15',
             data_exclusao_simples: '—'
         },
         sanctions: {
             has_sanctions: false,
             total_sanctions: 0,
-            cadastros_consultados: ['CEIS', 'CNEP (CGU)'],
+            cadastros_consultados: ['CEIS', 'CNEP (CGU — exemplo fictício)'],
             sanctions: []
         },
         _meta: {
-            source_authority: 'Receita Federal + CGU CEIS/CNEP (Amostra Ilustrativa Estática)',
-            fetched_at: '2026-11-26T18:00:00Z'
+            source_authority: 'DEMONSTRAÇÃO FICTÍCIA ESTÁTICA (não é consulta oficial)',
+            fetched_at: '2026-01-01T00:00:00Z'
         },
         _oracle_proof: {
-            oracle_address: '0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90',
-            algorithm: 'secp256k1-sha256',
-            data_hash: '0xSAMPLE_DEMONSTRATION_HASH_EMITIDO_COM_ASSINATURA_REAL_NO_DOSSIE_PAGO',
-            signature: '0xSAMPLE_DEMONSTRATION_ECDSA_SIGNATURE_VALIDAVEL_EM_POST_API_V1_VERIFY'
+            oracle_address: 'DEMONSTRACAO_SEM_CHAVE_APLICADA',
+            algorithm: 'secp256k1-sha256 (ilustrativo)',
+            data_hash: 'DEMONSTRACAO_FICTICIA_NAO_VALIDAVEL',
+            signature: 'DEMONSTRACAO_FICTICIA_NAO_VALIDA_PARA_AUDITORIA'
         }
     };
 
@@ -745,7 +747,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         hideAlert();
         lastDossierPayload = SAMPLE_REAL_DOSSIER;
         renderFullReport(SAMPLE_REAL_DOSSIER, null);
-        $('credits-after-badge').textContent = '👁️ AMOSTRA REAL ILUSTRATIVA (Banco do Brasil) — Teste o botão "Baixar PDF Oficial (A4)" ao lado ou desbloqueie seu CNPJ acima por R$ 4,90 ou R$ 12.';
+        $('credits-after-badge').textContent = '👁️ DEMONSTRAÇÃO FICTÍCIA (não é empresa real nem assinatura válida) — Teste o botão "Imprimir (Navegador)" ao lado ou consulte seu CNPJ real acima.';
     }
 
     async function loadPreview(cnpjDigits, options = {}) {
@@ -873,6 +875,18 @@ $cleanSolicitante = trim($cleanSolicitante);
         const verdictObj = data.verdict || {};
         const verdictStatus = String(verdictObj.decision || verdictObj.status || data.ai_verdict || 'APPROVED').toUpperCase();
         const score = verdictObj.score ?? data.compliance_score ?? data.score ?? '—';
+        const isDemo = Boolean(data && data.is_sample_demo);
+        const demoNotice = $('print-demo-notice');
+        if (demoNotice) demoNotice.style.display = isDemo ? 'inline' : 'none';
+        const pdfBtn = $('btn-download-pdf');
+        if (pdfBtn) {
+            pdfBtn.style.display = isDemo ? 'none' : '';
+            pdfBtn.textContent = '⬇️ Baixar PDF Oficial (A4)';
+        }
+        const jsonBtn = $('btn-download-json');
+        if (jsonBtn) {
+            jsonBtn.textContent = isDemo ? '⬇️ Baixar JSON Demonstrativo' : '⬇️ Baixar JSON Assinado';
+        }
         const summaryText = verdictObj.summary || verdictObj.reason || (Array.isArray(verdictObj.reasons) ? verdictObj.reasons.join(' · ') : 'Auditoria corporativa consolidada a partir de fontes públicas oficiais.');
 
         const banner = $('verdict-banner');
@@ -1387,7 +1401,9 @@ $cleanSolicitante = trim($cleanSolicitante);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + '.json';
+        a.download = lastDossierPayload.is_sample_demo
+            ? 'grid402_dossie_amostra.json'
+            : 'grid402_dossie_' + onlyDigits($('cnpj-input').value || 'kyb') + '.json';
         a.click();
         URL.revokeObjectURL(url);
     });

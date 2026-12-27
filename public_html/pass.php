@@ -46,19 +46,26 @@ $initialHtmlLang = (
     || $reqLangParam === 'pt-br'
     || $preferBrlFirst
 ) ? 'pt-BR' : 'en';
+$passTitle = $initialHtmlLang === 'pt-BR'
+    ? 'Grid402 // Comprar Session Pass (Pix, Cartão ou USDC)'
+    : 'Grid402 // Buy Session Pass (Pix, Card or USDC)';
+$passDesc = $initialHtmlLang === 'pt-BR'
+    ? 'Compre um Session Pass pré-pago Grid402 via Pix (a partir de R$ 4,90), Cartão ou USDC (Base, Polygon, Arbitrum, Optimism e Ethereum) para chamadas M2M em menos de 15 ms.'
+    : 'Buy a prepaid Grid402 Session Pass via Pix (from R$ 4.90), Card, or USDC across Base, Polygon, Arbitrum, Optimism & Ethereum for sub-15ms gasless M2M API calls.';
+$passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
 ?>
 <!DOCTYPE html>
 <html lang="<?php echo $initialHtmlLang; ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Grid402 // Buy Session Pass (Pix, Card or USDC)</title>
+    <title><?php echo htmlspecialchars($passTitle, ENT_QUOTES, 'UTF-8'); ?></title>
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
-    'title' => 'Grid402 // Buy Session Pass (Pix, Card or USDC)',
-    'description' => 'Buy a prepaid Grid402 Session Pass via Pix (from R$ 4.90), Card, or USDC across Base, Polygon, Arbitrum, Optimism & Ethereum for sub-15ms gasless M2M API calls.',
+    'title' => $passTitle,
+    'description' => $passDesc,
     'path' => '/pass',
     'card' => 'global',
-    'locale' => 'en_US',
+    'locale' => $passLocale,
     'emit_canonical' => true,
     'emit_description' => true,
 ]); ?>
@@ -163,7 +170,7 @@ $initialHtmlLang = (
     ]); ?>
     <?php endif; ?>
 
-    <h1 data-i18n-html="pass.title">Buy Session Pass <code>pass_g402_...</code></h1>
+    <h1 data-i18n-html="pass.title"><?php echo $initialHtmlLang === 'pt-BR' ? 'Comprar Session Pass <code>pass_g402_...</code>' : 'Buy Session Pass <code>pass_g402_...</code>'; ?></h1>
     <p data-i18n-html="pass.subtitle">Pay once with <strong>International Card / Apple Pay (USD via Stripe)</strong> or <strong>Multi-Chain USDC (Base, Arbitrum, Polygon, Optimism, or Ethereum)</strong> and instantly receive a token loaded with requests (&lt;15ms), without signing a transaction on every call. Ideal for n8n, Make, Zapier, Python, Node, and MCP.</p>
 
     <?php if ($promoCampaign && !empty($promoCampaign['active'])): ?>
