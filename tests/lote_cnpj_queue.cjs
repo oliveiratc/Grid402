@@ -179,6 +179,8 @@ for (const size of [1, 10, 100, 500]) {
         let paidRequests = 0;
         let inflight = 0;
         let maxInflight = 0;
+        let releaseFirst;
+        const firstGate = size > 1 ? new Promise((resolve) => { releaseFirst = resolve; }) : null;
         const identifiers = Array.from({ length: size }, (_, i) => String(i).padStart(14, '0'));
         const order = [];
         const { element, start } = fixture({ async fetchFixture(url, options) {
@@ -190,9 +192,18 @@ for (const size of [1, 10, 100, 500]) {
             const n = Number(url.split('=')[1]);
             const snapshot = size * 2 - ++paidRequests * 2;
             maxInflight = Math.max(maxInflight, ++inflight);
-            await new Promise((resolve) => setTimeout(resolve, n % 3 === 0 ? 6 : 1));
+            // Sincronização determinística (sem timers): o item 0 aguarda a conclusão do item 1.
+            if (size > 1 && n === 0) {
+                await firstGate;
+            } else {
+                await flush();
+            }
             inflight--;
             order.push(n);
+            if (size > 1 && n === 1 && releaseFirst) {
+                releaseFirst();
+                releaseFirst = null;
+            }
             return Response.json({ success: true, _billing: { payment_source: 'pass', credits_debited: 2 } }, {
                 headers: { 'X-Idempotent-Replay': 'false', 'X-Grid402-Credits-Remaining': String(snapshot) }
             });
@@ -201,6 +212,7 @@ for (const size of [1, 10, 100, 500]) {
         await start(identifiers, 'cnpj');
         t.diagnostic((performance.now() - begin).toFixed(1) + ' ms (fornecedor simulado)');
         assert.equal(maxInflight, Math.min(size, 3));
+        assert.equal(order.length, size);
         if (size > 1) assert.notEqual(order[0], 0);
         assert.equal(element('res-ok-count').textContent, String(size));
         assert.equal(element('res-err-count').textContent, '0');
