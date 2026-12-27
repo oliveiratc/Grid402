@@ -1673,6 +1673,12 @@ if ($isVerifyRoute) {
  */
 function grid402_dispatch_data_service(string $slug, array $params = [], bool $isSandbox = false, string $rawBody = ''): array {
     switch ($slug) {
+        case 'decripto':
+            require_once __DIR__ . '/services/decripto.php';
+            $decodedBody = $rawBody !== '' ? (json_decode($rawBody, true) ?: []) : [];
+            $payload = array_merge($params, is_array($decodedBody) ? $decodedBody : []);
+            $res = grid402_decripto_consolidate($payload);
+            return $res['ok'] ? $res['data'] : ['error' => $res['error'], 'status' => $res['status']];
         case 'forex':
             return grid402_service_forex();
         case 'crypto':
@@ -3147,6 +3153,14 @@ if ($isValidApiAction) {
 
     $result = [];
     switch ($apiParam) {
+        case 'decripto':
+            require_once __DIR__ . '/services/decripto.php';
+            $rawBody = file_get_contents('php://input') ?: '';
+            $decodedBody = $rawBody !== '' ? (json_decode($rawBody, true) ?: []) : [];
+            $payload = array_merge($_GET, is_array($decodedBody) ? $decodedBody : []);
+            $res = grid402_decripto_consolidate($payload);
+            $result = $res['ok'] ? $res['data'] : ['error' => $res['error'], 'status' => $res['status']];
+            break;
         case 'forex':
             $result = grid402_service_forex();
             break;

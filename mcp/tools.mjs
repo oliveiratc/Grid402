@@ -771,6 +771,35 @@ export const MCP_TOOLS_DEFINITIONS = [
       required: ['payload'],
     },
   },
+  {
+    name: 'grid402_decripto_consolidate',
+    description: 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum, and Solana with BCB PTAX BRL conversion and R$ 35,000 threshold check.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        wallets: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'List of EVM (0x...) or Solana wallet addresses.',
+        },
+        period: {
+          type: 'string',
+          description: 'Monthly period in YYYY-MM format.',
+        },
+        profile: {
+          type: 'string',
+          enum: ['PF', 'PJ'],
+          description: 'Taxpayer profile: PF or PJ (default: PF).',
+        },
+        networks: {
+          type: 'array',
+          items: { type: 'string', enum: ['base', 'polygon', 'arbitrum', 'solana'] },
+          description: 'Optional subset of networks to query.',
+        },
+      },
+      required: ['wallets', 'period'],
+    },
+  },
 ];
 
 /**
