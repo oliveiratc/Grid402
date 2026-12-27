@@ -135,4 +135,61 @@ $svcEmpty = grid402_service_x402_guard([
 ], true, ['dns_resolver' => $emptyResolver]);
 assert_dns($svcEmpty['verdict'] === 'BLOCK' && ($svcEmpty['reasons'][0]['code'] ?? '') === 'DNS_RESOLUTION_EMPTY', 'Servico direto deve retornar BLOCK com DNS_RESOLUTION_EMPTY');
 
+// 12. Regressao Fase 2D: requireDnsResolution=true sem targetUrl nem resource.url verificavel
+$challengeNoResource = [
+    'x402Version' => 2,
+    'accepts' => $baseChallenge['accepts'],
+];
+
+// 12a. Ambas as URLs ausentes -> HTTP 400 DNS_TARGET_REQUIRED (pre-paywall) e BLOCK no servico
+$bothMissingPayload = ['challenge' => $challengeNoResource, 'policy' => ['requireDnsResolution' => true]];
+$bothMissingBody = json_encode($bothMissingPayload) ?: '';
+$bothMissingChk = grid402_x402_guard_validate_input($bothMissingBody);
+assert_dns(!$bothMissingChk['ok'] && ($bothMissingChk['code'] ?? 0) === 400 && ($bothMissingChk['error'] ?? '') === 'DNS_TARGET_REQUIRED', 'Ambas ausentes com DNS obrigatorio devem falhar com 400 DNS_TARGET_REQUIRED');
+$bothMissingMcp = grid402_x402_guard_validate_input($bothMissingBody, $bothMissingPayload);
+assert_dns(!$bothMissingMcp['ok'] && ($bothMissingMcp['error'] ?? '') === 'DNS_TARGET_REQUIRED', 'Caminho MCP tambem deve rejeitar antes da cobranca');
+$bothMissingSvc = grid402_service_x402_guard($bothMissingPayload, true);
+assert_dns($bothMissingSvc['verdict'] === 'BLOCK' && ($bothMissingSvc['reasons'][0]['code'] ?? '') === 'DNS_TARGET_REQUIRED' && ($bothMissingSvc['enrichment']['dns_status'] ?? '') === 'missing_target', 'Servico deve retornar BLOCK DNS_TARGET_REQUIRED');
+
+// 12b. Tipos invalidos / vazio em targetUrl com DNS obrigatorio -> 400 INVALID_TARGET_URL e BLOCK
+foreach ([123, ['https://a.test'], true, '   '] as $badTarget) {
+    $badPayload = ['targetUrl' => $badTarget, 'challenge' => $challengeNoResource, 'policy' => ['requireDnsResolution' => true]];
+    $badBody = json_encode($badPayload) ?: '';
+    $badChk = grid402_x402_guard_validate_input($badBody);
+    assert_dns(!$badChk['ok'] && ($badChk['code'] ?? 0) === 400 && ($badChk['error'] ?? '') === 'INVALID_TARGET_URL', 'targetUrl invalida com DNS obrigatorio deve falhar com 400 INVALID_TARGET_URL');
+    $badSvc = grid402_service_x402_guard($badPayload, true);
+    assert_dns($badSvc['verdict'] === 'BLOCK' && ($badSvc['reasons'][0]['code'] ?? '') === 'INVALID_TARGET_URL', 'Servico deve bloquear targetUrl invalida com DNS obrigatorio');
+}
+
+// 12c. Apenas uma URL valida (somente targetUrl OU somente resource.url) com resolvedor publico -> ALLOW
+$onlyTarget = grid402_service_x402_guard([
+    'targetUrl' => 'https://api.fixture.test/v1/data',
+    'challenge' => $challengeNoResource,
+    'policy' => ['requireDnsResolution' => true],
+], true, ['dns_resolver' => $pubResolver]);
+assert_dns($onlyTarget['verdict'] === 'ALLOW' && ($onlyTarget['enrichment']['dns_checked'] ?? false) === true && ($onlyTarget['enrichment']['dns_status'] ?? '') === 'public', 'Somente targetUrl valida com DNS publico deve retornar ALLOW');
+
+$onlyResource = grid402_service_x402_guard([
+    'challenge' => $baseChallenge,
+    'policy' => ['requireDnsResolution' => true],
+], true, ['dns_resolver' => $pubResolver]);
+assert_dns($onlyResource['verdict'] === 'ALLOW' && ($onlyResource['enrichment']['dns_checked'] ?? false) === true && ($onlyResource['enrichment']['dns_status'] ?? '') === 'public', 'Somente resource.url valida com DNS publico deve retornar ALLOW');
+
+// 12d. IP publico literal com DNS obrigatorio e sem resolvedor -> ALLOW com dns_checked=false, dns_status=ip_literal
+$ipLiteralPayload = [
+    'targetUrl' => 'https://93.184.216.34/v1/data',
+    'challenge' => $challengeNoResource,
+    'policy' => ['requireDnsResolution' => true],
+];
+$ipLitChk = grid402_x402_guard_validate_input(json_encode($ipLiteralPayload) ?: '');
+assert_dns($ipLitChk['ok'], 'IP publico literal deve passar pre-validacao mesmo sem resolvedor DNS');
+$ipLitSvc = grid402_service_x402_guard($ipLiteralPayload, true);
+assert_dns($ipLitSvc['verdict'] === 'ALLOW' && ($ipLitSvc['enrichment']['dns_checked'] ?? null) === false && ($ipLitSvc['enrichment']['dns_status'] ?? '') === 'ip_literal', 'IP publico literal nao deve alegar consulta DNS');
+
+// 12e. Modo estatico legado (requireDnsResolution ausente) sem URLs -> preserva compatibilidade
+$legacyChk = grid402_x402_guard_validate_input(json_encode(['challenge' => $challengeNoResource]) ?: '');
+assert_dns($legacyChk['ok'], 'Modo estatico legado sem URLs deve preservar ok=true');
+$legacySvc = grid402_service_x402_guard(['challenge' => $challengeNoResource], true);
+assert_dns($legacySvc['verdict'] === 'ALLOW' && ($legacySvc['enrichment']['dns_checked'] ?? null) === false && ($legacySvc['enrichment']['dns_status'] ?? '') === 'not_requested_static_only', 'Modo estatico legado deve retornar ALLOW sem alegar DNS');
+
 echo "OK: {$passed} assercoes deterministicas de DNS/anti-SSRF passaram (zero rede externa)!\n";

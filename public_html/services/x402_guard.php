@@ -505,9 +505,23 @@ function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPaylo
     }
 
     $policy = isset($payload['policy']) && is_array($payload['policy']) ? $payload['policy'] : [];
+    $requireDns = !empty($policy['requireDnsResolution']);
     $effectiveSsrfOptions = $ssrfOptions;
-    if (!empty($policy['requireDnsResolution'])) {
+    if ($requireDns) {
         $effectiveSsrfOptions['require_dns'] = true;
+    }
+
+    $checkedTargetOrResource = false;
+    $hasTargetKey = array_key_exists('targetUrl', $payload) && $payload['targetUrl'] !== null;
+    if ($hasTargetKey && (!is_string($payload['targetUrl']) || trim($payload['targetUrl']) === '')) {
+        if ($requireDns) {
+            return [
+                'ok' => false,
+                'code' => 400,
+                'error' => 'INVALID_TARGET_URL',
+                'message' => 'Politica requireDnsResolution exige targetUrl string nao vazia quando informada.',
+            ];
+        }
     }
 
     if (isset($payload['targetUrl']) && is_string($payload['targetUrl']) && trim($payload['targetUrl']) !== '') {
@@ -520,6 +534,7 @@ function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPaylo
                 'message' => 'targetUrl bloqueada por politica anti-SSRF: ' . ($ssrf['reason'] ?? 'invalida'),
             ];
         }
+        $checkedTargetOrResource = true;
     }
 
     $parsed = grid402_x402_guard_parse_challenge($payload);
@@ -543,6 +558,16 @@ function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPaylo
                 'message' => 'resource.url bloqueada por politica anti-SSRF: ' . ($resSsrf['reason'] ?? 'invalida'),
             ];
         }
+        $checkedTargetOrResource = true;
+    }
+
+    if ($requireDns && !$checkedTargetOrResource) {
+        return [
+            'ok' => false,
+            'code' => 400,
+            'error' => 'DNS_TARGET_REQUIRED',
+            'message' => 'Politica requireDnsResolution exige ao menos targetUrl ou resource.url valida para inspecao.',
+        ];
     }
 
     return ['ok' => true];
@@ -608,11 +633,11 @@ function grid402_service_x402_guard_preview(array $payload = []): array {
  * @return array<string, mixed>
  */
 function grid402_service_x402_guard(array $payload, bool $isSandbox = false, array $ssrfOptions = []): array {
-    $targetUrl = isset($payload['targetUrl']) && is_string($payload['targetUrl']) ? trim($payload['targetUrl']) : '';
     $policy = isset($payload['policy']) && is_array($payload['policy']) ? $payload['policy'] : [];
     $enrich = !empty($payload['enrich']);
+    $requireDns = !empty($policy['requireDnsResolution']);
     $effectiveSsrfOptions = $ssrfOptions;
-    if (!empty($policy['requireDnsResolution'])) {
+    if ($requireDns) {
         $effectiveSsrfOptions['require_dns'] = true;
     }
 
@@ -620,6 +645,32 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false, arr
     if (isset($policy['maxAmountAtomic']) && is_string($policy['maxAmountAtomic']) && preg_match('/^\d+$/', trim($policy['maxAmountAtomic'])) === 1) {
         $maxAmount = trim($policy['maxAmountAtomic']);
     }
+
+    $hasTargetKey = array_key_exists('targetUrl', $payload) && $payload['targetUrl'] !== null;
+    if ($requireDns && $hasTargetKey && (!is_string($payload['targetUrl']) || trim($payload['targetUrl']) === '')) {
+        return [
+            'verdict' => 'BLOCK',
+            'risk_score' => 100,
+            'reasons' => [[
+                'code' => 'INVALID_TARGET_URL',
+                'severity' => 'critical',
+                'message' => 'Politica requireDnsResolution exige targetUrl string nao vazia quando informada.',
+            ]],
+            'suggested_max_amount' => $maxAmount,
+            'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'network' => null,
+            'canonical_asset' => false,
+            'enrichment' => [
+                'mode' => 'deterministic_only',
+                'dns_checked' => false,
+                'dns_status' => 'invalid_target',
+                'sanctions_checked' => false,
+                'token_safety_checked' => false,
+            ],
+        ];
+    }
+
+    $targetUrl = isset($payload['targetUrl']) && is_string($payload['targetUrl']) ? trim($payload['targetUrl']) : '';
 
     $findings = [];
     $targetCheck = null;
@@ -752,6 +803,29 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false, arr
         }
     }
 
+    if ($requireDns && $targetCheck === null && $resourceCheck === null) {
+        return [
+            'verdict' => 'BLOCK',
+            'risk_score' => 100,
+            'reasons' => [[
+                'code' => 'DNS_TARGET_REQUIRED',
+                'severity' => 'critical',
+                'message' => 'Politica requireDnsResolution exige ao menos targetUrl ou resource.url valida para inspecao.',
+            ]],
+            'suggested_max_amount' => $maxAmount,
+            'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'network' => $network,
+            'canonical_asset' => $canonicalAsset,
+            'enrichment' => [
+                'mode' => 'deterministic_only',
+                'dns_checked' => false,
+                'dns_status' => 'missing_target',
+                'sanctions_checked' => false,
+                'token_safety_checked' => false,
+            ],
+        ];
+    }
+
     $blockedDomains = [];
     if (isset($policy['blocklistDomains']) && is_array($policy['blocklistDomains'])) {
         foreach ($policy['blocklistDomains'] as $dom) {
@@ -873,10 +947,14 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false, arr
     }
 
     // 7. Enriquecimento opcional com servicos locais do Grid402 (sem mascarar ausencia de indice).
+    $dnsCheckedFinal = (bool) (($targetCheck['dns_checked'] ?? false) || ($resourceCheck['dns_checked'] ?? false));
+    $dnsStatusFinal = (($targetCheck['dns_status'] ?? '') === 'public' || ($resourceCheck['dns_status'] ?? '') === 'public')
+        ? 'public'
+        : (string) ($targetCheck['dns_status'] ?? $resourceCheck['dns_status'] ?? 'not_requested_static_only');
     $enrichment = [
         'mode' => $enrich ? 'enriched' : 'deterministic_only',
-        'dns_checked' => (bool) (($targetCheck['dns_checked'] ?? false) || ($resourceCheck['dns_checked'] ?? false)),
-        'dns_status' => (string) ($targetCheck['dns_status'] ?? $resourceCheck['dns_status'] ?? 'not_requested_static_only'),
+        'dns_checked' => $dnsCheckedFinal,
+        'dns_status' => $dnsStatusFinal,
         'sanctions_checked' => false,
         'token_safety_checked' => false,
         'enrichment_warnings' => [],
