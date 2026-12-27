@@ -1182,7 +1182,7 @@
         {
             "resource": "https://grid402.online/api/v1/email-verify",
             "type": "http",
-            "method": "GET",
+            "method": "POST",
             "description": "Zero-PII B2B email deliverability and risk audit checking RFC syntax, authoritative DNS MX, SPF, DMARC, disposable domains and role-based addresses with 0-100 score.",
             "accepts": [
                 {

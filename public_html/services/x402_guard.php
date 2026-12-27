@@ -174,34 +174,49 @@ function grid402_x402_guard_is_blocked_ipv6(string $ip): bool {
 }
 
 /**
- * Valida estaticamente uma URL contra vetores de SSRF sem realizar nenhuma conexao de rede.
+ * Valida uma URL contra vetores de SSRF.
  *
- * @return array{safe: bool, host?: string, origin?: string, reason?: string}
+ * Por padrao, executa validacao estatica deterministica (esquemas, credenciais,
+ * hosts/sufixos internos, IPs ofuscados, IPv4/IPv6 privados/reservados e dominios
+ * wildcard/loopback conhecidos) SEM realizar consultas de rede/DNS.
+ *
+ * Quando $options['require_dns'] === true, exige verificacao A/AAAA via resolvedor
+ * limitado por tempo ($options['dns_resolver'], opcionalmente injetado para testes).
+ * Se o ambiente nao possuir resolvedor limitado configurado, ou se a resolucao
+ * retornar erro, vazio ou exceder o orcamento ($options['dns_timeout_ms']), falha
+ * de forma fechada (safe=false) com codigo distinto de IP privado confirmado.
+ * Nota: medir o tempo apos o retorno de um callback sincrono NAO interrompe uma
+ * chamada bloqueante dentro do resolvedor; o limite real deve ser imposto pelo
+ * proprio resolvedor. Alem disso, esta inspecao NAO protege contra DNS rebinding,
+ * pois o cliente efetua a conexao HTTP real.
+ *
+ * @param array{require_dns?: bool, dns_timeout_ms?: int, dns_resolver?: callable|null} $options
+ * @return array{safe: bool, host?: string, origin?: string, reason?: string, error_code?: string, http_code?: int, dns_checked?: bool, dns_status?: string}
  */
-function grid402_x402_guard_check_url_ssrf(string $rawUrl): array {
+function grid402_x402_guard_check_url_ssrf(string $rawUrl, array $options = []): array {
     $trimmed = trim($rawUrl);
     if ($trimmed === '' || strlen($trimmed) > 2048 || preg_match('//u', $trimmed) !== 1) {
-        return ['safe' => false, 'reason' => 'URL vazia, malformada ou excede 2048 bytes.'];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => 'URL vazia, malformada ou excede 2048 bytes.'];
     }
 
     $parts = @parse_url($trimmed);
     if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
-        return ['safe' => false, 'reason' => 'URL malformada.'];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => 'URL malformada.'];
     }
 
     $scheme = strtolower((string) $parts['scheme']);
     if ($scheme !== 'http' && $scheme !== 'https') {
-        return ['safe' => false, 'reason' => "Esquema proibido: {$scheme}."];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Esquema proibido: {$scheme}."];
     }
 
     if (isset($parts['user']) || isset($parts['pass'])) {
-        return ['safe' => false, 'reason' => 'Credenciais embutidas na URL nao sao permitidas.'];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => 'Credenciais embutidas na URL nao sao permitidas.'];
     }
 
     $rawHost = trim((string) $parts['host'], '[]');
     $host = rtrim(strtolower($rawHost), '.');
     if ($host === '') {
-        return ['safe' => false, 'reason' => 'Hostname ausente.'];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => 'Hostname ausente.'];
     }
 
     $blockedHosts = [
@@ -212,55 +227,146 @@ function grid402_x402_guard_check_url_ssrf(string $rawUrl): array {
         'metadata',
     ];
     if (in_array($host, $blockedHosts, true)) {
-        return ['safe' => false, 'reason' => "Hostname interno bloqueado: {$host}."];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Hostname interno bloqueado: {$host}."];
     }
 
     foreach (['.localhost', '.local', '.internal', '.home.arpa', '.lan'] as $suffix) {
         if (str_ends_with($host, $suffix)) {
-            return ['safe' => false, 'reason' => "Sufixo de rede interna bloqueado: {$host}."];
+            return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Sufixo de rede interna bloqueado: {$host}."];
         }
     }
 
     if (grid402_x402_guard_is_obfuscated_host($host)) {
-        return ['safe' => false, 'reason' => 'Hostname em notacao numerica ofuscada bloqueado.'];
+        return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => 'Hostname em notacao numerica ofuscada bloqueado.'];
     }
+
+    $dnsChecked = false;
+    $dnsStatus = 'not_requested_static_only';
+    $requireDns = !empty($options['require_dns']);
+    $dnsTimeoutMs = isset($options['dns_timeout_ms']) ? max(1, min(5000, (int) $options['dns_timeout_ms'])) : 250;
+    $dnsResolver = (isset($options['dns_resolver']) && is_callable($options['dns_resolver'])) ? $options['dns_resolver'] : null;
 
     if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
         if (grid402_x402_guard_is_blocked_ipv4($host)) {
-            return ['safe' => false, 'reason' => "Endereco IPv4 privado ou reservado bloqueado: {$host}."];
+            return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Endereco IPv4 privado ou reservado bloqueado: {$host}.", 'dns_checked' => false, 'dns_status' => 'ip_literal'];
         }
+        $dnsStatus = 'ip_literal';
     } elseif (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
         if (grid402_x402_guard_is_blocked_ipv6($host)) {
-            return ['safe' => false, 'reason' => "Endereco IPv6 privado ou reservado bloqueado: {$host}."];
+            return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Endereco IPv6 privado ou reservado bloqueado: {$host}.", 'dns_checked' => false, 'dns_status' => 'ip_literal'];
         }
+        $dnsStatus = 'ip_literal';
     } else {
-        // Bloqueia dominios wildcard/loopback conhecidos que apontam para IPs arbitrarios
+        // Bloqueia dominios wildcard/loopback conhecidos que apontam para IPs arbitrarios (estatico, sem rede)
         foreach (['.nip.io', '.sslip.io', '.xip.io', '.localtest.me', '.lvh.me', '.vcap.me', '.traefik.me'] as $wildcardSuffix) {
             if (str_ends_with($host, $wildcardSuffix) || $host === ltrim($wildcardSuffix, '.')) {
-                return ['safe' => false, 'reason' => "Dominio wildcard/loopback bloqueado: {$host}."];
+                return ['safe' => false, 'error_code' => 'SSRF_BLOCKED', 'http_code' => 400, 'reason' => "Dominio wildcard/loopback bloqueado: {$host}.", 'dns_checked' => false, 'dns_status' => 'wildcard_blocked'];
             }
         }
 
-        // Resolucao DNS para impedir que hostnames apontem para IPs privados/metadata (ex.: 169.254.169.254)
-        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
-        if (is_array($records)) {
-            foreach ($records as $rec) {
-                if (!empty($rec['ip']) && grid402_x402_guard_is_blocked_ipv4((string) $rec['ip'])) {
-                    return ['safe' => false, 'reason' => "Hostname resolve para IPv4 privado ou reservado ({$rec['ip']})."];
-                }
-                if (!empty($rec['ipv6']) && grid402_x402_guard_is_blocked_ipv6((string) $rec['ipv6'])) {
-                    return ['safe' => false, 'reason' => "Hostname resolve para IPv6 privado ou reservado ({$rec['ipv6']})."];
-                }
+        // Resolucao DNS somente quando explicitamente exigida pela politica e com resolvedor limitado.
+        // Nao utiliza dns_get_record()/gethostbynamel() diretamente sem limite confiavel de timeout no PHP/Hostinger.
+        if ($requireDns) {
+            if ($dnsResolver === null) {
+                return [
+                    'safe' => false,
+                    'error_code' => 'DNS_RESOLUTION_UNAVAILABLE',
+                    'http_code' => 503,
+                    'reason' => 'Resolucao DNS obrigatoria exigida pela politica, mas nenhum resolvedor limitado por tempo esta disponivel neste ambiente.',
+                    'dns_checked' => false,
+                    'dns_status' => 'unavailable',
+                ];
             }
-        } else {
-            $ips = @gethostbynamel($host);
-            if (is_array($ips)) {
-                foreach ($ips as $ip) {
-                    if (grid402_x402_guard_is_blocked_ipv4((string) $ip)) {
-                        return ['safe' => false, 'reason' => "Hostname resolve para IPv4 privado ou reservado ({$ip})."];
+
+            $startedAtMs = hrtime(true) / 1e6;
+            try {
+                $resolved = $dnsResolver($host, $dnsTimeoutMs);
+            } catch (Throwable) {
+                return [
+                    'safe' => false,
+                    'error_code' => 'DNS_RESOLUTION_UNAVAILABLE',
+                    'http_code' => 503,
+                    'reason' => 'Falha interna do resolvedor DNS ao verificar hostname exigido pela politica.',
+                    'dns_checked' => false,
+                    'dns_status' => 'error',
+                ];
+            }
+            $elapsedMs = (hrtime(true) / 1e6) - $startedAtMs;
+
+            if ($elapsedMs > $dnsTimeoutMs || (is_array($resolved) && !empty($resolved['timeout']))) {
+                return [
+                    'safe' => false,
+                    'error_code' => 'DNS_RESOLUTION_TIMEOUT',
+                    'http_code' => 503,
+                    'reason' => "Resolucao DNS excedeu o orcamento de {$dnsTimeoutMs} ms.",
+                    'dns_checked' => false,
+                    'dns_status' => 'timeout',
+                ];
+            }
+
+            if ($resolved === false || $resolved === null) {
+                return [
+                    'safe' => false,
+                    'error_code' => 'DNS_RESOLUTION_UNAVAILABLE',
+                    'http_code' => 503,
+                    'reason' => 'Resolucao DNS indisponivel ou incompleta (resultado inconclusivo).',
+                    'dns_checked' => false,
+                    'dns_status' => 'unavailable',
+                ];
+            }
+
+            $records = is_array($resolved) && isset($resolved['records']) && is_array($resolved['records'])
+                ? $resolved['records']
+                : (is_array($resolved) ? $resolved : []);
+
+            $ipsChecked = 0;
+            foreach ($records as $rec) {
+                if (!is_array($rec)) {
+                    continue;
+                }
+                if (!empty($rec['ip'])) {
+                    $ip = (string) $rec['ip'];
+                    $ipsChecked++;
+                    if (grid402_x402_guard_is_blocked_ipv4($ip)) {
+                        return [
+                            'safe' => false,
+                            'error_code' => 'DNS_PRIVATE_IP',
+                            'http_code' => 400,
+                            'reason' => "Hostname resolve para IPv4 privado ou reservado ({$ip}).",
+                            'dns_checked' => true,
+                            'dns_status' => 'private_ip',
+                        ];
+                    }
+                }
+                if (!empty($rec['ipv6'])) {
+                    $ipv6 = (string) $rec['ipv6'];
+                    $ipsChecked++;
+                    if (grid402_x402_guard_is_blocked_ipv6($ipv6)) {
+                        return [
+                            'safe' => false,
+                            'error_code' => 'DNS_PRIVATE_IP',
+                            'http_code' => 400,
+                            'reason' => "Hostname resolve para IPv6 privado ou reservado ({$ipv6}).",
+                            'dns_checked' => true,
+                            'dns_status' => 'private_ip',
+                        ];
                     }
                 }
             }
+
+            if ($ipsChecked === 0) {
+                return [
+                    'safe' => false,
+                    'error_code' => 'DNS_RESOLUTION_EMPTY',
+                    'http_code' => 503,
+                    'reason' => 'Resolucao DNS retornou vazia (NXDOMAIN ou sem registros A/AAAA).',
+                    'dns_checked' => false,
+                    'dns_status' => 'empty',
+                ];
+            }
+
+            $dnsChecked = true;
+            $dnsStatus = 'public';
         }
     }
 
@@ -278,6 +384,8 @@ function grid402_x402_guard_check_url_ssrf(string $rawUrl): array {
         'safe' => true,
         'host' => $host,
         'origin' => "{$scheme}://{$originHost}{$portSuffix}",
+        'dns_checked' => $dnsChecked,
+        'dns_status' => $dnsStatus,
     ];
 }
 
@@ -364,7 +472,7 @@ function grid402_x402_guard_parse_challenge(array $input): array {
  *
  * @return array{ok: bool, code?: int, error?: string, message?: string}
  */
-function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPayload = null): array {
+function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPayload = null, array $ssrfOptions = []): array {
     if (strlen($rawBody) > GRID402_X402_GUARD_MAX_BYTES) {
         return [
             'ok' => false,
@@ -396,16 +504,37 @@ function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPaylo
         ];
     }
 
-    if (isset($payload['targetUrl']) && is_string($payload['targetUrl']) && trim($payload['targetUrl']) !== '') {
-        $ssrf = grid402_x402_guard_check_url_ssrf($payload['targetUrl']);
-        if (!$ssrf['safe']) {
+    $policy = isset($payload['policy']) && is_array($payload['policy']) ? $payload['policy'] : [];
+    $requireDns = !empty($policy['requireDnsResolution']);
+    $effectiveSsrfOptions = $ssrfOptions;
+    if ($requireDns) {
+        $effectiveSsrfOptions['require_dns'] = true;
+    }
+
+    $checkedTargetOrResource = false;
+    $hasTargetKey = array_key_exists('targetUrl', $payload) && $payload['targetUrl'] !== null;
+    if ($hasTargetKey && (!is_string($payload['targetUrl']) || trim($payload['targetUrl']) === '')) {
+        if ($requireDns) {
             return [
                 'ok' => false,
                 'code' => 400,
-                'error' => 'SSRF_BLOCKED',
+                'error' => 'INVALID_TARGET_URL',
+                'message' => 'Politica requireDnsResolution exige targetUrl string nao vazia quando informada.',
+            ];
+        }
+    }
+
+    if (isset($payload['targetUrl']) && is_string($payload['targetUrl']) && trim($payload['targetUrl']) !== '') {
+        $ssrf = grid402_x402_guard_check_url_ssrf($payload['targetUrl'], $effectiveSsrfOptions);
+        if (!$ssrf['safe']) {
+            return [
+                'ok' => false,
+                'code' => (int) ($ssrf['http_code'] ?? 400),
+                'error' => (string) ($ssrf['error_code'] ?? 'SSRF_BLOCKED'),
                 'message' => 'targetUrl bloqueada por politica anti-SSRF: ' . ($ssrf['reason'] ?? 'invalida'),
             ];
         }
+        $checkedTargetOrResource = true;
     }
 
     $parsed = grid402_x402_guard_parse_challenge($payload);
@@ -420,15 +549,25 @@ function grid402_x402_guard_validate_input(string $rawBody, ?array $decodedPaylo
 
     $resourceUrl = $parsed['challenge']['resource']['url'] ?? null;
     if (is_string($resourceUrl) && trim($resourceUrl) !== '') {
-        $resSsrf = grid402_x402_guard_check_url_ssrf($resourceUrl);
+        $resSsrf = grid402_x402_guard_check_url_ssrf($resourceUrl, $effectiveSsrfOptions);
         if (!$resSsrf['safe']) {
             return [
                 'ok' => false,
-                'code' => 400,
-                'error' => 'SSRF_BLOCKED',
+                'code' => (int) ($resSsrf['http_code'] ?? 400),
+                'error' => (string) ($resSsrf['error_code'] ?? 'SSRF_BLOCKED'),
                 'message' => 'resource.url bloqueada por politica anti-SSRF: ' . ($resSsrf['reason'] ?? 'invalida'),
             ];
         }
+        $checkedTargetOrResource = true;
+    }
+
+    if ($requireDns && !$checkedTargetOrResource) {
+        return [
+            'ok' => false,
+            'code' => 400,
+            'error' => 'DNS_TARGET_REQUIRED',
+            'message' => 'Politica requireDnsResolution exige ao menos targetUrl ou resource.url valida para inspecao.',
+        ];
     }
 
     return ['ok' => true];
@@ -493,26 +632,56 @@ function grid402_service_x402_guard_preview(array $payload = []): array {
  *
  * @return array<string, mixed>
  */
-function grid402_service_x402_guard(array $payload, bool $isSandbox = false): array {
-    $targetUrl = isset($payload['targetUrl']) && is_string($payload['targetUrl']) ? trim($payload['targetUrl']) : '';
+function grid402_service_x402_guard(array $payload, bool $isSandbox = false, array $ssrfOptions = []): array {
     $policy = isset($payload['policy']) && is_array($payload['policy']) ? $payload['policy'] : [];
     $enrich = !empty($payload['enrich']);
+    $requireDns = !empty($policy['requireDnsResolution']);
+    $effectiveSsrfOptions = $ssrfOptions;
+    if ($requireDns) {
+        $effectiveSsrfOptions['require_dns'] = true;
+    }
 
     $maxAmount = GRID402_X402_GUARD_DEFAULT_MAX_AMOUNT;
     if (isset($policy['maxAmountAtomic']) && is_string($policy['maxAmountAtomic']) && preg_match('/^\d+$/', trim($policy['maxAmountAtomic'])) === 1) {
         $maxAmount = trim($policy['maxAmountAtomic']);
     }
 
+    $hasTargetKey = array_key_exists('targetUrl', $payload) && $payload['targetUrl'] !== null;
+    if ($requireDns && $hasTargetKey && (!is_string($payload['targetUrl']) || trim($payload['targetUrl']) === '')) {
+        return [
+            'verdict' => 'BLOCK',
+            'risk_score' => 100,
+            'reasons' => [[
+                'code' => 'INVALID_TARGET_URL',
+                'severity' => 'critical',
+                'message' => 'Politica requireDnsResolution exige targetUrl string nao vazia quando informada.',
+            ]],
+            'suggested_max_amount' => $maxAmount,
+            'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'network' => null,
+            'canonical_asset' => false,
+            'enrichment' => [
+                'mode' => 'deterministic_only',
+                'dns_checked' => false,
+                'dns_status' => 'invalid_target',
+                'sanctions_checked' => false,
+                'token_safety_checked' => false,
+            ],
+        ];
+    }
+
+    $targetUrl = isset($payload['targetUrl']) && is_string($payload['targetUrl']) ? trim($payload['targetUrl']) : '';
+
     $findings = [];
     $targetCheck = null;
     if ($targetUrl !== '') {
-        $targetCheck = grid402_x402_guard_check_url_ssrf($targetUrl);
+        $targetCheck = grid402_x402_guard_check_url_ssrf($targetUrl, $effectiveSsrfOptions);
         if (!$targetCheck['safe']) {
             return [
                 'verdict' => 'BLOCK',
                 'risk_score' => 100,
                 'reasons' => [[
-                    'code' => 'SSRF_BLOCKED',
+                    'code' => (string) ($targetCheck['error_code'] ?? 'SSRF_BLOCKED'),
                     'severity' => 'critical',
                     'message' => 'targetUrl bloqueada por politica anti-SSRF: ' . ($targetCheck['reason'] ?? 'invalida'),
                 ]],
@@ -522,6 +691,8 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false): ar
                 'canonical_asset' => false,
                 'enrichment' => [
                     'mode' => 'deterministic_only',
+                    'dns_checked' => (bool) ($targetCheck['dns_checked'] ?? false),
+                    'dns_status' => (string) ($targetCheck['dns_status'] ?? 'blocked'),
                     'sanctions_checked' => false,
                     'token_safety_checked' => false,
                 ],
@@ -621,15 +792,38 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false): ar
 
     $resourceCheck = null;
     if ($resourceUrl !== '') {
-        $resourceCheck = grid402_x402_guard_check_url_ssrf($resourceUrl);
+        $resourceCheck = grid402_x402_guard_check_url_ssrf($resourceUrl, $effectiveSsrfOptions);
         if (!$resourceCheck['safe']) {
             $findings[] = [
-                'code' => 'SSRF_BLOCKED',
+                'code' => (string) ($resourceCheck['error_code'] ?? 'SSRF_BLOCKED'),
                 'severity' => 'critical',
                 'points' => 100,
                 'message' => 'resource.url bloqueada por politica anti-SSRF: ' . ($resourceCheck['reason'] ?? 'invalida'),
             ];
         }
+    }
+
+    if ($requireDns && $targetCheck === null && $resourceCheck === null) {
+        return [
+            'verdict' => 'BLOCK',
+            'risk_score' => 100,
+            'reasons' => [[
+                'code' => 'DNS_TARGET_REQUIRED',
+                'severity' => 'critical',
+                'message' => 'Politica requireDnsResolution exige ao menos targetUrl ou resource.url valida para inspecao.',
+            ]],
+            'suggested_max_amount' => $maxAmount,
+            'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'network' => $network,
+            'canonical_asset' => $canonicalAsset,
+            'enrichment' => [
+                'mode' => 'deterministic_only',
+                'dns_checked' => false,
+                'dns_status' => 'missing_target',
+                'sanctions_checked' => false,
+                'token_safety_checked' => false,
+            ],
+        ];
     }
 
     $blockedDomains = [];
@@ -753,8 +947,14 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false): ar
     }
 
     // 7. Enriquecimento opcional com servicos locais do Grid402 (sem mascarar ausencia de indice).
+    $dnsCheckedFinal = (bool) (($targetCheck['dns_checked'] ?? false) || ($resourceCheck['dns_checked'] ?? false));
+    $dnsStatusFinal = (($targetCheck['dns_status'] ?? '') === 'public' || ($resourceCheck['dns_status'] ?? '') === 'public')
+        ? 'public'
+        : (string) ($targetCheck['dns_status'] ?? $resourceCheck['dns_status'] ?? 'not_requested_static_only');
     $enrichment = [
         'mode' => $enrich ? 'enriched' : 'deterministic_only',
+        'dns_checked' => $dnsCheckedFinal,
+        'dns_status' => $dnsStatusFinal,
         'sanctions_checked' => false,
         'token_safety_checked' => false,
         'enrichment_warnings' => [],

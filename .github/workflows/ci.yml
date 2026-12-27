@@ -116,6 +116,8 @@ jobs:
           php tests/test_pass_emitir_idor.php
           php tests/test_security_compliance_failclosed.php
           php tests/test_security_extract_dos.php
+          php tests/test_x402_guard.php
+          php tests/test_x402_guard_dns.php
           php tests/test_ads_tracking_and_csp.php
           php tests/test_backup_manager.php
 
