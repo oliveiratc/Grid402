@@ -15,6 +15,7 @@ if (!defined('GRID402_EXEC')) {
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/cnpj.php';
 require_once __DIR__ . '/cgu_index.php';
+require_once __DIR__ . '/mte_lista_suja_index.php';
 
 /**
  * Executa consulta HTTP em endpoint da API do Portal da Transparência da CGU (/ceis ou /cnep).
@@ -331,13 +332,38 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
     if (!$bypassCache) {
         $localHit = grid402_cgu_lookup_local_index($clean, grid402_cgu_index_max_age_seconds());
         if (is_array($localHit)) {
-            return grid402_compliance_build_sanctions_payload($clean, $localHit['sanctions'], [
+            $localSanctions = $localHit['sanctions'];
+            $localCadastros = ['CEIS', 'CNEP'];
+            $localStatus = [
+                'CEIS' => ['status' => 'ok', 'source' => 'local_index'],
+                'CNEP' => ['status' => 'ok', 'source' => 'local_index'],
+            ];
+            $mteLocal = grid402_mte_lista_suja_lookup($clean);
+            if (($mteLocal['status'] ?? '') === 'ok') {
+                $mteRecords = is_array($mteLocal['records'] ?? null) ? $mteLocal['records'] : [];
+                $localSanctions = array_merge($localSanctions, grid402_mte_lista_suja_to_sanctions($mteRecords));
+                $localCadastros[] = 'LISTA_SUJA_MTE';
+                $localStatus['LISTA_SUJA_MTE'] = [
+                    'status' => 'ok',
+                    'count' => count($mteRecords),
+                    'data_as_of' => $mteLocal['data_as_of'] ?? null,
+                ];
+            } else {
+                $localStatus['LISTA_SUJA_MTE'] = [
+                    'status' => 'unavailable',
+                    'count' => 0,
+                    'reason' => (string) ($mteLocal['reason'] ?? 'index_missing'),
+                ];
+            }
+            return grid402_compliance_build_sanctions_payload($clean, $localSanctions, [
                 'checked_at' => gmdate('Y-m-d\TH:i:s\Z'),
                 'data_as_of' => $localHit['data_as_of'],
                 'source_mode' => 'local_index',
                 'stale' => false,
                 'cached' => true,
                 'cache_age_seconds' => $localHit['age_seconds'],
+                'cadastros_consultados' => $localCadastros,
+                'cadastros_status' => $localStatus,
             ]);
         }
     }
@@ -509,6 +535,25 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
             'status' => 'unavailable',
             'count' => 0,
             'error_status' => (int) ($lenienciaResp['status'] ?? 503),
+        ];
+    }
+
+    // 5a lista: Lista Suja do Trabalho Escravo (MTE / SIT — índice local Zero-PII, <5ms)
+    $mteLive = grid402_mte_lista_suja_lookup($clean);
+    if (($mteLive['status'] ?? '') === 'ok') {
+        $mteRecords = is_array($mteLive['records'] ?? null) ? $mteLive['records'] : [];
+        $sanctions = array_merge($sanctions, grid402_mte_lista_suja_to_sanctions($mteRecords));
+        $cadastrosConsultados[] = 'LISTA_SUJA_MTE';
+        $cadastrosStatus['LISTA_SUJA_MTE'] = [
+            'status' => 'ok',
+            'count' => count($mteRecords),
+            'data_as_of' => $mteLive['data_as_of'] ?? null,
+        ];
+    } else {
+        $cadastrosStatus['LISTA_SUJA_MTE'] = [
+            'status' => 'unavailable',
+            'count' => 0,
+            'reason' => (string) ($mteLive['reason'] ?? 'index_missing'),
         ];
     }
 

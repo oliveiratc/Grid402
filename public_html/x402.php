@@ -1671,7 +1671,7 @@ function grid402_build_cost_quote(?string $serviceName, string $priceDisplay, in
             '_meta provenance and _oracle_proof ECDSA signature',
         ],
         'sanctions' => [
-            'CGU CEIS, CNEP, CEPIM and Leniency Agreements match for the CNPJ',
+            'CGU CEIS, CNEP, CEPIM, Leniency Agreements and MTE Slave Labor List (Lista Suja) match for the CNPJ',
             'Per-registry status (cadastros_status) plus _meta provenance and _oracle_proof ECDSA signature',
         ],
     ];
