@@ -2181,6 +2181,79 @@
         }
       }
     },
+    "/api/v1/decripto": {
+      "post": {
+        "summary": "Stateless DeCripto BR USDC Consolidator (IN RFB 2.291/2025)",
+        "description": "Stateless multi-chain USDC consolidation across Base, Polygon, Arbitrum, and Solana with official BCB PTAX BRL conversion, R$ 35,000 monthly threshold check, e-CAC CSV export, and ECDSA secp256k1 _oracle_proof. Zero-DB. Price: 0.0050 USDC (1 credit).",
+        "tags": [
+          "Compliance"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "wallets",
+                  "period"
+                ],
+                "properties": {
+                  "wallets": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "List of EVM (0x...) or Solana wallet addresses."
+                  },
+                  "period": {
+                    "type": "string",
+                    "description": "Monthly period in YYYY-MM format."
+                  },
+                  "profile": {
+                    "type": "string",
+                    "enum": [
+                      "PF",
+                      "PJ"
+                    ],
+                    "description": "Taxpayer profile: PF or PJ (default: PF)."
+                  },
+                  "networks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "base",
+                        "polygon",
+                        "arbitrum",
+                        "solana"
+                      ]
+                    },
+                    "description": "Optional subset of networks to query."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Consolidated DeCripto report with BCB PTAX conversion, CSV export, and _oracle_proof."
+          },
+          "400": {
+            "description": "Invalid wallets, period, profile, or networks."
+          },
+          "402": {
+            "description": "Payment Required (x402 v2)."
+          }
+        }
+      }
+    },
     "/api/v1/x402-guard": {
       "post": {
         "summary": "Stateless Pre-Payment x402 v2 Challenge Guard",

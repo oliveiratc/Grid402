@@ -52,6 +52,42 @@ function grid402_decripto_http_get(string $url, int $timeoutSec = 5): array {
 }
 
 /**
+ * Executa requisição HTTP POST JSON (para JSON-RPC Solana) com suporte a transporte injetável em testes.
+ *
+ * @return array{ok:bool,status:int,body:string,error:?string}
+ */
+function grid402_decripto_http_post_json(string $url, array $payload, int $timeoutSec = 6): array {
+    $transport = $GLOBALS['grid402_decripto_http_transport'] ?? null;
+    if (is_callable($transport)) {
+        return $transport($url, $timeoutSec, $payload);
+    }
+
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_SLASHES),
+        CURLOPT_TIMEOUT => $timeoutSec,
+        CURLOPT_CONNECTTIMEOUT => 3,
+        CURLOPT_USERAGENT => 'Grid402-DeCripto/1.0 (+https://grid402.online)',
+        CURLOPT_SSL_VERIFYPEER => defined('GRID402_SSL_VERIFY') ? (bool) GRID402_SSL_VERIFY : true,
+        CURLOPT_SSL_VERIFYHOST => (defined('GRID402_SSL_VERIFY') && !GRID402_SSL_VERIFY) ? 0 : 2,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
+    ]);
+    $raw = curl_exec($ch);
+    $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    return [
+        'ok' => ($httpCode === 200 && is_string($raw) && $raw !== ''),
+        'status' => $httpCode,
+        'body' => is_string($raw) ? $raw : '',
+        'error' => $err !== '' ? $err : ($httpCode !== 200 ? "HTTP {$httpCode}" : null),
+    ];
+}
+
+/**
  * Verifica se um endereço é EVM (0x...) ou Solana (base58 32-44 chars).
  */
 function grid402_decripto_detect_wallet_type(string $wallet): ?string {
@@ -274,7 +310,82 @@ function grid402_decripto_fetch_usdc_transfers(string $wallet, string $network, 
         return $transfers;
     }
 
-    // Solana: suporte via RPC/Helius configurável por ambiente (GRID402_SOLANA_RPC_URL)
+    // Solana: consulta assinaturas recentes via JSON-RPC e extrai variações de saldo SPL USDC
+    if ($network === 'solana') {
+        $rpcUrl = (string) (getenv('GRID402_SOLANA_RPC_URL') ?: 'https://api.mainnet-beta.solana.com');
+        $usdcMint = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+        $sigRes = grid402_decripto_http_post_json($rpcUrl, [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'getSignaturesForAddress',
+            'params' => [$wallet, ['limit' => 50]],
+        ]);
+        if (!$sigRes['ok']) {
+            return [];
+        }
+        $sigDecoded = json_decode($sigRes['body'], true);
+        $sigs = $sigDecoded['result'] ?? [];
+        if (!is_array($sigs)) {
+            return [];
+        }
+
+        $transfers = [];
+        foreach ($sigs as $sigInfo) {
+            $blockTime = (int) ($sigInfo['blockTime'] ?? 0);
+            if ($blockTime < $startTs || $blockTime >= $endTs || !empty($sigInfo['err'])) {
+                continue;
+            }
+            $signature = (string) ($sigInfo['signature'] ?? '');
+            if ($signature === '') {
+                continue;
+            }
+            $txRes = grid402_decripto_http_post_json($rpcUrl, [
+                'jsonrpc' => '2.0',
+                'id' => 2,
+                'method' => 'getTransaction',
+                'params' => [$signature, ['encoding' => 'jsonParsed', 'maxSupportedTransactionVersion' => 0]],
+            ]);
+            if (!$txRes['ok']) {
+                continue;
+            }
+            $txDecoded = json_decode($txRes['body'], true);
+            $meta = $txDecoded['result']['meta'] ?? null;
+            if (!is_array($meta)) {
+                continue;
+            }
+
+            $preMap = [];
+            foreach (($meta['preTokenBalances'] ?? []) as $tb) {
+                if (($tb['mint'] ?? '') === $usdcMint && ($tb['owner'] ?? '') === $wallet) {
+                    $preMap[(int) ($tb['accountIndex'] ?? -1)] = (float) ($tb['uiTokenAmount']['uiAmount'] ?? 0);
+                }
+            }
+            $delta = 0.0;
+            foreach (($meta['postTokenBalances'] ?? []) as $tb) {
+                if (($tb['mint'] ?? '') === $usdcMint && ($tb['owner'] ?? '') === $wallet) {
+                    $idx = (int) ($tb['accountIndex'] ?? -1);
+                    $postVal = (float) ($tb['uiTokenAmount']['uiAmount'] ?? 0);
+                    $preVal = $preMap[$idx] ?? 0.0;
+                    $delta += ($postVal - $preVal);
+                }
+            }
+            $absAmount = round(abs($delta), 6);
+            if ($absAmount <= 0) {
+                continue;
+            }
+
+            $transfers[] = [
+                'tx_hash' => $signature,
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z', $blockTime),
+                'network' => 'solana',
+                'from' => $delta >= 0 ? 'solana_counterparty' : $wallet,
+                'to' => $delta >= 0 ? $wallet : 'solana_counterparty',
+                'amount_usdc' => $absAmount,
+            ];
+        }
+        return $transfers;
+    }
+
     return [];
 }
 
