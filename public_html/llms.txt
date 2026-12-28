@@ -39,7 +39,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [Domain Security Audit](https://grid402.online/api/v1/domain-audit?domain=base.org): `GET /api/v1/domain-audit` — DNS, SSL, and ASN composite security audit (`0.0150` USDC)
 - [Market Snapshot](https://grid402.online/api/v1/market-snapshot): `GET /api/v1/market-snapshot` — Multi-asset FX, crypto, and Brazilian macro snapshot (`0.0150` USDC)
 - [CNPJ Registry (Brazil)](https://grid402.online/api/v1/cnpj?cnpj=00000000000191): `GET /api/v1/cnpj` — Receita Federal corporate data, Zero-PII (`0.0050` USDC cached / `0.0100` USDC `?fresh=1`)
-- [CGU Sanctions (CEIS/CNEP/CEPIM/Leniency)](https://grid402.online/api/v1/sanctions?cnpj=00000000000191): `GET /api/v1/sanctions` — Brazilian federal debarment, sanctions, CEPIM and Leniency Agreements (`0.0050` USDC cached / `0.0100` USDC `?fresh=1`)
+- [CGU and MTE Sanctions (5 Lists)](https://grid402.online/api/v1/sanctions?cnpj=00000000000191): `GET /api/v1/sanctions` — Brazilian federal debarment, CEIS, CNEP, CEPIM, Leniency Agreements and MTE Slave Labor List (`0.0050` USDC cached / `0.0100` USDC `?fresh=1`)
 - [Simples Nacional](https://grid402.online/api/v1/simples?cnpj=00000000000191): `GET /api/v1/simples` — Simples Nacional and MEI tax status (`0.0100` USDC)
 - [LEI Global Entity](https://grid402.online/api/v1/lei?lei=5493001KJTIIGC8Y1R12): `GET /api/v1/lei` — GLEIF Legal Entity Identifier lookup (`0.0100` USDC)
 - [Forex Spot Rates](https://grid402.online/api/v1/forex?pair=USD-BRL): `GET /api/v1/forex` — Real-time fiat currency exchange rates (`0.0050` USDC)

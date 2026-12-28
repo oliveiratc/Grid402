@@ -320,7 +320,7 @@
         },
         {
             "id": "sanctions",
-            "name": "Administrative Sanctions (CEIS/CNEP/CEPIM/Leniency)",
+            "name": "Administrative Sanctions (CEIS/CNEP/CEPIM/Leniency/MTE)",
             "price": 0.005,
             "credits": 1,
             "unit": "call",
