@@ -56,7 +56,7 @@ $pages = [
         'faq' => [
             [
                 'q' => 'Quanto custa consultar um CNPJ na API Grid402?',
-                'a' => 'Cada consulta em /api/v1/cnpj custa 2 créditos (0.0100 USDC). No Starter Pass de R$ 12 via Pix (400 créditos), você faz 200 consultas CNPJ (R$ 0,06 cada) sem mensalidade e sem expiração antecipada dentro de 180 dias.',
+                'a' => 'Cada consulta em /api/v1/cnpj custa 1 crédito (0.0050 USDC) no modo cached padrão ou 2 créditos (0.0100 USDC) com ?fresh=1 (consulta ao vivo). No Starter Pass de R$ 12 via Pix (400 créditos), você faz até 400 consultas cached (R$ 0,03 cada) sem mensalidade dentro de 180 dias.',
             ],
             [
                 'q' => 'Preciso criar conta ou assinar contrato comercial?',
@@ -97,11 +97,11 @@ $pages = [
         'faq' => [
             [
                 'q' => 'Quais cadastros da CGU a rota /api/v1/sanctions consulta?',
-                'a' => 'A API consulta CEIS (Cadastro Nacional de Empresas Inidôneas e Suspensas) e CNEP (Cadastro Nacional de Empresas Punidas) sob a Lei 12.846/2013.',
+                'a' => 'A API consulta CEIS, CNEP, CEPIM e Acordos de Leniência da CGU em paralelo sob a Lei 12.846/2013, informando o status individual de cada cadastro em cadastros_status.',
             ],
             [
                 'q' => 'Qual é a diferença entre /api/v1/sanctions e /api/v1/dossier?',
-                'a' => '/api/v1/sanctions custa 2 créditos (0.0100 USDC) e foca estritamente em CEIS/CNEP. Já /api/v1/dossier custa 10 créditos (0.0500 USDC) e agrega Receita Federal CNPJ, Simples/MEI, CGU CEIS/CNEP e Veredito determinístico (APPROVED/FLAGGED/REJECTED).',
+                'a' => '/api/v1/sanctions custa 1 crédito (0.0050 USDC) no modo cached (ou 2 créditos com ?fresh=1) e verifica CEIS, CNEP, CEPIM e Acordos de Leniência. Já /api/v1/dossier custa 10 créditos (0.0500 USDC) e agrega Receita Federal CNPJ, Simples/MEI, CGU e Veredito determinístico (APPROVED/FLAGGED/REJECTED).',
             ],
             [
                 'q' => 'Como funciona a prova de auditoria para compliance?',

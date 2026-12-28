@@ -8226,7 +8226,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         const WEB3_PRICING_TABLE = {
             'pass': { amountRaw: 2000000, priceUsdc: '2.0000' },
             'compliance': { amountRaw: 30000, priceUsdc: '0.0300' },
-            'sanctions': { amountRaw: 10000, priceUsdc: '0.0100' },
+            'sanctions': { amountRaw: 5000, priceUsdc: '0.0050' },
             'simples': { amountRaw: 10000, priceUsdc: '0.0100' },
             'domain-audit': { amountRaw: 15000, priceUsdc: '0.0150' },
             'market-snapshot': { amountRaw: 15000, priceUsdc: '0.0150' },
@@ -8234,7 +8234,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
             'prediction-markets': { amountRaw: 10000, priceUsdc: '0.0100' },
             'sec-company': { amountRaw: 10000, priceUsdc: '0.0100' },
             'abn': { amountRaw: 10000, priceUsdc: '0.0100' },
-            'cnpj': { amountRaw: 10000, priceUsdc: '0.0100' },
+            'cnpj': { amountRaw: 5000, priceUsdc: '0.0050' },
             'lei': { amountRaw: 10000, priceUsdc: '0.0100' },
             'ofac': { amountRaw: 20000, priceUsdc: '0.0200' },
             'kyb-audit': { amountRaw: 25000, priceUsdc: '0.0250' },

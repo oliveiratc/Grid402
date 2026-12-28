@@ -787,7 +787,7 @@
             "resource": "https://grid402.online/api/v1/sanctions",
             "type": "http",
             "method": "GET",
-            "description": "Brazil CGU administrative sanctions lookup (CEIS and CNEP) (cached default 0.0050 USDC / 1 credit; append ?fresh=1 for live source at 0.0100 USDC / 2 credits).",
+            "description": "Brazil CGU administrative sanctions lookup (CEIS, CNEP, CEPIM and Leniency Agreements) (cached default 0.0050 USDC / 1 credit; append ?fresh=1 for live source at 0.0100 USDC / 2 credits).",
             "accepts": [
                 {
                     "scheme": "exact",

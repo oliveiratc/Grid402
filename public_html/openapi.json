@@ -759,8 +759,8 @@
     },
     "/api/v1/sanctions": {
       "get": {
-        "summary": "Administrative Sanctions and Debarment (CEIS and CNEP)",
-        "description": "Checks administrative sanctions, debarments, and temporary suspensions in the official CGU registries (CEIS and CNEP) for a Brazilian CNPJ. Default cached mode costs 0.0050 USDC (1 credit); append fresh=1 for a live query at 0.0100 USDC (2 credits).",
+        "summary": "Administrative Sanctions and Debarment (CEIS, CNEP, CEPIM and Leniency)",
+        "description": "Checks administrative sanctions, debarments, temporary suspensions, CEPIM and Leniency Agreements in the official CGU registries for a Brazilian CNPJ. Default cached mode costs 0.0050 USDC (1 credit); append fresh=1 for a live query at 0.0100 USDC (2 credits).",
         "tags": [
           "Compliance"
         ],

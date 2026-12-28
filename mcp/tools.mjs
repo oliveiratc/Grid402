@@ -327,13 +327,13 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_sanctions',
-    description: 'Check Brazil CGU administrative sanctions registries (CEIS and CNEP) for a given CNPJ (cached default 0.0050 USDC / 1 credit; live ?fresh=1 0.0100 USDC / 2 credits).',
+    description: 'Check Brazil CGU administrative sanctions registries (CEIS, CNEP, CEPIM and Leniency Agreements) for a given CNPJ (cached default 0.0050 USDC / 1 credit; live ?fresh=1 0.0100 USDC / 2 credits).',
     inputSchema: {
       type: 'object',
       properties: {
         cnpj: {
           type: 'string',
-          description: '14-digit Brazilian CNPJ number to check against CEIS/CNEP sanctions.',
+          description: '14-digit Brazilian CNPJ number to check against CEIS, CNEP, CEPIM and Leniency Agreements.',
         },
         payment_tx_hash: {
           type: 'string',

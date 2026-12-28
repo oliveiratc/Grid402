@@ -202,7 +202,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 | **Australia ABN / ACN (ASIC)** | `GET /api/v1/abn?abn=...` | `0.0100` (2 cr) | Australian company register lookup via official ASIC Company Dataset (data.gov.au, CC BY 3.0 AU) |
 | **Brazil CNPJ Lookup** | `GET /api/v1/cnpj?cnpj=...` | `0.0050` (1 cr) cached / `0.0100` (2 cr) `?fresh=1` | Legal name, registration status, CNAE and official Receita Federal data |
 | **Simples Nacional and MEI** | `GET /api/v1/simples?cnpj=...` | `0.0100` (2 cr) | Tax regime classification (Simples Nacional and SIMEI) |
-| **Brazil Sanctions (CEIS/CNEP)** | `GET /api/v1/sanctions?cnpj=...` | `0.0050` (1 cr) cached / `0.0100` (2 cr) `?fresh=1` | Administrative penalties and debarment checks via CGU |
+| **Brazil Sanctions (CEIS/CNEP/CEPIM/Leniency)** | `GET /api/v1/sanctions?cnpj=...` | `0.0050` (1 cr) cached / `0.0100` (2 cr) `?fresh=1` | Administrative penalties, CEPIM and Leniency Agreements via CGU |
 | **Global LEI Identity** | `GET /api/v1/lei?lei=...` | `0.0100` (2 cr) | ISO 17442 global legal entity registry via GLEIF (200+ jurisdictions; also accepts Incentiv `eip155:24101` `incentiv-eoa-tx`) |
 | **Commercial Forex** | `GET /api/v1/forex` | `0.0050` (1 cr) | Live USD, EUR and GBP rates to BRL |
 | **Global Markets and ECB FX** | `GET /api/v1/global-markets` | `0.0050` (1 cr) | US/EU/UK/BR exchange status and 30+ ECB FX rates |

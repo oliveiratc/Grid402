@@ -480,7 +480,8 @@ final class JsonFlockPassRepository implements PassStorageInterface {
                 'header' => 'X-Payment: ' . $record['pass_token'],
                 'credit_rates' => [
                     'standard_0.0050_usdc' => '1 credit (forex, crypto, dns, ssl, asn, cep, indicators, bcb-sgs, inflation-br, macro-br, holidays, workdays, notarize, global-markets, extract, email-verify, vuln-audit, chain-telemetry)',
-                    'registry_0.0100_usdc' => '2 credits (cnpj, lei, abn, sanctions, simples, prediction-markets, sec-company)',
+                    'registry_0.0050_cached_0.0100_fresh' => '1 credit cached / 2 credits ?fresh=1 (cnpj, sanctions)',
+                'registry_0.0100_usdc' => '2 credits (lei, abn, simples, prediction-markets, sec-company)',
                     'bundle_0.0150_usdc' => '3 credits (domain-audit, market-snapshot, token-safety)',
                     'ofac_0.0200_usdc' => '4 credits (ofac)',
                     'kyb_bundle_0.0250_usdc' => '5 credits (kyb-audit)',

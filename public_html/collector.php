@@ -261,7 +261,7 @@ $servicesSummary = [
         'category' => 'Financeiro',
     ],
     'sanctions' => [
-        'name' => 'Sanções e Inidoneidade (CEIS/CNEP)',
+        'name' => 'Sanções e Inidoneidade (CEIS/CNEP/CEPIM/Leniência)',
         'status' => 'UP',
         'endpoint' => '/api/v1/sanctions',
         'category' => 'Compliance',
