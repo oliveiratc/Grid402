@@ -68,7 +68,7 @@ try {
     assertE2E($httpCode === 402, "Endpoint /api/v1/sanctions emite HTTP 402 Payment Required (Código recebido: {$httpCode})");
     $json402 = json_decode($res402 ?: '{}', true);
     assertE2E(isset($json402['price_usdc']), 'Desafio 402 contém campo price_usdc');
-    assertE2E($json402['price_usdc'] === '0.0100', 'Preço escalonado de 0.0100 USDC para sanções');
+    assertE2E($json402['price_usdc'] === '0.0050', 'Preço cached padrão de 0.0050 USDC para sanções');
     assertE2E(isset($json402['preview']['tipo_consulta']), 'Prévia de dados presente no desafio 402');
 
     // 2. Teste Execução no Sandbox para /api/v1/sanctions
