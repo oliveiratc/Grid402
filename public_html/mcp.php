@@ -173,7 +173,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (38 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (39 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
         ]);
         break;
 
@@ -631,14 +631,14 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_get_dossier_360' => ['dossier', 'cnpj', 50000],
         'grid402_market_snapshot' => ['market-snapshot', null, 15000],
         'grid402_cep' => ['cep', 'code', 5000],
-        'grid402_cnpj' => ['cnpj', 'cnpj', 10000],
+        'grid402_cnpj' => ['cnpj', 'cnpj', 5000],
         'grid402_indicators' => ['indicators', null, 5000],
         'grid402_bcb_sgs' => ['bcb-sgs', 'series', 5000],
         'grid402_inflation_br' => ['inflation-br', null, 5000],
         'grid402_macro_br' => ['macro-br', null, 5000],
         'grid402_holidays' => ['holidays', 'year', 5000],
         'grid402_workdays' => ['workdays', null, 5000],
-        'grid402_sanctions' => ['sanctions', 'cnpj', 10000],
+        'grid402_sanctions' => ['sanctions', 'cnpj', 5000],
         'grid402_simples' => ['simples', 'cnpj', 10000],
         'grid402_compliance' => ['compliance', 'cnpj', 30000],
         'grid402_lei' => ['lei', 'lei', 10000],

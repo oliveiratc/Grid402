@@ -617,7 +617,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
                 </tr>
                 <tr>
                     <td><span class="endpoint-name">/api/v1/dossier</span></td>
-                    <td data-i18n="svc.dossier.desc">Premium KYB 360 Dossier with deterministic AI Verdict (APPROVED, FLAGGED, REJECTED), score 0-100, Receita Federal CNPJ, Simples/MEI and CGU CEIS/CNEP sanctions.</td>
+                    <td data-i18n="svc.dossier.desc">Premium KYB 360 Dossier with deterministic AI Verdict (APPROVED, FLAGGED, REJECTED), score 0-100, Receita Federal CNPJ, Simples/MEI and 5-list Brazil sanctions (CGU CEIS/CNEP/CEPIM/Leniency + MTE Lista Suja).</td>
                     <td><span class="tag-price">0.0500 USDC (10 cr)</span></td>
                     <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
                 </tr>
@@ -749,7 +749,7 @@ curl -X POST "https://grid402.online/api/v1/verify" \
                 </tr>
                 <tr>
                     <td><span class="endpoint-name">/api/v1/sanctions</span></td>
-                    <td data-i18n="svc.sanctions.desc">Administrative sanctions and debarment registries (CGU CEIS/CNEP)</td>
+                    <td data-i18n="svc.sanctions.desc">5-list Brazil sanctions screening (CGU CEIS/CNEP/CEPIM/Leniency + MTE Slave Labor List)</td>
                     <td><span class="tag-price">0.0100 USDC (2 cr)</span></td>
                     <td><span class="proof-yes" data-i18n="agents.yes">✓ Yes</span></td>
                 </tr>

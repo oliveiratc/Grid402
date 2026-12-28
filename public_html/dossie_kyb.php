@@ -571,7 +571,7 @@ $cleanSolicitante = trim($cleanSolicitante);
             <h2 class="section-h2">2. Regime Tributário (Simples Nacional e MEI)</h2>
             <div id="report-simples-kv" class="kv-grid"></div>
 
-            <h2 class="section-h2">3. Sanções Administrativas e Idoneidade (CGU CEIS / CNEP)</h2>
+            <h2 class="section-h2">3. Sanções Administrativas e Idoneidade (CGU + MTE — 5 Listas)</h2>
             <div id="report-sanctions-kv" class="kv-grid"></div>
             <div id="report-sanctions-list" style="margin-top:.75rem;"></div>
 
@@ -586,7 +586,7 @@ $cleanSolicitante = trim($cleanSolicitante);
     <section class="trust-strip no-print" aria-label="Garantias do Dossiê Grid402">
         <div class="trust-item">
             <strong>Fontes Oficiais Públicas</strong>
-            Consolida Receita Federal, Simples/MEI e CGU (CEIS/CNEP) em chamada única de baixa latência.
+            Consolida Receita Federal, Simples/MEI e 5 listas (CGU + MTE Lista Suja) em chamada única de baixa latência.
         </div>
         <div class="trust-item">
             <strong>Assinatura ECDSA secp256k1</strong>
@@ -805,7 +805,7 @@ $cleanSolicitante = trim($cleanSolicitante);
             ]);
             $('preview-locked').innerHTML =
                 '<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem;">' +
-                '<span class="locked-pill">🔒 Sanções CGU (CEIS/CNEP) + Classificação Determinística + PDF</span>' +
+                '<span class="locked-pill">🔒 5 Listas de Sanções (CGU + MTE) + Classificação Determinística + PDF</span>' +
                 '<span class="locked-pill">🔒 Simples Nacional / MEI + Capital Social + Endereço</span>' +
                 '<span class="locked-pill">🔒 Assinatura Criptográfica (_oracle_proof)</span>' +
                 '</div>' +
@@ -926,7 +926,7 @@ $cleanSolicitante = trim($cleanSolicitante);
         const sanctionsData = data.sanctions || data.cgu_sanctions || {};
         const totalSanctions = Number(sanctionsData.total_sanctions ?? (Array.isArray(sanctionsData.sanctions) ? sanctionsData.sanctions.length : 0));
         renderKv('report-sanctions-kv', [
-            ['Possui Sanções Ativas (CEIS/CNEP)', sanctionsData.has_sanctions ? 'SIM — Atenção' : 'NÃO (Nada Consta)'],
+            ['Possui Sanções Ativas (5 Listas CGU/MTE)', sanctionsData.has_sanctions ? 'SIM — Atenção' : 'NÃO (Nada Consta)'],
             ['Total de Ocorrências', String(totalSanctions)],
             ['Cadastros Auditados', Array.isArray(sanctionsData.cadastros_consultados) ? sanctionsData.cadastros_consultados.join(', ') : 'CEIS, CNEP (CGU)'],
             ['Política de Privacidade', 'Zero-PII (LGPD Art. 1º)']

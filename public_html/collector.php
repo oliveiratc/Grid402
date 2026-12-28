@@ -448,7 +448,7 @@ foreach ($catalogDefs as $svcId => $def) {
             'category' => $def['category'],
         ];
     }
-    // Sempre sincroniza price_usdc a partir do catalogo canonico para TODOS os 36 servicos
+    // Sempre sincroniza price_usdc a partir do catalogo canonico para TODOS os 37 servicos
     $servicesSummary[$svcId]['price_usdc'] = $def['price_usdc'] ?? ($servicesSummary[$svcId]['price_usdc'] ?? GRID402_PRICE_DISPLAY);
     $servicesSummary[$svcId]['upstream_source'] = $def['upstream_source'] ?? 'Grid402 Official Public Data Feed';
     $servicesSummary[$svcId]['cache_ttl_sec'] = $def['cache_ttl_sec'] ?? 300;

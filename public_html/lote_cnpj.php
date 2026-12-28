@@ -244,7 +244,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                 <label class="mode-card is-selected" for="mode-cnpj" id="card-mode-cnpj">
                     <input type="radio" name="batch_mode" id="mode-cnpj" value="cnpj" checked style="margin-top:.25rem;" />
                     <div>
-                        <strong style="color:#fff;">Cadastral Receita Federal (<code>2 créditos/CNPJ · ~R$ 0,04 a R$ 0,06 no Pix</code>)</strong>
+                        <strong style="color:#fff;">Cadastral Receita Federal (<code>1 crédito/CNPJ cached · 2 créditos ?fresh=1</code>)</strong>
                         <div style="font-size:.84rem;color:var(--muted);">Razão social, nome fantasia, situação cadastral, CNAE, porte, capital social, endereço e selo digital de autenticidade.</div>
                     </div>
                 </label>
@@ -252,7 +252,7 @@ $mpConfigured = $isSandboxMp || (grid402_mp_access_token() !== '');
                     <input type="radio" name="batch_mode" id="mode-dossier" value="dossier" style="margin-top:.25rem;" />
                     <div>
                         <strong style="color:var(--cyan);">Dossiê 360º KYB + Sanções CGU (<code>10 créditos/CNPJ · ~R$ 0,19 a R$ 0,30 no Pix</code>)</strong>
-                        <div style="font-size:.84rem;color:var(--muted);">Receita Federal + Simples Nacional/MEI + Sanções CGU (CEIS/CNEP) + Nota de risco, veredito e PDF individual.</div>
+                        <div style="font-size:.84rem;color:var(--muted);">Receita Federal + Simples Nacional/MEI + 5 listas de sanções (CGU + MTE Lista Suja) + Nota de risco, veredito e PDF individual.</div>
                     </div>
                 </label>
             </div>

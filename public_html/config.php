@@ -1054,7 +1054,7 @@ function grid402_get_utility_services(): array {
         'dossier' => [
             'id' => 'dossier',
             'name' => 'KYB 360 Dossier and Deterministic Rule Classification (CNPJ + Simples + CGU + Score)',
-            'description' => 'All-in-one Brazilian corporate risk dossier with deterministic rule-based classification (APPROVED, FLAGGED, REJECTED), score 0-100, RFB registry, Simples/MEI and CGU CEIS/CNEP sanctions',
+            'description' => 'All-in-one Brazilian corporate risk dossier with deterministic rule-based classification (APPROVED, FLAGGED, REJECTED), score 0-100, RFB registry, Simples/MEI and 5-list Brazil sanctions (CGU CEIS/CNEP/CEPIM/Leniency + MTE Lista Suja)',
             'endpoint' => '/api/v1/dossier',
             'category' => 'Compliance Premium',
             'type' => 'on_demand',

@@ -6854,7 +6854,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 name: 'Sancoes CGU',
                 icon: '⚖️',
                 endpoint: '/api/v1/sanctions',
-                desc: 'Consulta sancoes administrativas e inidoneidade cadastral nos cadastros CEIS e CNEP.',
+                desc: 'Consulta 5 listas oficiais: CEIS, CNEP, CEPIM, Acordos de Leniencia (CGU) e Lista Suja (MTE).',
                 params: [
                     { key: 'cnpj', label: 'Numero do CNPJ', value: '00000000000191' }
                 ]

@@ -194,7 +194,7 @@ $oracleWallet = defined('GRID402_ORACLE_WALLET')
             <tbody data-i18n-html="trust.s3.tbody">
                 <tr>
                     <td><strong>Data Sources</strong></td>
-                    <td>Open government registries (Receita Federal CNPJ/Simples, CGU CEIS/CNEP, BCB PTAX/SGS, IBGE, GLEIF LEI CC0, US Treasury OFAC SDN, ECB, DNS/TLS/BGP).</td>
+                    <td>Open government registries (Receita Federal CNPJ/Simples, CGU CEIS/CNEP/CEPIM/Leniency, MTE Lista Suja, BCB PTAX/SGS, IBGE, GLEIF LEI CC0, US Treasury OFAC SDN, ECB, DNS/TLS/BGP).</td>
                     <td>Private commercial default databases, private notary protests, bounced checks, and closed banking history (e.g., Serasa, SPC, Boa Vista, Quod).</td>
                 </tr>
                 <tr>

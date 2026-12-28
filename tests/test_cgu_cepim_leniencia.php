@@ -9,6 +9,7 @@ define('GRID402_EXEC', true);
 $tmpDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'grid402_cgu4_' . bin2hex(random_bytes(4));
 @mkdir($tmpDir, 0700, true);
 putenv('GRID402_PRIVATE_DIR=' . $tmpDir);
+putenv('GRID402_LISTA_SUJA_FILE=' . $tmpDir . DIRECTORY_SEPARATOR . 'lista_suja_mte_index.json');
 putenv('GRID402_CGU_API_KEY=test-key');
 
 require_once __DIR__ . '/../public_html/services/compliance.php';
