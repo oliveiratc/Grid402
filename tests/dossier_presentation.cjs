@@ -138,7 +138,7 @@ test('origem de Simples e MEI preservada do provedor até a tabela e o PDF', asy
 
     function run(name, fixture) {
         const workdir = join(root, name);
-        const sources = ['config.php', 'services/cnpj.php', 'services/compliance.php', 'services/cgu_index.php',
+        const sources = ['config.php', 'services/cnpj.php', 'services/compliance.php', 'services/cgu_index.php', 'services/mte_lista_suja_index.php',
             'services/dossier.php', 'services/dossier_pdf.php', 'services/oracle_signer.php'];
         for (const file of sources) {
             const dest = join(workdir, file);
