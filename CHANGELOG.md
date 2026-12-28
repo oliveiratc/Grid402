@@ -4,6 +4,16 @@ Todas as mudanças relevantes de arquitetura, catálogo de serviços, segurança
 
 ---
 
+## [3.11.0] - 2026-12-28
+
+### Adicionado e Alterado (Resposta competitiva: quote de custo e preço cached vs fresh)
+- **`quote` em todo HTTP 402:** novo bloco com `credits_cost`, `session_pass_equivalence` (chamadas que cada pacote de Session Pass compra por serviço), e, em `dossier`, `kyb-audit`, `compliance` e `sanctions`, `includes` e `comparison` (checagem simples de sanções vs Dossiê 360 Verificado). Preview do `pass` ganhou `tier_equivalence`. Descrições MCP de dossiê, KYB Audit e Compliance citam custo, proveniência e prova ECDSA.
+- **Preço cached vs fresh em `cnpj` e `sanctions`:** padrão (cached) `0.0050 USDC` / 1 crédito; `?fresh=1` `0.0100 USDC` / 2 créditos, ignorando o cache. **Redução de 50% no preço padrão do CNPJ.** Novas constantes `GRID402_PRICE_CNPJ_FRESH` e `GRID402_USDC_CNPJ_FRESH_RAW`; `GRID402_PRICE_CNPJ` e `GRID402_USDC_CNPJ_RAW` passam a valer `0.0050` e `5000`. Catálogo expõe `fresh_price_usdc`. `kyb-audit`, `dossier`, `compliance`, `simples` e `batch` inalterados.
+- **Deploy:** atualizar o `.env` de produção (`GRID402_PRICE_CNPJ=0.0050`, `GRID402_USDC_CNPJ_RAW=5000`), pois ele sobrescreve o padrão.
+- **Documentação:** `openapi.json` (parâmetro `fresh`) e `llms.txt` (campo `quote`).
+- **Testes:** novo `tests/test_cost_quote.php`; contagens atualizadas para 37 serviços e 39 ferramentas MCP.
+
+---
 ## [3.10.2] - 2026-12-19
 
 ### Adicionado e Corrigido (Release de SDKs, MCP e Publicação Idempotente)

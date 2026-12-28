@@ -121,7 +121,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_kyb_audit',
-    description: 'Global corporate KYB audit in one call: Brazil Receita Federal CNPJ + US OFAC/UN Sanctions + GLEIF ISO 17442 LEI (0.0250 USDC / 5 credits).',
+    description: 'Global corporate KYB audit in one call: Brazil Receita Federal CNPJ + US OFAC/UN Sanctions + GLEIF ISO 17442 LEI (0.0250 USDC / 5 credits). Includes signed _meta provenance and _oracle_proof ECDSA.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -139,7 +139,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_get_dossier_360',
-    description: 'Premium 360-degree Brazil KYB Dossier with deterministic AI verdict (APPROVED, FLAGGED, REJECTED), 0-100 risk score, Receita Federal CNPJ, Simples Nacional/MEI and CGU CEIS/CNEP sanctions (0.0500 USDC / 10 credits).',
+    description: 'Premium 360-degree Brazil KYB Dossier with deterministic AI verdict (APPROVED, FLAGGED, REJECTED), 0-100 risk score, Receita Federal CNPJ, Simples Nacional/MEI and CGU CEIS/CNEP sanctions (0.0500 USDC / 10 credits = 5 dossiers on a R$ 4.90 Micro Session Pass). Includes per-source _meta provenance and _oracle_proof ECDSA signature.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -363,7 +363,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_compliance',
-    description: 'Compute consolidated Brazil Compliance Score 360 (0-100) and approval status for a CNPJ cross-checking Receita Federal and CGU (0.0300 USDC / 6 credits).',
+    description: 'Compute consolidated Brazil Compliance Score 360 (0-100) and approval status for a CNPJ cross-checking Receita Federal and CGU (0.0300 USDC / 6 credits). Includes signed _meta provenance and _oracle_proof ECDSA.',
     inputSchema: {
       type: 'object',
       properties: {

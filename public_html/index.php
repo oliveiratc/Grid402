@@ -2079,9 +2079,13 @@ if ($isValidApiAction) {
     } elseif ($isCompositeMedium) {
         $servicePriceDisplay = '0.0150';
         $servicePriceRaw = 15000; // 0.015000 USDC (3 creditos)
+    } elseif (in_array($apiParam, ['cnpj', 'sanctions'], true) && !grid402_request_wants_fresh()) {
+        // Modo cached (padrão): pode servir cache de até 7 dias (cnpj) / 6h (sanctions), com data_as_of na resposta
+        $servicePriceDisplay = ($apiParam === 'cnpj') ? GRID402_PRICE_CNPJ : '0.0050';
+        $servicePriceRaw = ($apiParam === 'cnpj') ? GRID402_USDC_CNPJ_RAW : 5000; // 0.005000 USDC (1 credito)
     } elseif ($isTwoCreditTier) {
-        $servicePriceDisplay = ($apiParam === 'cnpj') ? GRID402_PRICE_CNPJ : '0.0100';
-        $servicePriceRaw = ($apiParam === 'cnpj') ? GRID402_USDC_CNPJ_RAW : 10000; // 0.010000 USDC (2 creditos)
+        $servicePriceDisplay = ($apiParam === 'cnpj') ? GRID402_PRICE_CNPJ_FRESH : '0.0100';
+        $servicePriceRaw = ($apiParam === 'cnpj') ? GRID402_USDC_CNPJ_FRESH_RAW : 10000; // 0.010000 USDC (2 creditos)
     } else {
         $servicePriceDisplay = GRID402_PRICE_DISPLAY;
         $servicePriceRaw = GRID402_USDC_REQUIRED_RAW; // 0.005000 USDC (1 credito)
@@ -2651,6 +2655,19 @@ if ($isValidApiAction) {
                 'tier_starter' => '2.0000 USDC (or R$ 12 Pix) = 400 credits (<15ms latency, 180 days validity)',
                 'tier_pro' => '5.0000 USDC (or R$ 29 Pix) = 1,000 base + 200 bonus (+20%) = 1,200 credits (<15ms latency, 180 days validity)',
                 'tier_fleet' => '20.0000 USDC (or R$ 115 Pix) = 4,000 base + 2,000 bonus (+50%) = 6,000 credits (<15ms latency, 365 days validity)',
+                'tier_equivalence' => (static function (): array {
+                    $out = [];
+                    foreach (grid402_session_pass_credit_tiers() as $tier => $credits) {
+                        $out[$tier] = [
+                            'credits' => $credits,
+                            'standard_calls' => $credits,
+                            'cnpj_lookups' => intdiv($credits, 2),
+                            'kyb_audits' => intdiv($credits, 5),
+                            'dossiers' => intdiv($credits, 10),
+                        ];
+                    }
+                    return $out;
+                })(),
                 'spend_controls' => 'Supports daily_credit_limit, allowed_endpoints, and free balance check via GET /api/v1/pass/balance',
                 'network' => (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled())
                     ? 'Multi-Chain USDC: Base (8453), Arbitrum (42161), Polygon (137), Optimism (10), Ethereum (1), and Solana SPL USDC'
@@ -3211,7 +3228,7 @@ if ($isValidApiAction) {
             break;
         case 'cnpj':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
-            $result = grid402_service_cnpj($cnpjVal);
+            $result = grid402_service_cnpj($cnpjVal, grid402_request_wants_fresh());
             break;
         case 'indicators':
             $result = grid402_service_indicators();
@@ -3234,7 +3251,7 @@ if ($isValidApiAction) {
             break;
         case 'sanctions':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
-            $result = grid402_service_sanctions($cnpjVal, false, !empty($validation['sandbox']));
+            $result = grid402_service_sanctions($cnpjVal, grid402_request_wants_fresh(), !empty($validation['sandbox']));
             break;
         case 'simples':
             $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');

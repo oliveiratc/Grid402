@@ -428,8 +428,8 @@ try {
     $jMcpList = json_decode($rMcpList['body'], true);
     $mcpTools = $jMcpList['result']['tools'] ?? [];
     $mcpNames = array_column($mcpTools, 'name');
-    t_assert('POST /mcp tools/list expõe exatamente 38 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A e BCB SGS',
-        count($mcpTools) === 38 &&
+    t_assert('POST /mcp tools/list expõe exatamente 39 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A e BCB SGS',
+        count($mcpTools) === 39 &&
         in_array('grid402_extract', $mcpNames, true) &&
         in_array('grid402_email_verify', $mcpNames, true) &&
         in_array('grid402_token_safety', $mcpNames, true) &&
@@ -658,8 +658,8 @@ PHP;
     $r402Kyb = $httpCall("{$baseUrl}/api/v1/kyb-audit?cnpj=00000000000191");
     $j402Kyb = json_decode($r402Kyb['body'], true);
 
-    t_assert('Desafios HTTP 402 refletem tabela rebalanceada: /cnpj=0.0100, /lei=0.0100, /ofac=0.0200 e /kyb-audit=0.0250',
-        $r402Cnpj['code'] === 402 && ($j402Cnpj['price_usdc'] ?? '') === '0.0100' && (($j402Cnpj['accepts'][0]['amount'] ?? '') === '10000') &&
+    t_assert('Desafios HTTP 402 refletem tabela rebalanceada: /cnpj=0.0050 (cached), /lei=0.0100, /ofac=0.0200 e /kyb-audit=0.0250',
+        $r402Cnpj['code'] === 402 && ($j402Cnpj['price_usdc'] ?? '') === '0.0050' && (($j402Cnpj['accepts'][0]['amount'] ?? '') === '5000') &&
         $r402Lei['code'] === 402 && ($j402Lei['price_usdc'] ?? '') === '0.0100' && (($j402Lei['accepts'][0]['amount'] ?? '') === '10000') &&
         $r402Ofac['code'] === 402 && ($j402Ofac['price_usdc'] ?? '') === '0.0200' && (($j402Ofac['accepts'][0]['amount'] ?? '') === '20000') &&
         $r402Kyb['code'] === 402 && ($j402Kyb['price_usdc'] ?? '') === '0.0250' && (($j402Kyb['accepts'][0]['amount'] ?? '') === '25000'),

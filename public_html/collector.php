@@ -265,7 +265,7 @@ $servicesSummary = [
         'status' => 'UP',
         'endpoint' => '/api/v1/sanctions',
         'category' => 'Compliance',
-        'price_usdc' => '0.0100',
+        'price_usdc' => '0.0050',
     ],
     'simples' => [
         'name' => 'Simples Nacional e MEI',

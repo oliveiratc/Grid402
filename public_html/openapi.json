@@ -448,7 +448,7 @@
     "/api/v1/cnpj": {
       "get": {
         "summary": "Brazilian Federal Revenue Corporate CNPJ Lookup",
-        "description": "Retrieves public corporate registration data, status, CNAE economic activities, and address from Brazilian Receita Federal. Requires x402 micropayment of 0.0100 USDC (2 Session Pass credits) on Base.",
+        "description": "Retrieves public corporate registration data, status, CNAE economic activities, and address from Brazilian Receita Federal. Default cached mode costs 0.0050 USDC (1 Session Pass credit); append fresh=1 for a live source query at 0.0100 USDC (2 credits). Every 402 response includes a quote block with credits, Session Pass equivalence and modes.",
         "tags": [
           "CNPJ"
         ],
@@ -466,6 +466,16 @@
             "schema": {
               "type": "string",
               "example": "00000000000191"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "description": "Set to 1 to bypass the cache and query the official source live (0.0100 USDC, 2 credits). Default cached mode costs 0.0050 USDC (1 credit).",
+            "schema": {
+              "type": "string",
+              "enum": ["1", "true", "yes"]
             }
           }
         ],
@@ -750,7 +760,7 @@
     "/api/v1/sanctions": {
       "get": {
         "summary": "Administrative Sanctions and Debarment (CEIS and CNEP)",
-        "description": "Checks administrative sanctions, debarments, and temporary suspensions in the official CGU registries (CEIS and CNEP) for a Brazilian CNPJ.",
+        "description": "Checks administrative sanctions, debarments, and temporary suspensions in the official CGU registries (CEIS and CNEP) for a Brazilian CNPJ. Default cached mode costs 0.0050 USDC (1 credit); append fresh=1 for a live query at 0.0100 USDC (2 credits).",
         "tags": [
           "Compliance"
         ],
@@ -763,6 +773,16 @@
             "schema": {
               "type": "string",
               "example": "00000000000191"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "description": "Set to 1 to bypass the cache and query the official source live (0.0100 USDC, 2 credits). Default cached mode costs 0.0050 USDC (1 credit).",
+            "schema": {
+              "type": "string",
+              "enum": ["1", "true", "yes"]
             }
           }
         ],

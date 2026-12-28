@@ -1593,6 +1593,108 @@ function grid402_render_402_html_paywall(array $payload, string $canonicalBase):
 }
 
 /**
+ * Créditos entregues por cada pacote de Session Pass (fonte única para quote e previews).
+ *
+ * @return array<string, int>
+ */
+function grid402_session_pass_credit_tiers(): array {
+    return [
+        'micro' => 50,
+        'starter' => 400,
+        'pro' => 1200,
+        'fleet' => 6000,
+        'starter_usd' => 1000,
+        'pro_monthly_usd' => 3500,
+        'fleet_monthly_usd' => 15000,
+    ];
+}
+
+/**
+ * Monta o bloco `quote` do 402: custo, equivalência dos pacotes e valor entregue.
+ * Puro e determinístico: não altera preço nem fluxo de pagamento.
+ *
+ * @return array<string, mixed>
+ */
+function grid402_build_cost_quote(?string $serviceName, string $priceDisplay, int $priceRawUnits): array {
+    $service = strtolower(trim((string) $serviceName));
+    $creditsCost = max(1, (int) ceil($priceRawUnits / 5000));
+
+    $equivalence = [];
+    foreach (grid402_session_pass_credit_tiers() as $tier => $credits) {
+        $equivalence[$tier] = [
+            'credits' => $credits,
+            'calls' => max(1, intdiv($credits, $creditsCost)),
+        ];
+    }
+
+    $quote = [
+        'credits_cost' => $creditsCost,
+        'price_usdc' => $priceDisplay,
+        'price_raw_units' => $priceRawUnits,
+        'credit_unit_usdc' => '0.0050',
+        'session_pass_equivalence' => $equivalence,
+    ];
+
+    if (in_array($service, ['cnpj', 'sanctions'], true)) {
+        $quote['modes'] = [
+            'cached' => [
+                'credits_cost' => 1,
+                'price_usdc' => '0.0050',
+                'how' => 'default; may serve cached data (see data_as_of / cache_age_seconds in the response)',
+            ],
+            'fresh' => [
+                'credits_cost' => 2,
+                'price_usdc' => '0.0100',
+                'how' => 'append ?fresh=1 to bypass the cache and query the official source again',
+            ],
+        ];
+    }
+
+    $includesMap = [
+        'dossier' => [
+            'Receita Federal CNPJ registry data and partners',
+            'Simples Nacional / MEI status',
+            'CGU CEIS and CNEP sanctions screening',
+            'Deterministic verdict APPROVED / FLAGGED / REJECTED and 0-100 risk score',
+            '_meta provenance per response (source authority, fetched_at, cache status)',
+            '_oracle_proof ECDSA secp256k1 signature, verifiable for free at /api/v1/verify',
+        ],
+        'kyb-audit' => [
+            'Receita Federal CNPJ registry data',
+            'OFAC / UN sanctions screening',
+            'GLEIF LEI lookup',
+            '_meta provenance and _oracle_proof ECDSA signature',
+        ],
+        'compliance' => [
+            'Compliance Score 360 (0-100) and approval status',
+            'Receita Federal and CGU cross-check',
+            '_meta provenance and _oracle_proof ECDSA signature',
+        ],
+        'sanctions' => [
+            'CGU CEIS and CNEP match for the CNPJ',
+            '_meta provenance and _oracle_proof ECDSA signature',
+        ],
+    ];
+    if (isset($includesMap[$service])) {
+        $quote['includes'] = $includesMap[$service];
+        $quote['comparison'] = [
+            'simple_sanctions_check' => [
+                'what_you_get' => 'A match / no-match flag against sanctions lists, usually without registry context, evidence trail or signed proof.',
+            ],
+            'verified_dossier' => [
+                'what_you_get' => 'Registry data, partners, tax regime, sanctions, deterministic verdict, per-source provenance and a cryptographic signature you can verify and archive as audit evidence.',
+                'service' => 'dossier',
+                'price_usdc' => '0.0500',
+                'credits_cost' => 10,
+            ],
+            'note' => 'Compare scope and evidence, not only price per call. A signed, sourced decision costs less than a manual compliance review.',
+        ];
+    }
+
+    return $quote;
+}
+
+/**
  * Emite a resposta HTTP 402 Payment Required estruturada compativel com x402 v2
  */
 function grid402_respond_402(?string $serviceName = null, ?string $errorMessage = null, ?string $priceDisplay = null, ?int $priceRawUnits = null, ?array $preview = null, ?array $lockedFields = null): void {
@@ -1727,6 +1829,8 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
         'conversion' => $conversionInfo,
         'docs' => $canonicalBase . '/llms.txt',
     ];
+
+    $payload['quote'] = grid402_build_cost_quote($serviceName, (string) $priceDisplay, (int) $priceRawUnits);
 
     if ($preview !== null and !empty($preview)) {
         $payload['preview'] = $preview;

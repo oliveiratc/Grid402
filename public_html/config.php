@@ -398,8 +398,15 @@ define('GRID402_SANDBOX_RATE_LIMIT', (int) grid402_env('GRID402_SANDBOX_RATE_LIM
 define('GRID402_SANDBOX_WINDOW_SECONDS', (int) grid402_env('GRID402_SANDBOX_WINDOW_SECONDS', 86400)); // Janela de 24h (86400s) para cota sandbox
 define('GRID402_USDC_REQUIRED_RAW', (int) grid402_env('GRID402_USDC_REQUIRED_RAW', 5000)); // 0.005000 USDC
 define('GRID402_PRICE_DISPLAY', (string) grid402_env('GRID402_PRICE_DISPLAY', '0.0050'));
-define('GRID402_PRICE_CNPJ', (string) grid402_env('GRID402_PRICE_CNPJ', '0.0100'));
-define('GRID402_USDC_CNPJ_RAW', (int) grid402_env('GRID402_USDC_CNPJ_RAW', 10000)); // 0.010000 USDC (2 créditos)
+define('GRID402_PRICE_CNPJ', (string) grid402_env('GRID402_PRICE_CNPJ', '0.0050')); // modo cached (padrão, 1 crédito)
+define('GRID402_PRICE_CNPJ_FRESH', (string) grid402_env('GRID402_PRICE_CNPJ_FRESH', '0.0100')); // ?fresh=1 (2 créditos)
+define('GRID402_USDC_CNPJ_RAW', (int) grid402_env('GRID402_USDC_CNPJ_RAW', 5000)); // 0.005000 USDC (1 crédito, cached)
+define('GRID402_USDC_CNPJ_FRESH_RAW', (int) grid402_env('GRID402_USDC_CNPJ_FRESH_RAW', 10000)); // 0.010000 USDC (2 créditos, fresh)
+
+/** Cliente pediu dado ao vivo (ignora cache) com ?fresh=1|true|yes. */
+function grid402_request_wants_fresh(): bool {
+    return in_array(strtolower(trim((string) ($_GET['fresh'] ?? ''))), ['1', 'true', 'yes'], true);
+}
 define('GRID402_PRICE_KYB_AUDIT', (string) grid402_env('GRID402_PRICE_KYB_AUDIT', '0.0250'));
 define('GRID402_USDC_KYB_AUDIT_RAW', (int) grid402_env('GRID402_USDC_KYB_AUDIT_RAW', 25000)); // 0.025000 USDC (5 créditos)
 define('GRID402_PRICE_DOSSIER', (string) grid402_env('GRID402_PRICE_DOSSIER', '0.0500'));
@@ -1088,6 +1095,7 @@ function grid402_get_utility_services(): array {
             'category' => 'Corporate',
             'type' => 'on_demand',
             'price_usdc' => GRID402_PRICE_CNPJ,
+            'fresh_price_usdc' => GRID402_PRICE_CNPJ_FRESH,
             'upstream_source' => 'Receita Federal do Brasil (Base Pública CNPJ via BrasilAPI/MinhaReceita - LAI Decreto 8.777/2016)',
             'source_category' => 'official_open_data',
             'cache_ttl_sec' => 86400,
@@ -1171,7 +1179,8 @@ function grid402_get_utility_services(): array {
             'endpoint' => '/api/v1/sanctions',
             'category' => 'Compliance',
             'type' => 'on_demand',
-            'price_usdc' => '0.0100',
+            'price_usdc' => '0.0050',
+            'fresh_price_usdc' => '0.0100',
             'upstream_source' => 'Controladoria-Geral da União (CGU Portal da Transparência - CEIS e CNEP)',
             'source_category' => 'official_open_data',
             'cache_ttl_sec' => 21600,
