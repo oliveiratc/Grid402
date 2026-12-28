@@ -79,26 +79,36 @@ function grid402_compliance_cgu_fetch(string $endpointPath, string $cleanCnpj, s
 }
 
 /**
- * Executa consultas CEIS e CNEP em paralelo via curl_multi (ou via mock transport em testes).
+ * Executa consultas CEIS, CNEP, CEPIM e Acordos de Leniência em paralelo via curl_multi (ou via mock transport em testes).
  *
- * @return array{ceis: array{ok: bool, status: int, data: mixed, error: ?string}, cnep: array{ok: bool, status: int, data: mixed, error: ?string}}
+ * @return array<string, array{ok: bool, status: int, data: mixed, error: ?string}>
  */
 function grid402_compliance_cgu_fetch_parallel(string $cleanCnpj, string $apiKey): array {
+    $ampChar = chr(38);
+    $endpointQueries = [
+        'ceis' => "ceis?codigoSancionado={$cleanCnpj}" . $ampChar . 'pagina=1',
+        'cnep' => "cnep?codigoSancionado={$cleanCnpj}" . $ampChar . 'pagina=1',
+        'cepim' => "cepim?cnpjSancionado={$cleanCnpj}" . $ampChar . 'pagina=1',
+        'acordos-leniencia' => "acordos-leniencia?cnpjSancionado={$cleanCnpj}" . $ampChar . 'pagina=1',
+    ];
+
     $transport = $GLOBALS['grid402_compliance_http_transport'] ?? null;
     if (is_callable($transport)) {
-        return [
-            'ceis' => $transport('ceis', $cleanCnpj, $apiKey),
-            'cnep' => $transport('cnep', $cleanCnpj, $apiKey),
-        ];
+        $mockResults = [];
+        foreach (array_keys($endpointQueries) as $ep) {
+            $resp = $transport($ep, $cleanCnpj, $apiKey);
+            $mockResults[$ep] = is_array($resp)
+                ? $resp
+                : ['ok' => false, 'status' => 503, 'data' => null, 'error' => 'NotMocked'];
+        }
+        return $mockResults;
     }
 
-    $ampChar = chr(38);
-    $endpoints = ['ceis', 'cnep'];
     $mh = curl_multi_init();
     $handles = [];
 
-    foreach ($endpoints as $ep) {
-        $url = "https://api.portaldatransparencia.gov.br/api-de-dados/{$ep}?codigoSancionado={$cleanCnpj}" . $ampChar . "pagina=1";
+    foreach ($endpointQueries as $ep => $queryPath) {
+        $url = "https://api.portaldatransparencia.gov.br/api-de-dados/{$queryPath}";
         $ch = curl_init($url);
         $opts = [
             CURLOPT_RETURNTRANSFER => true,
@@ -180,6 +190,12 @@ function grid402_compliance_cgu_fetch_parallel(string $cleanCnpj, string $apiKey
 function grid402_compliance_build_sanctions_payload(string $cleanCnpj, array $sanctions, array $meta = []): array {
     $checkedAt = (string) ($meta['checked_at'] ?? gmdate('Y-m-d\TH:i:s\Z'));
     $dataAsOf = (string) ($meta['data_as_of'] ?? $checkedAt);
+    $cadastros = isset($meta['cadastros_consultados']) && is_array($meta['cadastros_consultados'])
+        ? array_values($meta['cadastros_consultados'])
+        : ['CEIS', 'CNEP'];
+    $fonteLabel = count($cadastros) > 2
+        ? 'Controladoria-Geral da União (CGU — ' . implode(', ', $cadastros) . ')'
+        : 'Controladoria-Geral da União (CGU — CEIS e CNEP)';
     $payload = [
         'success' => true,
         'schema_version' => 2,
@@ -187,17 +203,20 @@ function grid402_compliance_build_sanctions_payload(string $cleanCnpj, array $sa
         'cnpj_raw' => $cleanCnpj,
         'has_sanctions' => count($sanctions) > 0,
         'total_sanctions' => count($sanctions),
-        'cadastros_consultados' => ['CEIS', 'CNEP'],
+        'cadastros_consultados' => $cadastros,
         'sanctions' => array_values($sanctions),
         'checked_at' => $checkedAt,
         'data_as_of' => $dataAsOf,
         'source_mode' => (string) ($meta['source_mode'] ?? 'live_api'),
         'stale' => !empty($meta['stale']),
-        'fonte_oficial' => 'Controladoria-Geral da União (CGU — CEIS e CNEP)',
+        'fonte_oficial' => $fonteLabel,
         'legal_license' => 'Dados Abertos Governamentais (Lei nº 12.527/2011 - LAI e Lei nº 12.846/2013)',
         'data_protection_compliance' => 'LGPD Art. 1º e GDPR Recital 14 (Dados Corporativos — Zero QSA/CPF)',
         'cached' => !empty($meta['cached']),
     ];
+    if (isset($meta['cadastros_status']) && is_array($meta['cadastros_status'])) {
+        $payload['cadastros_status'] = $meta['cadastros_status'];
+    }
     if (isset($meta['cache_age_seconds'])) {
         $payload['cache_age_seconds'] = (int) $meta['cache_age_seconds'];
     }
@@ -376,10 +395,12 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         ];
     }
 
-    // 2. Consulta paralela (curl_multi) aos DOIS cadastros oficiais da CGU (CEIS e CNEP)
+    // 2. Consulta paralela (curl_multi) aos QUATRO cadastros oficiais da CGU (CEIS, CNEP, CEPIM e Acordos de Leniência)
     $parallel = grid402_compliance_cgu_fetch_parallel($clean, $apiKey);
     $ceisResp = $parallel['ceis'] ?? ['ok' => false, 'data' => null];
     $cnepResp = $parallel['cnep'] ?? ['ok' => false, 'data' => null];
+    $cepimResp = $parallel['cepim'] ?? ['ok' => false, 'data' => null, 'status' => 503];
+    $lenienciaResp = $parallel['acordos-leniencia'] ?? ['ok' => false, 'data' => null, 'status' => 503];
 
     if (empty($ceisResp['ok']) || !is_array($ceisResp['data'])) {
         if (!$bypassCache) {
@@ -416,6 +437,12 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
     }
 
     $sanctions = [];
+    $cadastrosConsultados = ['CEIS', 'CNEP'];
+    $cadastrosStatus = [
+        'CEIS' => ['status' => 'ok', 'count' => count($ceisResp['data'])],
+        'CNEP' => ['status' => 'ok', 'count' => count($cnepResp['data'])],
+    ];
+
     foreach (['CEIS' => $ceisResp['data'], 'CNEP' => $cnepResp['data']] as $registryCode => $rows) {
         foreach ($rows as $item) {
             if (!is_array($item)) {
@@ -432,6 +459,59 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         }
     }
 
+    // Cadastros adicionais da mesma API CGU (degradação transparente: informa status individual sem derrubar CEIS/CNEP)
+    if (!empty($cepimResp['ok']) && is_array($cepimResp['data'])) {
+        $cadastrosConsultados[] = 'CEPIM';
+        $cepimCount = 0;
+        foreach ($cepimResp['data'] as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $cepimCount++;
+            $sanctions[] = [
+                'cadastro' => 'CEPIM',
+                'orgao_sancionador' => (string) ($item['orgaoSuperior']['nome'] ?? $item['convenio']['orgao'] ?? 'Órgão Federal'),
+                'motivo' => (string) ($item['motivoImpedimento'] ?? 'Entidade sem fins lucrativos impedida (CEPIM)'),
+                'data_inicio' => $item['dataReferencia'] ?? null,
+                'data_fim' => null,
+                'situacao' => 'ATIVA',
+            ];
+        }
+        $cadastrosStatus['CEPIM'] = ['status' => 'ok', 'count' => $cepimCount];
+    } else {
+        $cadastrosStatus['CEPIM'] = [
+            'status' => 'unavailable',
+            'count' => 0,
+            'error_status' => (int) ($cepimResp['status'] ?? 503),
+        ];
+    }
+
+    if (!empty($lenienciaResp['ok']) && is_array($lenienciaResp['data'])) {
+        $cadastrosConsultados[] = 'ACORDOS_LENIENCIA';
+        $lenCount = 0;
+        foreach ($lenienciaResp['data'] as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $lenCount++;
+            $sanctions[] = [
+                'cadastro' => 'ACORDOS_LENIENCIA',
+                'orgao_sancionador' => (string) ($item['orgaoResponsavel'] ?? 'Controladoria-Geral da União'),
+                'motivo' => 'Acordo de Leniência (Lei 12.846/2013)' . (!empty($item['situacaoAcordo']) ? ' — ' . (string) $item['situacaoAcordo'] : ''),
+                'data_inicio' => $item['dataInicioAcordo'] ?? null,
+                'data_fim' => $item['dataFimAcordo'] ?? null,
+                'situacao' => (string) ($item['situacaoAcordo'] ?? 'VIGENTE'),
+            ];
+        }
+        $cadastrosStatus['ACORDOS_LENIENCIA'] = ['status' => 'ok', 'count' => $lenCount];
+    } else {
+        $cadastrosStatus['ACORDOS_LENIENCIA'] = [
+            'status' => 'unavailable',
+            'count' => 0,
+            'error_status' => (int) ($lenienciaResp['status'] ?? 503),
+        ];
+    }
+
     $nowIso = gmdate('Y-m-d\TH:i:s\Z');
     $result = grid402_compliance_build_sanctions_payload($clean, $sanctions, [
         'checked_at' => $nowIso,
@@ -439,6 +519,8 @@ function grid402_service_sanctions(string $cnpj, bool $bypassCache = false, bool
         'source_mode' => 'live_api',
         'stale' => false,
         'cached' => false,
+        'cadastros_consultados' => $cadastrosConsultados,
+        'cadastros_status' => $cadastrosStatus,
     ]);
 
     if (function_exists('grid402_atomic_write')) {
