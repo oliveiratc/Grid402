@@ -26,7 +26,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - `GET /api/v1/ofac` (`0.0200` USDC): 5-block global sanctions (US OFAC SDN, UN, EU FSFi, UK OFSI, AU DFAT) + Web3 EVM/SVM/BTC/Tron AML
 - `GET /api/v1/lei` (`0.0100` USDC): GLEIF ISO 17442 global corporate identity across 200+ jurisdictions (also accepts `incentiv-eoa-tx` USDC on Incentiv Mainnet `eip155:24101`)
 - `GET /api/v1/sec-company` (`0.0100` USDC): US SEC EDGAR company profile, 10-K/10-Q/8-K filings, and bounded XBRL facts
-- `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
+- `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0050` cached / `0.0100` `?fresh=1` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
 - `POST /api/v1/email-verify` (`0.0050` USDC): RAM-only Zero-PII B2B email deliverability audit (MX/SPF/DMARC/disposable)
 
 ## Core API Catalog (37 Services)
@@ -38,8 +38,8 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [Australian ABN and ACN Lookup](https://grid402.online/api/v1/abn?abn=53004085616): `GET /api/v1/abn` — Australian company register verification via ASIC Company Dataset on data.gov.au (CC BY 3.0 AU, corporate entities only; GST planned for v2) (`0.0100` USDC)
 - [Domain Security Audit](https://grid402.online/api/v1/domain-audit?domain=base.org): `GET /api/v1/domain-audit` — DNS, SSL, and ASN composite security audit (`0.0150` USDC)
 - [Market Snapshot](https://grid402.online/api/v1/market-snapshot): `GET /api/v1/market-snapshot` — Multi-asset FX, crypto, and Brazilian macro snapshot (`0.0150` USDC)
-- [CNPJ Registry (Brazil)](https://grid402.online/api/v1/cnpj?cnpj=00000000000191): `GET /api/v1/cnpj` — Receita Federal corporate data, Zero-PII (`0.0100` USDC)
-- [CGU Sanctions (CEIS/CNEP)](https://grid402.online/api/v1/sanctions?cnpj=00000000000191): `GET /api/v1/sanctions` — Brazilian federal debarment and sanctions (`0.0100` USDC)
+- [CNPJ Registry (Brazil)](https://grid402.online/api/v1/cnpj?cnpj=00000000000191): `GET /api/v1/cnpj` — Receita Federal corporate data, Zero-PII (`0.0050` USDC cached / `0.0100` USDC `?fresh=1`)
+- [CGU Sanctions (CEIS/CNEP)](https://grid402.online/api/v1/sanctions?cnpj=00000000000191): `GET /api/v1/sanctions` — Brazilian federal debarment and sanctions (`0.0050` USDC cached / `0.0100` USDC `?fresh=1`)
 - [Simples Nacional](https://grid402.online/api/v1/simples?cnpj=00000000000191): `GET /api/v1/simples` — Simples Nacional and MEI tax status (`0.0100` USDC)
 - [LEI Global Entity](https://grid402.online/api/v1/lei?lei=5493001KJTIIGC8Y1R12): `GET /api/v1/lei` — GLEIF Legal Entity Identifier lookup (`0.0100` USDC)
 - [Forex Spot Rates](https://grid402.online/api/v1/forex?pair=USD-BRL): `GET /api/v1/forex` — Real-time fiat currency exchange rates (`0.0050` USDC)

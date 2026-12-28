@@ -189,7 +189,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_cnpj',
-    description: 'Lookup official Brazil Receita Federal CNPJ corporate registry data (legal name, trade name, active status, CNAE, address and share capital) (0.0100 USDC / 2 credits).',
+    description: 'Lookup official Brazil Receita Federal CNPJ corporate registry data (legal name, trade name, active status, CNAE, address and share capital) (cached default 0.0050 USDC / 1 credit; live ?fresh=1 0.0100 USDC / 2 credits).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -327,7 +327,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_sanctions',
-    description: 'Check Brazil CGU administrative sanctions registries (CEIS and CNEP) for a given CNPJ (0.0100 USDC / 2 credits).',
+    description: 'Check Brazil CGU administrative sanctions registries (CEIS and CNEP) for a given CNPJ (cached default 0.0050 USDC / 1 credit; live ?fresh=1 0.0100 USDC / 2 credits).',
     inputSchema: {
       type: 'object',
       properties: {
