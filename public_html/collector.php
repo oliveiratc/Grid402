@@ -388,6 +388,14 @@ $servicesSummary = [
         'price_usdc' => GRID402_PRICE_DISPLAY,
         'type' => 'on_demand',
     ],
+    'decripto' => [
+        'name' => 'Consolidador DeCripto USDC (IN RFB 2.291/2025)',
+        'status' => 'UP',
+        'endpoint' => '/api/v1/decripto',
+        'category' => 'Compliance Global',
+        'price_usdc' => GRID402_PRICE_DISPLAY,
+        'type' => 'on_demand',
+    ],
     'abn' => [
         'name' => 'Australia Company Register (ASIC ABN/ACN)',
         'status' => 'UP',

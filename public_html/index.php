@@ -1400,7 +1400,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'x402-guard', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'x402-guard', 'decripto', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -2616,6 +2616,14 @@ if ($isValidApiAction) {
             $teaser = grid402_service_chain_telemetry_preview((string) ($_GET['chain'] ?? 'base'));
             $previewData = $teaser['preview'];
             $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'decripto') {
+            $previewData = [
+                'normative_reference' => 'IN RFB 2.291/2025 (DeCripto)',
+                'supported_networks' => ['base', 'polygon', 'arbitrum', 'solana'],
+                'threshold_brl' => 35000.0,
+                'stateless' => true,
+            ];
+            $lockedFields = ['summary', 'operations', 'csv_export', '_oracle_proof'];
         } elseif ($apiParam === 'batch') {
             $previewData = is_array($batchPreCheck) ? [
                 'mode' => 'POST /api/v1/batch',

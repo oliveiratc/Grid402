@@ -1368,6 +1368,18 @@ function grid402_get_utility_services(): array {
             'source_category' => 'official_open_data',
             'cache_ttl_sec' => 0,
         ],
+        'decripto' => [
+            'id' => 'decripto',
+            'name' => 'DeCripto BR USDC Consolidator (IN RFB 2.291/2025)',
+            'description' => 'Stateless multi-chain USDC consolidation (Base, Polygon, Arbitrum, Solana) with BCB PTAX BRL conversion, R$ 35,000 threshold check, and e-CAC CSV export',
+            'endpoint' => '/api/v1/decripto',
+            'category' => 'Compliance Global',
+            'type' => 'on_demand',
+            'price_usdc' => '0.0050',
+            'upstream_source' => 'BCB Olinda PTAX + Blockscout EVM / Solana RPC',
+            'source_category' => 'official_open_data',
+            'cache_ttl_sec' => 0,
+        ],
         'pass' => [
             'id' => 'pass',
             'name' => 'x402 Prepaid Session Pass',
