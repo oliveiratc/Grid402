@@ -669,8 +669,8 @@ try {
     ]));
     $toolsList = $rMcpTools['json']['result']['tools'] ?? [];
     $toolNames = array_column($toolsList, 'name');
-    t_assert('Hosted MCP tools/list expoe 38 ferramentas incluindo sec_company, vuln_audit e chain_telemetry',
-        count($toolsList) === 38
+    t_assert('Hosted MCP tools/list expoe 39 ferramentas incluindo sec_company, vuln_audit e chain_telemetry',
+        count($toolsList) === 39
         && in_array('grid402_sec_company', $toolNames, true)
         && in_array('grid402_vuln_audit', $toolNames, true)
         && in_array('grid402_chain_telemetry', $toolNames, true)
@@ -679,19 +679,19 @@ try {
     $rX402Manifest = $httpReq('GET', "{$base}/.well-known/x402.json");
     $xResources = $rX402Manifest['json']['resources'] ?? [];
     $xResUrls = array_column($xResources, 'resource');
-    t_assert('/.well-known/x402.json lista 35 endpoints pagos incluindo sec-company, vuln-audit e chain-telemetry',
-        count($xResources) === 35
+    t_assert('/.well-known/x402.json lista 36 endpoints pagos incluindo sec-company, vuln-audit e chain-telemetry',
+        count($xResources) === 36
         && in_array('https://grid402.online/api/v1/sec-company', $xResUrls, true)
         && in_array('https://grid402.online/api/v1/vuln-audit', $xResUrls, true)
         && in_array('https://grid402.online/api/v1/chain-telemetry', $xResUrls, true)
     );
 
     $llmsContent = (string) @file_get_contents(__DIR__ . '/../public_html/llms.txt');
-    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 36 servicos / 38 tools',
+    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 37 servicos / 39 tools',
         !str_contains($llmsContent, '&')
         && stripos($llmsContent, 'solana') === false
-        && str_contains($llmsContent, '36 Services')
-        && str_contains($llmsContent, '38 tools')
+        && str_contains($llmsContent, '37 Services')
+        && str_contains($llmsContent, '39 tools')
     );
 } finally {
     if ($server !== null) {
