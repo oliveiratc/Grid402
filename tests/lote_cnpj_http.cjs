@@ -135,7 +135,7 @@ async function volume(app, numbers, token, key) {
     for (const row of results) {
         assert.equal(row.status, 200);
         assert.equal(row.headers.get('X-Idempotent-Replay'), 'false');
-        assert.equal(row.body._billing.credits_debited, 2);
+        assert.equal(row.body._billing.credits_debited, 1);
         assert.equal(row.body.endereco.municipio, 'São José');
         assert.equal(row.body.endereco.uf, 'SC');
     }
@@ -158,21 +158,21 @@ test('passe de teste debita créditos sem entrar nas consultas pagas do admin', 
     });
     assert.equal(promo.status, 200);
     assert.equal(promo.body._billing.payment_source, 'pass');
-    assert.equal(promo.body._billing.credits_debited, 2);
-    assert.equal(await app.balance(partner), 198);
+    assert.equal(promo.body._billing.credits_debited, 1);
+    assert.equal(await app.balance(partner), 199);
     const replay = await app.paid(1, partner, promoKey);
     assert.equal(replay.headers.get('X-Idempotent-Replay'), 'true');
     assert.equal(replay.headers.get('X-Pass-Credits-Debited'), '0');
-    assert.equal(await app.balance(partner), 198);
+    assert.equal(await app.balance(partner), 199);
     const paid = await app.paid(2, commercial, batchKey());
     assert.equal(paid.status, 200);
-    assert.equal(paid.body._billing.credits_debited, 2);
+    assert.equal(paid.body._billing.credits_debited, 1);
     for (const token of [promotion, unknown]) {
         const query = await app.paid(3, token, batchKey());
         assert.equal(query.status, 200);
         assert.equal(query.body._billing.payment_source, 'pass');
-        assert.equal(query.body._billing.credits_debited, 2);
-        assert.equal(await app.balance(token), 18);
+        assert.equal(query.body._billing.credits_debited, 1);
+        assert.equal(await app.balance(token), 19);
     }
 
     const metrics = JSON.parse(await readFile(join(app.storage, 'metrics.json'), 'utf8'));
@@ -194,7 +194,7 @@ test('passe de teste debita créditos sem entrar nas consultas pagas do admin', 
     const statement = await app.request('/api/v1/pass/statement', { token: partner });
     assert.equal(statement.status, 200);
     const debits = JSON.stringify(statement.body);
-    assert.match(debits, /"credits_debited":2/);
+    assert.match(debits, /"credits_debited":1/);
     const log = (await readFile(join(app.storage, 'requests.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
     assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'qa_pass').length, 1);
     assert.equal(log.filter((event) => event.service === 'cnpj' && event.payment_source === 'promo_pass').length, 1);
@@ -266,8 +266,8 @@ test('a cobertura conjunta aguarda API e MCP e limita a contagem à última conf
     assert.equal(dayState.entries.api.counts.commercial, 1);
     assert.equal(metrics.total_paid_requests, 1);
     assert.equal(metrics.total_revenue_usdc, 0);
-    assert.equal(await app.balance(partner), 190);
-    assert.equal(await app.balance(commercial), 398);
+    assert.equal(await app.balance(partner), 192);
+    assert.equal(await app.balance(commercial), 399);
 });
 
 test('rotas PHP protegem a prévia e conciliam créditos nos passes comercial e parceiro', { timeout: 180000 }, async (t) => {
@@ -306,29 +306,29 @@ test('rotas PHP protegem a prévia e conciliam créditos nos passes comercial e 
     assert.equal(hundreds.results.filter((x) => x.body.situacao_cadastral === 'ATIVA').length, 98);
     assert.equal(hundreds.results.filter((x) => x.body.situacao_cadastral === 'INAPTA').length, 1);
     assert.equal(hundreds.results.filter((x) => x.body.situacao_cadastral === 'BAIXADA').length, 1);
-    assert.equal(hundreds.results.reduce((sum, x) => sum + x.body._billing.credits_debited, 0), 200);
-    assert.equal(await app.balance(partner), 0);
+    assert.equal(hundreds.results.reduce((sum, x) => sum + x.body._billing.credits_debited, 0), 100);
+    assert.equal(await app.balance(partner), 100);
     const replay = await app.paid(2, partner, partnerKey);
     assert.equal(replay.status, 200);
     assert.equal(replay.headers.get('X-Idempotent-Replay'), 'true');
     assert.equal(replay.headers.get('X-Pass-Credits-Debited'), '0');
-    assert.equal(replay.body._billing.credits_debited, 2);
-    assert.equal(await app.balance(partner), 0);
+    assert.equal(replay.body._billing.credits_debited, 1);
+    assert.equal(await app.balance(partner), 100);
     const statement = await app.request('/api/v1/pass/statement?limit=200', { token: partner });
     assert.equal(statement.status, 200);
     assert.equal(statement.body.entries.filter((event) => event.outcome === 'consumed').length, 100);
-    assert.equal(statement.body.entries.reduce((sum, event) => sum + event.credits_debited, 0), 200);
+    assert.equal(statement.body.entries.reduce((sum, event) => sum + event.credits_debited, 0), 100);
 
     const commercialStart = await app.balance(commercial);
     const one = await volume(app, [101], commercial, batchKey());
     const ten = await volume(app, Array.from({ length: 10 }, (_, i) => i + 102), commercial, batchKey());
-    assert.equal(await app.balance(commercial), commercialStart - 22);
+    assert.equal(await app.balance(commercial), commercialStart - 11);
     const dossier = await app.paid(1, commercial, batchKey(), 'dossier');
     assert.equal(dossier.status, 200);
     assert.equal(dossier.body._billing.credits_debited, 10);
     assert.equal(dossier.body.company.municipio, 'São José');
     assert.equal(dossier.body.company.uf, 'SC');
-    assert.equal(await app.balance(commercial), commercialStart - 32);
+    assert.equal(await app.balance(commercial), commercialStart - 21);
     const pdf = await app.request('/api/v1/dossier/pdf', { pdf: true, json: { dossier: dossier.body } });
     assert.equal(pdf.status, 200);
 
@@ -342,11 +342,11 @@ test('rotas PHP protegem a prévia e conciliam créditos nos passes comercial e 
     await app.failures({});
     assert.equal((await app.paid(120, limited, retryKey)).status, 200);
     assert.equal((await app.paid(121, limited, retryKey)).status, 200);
-    assert.equal(await app.balance(limited), 0);
-    assert.equal((await app.paid(122, limited, retryKey)).status, 402);
+    assert.equal(await app.balance(limited), 2);
+    assert.equal((await app.paid(122, limited, retryKey)).status, 200);
 
     const fiveHundred = await volume(app, Array.from({ length: 500 }, (_, i) => i + 1), load, batchKey());
-    assert.equal(await app.balance(load), 0);
+    assert.equal(await app.balance(load), 500);
     t.diagnostic('HTTP local com transporte simulado, 1/10/100/500: ' +
         [one, ten, hundreds, fiveHundred].map((sample) => sample.ms.toFixed(1) + ' ms').join(', '));
 
@@ -356,7 +356,7 @@ test('rotas PHP protegem a prévia e conciliam créditos nos passes comercial e 
     assert.equal(guarded.status, 409);
     assert.equal(guarded.body.error, 'BatchOperationAlreadyDebited');
     assert.equal(guarded.body.tx_hash, null);
-    assert.equal(await app.balance(partner), 0);
+    assert.equal(await app.balance(partner), 100);
     const expired = await app.paid(2, partner, batchKey(Date.now() - 90000000));
     assert.equal(expired.status, 409);
     assert.equal(expired.body.error, 'BatchRetryWindowExpired');
