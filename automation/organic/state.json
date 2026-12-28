@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T18:46:02.964Z",
+  "updated_at": "2026-12-28T22:36:03.514Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -301,6 +301,46 @@
       "external_url": "https://warpcast.com/~/channel/ai-agents",
       "error": null,
       "updated_at": "2026-12-25T18:46:01.790Z"
+    },
+    "w04-li-1": {
+      "id": "w04-li-1",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-28",
+      "status": "published",
+      "external_id": "urn:li:share:7543444679174934528",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7543444679174934528",
+      "error": null,
+      "updated_at": "2026-12-28T22:36:02.231Z"
+    },
+    "w15-li-x402guard-wave2": {
+      "id": "w15-li-x402guard-wave2",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-27",
+      "status": "published",
+      "external_id": "urn:li:share:7543444680810655744",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7543444680810655744",
+      "error": null,
+      "updated_at": "2026-12-28T22:36:02.552Z"
+    },
+    "w15-hashnode-x402guard-en": {
+      "id": "w15-hashnode-x402guard-en",
+      "channel": "hashnode",
+      "scheduled_for": "2026-12-28",
+      "status": "dispatched_telegram",
+      "external_id": "422",
+      "external_url": "https://hashnode.com/draft",
+      "error": null,
+      "updated_at": "2026-12-28T22:36:03.097Z"
+    },
+    "w15-fc-x402guard-base": {
+      "id": "w15-fc-x402guard-base",
+      "channel": "farcaster",
+      "scheduled_for": "2026-12-28",
+      "status": "dispatched_telegram",
+      "external_id": "423",
+      "external_url": "https://warpcast.com/~/channel/base",
+      "error": null,
+      "updated_at": "2026-12-28T22:36:03.514Z"
     }
   }
 }
