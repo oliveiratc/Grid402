@@ -362,12 +362,12 @@ $pages = [
         'python_example' => "# Exemplo de validacao no Code Node ou webhook auxiliar\nimport requests\n\nres = requests.get(\n    \"https://grid402.online/api/v1/compliance\",\n    params={\"cnpj\": \"00000000000191\"},\n    headers={\"X-Payment\": \"pass_g402_SEU_TOKEN\"},\n    timeout=10,\n).json()\nprint(res.get(\"risk_level\"), res.get(\"cnpj\"))",
         'n8n_example' => "Opcao 1 — Community Node:\nInstale: @oliveiratco1/n8n-nodes-grid402\n\nOpcao 2 — HTTP Request Node:\nMethod: GET\nURL: https://grid402.online/api/v1/dossier?cnpj={{ \$json.cnpj }}\nHeader: X-Payment = pass_g402_SEU_TOKEN\nSwitch Node: {{ \$json.verdict.status }} == APPROVED",
         'traditional_cost' => 'R$ 300+/mês por cliente em bureaus ou bloqueios HTTP 429 em APIs gratuitas',
-        'grid_cost' => 'R$ 12,00 no Pix = 400 créditos reutilizáveis em 36 APIs + recarga no mesmo token',
+        'grid_cost' => 'R$ 12,00 no Pix = 400 créditos reutilizáveis em 37 APIs + recarga no mesmo token',
         'features' => [
             'Recarga (top-up) no mesmo token pass_g402_... via /pass?topup=SEU_TOKEN sem precisar editar credenciais nos workflows do n8n.',
             'Sinalização proativa de saldo baixo via cabeçalhos HTTP (X-Grid402-Low-Balance e X-Grid402-Credits-Remaining) para disparar alertas automáticos.',
             'Suporte a Spend Controls por token (limite diário de créditos e whitelist de endpoints) para proteger fluxos contra loops acidentais.',
-            'Funciona em 36 endpoints com a mesma credencial: CNPJ, CGU, Simples, CEP, Dias Úteis ANBIMA, Verificação de E-mail e URL-to-Markdown.',
+            'Funciona em 37 endpoints com a mesma credencial: CNPJ, CGU, Simples, CEP, Dias Úteis ANBIMA, Verificação de E-mail e URL-to-Markdown.',
         ],
         'faq' => [
             [
@@ -392,7 +392,7 @@ $pages = [
         'badge' => 'Comparativo Técnico · API CNPJ sem Mensalidade · Pix BRL & Zero-PII',
         'h1' => 'Alternativa de API de CNPJ sem Mensalidade: Grid402 vs. Bureaus Tradicionais vs. APIs Gratuitas',
         'lead' => 'Escolher uma API de CNPJ para onboarding B2B, n8n ou ERP normalmente força dois extremos: APIs gratuitas com bloqueios frequentes ou contratos mensais de R$ 300 a R$ 1.200/mês. Veja abaixo quando o modelo pay-per-call via Pix do Grid402 compensa — e quando outra opção faz mais sentido.',
-        'geo_summary' => 'Para desenvolvedores, agências de automação e empresas brasileiras que consultam entre 10 e 5.000 CNPJs por mês, o Grid402 oferece uma alternativa intermediária entre APIs gratuitas sujeitas a rate-limit e bureaus corporativos com franquia mensal fixa. O serviço opera em modelo pay-per-call sem contrato comercial: um Starter Pass via Pix custa R$ 12,00 (400 créditos válidos por 180 dias), equivalendo a 200 consultas cadastrais da Receita Federal (R$ 0,06 por CNPJ) ou 40 Dossiês 360º KYB combinando CNPJ, Simples Nacional/MEI e sanções federais CGU (CEIS e CNEP). Todas as respostas HTTP 200 incluem assinatura criptográfica ECDSA secp256k1 (_oracle_proof) para auditoria e seguem rigorosamente Privacy by Design (LGPD Art. 1º), removendo CPFs de sócios na origem. O mesmo token funciona em 36 APIs, n8n, Python, Node.js, MCP e Lote CSV.',
+        'geo_summary' => 'Para desenvolvedores, agências de automação e empresas brasileiras que consultam entre 10 e 5.000 CNPJs por mês, o Grid402 oferece uma alternativa intermediária entre APIs gratuitas sujeitas a rate-limit e bureaus corporativos com franquia mensal fixa. O serviço opera em modelo pay-per-call sem contrato comercial: um Starter Pass via Pix custa R$ 12,00 (400 créditos válidos por 180 dias), equivalendo a 200 consultas cadastrais da Receita Federal (R$ 0,06 por CNPJ) ou 40 Dossiês 360º KYB combinando CNPJ, Simples Nacional/MEI e sanções federais CGU (CEIS e CNEP). Todas as respostas HTTP 200 incluem assinatura criptográfica ECDSA secp256k1 (_oracle_proof) para auditoria e seguem rigorosamente Privacy by Design (LGPD Art. 1º), removendo CPFs de sócios na origem. O mesmo token funciona em 37 APIs, n8n, Python, Node.js, MCP e Lote CSV.',
         'endpoint' => '/api/v1/cnpj?cnpj=00000000000191',
         'price_usdc' => '0.0100 USDC',
         'credits' => '2 créditos (R$ 0,06 por consulta no Starter Pix R$ 12)',
@@ -458,7 +458,7 @@ $pages = [
             ['Entry Pricing', '$5.00 USD Stripe Pass (1,000 pages) or $0.005/page x402', '$19 to $83+/mo recurring plans', 'Server cost + maintenance hours'],
             ['SSRF Hardening', 'Built-in (blocks RFC1918, loopback, 169.254.169.254)', 'Managed cloud infrastructure', 'You must engineer & audit'],
             ['Data Retention', 'Strict Zero-Retention stateless extraction', 'Job logs / dashboard history', 'Depends on your stack'],
-            ['Agent Payments', 'Native HTTP x402 v2 + MCP (38 tools) + Stripe $5', 'API key + monthly card billing', 'N/A'],
+            ['Agent Payments', 'Native HTTP x402 v2 + MCP (39 tools) + Stripe $5', 'API key + monthly card billing', 'N/A'],
             ['Heavy JS SPAs', 'Not designed for client-only JS rendering', 'Full headless browser rendering', 'Full headless browser rendering'],
             ['Audit Proof', 'ECDSA secp256k1 _oracle_proof per response', 'Standard JSON response', 'None by default'],
         ],
@@ -513,7 +513,7 @@ $pages = [
             ['Verificações Técnicas', 'RFC 5322 + MX + SPF + DMARC + Descartável + Role-based', 'Sintaxe + MX + SMTP ping + catch-all', 'Apenas formato da string'],
             ['Pagamento no Brasil', 'Pix BRL (R$ 12 = 400 checks) ou Stripe $5 (1.000 checks)', 'Cartão internacional em USD + IOF', 'Grátis'],
             ['Risco de Bloqueio SMTP', 'Zero (auditoria puramente DNS sem SMTP probe)', 'Depende de reputação de IPs SMTP', 'Zero'],
-            ['Automação n8n / MCP', 'REST POST JSON + n8n + 38 tools MCP', 'REST API dedicada', 'Código manual'],
+            ['Automação n8n / MCP', 'REST POST JSON + n8n + 39 tools MCP', 'REST API dedicada', 'Código manual'],
         ],
         'not_for' => [
             'Você precisa de handshake SMTP ativo (mailbox ping) para verificar se uma caixa individual específica (ex.: joao.silva@empresa.com) existe dentro de um servidor que aceita conexões SMTP — o Grid402 foca em auditoria técnica de domínio (MX/SPF/DMARC/descartável) sem disparar probes SMTP.',
@@ -784,7 +784,7 @@ $jsonLd = [
         <?php if ($isEn): ?>
         <a class="btn btn-pix" href="/pass?lang=en&amp;tier=starter_usd"<?php echo $isComparison ? ' data-g402-organic-event="organic_comparison_cta_click" data-g402-organic-context="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>>💳 Buy $5 USD Starter Pass (1,000 credits · Stripe)</a>
         <a class="btn btn-primary" href="<?php echo htmlspecialchars($rapidApiUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer">RapidAPI Hub ($9.90/mo)</a>
-        <a class="btn btn-outline" href="/catalog">Explore all 36 endpoints →</a>
+        <a class="btn btn-outline" href="/catalog">Explore all 37 endpoints →</a>
         <?php else:
             $pHref = (string) ($page['primary_cta_href'] ?? '/pass?tier=starter&method=pix');
             $pLabel = (string) ($page['primary_cta_label'] ?? '⚡ Comprar 400 Créditos via Pix (R$ 12)');
@@ -793,7 +793,7 @@ $jsonLd = [
         ?>
         <a class="btn btn-pix" href="<?php echo htmlspecialchars($pHref, ENT_QUOTES, 'UTF-8'); ?>"<?php echo $isComparison ? ' data-g402-organic-event="organic_comparison_cta_click" data-g402-organic-context="' . htmlspecialchars($slug, ENT_QUOTES, 'UTF-8') . '"' : ''; ?>><?php echo htmlspecialchars($pLabel, ENT_QUOTES, 'UTF-8'); ?></a>
         <a class="btn btn-primary" href="<?php echo htmlspecialchars($sHref, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($sLabel, ENT_QUOTES, 'UTF-8'); ?></a>
-        <a class="btn btn-outline" href="/catalog">Ver todos os 36 endpoints →</a>
+        <a class="btn btn-outline" href="/catalog">Ver todos os 37 endpoints →</a>
         <?php endif; ?>
     </div>
 
@@ -943,7 +943,7 @@ $jsonLd = [
         </div>
         <?php else: ?>
         <h2 style="margin-top:0;">Comece em menos de 30 segundos sem criar conta</h2>
-        <p style="margin-bottom:1rem;">Gere seu Starter Pass via Pix por R$ 12 (400 créditos) e use em todos os 36 endpoints da plataforma, no Lote CSV ou no Gerador de Dossiê KYB em PDF.</p>
+        <p style="margin-bottom:1rem;">Gere seu Starter Pass via Pix por R$ 12 (400 créditos) e use em todos os 37 endpoints da plataforma, no Lote CSV ou no Gerador de Dossiê KYB em PDF.</p>
         <div class="cta-row" style="justify-content:center;margin-bottom:0;">
             <a class="btn btn-pix" href="/pass?tier=starter&amp;method=pix">⚡ Gerar Pix R$ 12 Agora</a>
             <a class="btn btn-primary" href="/dossie-kyb">📄 Abrir Gerador de Dossiê KYB</a>
@@ -967,7 +967,7 @@ $jsonLd = [
         <a href="/api-cnpj">Brazil CNPJ API</a>
         <a href="/api-sancoes-cgu">Brazil Sanctions API</a>
         <a href="/api-dias-uteis-anbima">ANBIMA Workdays API</a>
-        <a href="/catalog">Catalog (36 APIs)</a>
+        <a href="/catalog">Catalog (37 APIs)</a>
         <a href="/pass?lang=en&amp;tier=starter_usd">Session Pass ($5 USD)</a>
         <?php else: ?>
         <strong>Explore também:</strong>
@@ -983,7 +983,7 @@ $jsonLd = [
         <a href="/api-cnpj">API CNPJ</a>
         <a href="/api-sancoes-cgu">API Sanções CGU</a>
         <a href="/api-dias-uteis-anbima">API ANBIMA</a>
-        <a href="/catalog">Catálogo (36 APIs)</a>
+        <a href="/catalog">Catálogo (37 APIs)</a>
         <a href="/pass">Session Pass</a>
         <?php endif; ?>
     </nav>

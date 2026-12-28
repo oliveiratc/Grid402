@@ -284,7 +284,7 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer" data-i18n="pass.success.github">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 36 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 37 APIs</a>
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard" data-i18n="pass.success.statement">Open Usage Statement</a>
             </div>
         </div>
@@ -1409,7 +1409,7 @@ function showIssuedPass(data, restored = false) {
         data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
         data.topup_applied
             ? 'Credits added directly to your existing Session Pass with zero key changes.'
-            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 36 APIs and 38 MCP tools.' : 'Your Session Pass is active and ready to use.'),
+            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 37 APIs and 39 MCP tools.' : 'Your Session Pass is active and ready to use.'),
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas
@@ -2560,7 +2560,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copiar cURL + MCP',
         'pass.success.test_btn': '⚡ Testar Pass Agora (1 crédito)',
         'pass.success.github': '⭐ Favoritar Grid402 no GitHub (receitas MCP e n8n)',
-        'pass.success.catalog': 'Explorar todas as 36 APIs',
+        'pass.success.catalog': 'Explorar todas as 37 APIs',
         'pass.success.statement': 'Abrir Extrato de Consumo',
         'pass.pix_banner.title': '⚡ Ativação Instantânea via Pix BRL (Sem Cadastro / Zero-PII):',
         'pass.pix_banner.desc': ' Comece a partir de <strong>R$ 4,90 (50 créditos / 5 dossiês KYB)</strong> ou escolha <strong>Starter R$ 12 (400 créditos = R$ 0,30/dossiê, melhor custo-benefício)</strong>. Clique em <em>Pagar com Pix</em> — sem cadastro nem e-mail obrigatório.',
@@ -2705,7 +2705,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copy cURL + MCP',
         'pass.success.test_btn': '⚡ Test Pass Now (1 credit)',
         'pass.success.github': '⭐ Star Grid402 on GitHub (MCP & n8n recipes)',
-        'pass.success.catalog': 'Browse all 36 APIs',
+        'pass.success.catalog': 'Browse all 37 APIs',
         'pass.success.statement': 'Open Usage Statement',
         'pass.pix_banner.title': '⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):',
         'pass.pix_banner.desc': ' Start from <strong>R$ 4.90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0.30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.',

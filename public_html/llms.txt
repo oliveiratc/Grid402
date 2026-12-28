@@ -1,6 +1,6 @@
 # Grid402 (HTTP x402 v2 M2M Oracle)
 
-> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 38 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
+> Zero-PII, fail-closed machine-to-machine utility APIs for AI agents and automated pipelines, settled via HTTP 402 (x402 v2 USDC micropayments on Base, Polygon, Arbitrum, Optimism, and Ethereum, plus Polygon CAUD Permit2), Grid402 Session Pass (**Stripe USD Credit Card / Apple Pay from $5, no crypto wallet required**, Pix BRL, or USDC), RapidAPI Hub (USD), and Model Context Protocol (/mcp with 39 tools). All endpoints emit ECDSA secp256k1 signed responses (`_oracle_proof` and `_meta`), enforce LGPD, GDPR, ePrivacy, and CDC Privacy by Design, and return HTTP 503 with zero billing on upstream outages instead of synthetic fallbacks.
 
 ## Payment Options and Free Trials
 
@@ -28,7 +28,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - `GET /api/v1/dossier` (`0.0500` USDC), `GET /api/v1/compliance` (`0.0300` USDC), `GET /api/v1/kyb-audit` (`0.0250` USDC), `GET /api/v1/cnpj` (`0.0100` USDC): Brazilian corporate KYB 360º dossiers with deterministic AI verdict
 - `POST /api/v1/email-verify` (`0.0050` USDC): RAM-only Zero-PII B2B email deliverability audit (MX/SPF/DMARC/disposable)
 
-## Core API Catalog (36 Services)
+## Core API Catalog (37 Services)
 
 - [KYB Dossier 360](https://grid402.online/dossie-kyb): Interactive Web KYB report, JSON export, and paid API `GET /api/v1/dossier?cnpj=00000000000191` (`0.0500` USDC)
 - [Compliance Risk](https://grid402.online/api/v1/compliance?cnpj=00000000000191): `GET /api/v1/compliance` — Combined sanctions, PEP, and RFB score (`0.0300` USDC)
@@ -82,7 +82,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 - [Public ECDSA Proof Verifier](https://grid402.online/verificar): Free human and QR Code verification tool backed by POST /api/v1/verify (Zero-DB, Zero-PII)
 - [Express Domain, SSL and Deliverability Check](https://grid402.online/diagnostico-dominio): Free web diagnostic tool (SSL/TLS, DNS A/MX, SPF, DMARC) backed by GET /api/v1/tools/domain-check
 - [Agents Quickstart](https://grid402.online/agents): Machine-friendly onboarding, Session Pass, and x402 payment header examples
-- [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 38 tools
+- [MCP Endpoint](https://grid402.online/mcp): Remote HTTP JSON-RPC 2.0 MCP server exposing 39 tools
 - [OpenAPI 3.1 Spec](https://grid402.online/openapi.json): Full machine-readable API contract
 - [AI Agent Manifest](https://grid402.online/.well-known/ai-agent.json): Full capabilities and payment discovery manifest
 - [A2A Agent Card](https://grid402.online/.well-known/agent-card.json): Agent-to-Agent discovery card
@@ -94,7 +94,7 @@ Most adopted endpoints by US and global AI agents for automated onboarding, AML/
 ## Technical Guides and Comparisons
 
 - [Technical Guides Hub](https://grid402.online/guias): Server-rendered developer guides covering n8n automation, corporate KYB, ANBIMA workdays, and autonomous agent payments
-- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 38 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
+- [How AI Agents Pay for APIs with HTTP x402 and MCP](https://grid402.online/guias/how-ai-agents-pay-for-apis-with-x402-and-mcp): End-to-end architecture guide for 39 MCP tools, HTTP 402 micropayments, and $5 USD Stripe Session Passes
 - [x402 Pre-Payment Security Guard for AI Agents (EN)](https://grid402.online/guias/x402-pre-payment-security-guard-for-ai-agents): Two-layer x402 v2 protection combining MIT 402guard-sdk offline spend caps with POST /api/v1/x402-guard ($0.0050 USDC) anti-SSRF and signed proofs
 - [Como Proteger Agentes de IA com x402 Guard (PT-BR)](https://grid402.online/guias/como-proteger-agentes-ia-com-x402-guard): Guia em portugues sobre protecao contra desafios HTTP 402 v2 maliciosos usando 402guard-sdk (MIT), Pix R$ 12 e assinatura ECDSA
 - [Token Safety, OFAC, and KYB APIs for AI Agents (EN)](https://grid402.online/guias/ai-agent-token-safety-ofac-and-kyb-api-guide): High-trust compliance workflows combining token-safety ($0.0150), 5-block OFAC ($0.0200), kyb-audit ($0.0250), dossier ($0.0500), and batch refunds
