@@ -528,6 +528,556 @@ function grid402_decripto_build_solana_token_owner_map(array $txResult, string $
 }
 
 /**
+ * Lê chave de API opcional de $options, constante carregada via .env (config.php) ou getenv().
+ *
+ * @param array<string,mixed> $options
+ */
+function grid402_decripto_get_evm_api_key(string $constName, array $options, string $optKey): string {
+    if (isset($options[$optKey]) && is_string($options[$optKey])) {
+        return trim($options[$optKey]);
+    }
+    if (defined($constName)) {
+        $val = trim((string) constant($constName));
+        if ($val !== '') {
+            return $val;
+        }
+    }
+    $envVal = getenv($constName);
+    return is_string($envVal) ? trim($envVal) : '';
+}
+
+/**
+ * Converte string hexadecimal (0x...) ou decimal em float de unidades de token com precisão de 6 casas.
+ */
+function grid402_decripto_parse_evm_raw_amount(string $rawValue, int $decimals = 6): float {
+    $v = trim($rawValue);
+    if ($v === '') {
+        return 0.0;
+    }
+    if (str_starts_with(strtolower($v), '0x')) {
+        $hex = substr($v, 2);
+        if ($hex === '' || !ctype_xdigit($hex)) {
+            return 0.0;
+        }
+        $num = (float) hexdec($hex);
+    } elseif (is_numeric($v)) {
+        $num = (float) $v;
+    } else {
+        return 0.0;
+    }
+    $dec = max(0, min(18, $decimals));
+    return $num / (10 ** $dec);
+}
+
+/**
+ * Coleta transferências USDC EVM via Alchemy Transfers API (alchemy_getAssetTransfers).
+ *
+ * @param array<string,mixed> $baseResult
+ * @param array<string,mixed> $options
+ * @return array<string,mixed>
+ */
+function grid402_decripto_fetch_evm_alchemy(
+    array $baseResult,
+    string $wallet,
+    string $network,
+    int $startTs,
+    int $endTs,
+    string $period,
+    string $contract,
+    string $apiKey,
+    array $options,
+    float $deadlineTs
+): array {
+    $hosts = [
+        'base' => 'https://base-mainnet.g.alchemy.com/v2/',
+        'polygon' => 'https://polygon-mainnet.g.alchemy.com/v2/',
+        'arbitrum' => 'https://arb-mainnet.g.alchemy.com/v2/',
+    ];
+    if (!isset($hosts[$network])) {
+        $baseResult['status'] = 'unavailable';
+        $baseResult['error'] = "Rede EVM não suportada pela Alchemy: {$network}";
+        return $baseResult;
+    }
+
+    $rpcUrl = $hosts[$network] . rawurlencode($apiKey);
+    $publicLabel = $hosts[$network] . '***';
+    $maxPages = max(1, (int) ($options['evm_max_pages'] ?? GRID402_DECRIPTO_EVM_MAX_PAGES));
+    $transfers = [];
+    $seen = [];
+    $pagesFetched = 0;
+    $truncated = false;
+    $partialErr = null;
+    $anyDirectionOk = false;
+
+    foreach (['fromAddress', 'toAddress'] as $directionKey) {
+        $pageKey = null;
+        $dirOk = false;
+
+        for ($page = 1; $page <= $maxPages; $page++) {
+            if (microtime(true) >= $deadlineTs) {
+                $truncated = true;
+                $baseResult['warnings'][] = "Orçamento de tempo excedido ao consultar Alchemy ({$network}).";
+                break 2;
+            }
+
+            $filter = [
+                'fromBlock' => '0x0',
+                'toBlock' => 'latest',
+                $directionKey => $wallet,
+                'contractAddresses' => [$contract],
+                'category' => ['erc20'],
+                'withMetadata' => true,
+                'order' => 'desc',
+                'maxCount' => '0x3e8',
+            ];
+            if ($pageKey !== null && $pageKey !== '') {
+                $filter['pageKey'] = $pageKey;
+            }
+
+            $res = grid402_decripto_http_post_json($rpcUrl, [
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'method' => 'alchemy_getAssetTransfers',
+                'params' => [$filter],
+            ], 8);
+            $pagesFetched++;
+
+            if (empty($res['ok'])) {
+                $rawErr = str_replace([$apiKey, rawurlencode($apiKey)], '***', (string) ($res['error'] ?? ('HTTP ' . (int) ($res['status'] ?? 0))));
+                $errMsg = "Falha na Alchemy ({$network}, {$directionKey}): {$rawErr}";
+                $baseResult['warnings'][] = $errMsg;
+                if (!$anyDirectionOk && !$dirOk) {
+                    $partialErr = $errMsg;
+                } else {
+                    $partialErr = $partialErr ?? $errMsg;
+                }
+                break;
+            }
+
+            $decoded = json_decode((string) $res['body'], true);
+            if (!is_array($decoded) || isset($decoded['error']) || !is_array($decoded['result'] ?? null)) {
+                $errDetail = is_array($decoded['error'] ?? null)
+                    ? (string) ($decoded['error']['message'] ?? 'JSON-RPC error')
+                    : 'resposta JSON-RPC inválida';
+                $errMsg = "Erro na Alchemy ({$network}, {$directionKey}): {$errDetail}";
+                $baseResult['warnings'][] = $errMsg;
+                $partialErr = $partialErr ?? $errMsg;
+                break;
+            }
+
+            $dirOk = true;
+            $anyDirectionOk = true;
+            $items = is_array($decoded['result']['transfers'] ?? null) ? $decoded['result']['transfers'] : [];
+            $reachedBeforePeriod = false;
+
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $tsIso = (string) ($item['metadata']['blockTimestamp'] ?? '');
+                $ts = $tsIso !== '' ? strtotime($tsIso) : false;
+                if ($ts === false) {
+                    $partialErr = $partialErr ?? "Transferência Alchemy ({$network}) sem metadata.blockTimestamp.";
+                    $baseResult['warnings'][] = $partialErr;
+                    continue;
+                }
+                if ($ts < $startTs) {
+                    $reachedBeforePeriod = true;
+                    break;
+                }
+                if ($ts >= $endTs) {
+                    continue;
+                }
+
+                $rawContract = is_array($item['rawContract'] ?? null) ? $item['rawContract'] : [];
+                $decRaw = (string) ($rawContract['decimal'] ?? '0x6');
+                $decimals = str_starts_with(strtolower($decRaw), '0x') ? (int) hexdec(substr($decRaw, 2)) : (int) $decRaw;
+                if ($decimals <= 0 && isset($rawContract['decimal']) && (string) $rawContract['decimal'] !== '0') {
+                    $decimals = 6;
+                }
+                $amount = 0.0;
+                if (isset($rawContract['value']) && is_string($rawContract['value']) && $rawContract['value'] !== '') {
+                    $amount = grid402_decripto_parse_evm_raw_amount($rawContract['value'], $decimals);
+                } elseif (isset($item['value']) && is_numeric($item['value'])) {
+                    $amount = (float) $item['value'];
+                }
+                $amountRounded = round($amount, 6);
+                if ($amountRounded <= 0) {
+                    continue;
+                }
+
+                $hash = (string) ($item['hash'] ?? '');
+                $fromAddr = strtolower((string) ($item['from'] ?? ''));
+                $toAddr = strtolower((string) ($item['to'] ?? ''));
+                $logIndex = '';
+                $uniqueId = (string) ($item['uniqueId'] ?? '');
+                if ($uniqueId !== '' && preg_match('/:log:(\d+)/', $uniqueId, $lm) === 1) {
+                    $logIndex = $lm[1];
+                }
+                $dedupe = $logIndex !== '' ? "{$hash}:{$logIndex}:{$fromAddr}:{$toAddr}" : "{$hash}:{$fromAddr}:{$toAddr}:" . number_format($amountRounded, 6, '.', '');
+                if (isset($seen[$dedupe])) {
+                    continue;
+                }
+                $seen[$dedupe] = true;
+
+                $entry = [
+                    'tx_hash' => $hash,
+                    'timestamp' => gmdate('Y-m-d\TH:i:s\Z', $ts),
+                    'network' => $network,
+                    'from' => $fromAddr,
+                    'to' => $toAddr,
+                    'amount_usdc' => $amountRounded,
+                ];
+                if ($logIndex !== '') {
+                    $entry['log_index'] = $logIndex;
+                }
+                $transfers[] = $entry;
+            }
+
+            $nextKey = $decoded['result']['pageKey'] ?? null;
+            if ($reachedBeforePeriod || !is_string($nextKey) || $nextKey === '') {
+                break;
+            }
+            if ($page === $maxPages) {
+                $truncated = true;
+                $baseResult['warnings'][] = "Limite de {$maxPages} páginas atingido na Alchemy ({$network}, {$directionKey}) antes de cobrir todo o período {$period}.";
+                break;
+            }
+            $pageKey = $nextKey;
+        }
+    }
+
+    $baseResult['pages_fetched'] = $pagesFetched;
+    $baseResult['rpc_used'] = $publicLabel;
+    if (!$anyDirectionOk) {
+        $baseResult['status'] = 'unavailable';
+        $baseResult['error'] = $partialErr ?? "Alchemy indisponível para {$network}.";
+        return $baseResult;
+    }
+
+    $baseResult['transfers'] = $transfers;
+    $baseResult['truncated'] = $truncated;
+    $baseResult['error'] = $partialErr;
+    $baseResult['status'] = ($truncated || $partialErr !== null) ? 'partial' : 'complete';
+    return $baseResult;
+}
+
+/**
+ * Coleta transferências USDC EVM via API oficial unificada Blockscout v2 (api.blockscout.com/{chainId}).
+ *
+ * @param array<string,mixed> $baseResult
+ * @param array<string,mixed> $options
+ * @return array<string,mixed>
+ */
+function grid402_decripto_fetch_evm_blockscout_v2(
+    array $baseResult,
+    string $wallet,
+    string $network,
+    int $chainId,
+    int $startTs,
+    int $endTs,
+    string $period,
+    string $contract,
+    string $apiKey,
+    array $options,
+    float $deadlineTs
+): array {
+    $maxPages = max(1, (int) ($options['evm_max_pages'] ?? GRID402_DECRIPTO_EVM_MAX_PAGES));
+    $amp = chr(38);
+    $publicLabel = "https://api.blockscout.com/{$chainId}/api/v2";
+    $endpoint = "{$publicLabel}/addresses/" . rawurlencode($wallet) . '/token-transfers';
+    $nextParams = null;
+    $transfers = [];
+    $pagesFetched = 0;
+    $truncated = false;
+    $partialErr = null;
+
+    for ($page = 1; $page <= $maxPages; $page++) {
+        if (microtime(true) >= $deadlineTs) {
+            $truncated = true;
+            $baseResult['warnings'][] = "Orçamento de tempo excedido ao paginar Blockscout v2 ({$network}).";
+            break;
+        }
+
+        $query = [
+            'type' => 'ERC-20',
+            'token' => $contract,
+            'apikey' => $apiKey,
+        ];
+        if (is_array($nextParams)) {
+            foreach ($nextParams as $k => $v) {
+                if (is_scalar($v)) {
+                    $query[(string) $k] = (string) $v;
+                }
+            }
+        }
+        $url = $endpoint . '?' . http_build_query($query, '', $amp);
+        $res = grid402_decripto_http_get($url, 8);
+        $pagesFetched++;
+
+        if (empty($res['ok'])) {
+            $rawErr = str_replace([$apiKey, rawurlencode($apiKey)], '***', (string) ($res['error'] ?? ('HTTP ' . (int) ($res['status'] ?? 0))));
+            $errMsg = "Falha na Blockscout API v2 ({$network}): {$rawErr}";
+            if ($page === 1) {
+                $baseResult['status'] = 'unavailable';
+                $baseResult['pages_fetched'] = $pagesFetched;
+                $baseResult['rpc_used'] = $publicLabel;
+                $baseResult['error'] = $errMsg;
+                $baseResult['warnings'][] = $errMsg;
+                return $baseResult;
+            }
+            $partialErr = $errMsg;
+            $baseResult['warnings'][] = $errMsg;
+            break;
+        }
+
+        $decoded = json_decode((string) $res['body'], true);
+        if (!is_array($decoded) || !is_array($decoded['items'] ?? null)) {
+            $errMsg = "Resposta JSON inválida da Blockscout API v2 ({$network}).";
+            if ($page === 1) {
+                $baseResult['status'] = 'unavailable';
+                $baseResult['pages_fetched'] = $pagesFetched;
+                $baseResult['rpc_used'] = $publicLabel;
+                $baseResult['error'] = $errMsg;
+                $baseResult['warnings'][] = $errMsg;
+                return $baseResult;
+            }
+            $partialErr = $errMsg;
+            $baseResult['warnings'][] = $errMsg;
+            break;
+        }
+
+        $items = $decoded['items'];
+        $reachedBeforePeriod = false;
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $tsIso = (string) ($item['timestamp'] ?? '');
+            $ts = $tsIso !== '' ? strtotime($tsIso) : false;
+            if ($ts === false) {
+                $partialErr = $partialErr ?? "Item Blockscout v2 ({$network}) sem timestamp válido.";
+                $baseResult['warnings'][] = $partialErr;
+                continue;
+            }
+            if ($ts < $startTs) {
+                $reachedBeforePeriod = true;
+                break;
+            }
+            if ($ts >= $endTs) {
+                continue;
+            }
+
+            $total = is_array($item['total'] ?? null) ? $item['total'] : [];
+            $decimals = isset($total['decimals']) && is_numeric($total['decimals']) ? (int) $total['decimals'] : 6;
+            $amount = round(grid402_decripto_parse_evm_raw_amount((string) ($total['value'] ?? '0'), $decimals), 6);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $fromHash = is_array($item['from'] ?? null) ? (string) ($item['from']['hash'] ?? '') : '';
+            $toHash = is_array($item['to'] ?? null) ? (string) ($item['to']['hash'] ?? '') : '';
+            $entry = [
+                'tx_hash' => (string) ($item['transaction_hash'] ?? $item['tx_hash'] ?? ''),
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z', $ts),
+                'network' => $network,
+                'from' => strtolower($fromHash),
+                'to' => strtolower($toHash),
+                'amount_usdc' => $amount,
+            ];
+            if (isset($item['log_index']) && $item['log_index'] !== '') {
+                $entry['log_index'] = (string) $item['log_index'];
+            }
+            $transfers[] = $entry;
+        }
+
+        $nextParams = $decoded['next_page_params'] ?? null;
+        if ($reachedBeforePeriod || !is_array($nextParams) || count($nextParams) === 0 || count($items) === 0) {
+            break;
+        }
+        if ($page === $maxPages) {
+            $truncated = true;
+            $baseResult['warnings'][] = "Limite de {$maxPages} páginas atingido na Blockscout API v2 ({$network}) antes de cobrir todo o período {$period}.";
+        }
+    }
+
+    $baseResult['transfers'] = $transfers;
+    $baseResult['pages_fetched'] = $pagesFetched;
+    $baseResult['truncated'] = $truncated;
+    $baseResult['rpc_used'] = $publicLabel;
+    $baseResult['status'] = ($truncated || $partialErr !== null) ? 'partial' : 'complete';
+    $baseResult['error'] = $partialErr;
+    return $baseResult;
+}
+
+/**
+ * Coleta transferências USDC EVM via endpoint compatível Etherscan v1/v2 (Etherscan API v2 ou Blockscout v1).
+ *
+ * @param array<string,mixed> $baseResult
+ * @param array<string,string> $extraQuery
+ * @param array<string,mixed> $options
+ * @return array<string,mixed>
+ */
+function grid402_decripto_fetch_evm_etherscan_compatible(
+    array $baseResult,
+    string $wallet,
+    string $network,
+    string $baseUrl,
+    array $extraQuery,
+    int $startTs,
+    int $endTs,
+    string $period,
+    string $contract,
+    array $options,
+    float $deadlineTs,
+    string $providerLabel,
+    bool $isPublicBlockscout = false
+): array {
+    $pageLimit = max(1, (int) ($options['evm_page_limit'] ?? GRID402_DECRIPTO_EVM_PAGE_LIMIT));
+    $maxPages = max(1, (int) ($options['evm_max_pages'] ?? GRID402_DECRIPTO_EVM_MAX_PAGES));
+    $amp = chr(38);
+    $transfers = [];
+    $pagesFetched = 0;
+    $truncated = false;
+    $partialErr = null;
+
+    for ($page = 1; $page <= $maxPages; $page++) {
+        if (microtime(true) >= $deadlineTs) {
+            $truncated = true;
+            $baseResult['warnings'][] = "Orçamento de tempo excedido ao paginar {$network} ({$wallet}).";
+            break;
+        }
+
+        $query = array_merge($extraQuery, [
+            'module' => 'account',
+            'action' => 'tokentx',
+            'contractaddress' => $contract,
+            'address' => $wallet,
+            'page' => (string) $page,
+            'offset' => (string) $pageLimit,
+            'sort' => 'asc',
+        ]);
+        $url = $baseUrl . '?' . http_build_query($query, '', $amp);
+
+        $res = grid402_decripto_http_get($url, 6);
+        $pagesFetched++;
+        if (empty($res['ok'])) {
+            $httpStatus = (int) ($res['status'] ?? 0);
+            $errMsg = (string) ($res['error'] ?? ('HTTP ' . $httpStatus));
+            if (isset($extraQuery['apikey']) && $extraQuery['apikey'] !== '') {
+                $errMsg = str_replace([$extraQuery['apikey'], rawurlencode($extraQuery['apikey'])], '***', $errMsg);
+            }
+            if ($isPublicBlockscout && $httpStatus === 403) {
+                $errMsg = "HTTP 403 (WAF/bloqueio no explorer público). Configure GRID402_BLOCKSCOUT_API_KEY (gratuito em dev.blockscout.com), GRID402_ALCHEMY_API_KEY ou GRID402_ETHERSCAN_API_KEY no .env.";
+            }
+            if ($page === 1) {
+                $baseResult['status'] = 'unavailable';
+                $baseResult['pages_fetched'] = $pagesFetched;
+                $baseResult['rpc_used'] = $providerLabel;
+                $baseResult['error'] = "Falha na fonte EVM ({$network}): {$errMsg}";
+                $baseResult['warnings'][] = $baseResult['error'];
+                return $baseResult;
+            }
+            $partialErr = "Paginação EVM ({$network}) interrompida na página {$page}: {$errMsg}";
+            $baseResult['warnings'][] = $partialErr;
+            break;
+        }
+
+        $decoded = json_decode((string) $res['body'], true);
+        if (!is_array($decoded)) {
+            $errMsg = "Resposta JSON inválida da fonte EVM ({$network}).";
+            if ($page === 1) {
+                $baseResult['status'] = 'unavailable';
+                $baseResult['pages_fetched'] = $pagesFetched;
+                $baseResult['rpc_used'] = $providerLabel;
+                $baseResult['error'] = $errMsg;
+                $baseResult['warnings'][] = $errMsg;
+                return $baseResult;
+            }
+            $partialErr = $errMsg;
+            $baseResult['warnings'][] = $errMsg;
+            break;
+        }
+
+        $items = $decoded['result'] ?? null;
+        $apiStatus = (string) ($decoded['status'] ?? '');
+        $apiMessage = (string) ($decoded['message'] ?? '');
+
+        if (!is_array($items)) {
+            $isEmptyNoTx = ($apiStatus === '0' && stripos($apiMessage, 'no transactions') !== false);
+            if ($isEmptyNoTx) {
+                break;
+            }
+            $detail = is_string($items) && $items !== '' ? $items : $apiMessage;
+            $errMsg = "Erro retornado pela fonte EVM ({$network}): " . ($detail !== '' ? $detail : 'resposta inesperada');
+            if ($page === 1) {
+                $baseResult['status'] = 'unavailable';
+                $baseResult['pages_fetched'] = $pagesFetched;
+                $baseResult['rpc_used'] = $providerLabel;
+                $baseResult['error'] = $errMsg;
+                $baseResult['warnings'][] = $errMsg;
+                return $baseResult;
+            }
+            $partialErr = $errMsg;
+            $baseResult['warnings'][] = $errMsg;
+            break;
+        }
+
+        if (count($items) === 0) {
+            break;
+        }
+
+        $lastTsInPage = 0;
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $ts = (int) ($item['timeStamp'] ?? 0);
+            if ($ts > $lastTsInPage) {
+                $lastTsInPage = $ts;
+            }
+            if ($ts < $startTs || $ts >= $endTs) {
+                continue;
+            }
+            $decimals = (int) ($item['tokenDecimal'] ?? 6);
+            $amount = round(grid402_decripto_parse_evm_raw_amount((string) ($item['value'] ?? '0'), $decimals), 6);
+            if ($amount <= 0) {
+                continue;
+            }
+            $entry = [
+                'tx_hash' => (string) ($item['hash'] ?? ''),
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z', $ts),
+                'network' => $network,
+                'from' => strtolower((string) ($item['from'] ?? '')),
+                'to' => strtolower((string) ($item['to'] ?? '')),
+                'amount_usdc' => $amount,
+            ];
+            if (isset($item['logIndex']) && $item['logIndex'] !== '') {
+                $entry['log_index'] = (string) $item['logIndex'];
+            }
+            $transfers[] = $entry;
+        }
+
+        if (count($items) < $pageLimit || ($lastTsInPage > 0 && $lastTsInPage >= $endTs)) {
+            break;
+        }
+
+        if ($page === $maxPages) {
+            $truncated = true;
+            $baseResult['warnings'][] = "Limite de {$maxPages} páginas ({$pageLimit} registros/página) atingido em {$network} antes de cobrir o fim de {$period}.";
+        }
+    }
+
+    $baseResult['transfers'] = $transfers;
+    $baseResult['pages_fetched'] = $pagesFetched;
+    $baseResult['truncated'] = $truncated;
+    $baseResult['rpc_used'] = $providerLabel;
+    $baseResult['status'] = ($truncated || $partialErr !== null) ? 'partial' : 'complete';
+    $baseResult['error'] = $partialErr;
+    return $baseResult;
+}
+
+/**
  * Consulta transferências USDC com status explícito de cobertura/falha por carteira e rede.
  * Suporta provedor injetável em testes via $GLOBALS['grid402_decripto_transfers_provider'].
  *
@@ -597,149 +1147,99 @@ function grid402_decripto_fetch_usdc_transfers_detailed(
     $endTs = $endDt->getTimestamp();
     $deadlineTs = isset($options['deadline_ts']) ? (float) $options['deadline_ts'] : (microtime(true) + GRID402_DECRIPTO_TIME_BUDGET_SEC);
 
-    // Contratos oficiais USDC por rede EVM
-    $evmContracts = [
-        'base' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-        'polygon' => '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
-        'arbitrum' => '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    // Contratos oficiais USDC e metadados por rede EVM
+    $evmMeta = [
+        'base' => [
+            'contract' => '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+            'chain_id' => 8453,
+            'blockscout_v1' => 'https://base.blockscout.com/api',
+        ],
+        'polygon' => [
+            'contract' => '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',
+            'chain_id' => 137,
+            'blockscout_v1' => 'https://polygon.blockscout.com/api',
+        ],
+        'arbitrum' => [
+            'contract' => '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+            'chain_id' => 42161,
+            'blockscout_v1' => 'https://arbitrum.blockscout.com/api',
+        ],
     ];
-    $blockscoutBases = [
-        'base' => 'https://base.blockscout.com/api',
-        'polygon' => 'https://polygon.blockscout.com/api',
-        'arbitrum' => 'https://arbitrum.blockscout.com/api',
-    ];
 
-    if (isset($evmContracts[$network], $blockscoutBases[$network])) {
-        $pageLimit = max(1, (int) ($options['evm_page_limit'] ?? GRID402_DECRIPTO_EVM_PAGE_LIMIT));
-        $maxPages = max(1, (int) ($options['evm_max_pages'] ?? GRID402_DECRIPTO_EVM_MAX_PAGES));
-        $amp = chr(38);
-        $transfers = [];
-        $pagesFetched = 0;
-        $truncated = false;
-        $partialErr = null;
+    if (isset($evmMeta[$network])) {
+        $contract = $evmMeta[$network]['contract'];
+        $chainId = (int) $evmMeta[$network]['chain_id'];
+        $blockscoutV1 = $evmMeta[$network]['blockscout_v1'];
 
-        for ($page = 1; $page <= $maxPages; $page++) {
-            if (microtime(true) >= $deadlineTs) {
-                $truncated = true;
-                $baseResult['warnings'][] = "Orçamento de tempo excedido ao paginar {$network} ({$wallet}).";
-                break;
+        $alchemyKey = grid402_decripto_get_evm_api_key('GRID402_ALCHEMY_API_KEY', $options, 'alchemy_api_key');
+        $blockscoutKey = grid402_decripto_get_evm_api_key('GRID402_BLOCKSCOUT_API_KEY', $options, 'blockscout_api_key');
+        $etherscanKey = grid402_decripto_get_evm_api_key('GRID402_ETHERSCAN_API_KEY', $options, 'etherscan_api_key');
+
+        $attempts = [];
+        if ($alchemyKey !== '') {
+            $attempts[] = static fn (array $seed): array => grid402_decripto_fetch_evm_alchemy(
+                $seed, $wallet, $network, $startTs, $endTs, $period, $contract, $alchemyKey, $options, $deadlineTs
+            );
+        }
+        if ($blockscoutKey !== '') {
+            $attempts[] = static fn (array $seed): array => grid402_decripto_fetch_evm_blockscout_v2(
+                $seed, $wallet, $network, $chainId, $startTs, $endTs, $period, $contract, $blockscoutKey, $options, $deadlineTs
+            );
+        }
+        if ($etherscanKey !== '') {
+            $attempts[] = static fn (array $seed): array => grid402_decripto_fetch_evm_etherscan_compatible(
+                $seed,
+                $wallet,
+                $network,
+                'https://api.etherscan.io/v2/api',
+                ['chainid' => (string) $chainId, 'apikey' => $etherscanKey],
+                $startTs,
+                $endTs,
+                $period,
+                $contract,
+                $options,
+                $deadlineTs,
+                "https://api.etherscan.io/v2/api?chainid={$chainId}",
+                false
+            );
+        }
+        // Fallback público sem chave (UA honesto; nunca mascara HTTP 403 como vazio)
+        $attempts[] = static fn (array $seed): array => grid402_decripto_fetch_evm_etherscan_compatible(
+            $seed,
+            $wallet,
+            $network,
+            $blockscoutV1,
+            [],
+            $startTs,
+            $endTs,
+            $period,
+            $contract,
+            $options,
+            $deadlineTs,
+            $blockscoutV1,
+            true
+        );
+
+        $accumWarnings = [];
+        $lastAttempt = $baseResult;
+        foreach ($attempts as $runner) {
+            $res = $runner($baseResult);
+            if (($res['status'] ?? 'unavailable') !== 'unavailable') {
+                if (count($accumWarnings) > 0) {
+                    $res['warnings'] = array_values(array_unique(array_merge($accumWarnings, $res['warnings'] ?? [])));
+                }
+                return $res;
             }
-
-            $url = $blockscoutBases[$network]
-                . "?module=account{$amp}action=tokentx"
-                . "{$amp}contractaddress=" . urlencode($evmContracts[$network])
-                . "{$amp}address=" . urlencode($wallet)
-                . "{$amp}page={$page}"
-                . "{$amp}offset={$pageLimit}"
-                . "{$amp}sort=asc";
-
-            $res = grid402_decripto_http_get($url, 6);
-            $pagesFetched++;
-            if (empty($res['ok'])) {
-                $errMsg = (string) ($res['error'] ?? ('HTTP ' . (int) ($res['status'] ?? 0)));
-                if ($page === 1) {
-                    $baseResult['status'] = 'unavailable';
-                    $baseResult['pages_fetched'] = $pagesFetched;
-                    $baseResult['error'] = "Falha na fonte EVM ({$network}): {$errMsg}";
-                    $baseResult['warnings'][] = $baseResult['error'];
-                    return $baseResult;
+            $lastAttempt = $res;
+            foreach (($res['warnings'] ?? []) as $w) {
+                if (is_string($w) && $w !== '') {
+                    $accumWarnings[] = $w;
                 }
-                $partialErr = "Paginação EVM ({$network}) interrompida na página {$page}: {$errMsg}";
-                $baseResult['warnings'][] = $partialErr;
-                break;
-            }
-
-            $decoded = json_decode((string) $res['body'], true);
-            if (!is_array($decoded)) {
-                $errMsg = "Resposta JSON inválida da fonte EVM ({$network}).";
-                if ($page === 1) {
-                    $baseResult['status'] = 'unavailable';
-                    $baseResult['pages_fetched'] = $pagesFetched;
-                    $baseResult['error'] = $errMsg;
-                    $baseResult['warnings'][] = $errMsg;
-                    return $baseResult;
-                }
-                $partialErr = $errMsg;
-                $baseResult['warnings'][] = $errMsg;
-                break;
-            }
-
-            $items = $decoded['result'] ?? null;
-            $apiStatus = (string) ($decoded['status'] ?? '');
-            $apiMessage = (string) ($decoded['message'] ?? '');
-
-            if (!is_array($items)) {
-                $isEmptyNoTx = ($apiStatus === '0' && stripos($apiMessage, 'no transactions') !== false);
-                if ($isEmptyNoTx) {
-                    break;
-                }
-                $detail = is_string($items) && $items !== '' ? $items : $apiMessage;
-                $errMsg = "Erro retornado pela fonte EVM ({$network}): " . ($detail !== '' ? $detail : 'resposta inesperada');
-                if ($page === 1) {
-                    $baseResult['status'] = 'unavailable';
-                    $baseResult['pages_fetched'] = $pagesFetched;
-                    $baseResult['error'] = $errMsg;
-                    $baseResult['warnings'][] = $errMsg;
-                    return $baseResult;
-                }
-                $partialErr = $errMsg;
-                $baseResult['warnings'][] = $errMsg;
-                break;
-            }
-
-            if (count($items) === 0) {
-                break;
-            }
-
-            $lastTsInPage = 0;
-            foreach ($items as $item) {
-                if (!is_array($item)) {
-                    continue;
-                }
-                $ts = (int) ($item['timeStamp'] ?? 0);
-                if ($ts > $lastTsInPage) {
-                    $lastTsInPage = $ts;
-                }
-                if ($ts < $startTs || $ts >= $endTs) {
-                    continue;
-                }
-                $decimals = (int) ($item['tokenDecimal'] ?? 6);
-                $rawVal = (float) ($item['value'] ?? 0);
-                $amount = $rawVal / (10 ** $decimals);
-                if ($amount <= 0) {
-                    continue;
-                }
-                $entry = [
-                    'tx_hash' => (string) ($item['hash'] ?? ''),
-                    'timestamp' => gmdate('Y-m-d\TH:i:s\Z', $ts),
-                    'network' => $network,
-                    'from' => strtolower((string) ($item['from'] ?? '')),
-                    'to' => strtolower((string) ($item['to'] ?? '')),
-                    'amount_usdc' => round($amount, 6),
-                ];
-                if (isset($item['logIndex']) && $item['logIndex'] !== '') {
-                    $entry['log_index'] = (string) $item['logIndex'];
-                }
-                $transfers[] = $entry;
-            }
-
-            if (count($items) < $pageLimit || ($lastTsInPage > 0 && $lastTsInPage >= $endTs)) {
-                break;
-            }
-
-            if ($page === $maxPages) {
-                $truncated = true;
-                $baseResult['warnings'][] = "Limite de {$maxPages} páginas ({$pageLimit} registros/página) atingido em {$network} antes de cobrir o fim de {$period}.";
             }
         }
 
-        $baseResult['transfers'] = $transfers;
-        $baseResult['pages_fetched'] = $pagesFetched;
-        $baseResult['truncated'] = $truncated;
-        $baseResult['rpc_used'] = $blockscoutBases[$network];
-        $baseResult['status'] = ($truncated || $partialErr !== null) ? 'partial' : 'complete';
-        $baseResult['error'] = $partialErr;
-        return $baseResult;
+        $lastAttempt['warnings'] = array_values(array_unique($accumWarnings));
+        return $lastAttempt;
     }
 
     // Solana: descobre ATAs SPL USDC, pagina getSignaturesForAddress com cursor `before` e audita erros RPC/truncamento

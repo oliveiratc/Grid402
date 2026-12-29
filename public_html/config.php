@@ -934,6 +934,9 @@ define('GRID402_PAYAI_SETTLE_PATH', '/' . ltrim((string) grid402_env('GRID402_PA
 define('GRID402_SANCTIONS_INDEX_DIR', rtrim((string) grid402_env('GRID402_SANCTIONS_INDEX_DIR', GRID402_PRIVATE_DIR . '/sanctions_index'), '/\\'));
 define('GRID402_SANCTIONS_STALE_HOURS', max(1, (int) grid402_env('GRID402_SANCTIONS_STALE_HOURS', 72)));
 define('GRID402_SOLANA_RPC_URL', trim((string) grid402_env('GRID402_SOLANA_RPC_URL', '')));
+define('GRID402_BLOCKSCOUT_API_KEY', trim((string) grid402_env('GRID402_BLOCKSCOUT_API_KEY', '')));
+define('GRID402_ALCHEMY_API_KEY', trim((string) grid402_env('GRID402_ALCHEMY_API_KEY', '')));
+define('GRID402_ETHERSCAN_API_KEY', trim((string) grid402_env('GRID402_ETHERSCAN_API_KEY', '')));
 define('GRID402_CGU_API_KEY', trim((string) grid402_env('GRID402_CGU_API_KEY', '')));
 
 /**

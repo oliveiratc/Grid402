@@ -410,7 +410,197 @@ assert_true($resMixed['data']['network_status']['base']['status'] === 'complete'
 assert_true($resMixed['data']['network_status']['solana']['status'] === 'unavailable', 'Solana deve aparecer unavailable');
 assert_true($resMixed['data']['summary']['requires_decripto_report'] === null, 'Mistura com rede indisponivel <= 35k nao pode afirmar false');
 
-// 13. Verificação estática de wiring em index.php, mcp.php, mcp/index.mjs e mcp/tools.mjs
+// 13. Novos provedores EVM oficiais: Alchemy, Blockscout v2 (api.blockscout.com), Etherscan v2 e erro 403 acionável sem vazamento de chave
+$alchemyKey = 'test_alchemy_secret_key_999';
+$alchemyDirections = [];
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url, int $timeout = 8, ?array $payload = null) use (
+    &$alchemyDirections, $makePtaxTransport, $wEvm, $alchemyKey
+): array {
+    if (!is_array($payload)) {
+        return $makePtaxTransport()($url);
+    }
+    assert_true(str_contains($url, 'base-mainnet.g.alchemy.com/v2/' . $alchemyKey), 'Alchemy deve usar endpoint base-mainnet');
+    $filter = $payload['params'][0] ?? [];
+    if (isset($filter['fromAddress'])) {
+        $alchemyDirections[] = 'from:' . ($filter['pageKey'] ?? 'p1');
+        if (!isset($filter['pageKey'])) {
+            return [
+                'ok' => true,
+                'status' => 200,
+                'body' => json_encode([
+                    'jsonrpc' => '2.0',
+                    'id' => 1,
+                    'result' => [
+                        'pageKey' => 'pk2',
+                        'transfers' => [
+                            [
+                                'hash' => '0xalch1',
+                                'uniqueId' => '0xalch1:log:5',
+                                'from' => $wEvm,
+                                'to' => '0x2222222222222222222222222222222222222222',
+                                'rawContract' => ['value' => '0x5f5e100', 'decimal' => '0x6'],
+                                'metadata' => ['blockTimestamp' => '2026-12-15T12:00:00.000Z'],
+                            ],
+                        ],
+                    ],
+                ]),
+                'error' => null,
+            ];
+        }
+        return [
+            'ok' => true,
+            'status' => 200,
+            'body' => json_encode([
+                'jsonrpc' => '2.0',
+                'id' => 1,
+                'result' => [
+                    'transfers' => [
+                        [
+                            'hash' => '0xalch_old',
+                            'uniqueId' => '0xalch_old:log:1',
+                            'from' => $wEvm,
+                            'to' => '0x2222222222222222222222222222222222222222',
+                            'rawContract' => ['value' => '0x5f5e100', 'decimal' => '0x6'],
+                            'metadata' => ['blockTimestamp' => '2026-11-15T12:00:00.000Z'],
+                        ],
+                    ],
+                ],
+            ]),
+            'error' => null,
+        ];
+    }
+    $alchemyDirections[] = 'to';
+    return [
+        'ok' => true,
+        'status' => 200,
+        'body' => json_encode([
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'result' => [
+                'transfers' => [
+                    [
+                        'hash' => '0xalch2',
+                        'uniqueId' => '0xalch2:log:7',
+                        'from' => '0x3333333333333333333333333333333333333333',
+                        'to' => $wEvm,
+                        'rawContract' => ['value' => '0xbebc200', 'decimal' => '0x6'],
+                        'metadata' => ['blockTimestamp' => '2026-12-15T15:00:00.000Z'],
+                    ],
+                ],
+            ],
+        ]),
+        'error' => null,
+    ];
+};
+$resAlchemy = grid402_decripto_consolidate(
+    ['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']],
+    ['alchemy_api_key' => $alchemyKey]
+);
+assert_true($resAlchemy['ok'] === true && $resAlchemy['data']['coverage_status'] === 'complete', 'Alchemy deve concluir como complete');
+assert_true($resAlchemy['data']['summary']['operation_count'] === 2 && $resAlchemy['data']['summary']['total_usd'] === 300.0, 'Alchemy deve somar 100 + 200 USDC e ignorar tx de novembro');
+assert_true(!str_contains(json_encode($resAlchemy), $alchemyKey), 'Chave Alchemy nunca pode vazar na resposta');
+assert_true($alchemyDirections === ['from:p1', 'from:pk2', 'to'], 'Alchemy deve paginar via pageKey e consultar ambas direcoes');
+
+// Blockscout API v2 oficial (api.blockscout.com/{chainId}) com fallback quando Alchemy falha
+$bsKey = 'test_bs_key_777';
+$seenBsPages = 0;
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url, int $timeout = 8, ?array $payload = null) use (
+    &$seenBsPages, $makePtaxTransport, $wEvm, $bsKey, $alchemyKey
+): array {
+    if (str_contains($url, 'alchemy.com')) {
+        return ['ok' => false, 'status' => 503, 'body' => '', 'error' => "Down {$alchemyKey}"];
+    }
+    if (str_contains($url, 'api.blockscout.com/8453/api/v2/addresses/')) {
+        $seenBsPages++;
+        assert_true(str_contains($url, 'apikey=' . $bsKey), 'Blockscout v2 deve enviar apikey oficial');
+        if ($seenBsPages === 1) {
+            return [
+                'ok' => true,
+                'status' => 200,
+                'body' => json_encode([
+                    'items' => [
+                        [
+                            'transaction_hash' => '0xbsv2_1',
+                            'log_index' => '3',
+                            'timestamp' => '2026-12-15T14:00:00.000000Z',
+                            'from' => ['hash' => '0x2222222222222222222222222222222222222222'],
+                            'to' => ['hash' => $wEvm],
+                            'total' => ['value' => '50000000', 'decimals' => '6'],
+                        ],
+                    ],
+                    'next_page_params' => ['block_number' => 100, 'index' => 1],
+                ]),
+                'error' => null,
+            ];
+        }
+        return [
+            'ok' => true,
+            'status' => 200,
+            'body' => json_encode([
+                'items' => [
+                    [
+                        'transaction_hash' => '0xbsv2_old',
+                        'log_index' => '1',
+                        'timestamp' => '2026-11-20T14:00:00.000000Z',
+                        'from' => ['hash' => '0x2222222222222222222222222222222222222222'],
+                        'to' => ['hash' => $wEvm],
+                        'total' => ['value' => '90000000', 'decimals' => '6'],
+                    ],
+                ],
+                'next_page_params' => ['block_number' => 50, 'index' => 0],
+            ]),
+            'error' => null,
+        ];
+    }
+    return $makePtaxTransport()($url);
+};
+$resBsFallback = grid402_decripto_consolidate(
+    ['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']],
+    ['alchemy_api_key' => $alchemyKey, 'blockscout_api_key' => $bsKey]
+);
+assert_true($resBsFallback['ok'] === true && $resBsFallback['data']['coverage_status'] === 'complete', 'Fallback Alchemy -> Blockscout v2 deve concluir como complete');
+assert_true($resBsFallback['data']['summary']['total_usd'] === 50.0, 'Blockscout v2 deve capturar 50 USDC do mes e parar antes de novembro');
+assert_true($seenBsPages === 2, 'Blockscout v2 deve paginar via next_page_params');
+assert_true(!str_contains(json_encode($resBsFallback), $alchemyKey) && !str_contains(json_encode($resBsFallback), $bsKey), 'Chaves nunca podem vazar nos warnings/resposta');
+
+// Etherscan v2 oficial com apikey
+$esKey = 'test_es_key_555';
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url) use ($makePtaxTransport, $wEvm, $inPeriodTs, $esKey): array {
+    if (str_contains($url, 'api.etherscan.io/v2/api')) {
+        assert_true(str_contains($url, 'chainid=8453') && str_contains($url, 'apikey=' . $esKey), 'Etherscan v2 deve enviar chainid e apikey');
+        return [
+            'ok' => true,
+            'status' => 200,
+            'body' => json_encode([
+                'status' => '1',
+                'message' => 'OK',
+                'result' => [
+                    ['hash' => '0xes1', 'logIndex' => '0', 'timeStamp' => (string) $inPeriodTs, 'from' => '0x2222222222222222222222222222222222222222', 'to' => $wEvm, 'value' => '25000000', 'tokenDecimal' => '6'],
+                ],
+            ]),
+            'error' => null,
+        ];
+    }
+    return $makePtaxTransport()($url);
+};
+$resEs = grid402_decripto_consolidate(
+    ['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']],
+    ['etherscan_api_key' => $esKey]
+);
+assert_true($resEs['ok'] === true && $resEs['data']['summary']['total_usd'] === 25.0, 'Etherscan v2 deve retornar 25 USDC');
+
+// Blockscout público HTTP 403 -> mensagem acionável citando chaves suportadas
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url): array {
+    return ['ok' => false, 'status' => 403, 'body' => 'Just a moment...', 'error' => 'HTTP 403'];
+};
+$resBs403 = grid402_decripto_consolidate(
+    ['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']],
+    ['alchemy_api_key' => '', 'blockscout_api_key' => '', 'etherscan_api_key' => '']
+);
+assert_true($resBs403['ok'] === false && $resBs403['status'] === 503, 'Blockscout publico 403 deve retornar 503');
+assert_true(str_contains((string) ($resBs403['network_status']['base']['error'] ?? ''), 'GRID402_BLOCKSCOUT_API_KEY'), 'Erro 403 deve instruir configuracao de chave oficial');
+
+// 14. Verificação estática de wiring em index.php, mcp.php, mcp/index.mjs e mcp/tools.mjs
 $indexPhp = (string) file_get_contents(__DIR__ . '/public_html/index.php');
 assert_true(substr_count($indexPhp, "'code' => (int) (\$res['code'] ?? \$res['status'])") === 2, 'index.php deve propagar code em decripto (dispatch + switch)');
 
