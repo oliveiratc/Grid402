@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28T22:36:03.514Z",
+  "updated_at": "2026-12-29T20:04:14.064Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -341,6 +341,36 @@
       "external_url": "https://warpcast.com/~/channel/base",
       "error": null,
       "updated_at": "2026-12-28T22:36:03.514Z"
+    },
+    "w02-li-2": {
+      "id": "w02-li-2",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-29",
+      "status": "published",
+      "external_id": "urn:li:share:7543768858025820162",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7543768858025820162",
+      "error": null,
+      "updated_at": "2026-12-29T20:04:12.492Z"
+    },
+    "w04-hashnode-1": {
+      "id": "w04-hashnode-1",
+      "channel": "hashnode",
+      "scheduled_for": "2026-12-29",
+      "status": "dispatched_telegram",
+      "external_id": "431",
+      "external_url": "https://hashnode.com/draft",
+      "error": null,
+      "updated_at": "2026-12-29T20:04:13.553Z"
+    },
+    "w14-rd-n8n-kit-agencia": {
+      "id": "w14-rd-n8n-kit-agencia",
+      "channel": "reddit",
+      "scheduled_for": "2026-12-29",
+      "status": "dispatched_telegram",
+      "external_id": "432",
+      "external_url": "https://www.reddit.com/r/n8n/submit",
+      "error": null,
+      "updated_at": "2026-12-29T20:04:14.064Z"
     }
   }
 }
