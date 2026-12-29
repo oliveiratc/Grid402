@@ -186,7 +186,7 @@ try {
     t_assert('HTTP 400 devolve header PAYMENT-REQUIRED para recuperacao do agente', $r400['code'] === 400 && stripos($r400['headers'], 'PAYMENT-REQUIRED:') !== false);
     t_assert('Corpo HTTP 400 inclui accepts[], x402Version=2 e upgrade_to_production', is_array($json400) && ($json400['x402Version'] ?? 0) === 2 && !empty($json400['accepts']) && !empty($json400['upgrade_to_production']));
 
-    $rSigAlias = $httpCall($server['base_url'] . '/api/v1/asn?ip=1.1.1.1', ['X-Payment-Signature: demo']);
+    $rSigAlias = $httpCall($server['base_url'] . '/api/v1/holidays?year=2026', ['X-Payment-Signature: demo']);
     t_assert('Alias X-Payment-Signature: demo autentica sandbox (HTTP 200)', $rSigAlias['code'] === 200);
 
     $rPayAlias = $httpCall($server['base_url'] . '/api/v1/forex', ['Payment: demo']);
