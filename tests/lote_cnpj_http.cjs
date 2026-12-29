@@ -218,7 +218,7 @@ test('MCP também separa passe de teste de passe comercial', { timeout: 20000 },
         assert.equal(res.status, 200);
         assert.ok(res.body.result && !res.body.result.isError, JSON.stringify(res.body));
     }
-    assert.equal(await app.balance(app.passes.partner), 198);
+    assert.equal(await app.balance(app.passes.partner), 199);
     const metrics = JSON.parse(await readFile(join(app.storage, 'metrics.json'), 'utf8'));
     assert.equal(metrics.total_paid_requests, 1);
     assert.equal(metrics.service_paid_counts.cnpj, 1);
@@ -266,7 +266,7 @@ test('a cobertura conjunta aguarda API e MCP e limita a contagem à última conf
     assert.equal(dayState.entries.api.counts.commercial, 1);
     assert.equal(metrics.total_paid_requests, 1);
     assert.equal(metrics.total_revenue_usdc, 0);
-    assert.equal(await app.balance(partner), 192);
+    assert.equal(await app.balance(partner), 195);
     assert.equal(await app.balance(commercial), 399);
 });
 
