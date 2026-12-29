@@ -144,6 +144,34 @@ $resPtaxFail = grid402_decripto_consolidate([
 ]);
 assert_true($resPtaxFail['ok'] === false && $resPtaxFail['status'] === 503 && $resPtaxFail['code'] === 503, 'Falha total de PTAX deve retornar 503 estruturado');
 
+// 4b. Fallback histórico ECB (Frankfurter v1) quando BCB PTAX retorna 403
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url): array {
+    if (str_contains($url, 'olinda.bcb.gov.br')) {
+        return ['ok' => false, 'status' => 403, 'body' => 'WAF', 'error' => 'HTTP 403'];
+    }
+    if (str_contains($url, 'api.frankfurter.dev/v1/2026-12-15')) {
+        return ['ok' => true, 'status' => 200, 'body' => json_encode(['base' => 'USD', 'date' => '2026-12-15', 'rates' => ['BRL' => 5.7373]]), 'error' => null];
+    }
+    return ['ok' => false, 'status' => 429, 'body' => '', 'error' => 'HTTP 429'];
+};
+$resFrank = grid402_decripto_consolidate(['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']]);
+assert_true($resFrank['ok'] === true && $resFrank['data']['operations'][0]['rate_source'] === 'market_fallback_frankfurter_ecb', 'Deve usar Frankfurter ECB quando BCB retorna 403');
+assert_true($resFrank['data']['operations'][0]['usd_brl_rate'] === 5.7373, 'Deve aplicar cotacao historica exata do Frankfurter');
+assert_true(str_contains(implode(' ', $resFrank['data']['warnings']), 'market_fallback_frankfurter_ecb'), 'Deve emitir warning explicito quando nao usar BCB PTAX');
+
+// 4c. Blockscout v2 HTTP 402 -> mensagem clara indicando plano e GRID402_ALCHEMY_API_KEY
+$GLOBALS['grid402_decripto_http_transport'] = static function (string $url): array {
+    return ['ok' => false, 'status' => 402, 'body' => '{"error":"Featured chain 8453 requires Builder"}', 'error' => 'HTTP 402'];
+};
+unset($GLOBALS['grid402_decripto_transfers_provider']);
+$resBs402 = grid402_decripto_consolidate(
+    ['wallets' => [$wEvm], 'period' => '2026-12', 'networks' => ['base']],
+    ['blockscout_api_key' => 'proapi_dummy_key_123456']
+);
+assert_true($resBs402['ok'] === false && $resBs402['status'] === 503, 'Blockscout v2 HTTP 402 deve retornar 503');
+assert_true(str_contains(implode(' ', $resBs402['warnings']), 'GRID402_ALCHEMY_API_KEY'), 'HTTP 402 deve sugerir GRID402_ALCHEMY_API_KEY');
+assert_true(!str_contains(json_encode($resBs402), 'proapi_dummy_key_123456'), 'Chave dummy Blockscout nunca pode vazar');
+
 // A partir daqui, exercita os coletores REAIS (Solana JSON-RPC e Blockscout EVM)
 unset($GLOBALS['grid402_decripto_transfers_provider']);
 

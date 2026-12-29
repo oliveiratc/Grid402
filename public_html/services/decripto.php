@@ -342,7 +342,25 @@ function grid402_decripto_fetch_ptax_for_date(string $dateYmd): array {
         }
     }
 
-    // Fallback: cotação de mercado (AwesomeAPI)
+    // Fallback 1: cotação histórica oficial ECB por data (Frankfurter v1)
+    $amp = chr(38);
+    $frankUrl = 'https://api.frankfurter.dev/v1/' . rawurlencode($dateYmd) . "?base=USD{$amp}symbols=BRL";
+    $frRes = grid402_decripto_http_get($frankUrl, 4);
+    if ($frRes['ok']) {
+        $frDecoded = json_decode($frRes['body'], true);
+        $rate = (float) ($frDecoded['rates']['BRL'] ?? 0);
+        if ($rate > 0) {
+            $result = [
+                'rate' => round($rate, 4),
+                'source' => 'market_fallback_frankfurter_ecb',
+                'date' => (string) ($frDecoded['date'] ?? $dateYmd),
+            ];
+            $memoryCache[$dateYmd] = $result;
+            return $result;
+        }
+    }
+
+    // Fallback 2: cotação de mercado (AwesomeAPI)
     $fallbackUrl = 'https://economia.awesomeapi.com.br/json/last/USD-BRL';
     $fbRes = grid402_decripto_http_get($fallbackUrl, 4);
     if ($fbRes['ok']) {
@@ -359,7 +377,24 @@ function grid402_decripto_fetch_ptax_for_date(string $dateYmd): array {
         }
     }
 
-    throw new RuntimeException("Falha ao obter cotação USD/BRL (BCB PTAX e fallback indisponíveis) para {$dateYmd}.");
+    // Fallback 3: ExchangeRate-API pública (última referência USD/BRL)
+    $erUrl = 'https://open.er-api.com/v6/latest/USD';
+    $erRes = grid402_decripto_http_get($erUrl, 4);
+    if ($erRes['ok']) {
+        $erDecoded = json_decode($erRes['body'], true);
+        $rate = (float) ($erDecoded['rates']['BRL'] ?? 0);
+        if ($rate > 0) {
+            $result = [
+                'rate' => round($rate, 4),
+                'source' => 'market_fallback_open_er_api',
+                'date' => $dateYmd,
+            ];
+            $memoryCache[$dateYmd] = $result;
+            return $result;
+        }
+    }
+
+    throw new RuntimeException("Falha ao obter cotação USD/BRL (BCB PTAX e fallbacks indisponíveis) para {$dateYmd}.");
 }
 
 /**
@@ -816,8 +851,13 @@ function grid402_decripto_fetch_evm_blockscout_v2(
         $pagesFetched++;
 
         if (empty($res['ok'])) {
-            $rawErr = str_replace([$apiKey, rawurlencode($apiKey)], '***', (string) ($res['error'] ?? ('HTTP ' . (int) ($res['status'] ?? 0))));
-            $errMsg = "Falha na Blockscout API v2 ({$network}): {$rawErr}";
+            $httpStatus = (int) ($res['status'] ?? 0);
+            $rawErr = str_replace([$apiKey, rawurlencode($apiKey)], '***', (string) ($res['error'] ?? ('HTTP ' . $httpStatus)));
+            if ($httpStatus === 402) {
+                $errMsg = "Plano atual do Blockscout não inclui {$network} (chainId {$chainId}, HTTP 402); configure GRID402_ALCHEMY_API_KEY (30M CUs/mês grátis) para Base/Polygon/Arbitrum.";
+            } else {
+                $errMsg = "Falha na Blockscout API v2 ({$network}): {$rawErr}";
+            }
             if ($page === 1) {
                 $baseResult['status'] = 'unavailable';
                 $baseResult['pages_fetched'] = $pagesFetched;
@@ -1761,6 +1801,17 @@ function grid402_decripto_consolidate(array $input, array $options = []): array 
 
     $isComplete = ($completeChecks === $totalChecks);
     $coverageStatus = $isComplete ? 'complete' : 'partial';
+
+    $nonPtaxSources = [];
+    foreach ($operations as $opItem) {
+        $src = (string) ($opItem['rate_source'] ?? '');
+        if ($src !== '' && $src !== 'bcb_ptax') {
+            $nonPtaxSources[$src] = true;
+        }
+    }
+    if (count($nonPtaxSources) > 0) {
+        $warnings[] = 'BCB PTAX indisponível para parte das datas; utilizada cotação alternativa (' . implode(', ', array_keys($nonPtaxSources)) . ') conforme registrado em operations[].rate_source.';
+    }
 
     if ($selfTransferBrl > 0) {
         $warnings[] = 'Transferências SELF_TRANSFER estão incluídas em total_brl e discriminadas em summary.self_transfer_total_brl / summary.external_total_brl.';
