@@ -107,7 +107,7 @@ ksort($services);
             <thead><tr><th data-i18n="catalog.th.service">Service &amp; Official Source</th><th data-i18n="catalog.th.category">Category</th><th data-i18n="catalog.th.price">Price USDC</th><th data-i18n="catalog.th.status">Status</th><th data-i18n="catalog.th.example">Example</th></tr></thead>
             <tbody>
             <?php foreach ($services as $id => $svc):
-                $price = isset($svc['price_usdc']) ? $svc['price_usdc'] : ($id === 'dossier' ? '0.0500' : (in_array($id, ['cnpj','lei','abn','sanctions','simples','prediction-markets','sec-company'], true) ? '0.0100' : ($id === 'ofac' ? '0.0200' : ($id === 'kyb-audit' ? '0.0250' : (in_array($id, ['domain-audit','market-snapshot','token-safety'], true) ? '0.0150' : ($id === 'compliance' ? '0.0300' : ($id === 'pass' ? '2.0000' : ($id === 'verify' ? 'Gratuito' : GRID402_PRICE_DISPLAY))))))));
+                $price = isset($svc['price_usdc']) ? $svc['price_usdc'] : ($id === 'dossier' ? '0.0500' : (in_array($id, ['lei','abn','simples','prediction-markets','sec-company'], true) ? '0.0100' : ($id === 'ofac' ? '0.0200' : ($id === 'kyb-audit' ? '0.0250' : (in_array($id, ['domain-audit','market-snapshot','token-safety'], true) ? '0.0150' : ($id === 'compliance' ? '0.0300' : ($id === 'pass' ? '2.0000' : ($id === 'verify' ? 'Gratuito' : GRID402_PRICE_DISPLAY))))))));
                 $status = is_array($summaryServices[$id] ?? null) ? ($summaryServices[$id]['status'] ?? 'UP') : 'UP';
                 if ($status === '—' || $status === '') {
                     $status = 'UP';
@@ -145,6 +145,8 @@ ksort($services);
                     $curlCmd = 'curl -X POST https://grid402.online/api/v1/batch -H "Content-Type: application/json" -H "X-Payment: $GRID402_SESSION_PASS" -d \'{"items":[{"service":"dns","params":{"domain":"base.org"}},{"service":"token-safety","params":{"chain":"base","address":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"}}]}\'';
                 } elseif ($id === 'x402-guard') {
                     $curlCmd = 'curl -X POST https://grid402.online/api/v1/x402-guard -H "Content-Type: application/json" -H "X-Payment: demo" -d \'{"targetUrl":"https://api.example.com/data","challenge":{"x402Version":2,"accepts":[{"scheme":"exact","network":"eip155:8453","asset":"0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913","amount":"5000","payTo":"0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"}]}}\'';
+                } elseif ($id === 'decripto') {
+                    $curlCmd = 'curl -X POST https://grid402.online/api/v1/decripto -H "Content-Type: application/json" -H "X-Payment: $GRID402_SESSION_PASS" -d \'{"wallets":["0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"],"period":"2026-12","networks":["base","polygon","arbitrum"]}\'';
                 } elseif ($id === 'pass') {
                     $curlCmd = 'curl -H "PAYMENT-SIGNATURE: $X402_SIGNED_PAYLOAD" https://grid402.online/api/v1/pass';
                 } else {

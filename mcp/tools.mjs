@@ -773,7 +773,7 @@ export const MCP_TOOLS_DEFINITIONS = [
   },
   {
     name: 'grid402_decripto_consolidate',
-    description: 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum, and Solana with BCB PTAX BRL conversion and R$ 35,000 threshold check.',
+    description: 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum, and Solana with BCB PTAX BRL conversion (ECB Frankfurter historical fallback), explicit coverage_status (complete/partial), HTTP 503 fail-closed on total outage, and R$ 35,000 threshold check.',
     inputSchema: {
       type: 'object',
       properties: {

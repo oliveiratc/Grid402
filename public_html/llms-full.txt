@@ -174,8 +174,8 @@ Resposta de verificacao:
 - Descricao: Logradouro, bairro, cidade, UF e codigo IBGE oficial do municipio.
 
 ### 8. Cadastro de Pessoa Juridica (CNPJ)
-- Rota: `GET /api/v1/cnpj?cnpj={cnpj}`
-- Tarifa: 0.0100 USDC (2 creditos)
+- Rota: `GET /api/v1/cnpj?cnpj={cnpj}` (adicione o parametro query `fresh=1` para ignorar o cache e consultar ao vivo)
+- Tarifa: 0.0050 USDC (1 credito, cached) / 0.0100 USDC (2 creditos, `?fresh=1`)
 - Exemplo: `/api/v1/cnpj?cnpj=00000000000191`
 - Descricao: Razao social, nome fantasia, situacao cadastral, CNAE principal, capital social e endereco na Receita Federal (estritamente Zero-PII, sem QSA ou CPF).
 
@@ -217,11 +217,11 @@ Resposta de verificacao:
 - Tarifa: 0.0000 USDC (Gratuito)
 - Descricao: Validacao matematico-criptografica de assinaturas de dados geradas pelo Grid402.
 
-### 13. Sancoes Administrativas e Inidoneidade (CEIS/CNEP)
-- Rota: `GET /api/v1/sanctions?cnpj={cnpj}`
-- Tarifa: 0.0100 USDC
+### 13. Sancoes Administrativas e Inidoneidade (5 Listas Oficiais: CGU + MTE)
+- Rota: `GET /api/v1/sanctions?cnpj={cnpj}` (adicione o parametro query `fresh=1` para ignorar o cache e consultar ao vivo)
+- Tarifa: 0.0050 USDC (1 credito, cached) / 0.0100 USDC (2 creditos, `?fresh=1`)
 - Exemplo: `/api/v1/sanctions?cnpj=00000000000191`
-- Descricao: Consulta aos cadastros federais CEIS e CNEP geridos pela CGU para identificacao de sancoes ativas e impedimentos de contratar.
+- Descricao: Consulta as 5 listas oficiais brasileiras: CEIS, CNEP, CEPIM e Acordos de Leniencia (CGU) mais Lista Suja do Trabalho Escravo (MTE, indice Zero-PII sem CPFs), com status individual em `cadastros_status`.
 
 ### 14. Enquadramento no Simples Nacional e MEI
 - Rota: `GET /api/v1/simples?cnpj={cnpj}`
@@ -336,6 +336,12 @@ Resposta de verificacao:
 - Rota: `POST /api/v1/x402-guard` (corpo JSON ate 64 KB com `paymentRequiredHeader` ou `challenge`, `targetUrl`, `policy` e `enrich` opcional)
 - Tarifa: 0.0050 USDC (1 credito)
 - Descricao: Inspecao stateless e sem custodia de desafios HTTP 402 v2 antes da assinatura EIP-3009: bloqueio anti-SSRF (incluindo IPs ofuscados), USDC canonico na Base, pinning de `payTo`, teto de preco, punycode/homografos e heuristica de prompt injection, com enriquecimento opcional via indice local de sancoes e `token-safety`, retornando `_meta` e `_oracle_proof`.
+
+### 32B. Consolidador DeCripto USDC — IN RFB 2.291/2025 (`/api/v1/decripto`)
+- Rota: `POST /api/v1/decripto` (corpo JSON: `wallets`, `period` `YYYY-MM`, `profile` `PF|PJ` opcional, `networks` opcional entre `base`, `polygon`, `arbitrum`, `solana`)
+- Tarifa: 0.0050 USDC (1 credito)
+- Exemplo: `curl -X POST https://grid402.online/api/v1/decripto -H "Content-Type: application/json" -H "X-Payment: pass_g402_SEU_TOKEN" -d '{"wallets":["0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"],"period":"2026-12","networks":["base","polygon","arbitrum"]}'`
+- Descricao: Consolidacao stateless (Zero-DB) de transferencias USDC via Alchemy / Blockscout v2 / Etherscan v2 (EVM) e Solana RPC paginado via ATA SPL USDC (ate 2.000 assinaturas). Converte para BRL via BCB Olinda PTAX com fallback historico oficial ECB (`api.frankfurter.dev`), AwesomeAPI e ExchangeRate-API (emitindo `warnings` quando alternativo). Retorna `coverage_status` (`complete` ou `partial`), `network_status`, `summary.external_total_brl`, `summary.self_transfer_total_brl`, `summary.requires_decripto_report` (`true`, `false` somente quando completo, ou `null` se parcial e `<= 35000`), `csv_export`, `_meta` e `_oracle_proof`. Retorna HTTP `400` em entrada invalida e HTTP `503` fail-closed (sem cobranca nem assinatura) quando todas as fontes falham.
 
 ### 33. Session Pass Pre-Pago Multi-Chain (5 Redes EVM) e Spend Controls
 - Emissao Multi-Chain: `POST /api/v1/pass-emitir` (`{"txHash": "...", "chain": "base|arbitrum|polygon|optimism|ethereum"}`) ou `GET /api/v1/pass` (Starter 2 USDC = 400 creditos/180d, Pro 5 USDC = 1.000 base + 200 bonus = 1.200 creditos/180d, Fleet 20 USDC = 4.000 base + 2.000 bonus = 6.000 creditos/365d).

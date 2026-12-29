@@ -339,7 +339,7 @@ function mcp_tools_definitions(): array {
         ['name' => 'grid402_pass', 'description' => 'x402 Prepaid Session Pass issuance (Starter 2 USDC = 400 credits/180d, Pro 5 USDC = 1,200 credits/180d, Fleet 20 USDC = 6,000 credits/365d; requires real USDC payment, demo/pass-for-pass not allowed) or status check.', 'inputSchema' => ['type' => 'object', 'properties' => ['status' => ['type' => 'string', 'description' => 'Optional existing pass_g402_... token to check status without issuing a new pass.'], 'payment_tx_hash' => $payPropPass], 'required' => []], 'annotations' => $writeAnn],
         ['name' => 'grid402_pass_balance', 'description' => 'Free Session Pass balance and Spend Controls telemetry (free).', 'inputSchema' => ['type' => 'object', 'properties' => ['token' => ['type' => 'string', 'description' => 'Session Pass token (pass_g402_...) to inspect.']], 'required' => ['token']], 'annotations' => $localRoAnn],
         ['name' => 'grid402_verify', 'description' => 'Stateless verification of an _oracle_proof ECDSA secp256k1 signature (free).', 'inputSchema' => ['type' => 'object', 'properties' => ['payload' => ['type' => 'object', 'description' => 'Full JSON response object containing the _oracle_proof block to verify.']], 'required' => ['payload']], 'annotations' => $localRoAnn],
-        ['name' => 'grid402_decripto_consolidate', 'description' => 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum and Solana with BCB PTAX BRL conversion and R$ 35,000 threshold check (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['wallets' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of EVM or Solana wallet addresses.'], 'period' => ['type' => 'string', 'description' => 'Monthly period in YYYY-MM format.'], 'profile' => ['type' => 'string', 'enum' => ['PF', 'PJ'], 'description' => 'Taxpayer profile: PF or PJ.'], 'networks' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional networks subset.'], 'payment_tx_hash' => $payProp], 'required' => ['wallets', 'period']], 'annotations' => $roAnn],
+        ['name' => 'grid402_decripto_consolidate', 'description' => 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum and Solana with BCB PTAX BRL conversion (ECB Frankfurter historical fallback), explicit coverage_status (complete/partial), HTTP 503 fail-closed on total outage, and R$ 35,000 threshold check (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['wallets' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of EVM or Solana wallet addresses.'], 'period' => ['type' => 'string', 'description' => 'Monthly period in YYYY-MM format.'], 'profile' => ['type' => 'string', 'enum' => ['PF', 'PJ'], 'description' => 'Taxpayer profile: PF or PJ.'], 'networks' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional networks subset.'], 'payment_tx_hash' => $payProp], 'required' => ['wallets', 'period']], 'annotations' => $roAnn],
     ];
 }
 
@@ -1208,6 +1208,24 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
                     'vuln-audit' => grid402_service_vuln_audit((string)($subParams['ecosystem'] ?? ''), (string)($subParams['package'] ?? ''), (string)($subParams['version'] ?? ''), (string)($subParams['id'] ?? '')),
                     'chain-telemetry' => grid402_service_chain_telemetry((string)($subParams['chain'] ?? 'base')),
                     'x402-guard' => grid402_service_x402_guard($subParams, $subSandbox),
+                    'decripto' => (static function () use ($subParams): array {
+                        $res = grid402_decripto_consolidate($subParams);
+                        if (!empty($res['ok'])) {
+                            return $res['data'];
+                        }
+                        $errOut = [
+                            'error' => $res['error'] ?? 'DecriptoConsolidationFailed',
+                            'status' => (int) ($res['status'] ?? 503),
+                            'code' => (int) ($res['code'] ?? $res['status'] ?? 503),
+                        ];
+                        if (isset($res['network_status'])) {
+                            $errOut['network_status'] = $res['network_status'];
+                        }
+                        if (isset($res['warnings'])) {
+                            $errOut['warnings'] = $res['warnings'];
+                        }
+                        return $errOut;
+                    })(),
                     default => ['code' => 400, 'error' => 'UnsupportedBatchService', 'message' => "Servico '{$subSvc}' nao suportado em lote."],
                 };
             },

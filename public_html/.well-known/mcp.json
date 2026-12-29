@@ -688,7 +688,7 @@
     },
     {
       "name": "grid402_decripto_consolidate",
-      "description": "Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum, and Solana with BCB PTAX BRL conversion and R$ 35,000 threshold check (0.0050 USDC / 1 credit).",
+      "description": "Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum, and Solana with BCB PTAX BRL conversion (ECB Frankfurter historical fallback), explicit coverage_status (complete/partial), HTTP 503 fail-closed on total outage, and R$ 35,000 threshold check (0.0050 USDC / 1 credit).",
       "cost_usdc": "0.0050",
       "endpoint": "https://grid402.online/api/v1/decripto",
       "inputSchema": {

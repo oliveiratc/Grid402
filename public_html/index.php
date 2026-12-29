@@ -1463,6 +1463,7 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/api/v1/vuln-audit',
                 '/api/v1/chain-telemetry',
                 '/api/v1/x402-guard',
+                '/api/v1/decripto',
                 '/api/v1/batch',
                 '/api/v1/dossier',
                 '/api/v1/pass',
@@ -2641,7 +2642,7 @@ if ($isValidApiAction) {
                 'threshold_brl' => 35000.0,
                 'stateless' => true,
             ];
-            $lockedFields = ['summary', 'operations', 'csv_export', '_oracle_proof'];
+            $lockedFields = ['coverage_status', 'network_status', 'warnings', 'summary', 'operations', 'csv_export', '_oracle_proof'];
         } elseif ($apiParam === 'batch') {
             $previewData = is_array($batchPreCheck) ? [
                 'mode' => 'POST /api/v1/batch',
@@ -5598,6 +5599,7 @@ grid402_log_public_visit('/');
         <?php
         $homeMethodOverrides = [
             'x402-guard' => 'POST',
+            'decripto' => 'POST',
             'batch' => 'POST',
             'email-verify' => 'POST',
             'verify' => 'GET/POST',

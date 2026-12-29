@@ -2204,7 +2204,7 @@
     "/api/v1/decripto": {
       "post": {
         "summary": "Stateless DeCripto BR USDC Consolidator (IN RFB 2.291/2025)",
-        "description": "Stateless multi-chain USDC consolidation across Base, Polygon, Arbitrum, and Solana with official BCB PTAX BRL conversion, R$ 35,000 monthly threshold check, e-CAC CSV export, and ECDSA secp256k1 _oracle_proof. Zero-DB. Price: 0.0050 USDC (1 credit).",
+        "description": "Stateless multi-chain USDC consolidation across Base, Polygon, Arbitrum, and Solana (Alchemy / Blockscout v2 / Etherscan v2 / Solana ATA pagination) with BCB PTAX BRL conversion (historical ECB Frankfurter / market fallback with explicit warning), coverage_status (complete or partial), R$ 35,000 monthly threshold check (returns null when incomplete and <= 35,000), e-CAC CSV export, HTTP 503 fail-closed on total source outage, and ECDSA secp256k1 _oracle_proof. Zero-DB. Price: 0.0050 USDC (1 credit).",
         "tags": [
           "Compliance"
         ],
@@ -2263,13 +2263,49 @@
         },
         "responses": {
           "200": {
-            "description": "Consolidated DeCripto report with BCB PTAX conversion, CSV export, and _oracle_proof."
+            "description": "Consolidated DeCripto report with coverage_status, network_status, warnings, summary, operations, csv_export, _meta, and _oracle_proof.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "normative_reference": { "type": "string" },
+                    "period": { "type": "string" },
+                    "profile": { "type": "string" },
+                    "coverage_status": { "type": "string", "enum": ["complete", "partial"] },
+                    "network_status": { "type": "object" },
+                    "warnings": { "type": "array", "items": { "type": "string" } },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "operation_count": { "type": "integer" },
+                        "total_usd": { "type": "number" },
+                        "total_brl": { "type": "number" },
+                        "external_total_brl": { "type": "number" },
+                        "self_transfer_total_brl": { "type": "number" },
+                        "threshold_brl": { "type": "number" },
+                        "is_complete": { "type": "boolean" },
+                        "coverage_status": { "type": "string", "enum": ["complete", "partial"] },
+                        "requires_decripto_report": { "type": ["boolean", "null"] }
+                      }
+                    },
+                    "operations": { "type": "array", "items": { "type": "object" } },
+                    "csv_export": { "type": "string" },
+                    "_meta": { "type": "object" },
+                    "_oracle_proof": { "type": "object" }
+                  }
+                }
+              }
+            }
           },
           "400": {
-            "description": "Invalid wallets, period, profile, or networks."
+            "description": "Invalid wallets, period, profile, or networks (no charge, no _oracle_proof)."
           },
           "402": {
             "description": "Payment Required (x402 v2)."
+          },
+          "503": {
+            "description": "All queried on-chain sources or USD/BRL FX providers unavailable (fail-closed, no charge, no _oracle_proof)."
           }
         }
       }
