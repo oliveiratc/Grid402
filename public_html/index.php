@@ -1678,7 +1678,21 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
             $decodedBody = $rawBody !== '' ? (json_decode($rawBody, true) ?: []) : [];
             $payload = array_merge($params, is_array($decodedBody) ? $decodedBody : []);
             $res = grid402_decripto_consolidate($payload);
-            return $res['ok'] ? $res['data'] : ['error' => $res['error'], 'status' => $res['status']];
+            if ($res['ok']) {
+                return $res['data'];
+            }
+            $errOut = [
+                'error' => $res['error'],
+                'status' => (int) $res['status'],
+                'code' => (int) ($res['code'] ?? $res['status']),
+            ];
+            if (isset($res['network_status'])) {
+                $errOut['network_status'] = $res['network_status'];
+            }
+            if (isset($res['warnings'])) {
+                $errOut['warnings'] = $res['warnings'];
+            }
+            return $errOut;
         case 'forex':
             return grid402_service_forex();
         case 'crypto':
@@ -3180,11 +3194,25 @@ if ($isValidApiAction) {
     switch ($apiParam) {
         case 'decripto':
             require_once __DIR__ . '/services/decripto.php';
-            $rawBody = file_get_contents('php://input') ?: '';
-            $decodedBody = $rawBody !== '' ? (json_decode($rawBody, true) ?: []) : [];
+            $decriptoRawBody = $rawRequestBody !== '' ? $rawRequestBody : (file_get_contents('php://input') ?: '');
+            $decodedBody = $decriptoRawBody !== '' ? (json_decode($decriptoRawBody, true) ?: []) : [];
             $payload = array_merge($_GET, is_array($decodedBody) ? $decodedBody : []);
             $res = grid402_decripto_consolidate($payload);
-            $result = $res['ok'] ? $res['data'] : ['error' => $res['error'], 'status' => $res['status']];
+            if ($res['ok']) {
+                $result = $res['data'];
+            } else {
+                $result = [
+                    'error' => $res['error'],
+                    'status' => (int) $res['status'],
+                    'code' => (int) ($res['code'] ?? $res['status']),
+                ];
+                if (isset($res['network_status'])) {
+                    $result['network_status'] = $res['network_status'];
+                }
+                if (isset($res['warnings'])) {
+                    $result['warnings'] = $res['warnings'];
+                }
+            }
             break;
         case 'forex':
             $result = grid402_service_forex();

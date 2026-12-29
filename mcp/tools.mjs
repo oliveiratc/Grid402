@@ -1076,6 +1076,10 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
     case 'x402_guard':
       path = '/api/v1/x402-guard';
       break;
+    case 'decripto':
+    case 'decripto_consolidate':
+      path = '/api/v1/decripto';
+      break;
     case 'batch':
       path = '/api/v1/batch';
       break;
@@ -1115,7 +1119,8 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
   const isBatchPost = service === 'batch';
   const isEmailVerifyPost = service === 'email-verify' || service === 'email_verify';
   const isGuardPost = service === 'x402-guard' || service === 'x402_guard';
-  const isJsonPost = isBatchPost || isEmailVerifyPost || isGuardPost;
+  const isDecriptoPost = service === 'decripto' || service === 'decripto_consolidate';
+  const isJsonPost = isBatchPost || isEmailVerifyPost || isGuardPost || isDecriptoPost;
   const postBodyStr = isBatchPost
     ? JSON.stringify({ items: Array.isArray(params.items) ? params.items : [] })
     : (isEmailVerifyPost
@@ -1128,7 +1133,14 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
           ...(params.policy !== undefined ? { policy: params.policy } : {}),
           ...(params.enrich !== undefined ? { enrich: Boolean(params.enrich) } : {}),
         })
-        : undefined));
+        : (isDecriptoPost
+          ? JSON.stringify({
+            wallets: Array.isArray(params.wallets) ? params.wallets : params.wallets,
+            period: params.period,
+            ...(params.profile !== undefined ? { profile: params.profile } : {}),
+            ...(params.networks !== undefined ? { networks: params.networks } : {}),
+          })
+          : undefined)));
 
   const headers = {
     'Accept': 'application/json',

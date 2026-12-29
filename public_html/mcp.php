@@ -55,6 +55,7 @@ require_once __DIR__ . '/services/sec_company.php';
 require_once __DIR__ . '/services/vuln_audit.php';
 require_once __DIR__ . '/services/chain_telemetry.php';
 require_once __DIR__ . '/services/x402_guard.php';
+require_once __DIR__ . '/services/decripto.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/oracle_signer.php';
@@ -654,6 +655,7 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_vuln_audit' => ['vuln-audit', null, 5000],
         'grid402_chain_telemetry' => ['chain-telemetry', null, 5000],
         'grid402_x402_guard' => ['x402-guard', null, 5000],
+        'grid402_decripto_consolidate' => ['decripto', null, 5000],
         'grid402_batch' => ['batch', 'items', 5000],
         'grid402_pass' => ['pass', null, 2000000],
     ];
@@ -720,6 +722,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         $guardCheck = grid402_x402_guard_validate_input(is_string($guardEncoded) ? $guardEncoded : '', $arguments);
         if (!$guardCheck['ok']) {
             mcp_error($responseId, -32602, 'InvalidArguments', ['error' => $guardCheck['error'] ?? 'INVALID_CHALLENGE', 'message' => $guardCheck['message'] ?? 'Desafio x402 invalido.']);
+        }
+    }
+    if ($service === 'decripto') {
+        $decriptoCheck = grid402_decripto_validate_input($arguments);
+        if (!$decriptoCheck['ok']) {
+            mcp_error($responseId, -32602, 'InvalidArguments', ['error' => 'InvalidDecriptoPayload', 'message' => $decriptoCheck['error'] ?? 'Parametros DeCripto invalidos.']);
         }
     }
     if ($service === 'token-safety' && !empty($arguments['address'])) {
@@ -1145,6 +1153,24 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         ),
         'chain-telemetry' => grid402_service_chain_telemetry((string)($arguments['chain'] ?? 'base')),
         'x402-guard' => grid402_service_x402_guard($arguments, $isSandbox),
+        'decripto' => (static function () use ($arguments): array {
+            $res = grid402_decripto_consolidate($arguments);
+            if (!empty($res['ok'])) {
+                return $res['data'];
+            }
+            $errOut = [
+                'error' => $res['error'] ?? 'DecriptoConsolidationFailed',
+                'status' => (int) ($res['status'] ?? 503),
+                'code' => (int) ($res['code'] ?? $res['status'] ?? 503),
+            ];
+            if (isset($res['network_status'])) {
+                $errOut['network_status'] = $res['network_status'];
+            }
+            if (isset($res['warnings'])) {
+                $errOut['warnings'] = $res['warnings'];
+            }
+            return $errOut;
+        })(),
         'batch' => grid402_batch_execute_items(
             is_array($batchPreCheck) ? $batchPreCheck : ['ok' => true, 'items' => []],
             static function (string $subSvc, array $subParams, bool $subSandbox): array {

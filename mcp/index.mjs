@@ -147,6 +147,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       case 'grid402_x402_guard':
         service = 'x402-guard';
         break;
+      case 'grid402_decripto_consolidate':
+        service = 'decripto';
+        break;
       case 'grid402_batch':
         service = 'batch';
         break;
