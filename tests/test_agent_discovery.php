@@ -210,35 +210,150 @@ try {
         );
     }
 
-    // 8. Teste /.well-known/x402.json e /.well-known/x402 sincronizados com config.php
-    echo "\n8. Validando /.well-known/x402.json e /.well-known/x402...\n";
+    // 8. Teste /.well-known/x402.json e /.well-known/x402 (estaticos + handler dinamico well_known_x402.php) com config.php e openapi.json
+    echo "\n8. Validando paridade de /.well-known/x402.json e /.well-known/x402 com config.php e openapi.json...\n";
     if (!defined('GRID402_EXEC')) {
         define('GRID402_EXEC', true);
     }
     require_once __DIR__ . '/../public_html/config.php';
     $expectedSvcs = array_filter(grid402_get_utility_services(), static fn(array $s, string $k): bool => $k !== 'verify', ARRAY_FILTER_USE_BOTH);
+    $expectedCount = count($expectedSvcs);
+    $expectedPostSlugs = ['batch', 'x402-guard', 'email-verify', 'decripto'];
+    $expectedEvmNets = ['eip155:8453', 'eip155:137', 'eip155:42161'];
+    $expectedSolNet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+
+    $openapiData = json_decode((string) file_get_contents(__DIR__ . '/../public_html/openapi.json'), true);
+    assert_test(is_array($openapiData) && is_array($openapiData['paths'] ?? null), "openapi.json e um JSON valido com paths");
+    $openapiMethodsByPath = [];
+    foreach ($openapiData['paths'] ?? [] as $oaPath => $oaSpec) {
+        if (!is_array($oaSpec)) {
+            continue;
+        }
+        $ms = [];
+        foreach (array_keys($oaSpec) as $oaKey) {
+            $lk = strtolower((string) $oaKey);
+            if (in_array($lk, ['get', 'post', 'put', 'delete', 'patch'], true)) {
+                $ms[] = strtoupper($lk);
+            }
+        }
+        $openapiMethodsByPath[(string) $oaPath] = $ms;
+    }
+
+    $validateX402Manifest = static function (array $xData, string $label, array $expectedNets) use (
+        $expectedSvcs,
+        $expectedCount,
+        $expectedPostSlugs,
+        $openapiMethodsByPath
+    ): void {
+        assert_test(($xData['x402Version'] ?? 0) === 2, "Manifesto {$label} e x402Version 2 valido");
+
+        $actualNets = array_values(array_map('strval', $xData['networks'] ?? []));
+        sort($actualNets);
+        $expNetsSorted = $expectedNets;
+        sort($expNetsSorted);
+        assert_test(
+            $actualNets === $expNetsSorted,
+            "Manifesto {$label} preserva exatamente as redes esperadas (" . implode(', ', $expNetsSorted) . ")",
+            'Recebido: ' . implode(', ', $actualNets)
+        );
+
+        $resources = is_array($xData['resources'] ?? null) ? $xData['resources'] : [];
+        $resBySlug = [];
+        $dupErrors = [];
+        foreach ($resources as $item) {
+            $path = (string) parse_url((string) ($item['resource'] ?? ''), PHP_URL_PATH);
+            $slug = basename($path);
+            if (isset($resBySlug[$slug])) {
+                $dupErrors[] = $slug;
+            }
+            $resBySlug[$slug] = $item;
+        }
+        assert_test(
+            count($resources) === $expectedCount && count($resBySlug) === $expectedCount && empty($dupErrors),
+            "Manifesto {$label} lista exatamente os {$expectedCount} recursos pagos sem duplicatas",
+            'count=' . count($resources) . ' unique=' . count($resBySlug) . (empty($dupErrors) ? '' : ' dup=' . implode(',', $dupErrors))
+        );
+
+        $priceErrors = [];
+        $methodErrors = [];
+        $netErrors = [];
+        foreach ($expectedSvcs as $slug => $svc) {
+            if (!isset($resBySlug[$slug])) {
+                $priceErrors[] = "{$slug}: missing";
+                $methodErrors[] = "{$slug}: missing";
+                $netErrors[] = "{$slug}: missing";
+                continue;
+            }
+            $item = $resBySlug[$slug];
+            $canonicalPath = "/api/v1/{$slug}";
+            $expectedRaw = (string) round(((float) $svc['price_usdc']) * 1000000);
+            $accepts = is_array($item['accepts'] ?? null) ? $item['accepts'] : [];
+            $acceptNets = [];
+            foreach ($accepts as $acc) {
+                $accNet = (string) ($acc['network'] ?? '');
+                $acceptNets[] = $accNet;
+                if ((string) ($acc['amount'] ?? '') !== $expectedRaw) {
+                    $priceErrors[] = "{$slug}[{$accNet}]: got=" . ($acc['amount'] ?? 'missing') . " exp={$expectedRaw}";
+                }
+            }
+            $acceptNetsSorted = $acceptNets;
+            sort($acceptNetsSorted);
+            if ($acceptNetsSorted !== $expNetsSorted) {
+                $netErrors[] = "{$slug}: got=" . implode(',', $acceptNetsSorted) . " exp=" . implode(',', $expNetsSorted);
+            }
+
+            $gotMethod = strtoupper((string) ($item['method'] ?? ''));
+            $expMethod = in_array($slug, $expectedPostSlugs, true) ? 'POST' : 'GET';
+            $oaMethods = $openapiMethodsByPath[$canonicalPath] ?? [];
+            if ($gotMethod !== $expMethod) {
+                $methodErrors[] = "{$slug}: got={$gotMethod} exp={$expMethod}";
+            } elseif (!in_array($gotMethod, $oaMethods, true)) {
+                $methodErrors[] = "{$slug}: got={$gotMethod} not_in_openapi=" . implode(',', $oaMethods);
+            }
+        }
+        assert_test(empty($priceErrors), "Manifesto {$label}: todos os precos raw USDC em todas as redes batem com config.php", implode('; ', $priceErrors));
+        assert_test(empty($netErrors), "Manifesto {$label}: todas as rotas preservam o conjunto exato de redes em accepts[]", implode('; ', $netErrors));
+        assert_test(empty($methodErrors), "Manifesto {$label}: metodos HTTP batem 100% com OpenAPI (POST: " . implode(', ', $expectedPostSlugs) . ")", implode('; ', $methodErrors));
+    };
+
     foreach (['/.well-known/x402.json', '/.well-known/x402'] as $x402Path) {
         $resX = test_http_request("{$baseUrl}{$x402Path}");
         assert_test($resX['code'] === 200, "Status HTTP 200 para {$x402Path}", "Recebido: {$resX['code']}");
         $xData = json_decode($resX['body'], true);
-        assert_test(is_array($xData) && ($xData['x402Version'] ?? 0) === 2, "Manifesto {$x402Path} e x402Version 2 valido");
-        if ($x402Path === '/.well-known/x402.json') {
-            $resByUrl = [];
-            foreach ($xData['resources'] ?? [] as $item) {
-                $resByUrl[$item['resource'] ?? ''] = $item['accepts'][0]['amount'] ?? null;
-            }
-            assert_test(count($resByUrl) === count($expectedSvcs), "Manifesto x402.json lista todos os " . count($expectedSvcs) . " endpoints pagos", "Contagem: " . count($resByUrl));
-            $allPricesMatch = true;
-            $priceErrors = [];
-            foreach ($expectedSvcs as $slug => $svc) {
-                $canonicalUrl = "https://grid402.online/api/v1/{$slug}";
-                $expectedRaw = (string) round(((float) $svc['price_usdc']) * 1000000);
-                if (($resByUrl[$canonicalUrl] ?? null) !== $expectedRaw) {
-                    $allPricesMatch = false;
-                    $priceErrors[] = "{$slug}: got=" . ($resByUrl[$canonicalUrl] ?? 'missing') . " exp={$expectedRaw}";
-                }
-            }
-            assert_test($allPricesMatch, "Todos os precos raw USDC em x402.json batem 100% com config.php", implode('; ', $priceErrors));
+        assert_test(is_array($xData), "Manifesto {$x402Path} e um JSON valido");
+        if (is_array($xData)) {
+            $validateX402Manifest($xData, $x402Path, $expectedEvmNets);
+        }
+    }
+
+    // Valida tambem o gerador dinamico de producao (well_known_x402.php), que atende ambos os paths no .htaccess
+    $htaccessX402 = (string) file_get_contents(__DIR__ . '/../public_html/.htaccess');
+    assert_test(
+        preg_match('#RewriteRule\s+\^\\\.well-known/x402\(\?:\\\.json\)\?/\?\$\s+well_known_x402\.php\s+\[L\]#', $htaccessX402) === 1,
+        ".htaccess roteia /.well-known/x402 e /.well-known/x402.json para well_known_x402.php"
+    );
+
+    $wkScriptPath = str_replace('\\', '/', (string) realpath(__DIR__ . '/../public_html/well_known_x402.php'));
+    foreach ([false => $expectedEvmNets, true => array_merge($expectedEvmNets, [$expectedSolNet])] as $solFlag => $expNets) {
+        $flagStr = $solFlag ? 'true' : 'false';
+        $tmpRunner = tempnam(sys_get_temp_dir(), 'g402_wk_');
+        $runnerCode = "<?php\n"
+            . "putenv('GRID402_SOLANA_X402_ENABLED={$flagStr}');\n"
+            . "define('GRID402_EXEC', true);\n"
+            . "define('GRID402_X402_MANIFEST_NO_EMIT', true);\n"
+            . "require " . var_export($wkScriptPath, true) . ";\n"
+            . "echo json_encode(grid402_build_well_known_x402_manifest(), JSON_UNESCAPED_SLASHES);\n";
+        file_put_contents($tmpRunner, $runnerCode);
+        try {
+            $wkRaw = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tmpRunner));
+        } finally {
+            @unlink($tmpRunner);
+        }
+        assert_test($wkRaw !== '' && !str_contains($wkRaw, chr(38)), "well_known_x402.php (solana={$flagStr}) gera JSON nao-vazio sem ampersand");
+        $wkData = json_decode($wkRaw, true);
+        assert_test(is_array($wkData), "well_known_x402.php (solana={$flagStr}) gera JSON valido");
+        if (is_array($wkData)) {
+            $validateX402Manifest($wkData, "well_known_x402.php (solana={$flagStr})", $expNets);
         }
     }
 
