@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T20:04:14.064Z",
+  "updated_at": "2026-12-30T19:39:18.112Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -371,6 +371,26 @@
       "external_url": "https://www.reddit.com/r/n8n/submit",
       "error": null,
       "updated_at": "2026-12-29T20:04:14.064Z"
+    },
+    "w04-rd-1": {
+      "id": "w04-rd-1",
+      "channel": "reddit",
+      "scheduled_for": "2026-12-30",
+      "status": "dispatched_telegram",
+      "external_id": "437",
+      "external_url": "https://www.reddit.com/r/n8n/submit",
+      "error": null,
+      "updated_at": "2026-12-30T19:39:17.583Z"
+    },
+    "w16-hashnode-x402guard-pt": {
+      "id": "w16-hashnode-x402guard-pt",
+      "channel": "hashnode",
+      "scheduled_for": "2026-12-30",
+      "status": "dispatched_telegram",
+      "external_id": "438",
+      "external_url": "https://hashnode.com/draft",
+      "error": null,
+      "updated_at": "2026-12-30T19:39:18.112Z"
     }
   }
 }
