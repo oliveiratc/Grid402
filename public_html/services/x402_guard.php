@@ -441,21 +441,25 @@ function grid402_x402_guard_parse_challenge(array $input): array {
     }
 
     $accepts = $challenge['accepts'] ?? null;
-    if (!is_array($accepts) || count($accepts) === 0 || !is_array($accepts[0])) {
+    if (!is_array($accepts) || count($accepts) === 0 || !array_is_list($accepts)) {
         return ['ok' => false, 'code' => 'INVALID_CHALLENGE', 'message' => 'Campo accepts ausente ou vazio.'];
     }
 
-    $opt = $accepts[0];
-    $amount = $opt['amount'] ?? $opt['maxAmountRequired'] ?? null;
-    if (
-        !isset($opt['scheme'], $opt['network'], $opt['asset'], $opt['payTo']) ||
-        !is_string($opt['scheme']) || trim($opt['scheme']) === '' ||
-        !is_string($opt['network']) || trim($opt['network']) === '' ||
-        !is_string($opt['asset']) || trim($opt['asset']) === '' ||
-        !is_string($opt['payTo']) || trim($opt['payTo']) === '' ||
-        !is_string($amount) || preg_match('/^\d+$/', trim($amount)) !== 1
-    ) {
-        return ['ok' => false, 'code' => 'INVALID_CHALLENGE', 'message' => 'accepts[0] exige scheme, network, asset, payTo e amount inteiro em string.'];
+    foreach ($accepts as $idx => $opt) {
+        if (!is_array($opt)) {
+            return ['ok' => false, 'code' => 'INVALID_CHALLENGE', 'message' => "accepts[{$idx}] deve ser um objeto JSON."];
+        }
+        $optAmount = $opt['amount'] ?? $opt['maxAmountRequired'] ?? null;
+        if (
+            !isset($opt['scheme'], $opt['network'], $opt['asset'], $opt['payTo']) ||
+            !is_string($opt['scheme']) || trim($opt['scheme']) === '' ||
+            !is_string($opt['network']) || trim($opt['network']) === '' ||
+            !is_string($opt['asset']) || trim($opt['asset']) === '' ||
+            !is_string($opt['payTo']) || trim($opt['payTo']) === '' ||
+            !is_string($optAmount) || preg_match('/^\d+$/', trim($optAmount)) !== 1
+        ) {
+            return ['ok' => false, 'code' => 'INVALID_CHALLENGE', 'message' => "accepts[{$idx}] exige scheme, network, asset, payTo e amount inteiro em string."];
+        }
     }
 
     if (isset($challenge['resource'])) {
@@ -904,14 +908,19 @@ function grid402_service_x402_guard(array $payload, bool $isSandbox = false, arr
         }
     }
 
-    // 5. Sanity check de preco.
-    if (grid402_x402_guard_decimal_gt($amount, $maxAmount)) {
-        $findings[] = [
-            'code' => 'AMOUNT_EXCEEDS_MAX',
-            'severity' => 'critical',
-            'points' => 90,
-            'message' => "Valor solicitado ({$amount}) excede o maximo permitido ({$maxAmount}).",
-        ];
+    // 5. Sanity check de preco em TODAS as opcoes de accepts[] (evita bypass via accepts[1]).
+    foreach ($challenge['accepts'] as $idx => $accOpt) {
+        $optAmt = trim((string) ($accOpt['amount'] ?? $accOpt['maxAmountRequired'] ?? '0'));
+        if (grid402_x402_guard_decimal_gt($optAmt, $maxAmount)) {
+            $label = $idx === 0 ? "Valor solicitado ({$optAmt})" : "Valor solicitado em accepts[{$idx}] ({$optAmt})";
+            $findings[] = [
+                'code' => 'AMOUNT_EXCEEDS_MAX',
+                'severity' => 'critical',
+                'points' => 90,
+                'message' => "{$label} excede o maximo permitido ({$maxAmount}).",
+            ];
+            break;
+        }
     }
 
     // 6. Deteccao de prompt injection em campos textuais.

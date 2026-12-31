@@ -97,6 +97,20 @@ $expRes = grid402_service_x402_guard([
 assert_true($expRes['verdict'] === 'BLOCK', 'Preco acima do teto deve retornar BLOCK');
 assert_true(in_array('AMOUNT_EXCEEDS_MAX', array_column($expRes['reasons'], 'code'), true), 'Deve conter AMOUNT_EXCEEDS_MAX');
 
+// 7b. Preco barato em accepts[0] mas acima do teto em accepts[1] deve retornar BLOCK
+$mixedAccepts = $validChallenge;
+$secondOpt = $validChallenge['accepts'][0];
+$secondOpt['network'] = 'eip155:137';
+$secondOpt['amount'] = '5000000';
+$mixedAccepts['accepts'][] = $secondOpt;
+$mixedRes = grid402_service_x402_guard([
+    'challenge' => $mixedAccepts,
+    'targetUrl' => 'https://api.exemplo.com/v1/data',
+    'policy' => ['maxAmountAtomic' => '500000'],
+], true);
+assert_true($mixedRes['verdict'] === 'BLOCK', 'accepts[1] acima do teto deve retornar BLOCK mesmo com accepts[0] barato');
+assert_true(in_array('AMOUNT_EXCEEDS_MAX', array_column($mixedRes['reasons'], 'code'), true), 'Deve conter AMOUNT_EXCEEDS_MAX para accepts[1]');
+
 // 8. Enriquecimento com indice local de sancoes nao mascara ausencia como limpo
 $enrichRes = grid402_service_x402_guard([
     'challenge' => $validChallenge,
