@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-30T19:39:18.112Z",
+  "updated_at": "2026-12-31T19:56:28.671Z",
   "items": {
     "w01-li-1": {
       "id": "w01-li-1",
@@ -391,6 +391,16 @@
       "external_url": "https://hashnode.com/draft",
       "error": null,
       "updated_at": "2026-12-30T19:39:18.112Z"
+    },
+    "w04-li-2": {
+      "id": "w04-li-2",
+      "channel": "linkedin",
+      "scheduled_for": "2026-12-31",
+      "status": "published",
+      "external_id": "urn:li:share:7544491688401211393",
+      "external_url": "https://www.linkedin.com/feed/update/urn:li:share:7544491688401211393",
+      "error": null,
+      "updated_at": "2026-12-31T19:56:28.671Z"
     }
   }
 }
