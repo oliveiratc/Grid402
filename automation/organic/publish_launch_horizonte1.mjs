@@ -154,7 +154,7 @@ const LAUNCH_POSTS = {
     payload: {
       title: 'Grid402 v3.12.0 & grid402-mcp@2.4.0: 43 Verifiable Public Data APIs, 45 MCP Tools, Zero-PII',
       description: '6 new Zero-PII Brazilian public data APIs, automated Entity-Only BCB OData sync via GitHub Actions, ECDSA _oracle_proofs, x402 v2 gasless USDC, and +50% first-topup bonus.',
-      canonical_url: 'https://grid402.online/catalog',
+      canonical_url: 'https://grid402.online/trust?release=v3-12-0',
       cover_image: URL_GLOBAL,
       tags: ['api', 'mcp', 'web3', 'aiagents'],
       body_markdown: [
