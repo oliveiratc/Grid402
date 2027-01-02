@@ -534,6 +534,44 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     @set_time_limit(360);
 
     try {
+        $actionHttp = strtolower(trim((string) ($_GET['action'] ?? '')));
+        if ($actionHttp === 'upload_bcb_qgp') {
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+                http_response_code(405);
+                header('Allow: POST');
+                echo json_encode(['ok' => false, 'error' => 'MethodNotAllowed', 'message' => 'Use POST com corpo JSON.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $maxBytes = 2 * 1024 * 1024;
+            $rawBody = file_get_contents('php://input', false, null, 0, $maxBytes + 1);
+            if (!is_string($rawBody) || $rawBody === '') {
+                http_response_code(400);
+                echo json_encode(['ok' => false, 'error' => 'EmptyBody', 'message' => 'Corpo JSON vazio.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (strlen($rawBody) > $maxBytes) {
+                http_response_code(413);
+                echo json_encode(['ok' => false, 'error' => 'PayloadTooLarge', 'message' => 'Limite máximo de 2 MB excedido.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $decoded = @json_decode($rawBody, true);
+            if (!is_array($decoded)) {
+                http_response_code(400);
+                echo json_encode(['ok' => false, 'error' => 'InvalidJSON', 'message' => 'JSON inválido.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $ingestRes = grid402_bcb_proibidos_ingest_snapshot($decoded);
+            if (empty($ingestRes['ok'])) {
+                http_response_code(($ingestRes['status'] ?? '') === 'write_failed' ? 500 : 400);
+                echo json_encode($ingestRes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            // Resposta sem expor caminho absoluto em disco
+            unset($ingestRes['index_file']);
+            echo json_encode($ingestRes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         $onlyHttp = strtolower(trim((string) ($_GET['only'] ?? '')));
         if ($onlyHttp === 'cgu') {
             $cguRes = grid402_cgu_sync_index();

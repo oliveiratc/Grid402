@@ -135,6 +135,35 @@ $bcb503 = grid402_service_bcb_proibidos($cnpjBB, true, $emptyDir);
 assert_true(($bcb503['code'] ?? 0) === 503 && ($bcb503['cadastros_status']['bcb_proibidos'] ?? '') === 'UNAVAILABLE', 'bcb-proibidos HTTP 503 fail-closed');
 unset($GLOBALS['grid402_bcb_proibidos_http_transport']);
 
+// 3b. BCB schema oficial OData (CPF_CNPJ, PAS, Prazo_em_anos, Inicio_do_cumprimento, Prazo_final_penalidade) + ingest_snapshot Zero-PII
+$ingestDir = $tmpDir . '/ingest_bcb';
+@mkdir($ingestDir, 0775, true);
+$ingestRes = grid402_bcb_proibidos_ingest_snapshot([
+    'QGP' => [
+        ['CPF_CNPJ' => '00.000.000/0001-91', 'Nome' => 'AUDITORIA TESTE LTDA', 'Penalidade' => 'Proibição', 'PAS' => '123456', 'Inicio_do_cumprimento' => '2026-01-10', 'Prazo_final_penalidade' => '2028-01-10', 'Prazo_em_anos' => 2],
+        ['CPF_CNPJ' => '***.456.789-**', 'Nome' => 'PESSOA FISICA VAZADA', 'Penalidade' => 'Proibição', 'PAS' => '999999'],
+    ],
+    'QGI' => [],
+    'skipped_pf_upstream' => 5,
+], $ingestDir);
+assert_true(
+    !empty($ingestRes['ok']) &&
+    (int) ($ingestRes['counts']['pj_rows'] ?? -1) === 1 &&
+    (int) ($ingestRes['counts']['skipped_pf'] ?? -1) === 6,
+    'bcb ingest_snapshot maps official OData schema and enforces server-side Entity-Only (1 PJ, 6 PF skipped)'
+);
+$ingestedRaw = (string) file_get_contents($ingestDir . '/bcb_proibidos_index.json');
+assert_true(!str_contains($ingestedRaw, 'PESSOA FISICA VAZADA') && !str_contains($ingestedRaw, '456.789'), 'bcb ingest_snapshot drops leaked CPF server-side');
+$bcbIngestedHit = grid402_service_bcb_proibidos($cnpjBB, false, $ingestDir, false);
+assert_true(
+    ($bcbIngestedHit['found'] ?? false) === true &&
+    ($bcbIngestedHit['records'][0]['process_number'] ?? '') === '123456' &&
+    ($bcbIngestedHit['records'][0]['start_date'] ?? '') === '2026-01-10' &&
+    ($bcbIngestedHit['records'][0]['end_date'] ?? '') === '2028-01-10' &&
+    ($bcbIngestedHit['records'][0]['duration_years'] ?? null) === 2,
+    'bcb-proibidos returns official PAS/dates/duration_years from ingested snapshot'
+);
+
 // 4. CNJ Extract (Módulo 97-10 local em RAM)
 $cnjRes = grid402_service_cnj_extract('Processo válido 0000832-35.2018.4.01.3202 e inválido 0000832-99.2018.4.01.3202 e repetido 0000832-35.2018.4.01.3202.');
 assert_true(($cnjRes['success'] ?? false) === true && ($cnjRes['valid_count'] ?? -1) === 1 && ($cnjRes['invalid_count'] ?? -1) === 1, 'cnj-extract valid=1 invalid=1 deduplicated');

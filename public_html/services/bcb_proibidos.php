@@ -78,6 +78,7 @@ function grid402_bcb_proibidos_http_get(string $url, int $timeoutSec = 8): array
  */
 function grid402_bcb_proibidos_extract_pj_cnpj(array $row): ?string {
     $candidates = [
+        $row['CPF_CNPJ'] ?? null,
         $row['CNPJ'] ?? null,
         $row['Cnpj'] ?? null,
         $row['cnpj'] ?? null,
@@ -144,10 +145,10 @@ function grid402_bcb_proibidos_parse_odata_json(string $rawBody, string $boardCo
             'board' => $boardCode,
             'legal_name' => trim((string) ($row['Nome'] ?? $row['nome'] ?? $row['RazaoSocial'] ?? '')),
             'penalty' => trim((string) ($row['Penalidade'] ?? $row['penalidade'] ?? $row['TipoPenalidade'] ?? ($boardCode === 'QGP' ? 'Proibição de atuar' : 'Inabilitação'))),
-            'process_number' => trim((string) ($row['NumeroProcesso'] ?? $row['Processo'] ?? $row['numeroProcesso'] ?? '')),
-            'start_date' => ($v = trim((string) ($row['DataInicioCumprimento'] ?? $row['DataInicio'] ?? $row['dataInicio'] ?? ''))) !== '' ? $v : null,
-            'end_date' => ($v = trim((string) ($row['DataFimCumprimento'] ?? $row['DataFim'] ?? $row['dataFim'] ?? ''))) !== '' ? $v : null,
-            'duration_years' => isset($row['PrazoAnos']) ? $row['PrazoAnos'] : null,
+            'process_number' => trim((string) ($row['PAS'] ?? $row['NumeroProcesso'] ?? $row['Processo'] ?? $row['numeroProcesso'] ?? '')),
+            'start_date' => ($v = trim((string) ($row['Inicio_do_cumprimento'] ?? $row['DataInicioCumprimento'] ?? $row['DataInicio'] ?? $row['dataInicio'] ?? ''))) !== '' ? $v : null,
+            'end_date' => ($v = trim((string) ($row['Prazo_final_penalidade'] ?? $row['DataFimCumprimento'] ?? $row['DataFim'] ?? $row['dataFim'] ?? ''))) !== '' ? $v : null,
+            'duration_years' => $row['Prazo_em_anos'] ?? $row['PrazoAnos'] ?? null,
         ];
 
         $byCnpj[$cnpj][] = $entry;
@@ -242,6 +243,109 @@ function grid402_bcb_proibidos_sync_index(?string $outputDir = null, int $timeou
         'counts' => $payload['counts'],
         'boards_failed' => $errors,
         'index' => $payload,
+    ];
+}
+
+/**
+ * Ingestão autenticada de snapshot OData QGP/QGI (Entity-Only, re-filtragem obrigatória server-side).
+ *
+ * Aceita payload no formato:
+ *   { "QGP": [...], "QGI": [...], "skipped_pf_upstream": 123, "source_note": "..." }
+ * (ou envelopes OData {"value": [...]} em cada chave).
+ *
+ * @return array<string,mixed>
+ */
+function grid402_bcb_proibidos_ingest_snapshot(array $boardsPayload, ?string $outputDir = null): array {
+    $allowedBoards = ['QGP', 'QGI'];
+    $merged = [];
+    $boardsSynced = [];
+    $totalPj = 0;
+    $skippedPf = 0;
+
+    foreach ($allowedBoards as $board) {
+        if (!array_key_exists($board, $boardsPayload)) {
+            continue;
+        }
+        $rawBoard = $boardsPayload[$board];
+        if (!is_array($rawBoard)) {
+            return [
+                'ok' => false,
+                'status' => 'invalid_board_payload',
+                'error' => "Invalid array payload for {$board}",
+            ];
+        }
+        $encoded = json_encode(isset($rawBoard['value']) ? $rawBoard : ['value' => $rawBoard], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (!is_string($encoded)) {
+            return [
+                'ok' => false,
+                'status' => 'encode_failed',
+                'error' => "Failed to normalize JSON for {$board}",
+            ];
+        }
+        $parsed = grid402_bcb_proibidos_parse_odata_json($encoded, $board);
+        if (empty($parsed['ok'])) {
+            return [
+                'ok' => false,
+                'status' => 'parse_failed',
+                'error' => (string) ($parsed['error'] ?? "Parse failure on {$board}"),
+            ];
+        }
+        $boardsSynced[] = $board;
+        $totalPj += $parsed['pj_rows'];
+        $skippedPf += $parsed['skipped_pf'];
+        foreach ($parsed['by_cnpj'] as $cnpj => $rows) {
+            if (!isset($merged[$cnpj])) {
+                $merged[$cnpj] = [];
+            }
+            $merged[$cnpj] = array_merge($merged[$cnpj], $rows);
+        }
+    }
+
+    if (empty($boardsSynced)) {
+        return [
+            'ok' => false,
+            'status' => 'empty_boards',
+            'error' => 'Provide at least one board key: QGP or QGI.',
+        ];
+    }
+
+    $upstreamSkipped = max(0, (int) ($boardsPayload['skipped_pf_upstream'] ?? 0));
+    $destFile = grid402_bcb_proibidos_index_file($outputDir);
+    $now = time();
+    $payload = [
+        'schema_version' => 1,
+        'source' => 'Banco Central do Brasil (Olinda OData Gepad_QuadrosGeraisInternet — synced snapshot)',
+        'individuals_excluded' => true,
+        'boards_synced' => $boardsSynced,
+        'boards_failed' => [],
+        'updated_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
+        'updated_ts' => $now,
+        'counts' => [
+            'total_cnpjs' => count($merged),
+            'pj_rows' => $totalPj,
+            'skipped_pf' => $skippedPf + $upstreamSkipped,
+        ],
+        'by_cnpj' => $merged,
+    ];
+
+    if (!grid402_atomic_write($destFile, $payload)) {
+        return [
+            'ok' => false,
+            'status' => 'write_failed',
+            'error' => 'Failed to persist bcb_proibidos_index.json',
+            'preserved_previous' => is_file($destFile),
+        ];
+    }
+
+    grid402_bcb_proibidos_load_index(null, true);
+
+    return [
+        'ok' => true,
+        'status' => 'synced',
+        'boards_synced' => $boardsSynced,
+        'updated_at' => $payload['updated_at'],
+        'counts' => $payload['counts'],
+        'index_file' => $destFile,
     ];
 }
 

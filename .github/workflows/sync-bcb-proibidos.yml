@@ -1,0 +1,111 @@
+name: Sync BCB QGP/QGI (Entity-Only)
+
+on:
+  schedule:
+    - cron: '25 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-bcb-proibidos
+  cancel-in-progress: false
+
+jobs:
+  sync-bcb:
+    name: Fetch BCB Olinda QGP/QGI (PJ only) and push snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Fetch, filter Entity-Only (drop all CPF/PF) and upload to Grid402
+        env:
+          GRID402_CRON_SECRET: ${{ secrets.GRID402_CRON_SECRET }}
+          BCB_ODATA_BASE: https://olinda.bcb.gov.br/olinda/servico/Gepad_QuadrosGeraisInternet/versao/v1/odata
+          GRID402_UPLOAD_URL: https://grid402.online/sync_sanctions.php?action=upload_bcb_qgp
+        run: |
+          node --input-type=module <<'EOF'
+          const secret = (process.env.GRID402_CRON_SECRET || '').trim();
+          if (!secret) {
+            console.error('GRID402_CRON_SECRET ausente nos secrets do repositorio.');
+            process.exit(1);
+          }
+
+          const base = process.env.BCB_ODATA_BASE.replace(/\/+$/, '');
+          const uploadUrl = process.env.GRID402_UPLOAD_URL;
+
+          function isValidCnpjDigits(raw) {
+            if (!raw || String(raw).includes('*')) return false;
+            const d = String(raw).replace(/\D/g, '');
+            if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+            const calc = (slice, weights) => {
+              let sum = 0;
+              for (let i = 0; i < weights.length; i++) sum += Number(slice[i]) * weights[i];
+              const rem = sum % 11;
+              return rem < 2 ? 0 : 11 - rem;
+            };
+            const w1 = [5,4,3,2,9,8,7,6,5,4,3,2];
+            const w2 = [6,5,4,3,2,9,8,7,6,5,4,3,2];
+            return Number(d[12]) === calc(d, w1) && Number(d[13]) === calc(d, w2);
+          }
+
+          let skippedPf = 0;
+          const payload = { QGP: [], QGI: [] };
+
+          for (const board of ['QuadroGeralProibidos', 'QuadroGeralInabilitados']) {
+            const key = board === 'QuadroGeralProibidos' ? 'QGP' : 'QGI';
+            const url = `${base}/${board}?$format=json&$top=10000`;
+            const res = await fetch(url, {
+              headers: {
+                'Accept': 'application/json',
+                'User-Agent': 'Grid402-BCB-OpenData-Sync/1.0 (+https://grid402.online)'
+              },
+              signal: AbortSignal.timeout(25000)
+            });
+            if (!res.ok) {
+              throw new Error(`BCB Olinda ${board} respondeu HTTP ${res.status}`);
+            }
+            const json = await res.json();
+            const rows = Array.isArray(json.value) ? json.value : [];
+            for (const row of rows) {
+              const doc = row.CPF_CNPJ ?? row.CNPJ ?? row.CPF ?? '';
+              if (!isValidCnpjDigits(doc)) {
+                skippedPf++;
+                continue;
+              }
+              payload[key].push({
+                CPF_CNPJ: String(doc).replace(/\D/g, ''),
+                Nome: String(row.Nome ?? '').trim(),
+                Penalidade: String(row.Penalidade ?? '').trim(),
+                PAS: String(row.PAS ?? '').trim(),
+                Inicio_do_cumprimento: row.Inicio_do_cumprimento ?? null,
+                Prazo_final_penalidade: row.Prazo_final_penalidade ?? null,
+                Prazo_em_anos: row.Prazo_em_anos ?? null
+              });
+            }
+          }
+
+          payload.skipped_pf_upstream = skippedPf;
+          console.log(`BCB OData OK: QGP_PJ=${payload.QGP.length} QGI_PJ=${payload.QGI.length} skipped_pf=${skippedPf}`);
+
+          const up = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${secret}`
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(20000)
+          });
+          const bodyText = await up.text();
+          if (!up.ok) {
+            console.error(`Upload falhou HTTP ${up.status}: ${bodyText.slice(0, 400)}`);
+            process.exit(1);
+          }
+          console.log('Upload Grid402 OK:', bodyText);
+          EOF
