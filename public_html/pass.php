@@ -227,9 +227,9 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
             <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()" data-i18n="pass.mode.check_btn">Check Balance</button>
         </div>
         <div id="first-topup-coupon-row" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
-            <label for="pass-coupon-input" style="font-size:.84rem;color:var(--muted);">Cupom de 1ª compra (+50%):</label>
-            <input type="text" id="pass-coupon-input" class="input" style="max-width:210px;text-transform:uppercase;" placeholder="EX: BEMVINDO50" value="<?php echo htmlspecialchars(strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['cupom'] ?? $_GET['coupon'] ?? $_GET['ref'] ?? '')) ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
-            <button type="button" class="btn btn-outline" style="width:auto;padding:.58rem .9rem;" onclick="checkCouponPreview()">Aplicar</button>
+            <label for="pass-coupon-input" style="font-size:.84rem;color:var(--muted);" data-i18n="pass.coupon.label"><?php echo $initialHtmlLang === 'pt-BR' ? 'Cupom de 1ª compra (+50%):' : 'First-purchase coupon (+50%):'; ?></label>
+            <input type="text" id="pass-coupon-input" class="input" style="max-width:210px;text-transform:uppercase;" placeholder="<?php echo $initialHtmlLang === 'pt-BR' ? 'EX: BEMVINDO50' : 'E.G.: BEMVINDO50'; ?>" data-i18n-placeholder="pass.coupon.placeholder" value="<?php echo htmlspecialchars(strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['cupom'] ?? $_GET['coupon'] ?? $_GET['ref'] ?? '')) ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+            <button type="button" class="btn btn-outline" style="width:auto;padding:.58rem .9rem;" onclick="checkCouponPreview()" data-i18n="pass.coupon.apply_btn"><?php echo $initialHtmlLang === 'pt-BR' ? 'Aplicar' : 'Apply'; ?></button>
             <span id="pass-coupon-feedback" style="font-size:.82rem;color:var(--muted);"></span>
         </div>
     </section>
@@ -1353,13 +1353,51 @@ async function validateMultiChainPass(btn) {
     }
 }
 
+let lastIssuedPassState = null;
+
+function formatIssuedPassCopy(data, restored, isPt) {
+    const extraCap = data.daily_credit_limit
+        ? (isPt ? ` • Limite diário ${data.daily_credit_limit} cr/dia` : ` • Daily cap ${data.daily_credit_limit} cr/day`)
+        : '';
+    const creditsDisplay = restored && data.sandbox
+        ? (isPt ? 'Passe demo Sandbox' : 'Sandbox demo pass')
+        : data.topup_applied
+            ? (isPt
+                ? `+${data.credits_added || data.credits} adicionados (Saldo: ${data.credits_remaining ?? data.credits} cr)`
+                : `+${data.credits_added || data.credits} added (Balance: ${data.credits_remaining ?? data.credits} cr)`)
+            : (isPt ? `${data.credits} créditos` : `${data.credits} credits`);
+    const meta = (isPt
+        ? `${creditsDisplay} • Válido por ${data.ttl_days || 180} dias${extraCap}`
+        : `${creditsDisplay} • Valid ${data.ttl_days || 180} days${extraCap}`) + (data.sandbox ? ' • SANDBOX' : '');
+    const title = data.topup_applied
+        ? (isPt ? 'Token recarregado!' : 'Token Topped Up!')
+        : (data.promo_code
+            ? (isPt ? `Cupom ${data.promo_code} ativado!` : `Promo ${data.promo_code} Activated!`)
+            : (isPt ? 'Pagamento confirmado!' : 'Payment Confirmed!'));
+    const msg = data.topup_applied
+        ? (isPt
+            ? 'Créditos adicionados diretamente ao seu Session Pass existente, sem trocar a chave.'
+            : 'Credits added directly to your existing Session Pass with zero key changes.')
+        : (data.promo_code
+            ? (isPt
+                ? 'Seu Session Pass promocional está ativo e pronto para uso nas 43 APIs e 45 ferramentas MCP.'
+                : 'Your free promotional Session Pass is active and ready to use across all 43 APIs and 45 MCP tools.')
+            : (isPt
+                ? 'Seu Session Pass está ativo e pronto para uso.'
+                : 'Your Session Pass is active and ready to use.'));
+    return { meta, title, msg };
+}
+
 function showPanel(title, msg, isOk = false) {
     const panel = document.getElementById('mp-status-panel');
     const pill = document.getElementById('mp-status-pill');
+    const isPt = getCouponUiIsPt();
     panel.classList.add('active');
     document.getElementById('mp-panel-title').textContent = title;
     document.getElementById('mp-panel-msg').textContent = msg;
-    pill.textContent = isOk ? 'Active' : 'Awaiting payment...';
+    pill.textContent = isOk
+        ? trPass('pass.panel.active', isPt ? 'Ativo' : 'Active')
+        : trPass('pass.panel.waiting', isPt ? 'Aguardando pagamento...' : 'Awaiting payment...');
     pill.className = 'status-pill' + (isOk ? ' ok' : '');
 }
 function showAssistedPassRecovery(orderId = '') {
@@ -1405,22 +1443,15 @@ function showIssuedPass(data, restored = false) {
     document.getElementById('mp-pix-area').style.display = 'none';
     document.getElementById('mp-success-area').style.display = 'block';
     document.getElementById('mp-token-value').textContent = data.pass_token;
-    const extraCap = data.daily_credit_limit ? ` • Daily cap ${data.daily_credit_limit} cr/day` : '';
-    const creditsDisplay = restored && data.sandbox ? 'Sandbox demo pass' : data.topup_applied
-        ? `+${data.credits_added || data.credits} added (Balance: ${data.credits_remaining ?? data.credits} cr)`
-        : `${data.credits} credits`;
-    document.getElementById('mp-token-meta').textContent = `${creditsDisplay} • Valid ${data.ttl_days || 180} days${extraCap}` + (data.sandbox ? ' • SANDBOX' : '');
+    const isPt = getCouponUiIsPt();
+    lastIssuedPassState = { data, restored };
+    const copy = formatIssuedPassCopy(data, restored, isPt);
+    document.getElementById('mp-token-meta').textContent = copy.meta;
     const curlLine = data.curl_snippet || `curl -s -H "X-Payment: ${data.pass_token}" "${window.location.origin}/api/v1/forex"`;
     const mcpLine = data.mcp_snippet || `GRID402_SESSION_PASS=${data.pass_token} npx -y grid402-mcp`;
     const remoteMcpJson = JSON.stringify({ mcpServers: { grid402: { url: `${window.location.origin}/mcp`, headers: { Authorization: `Bearer ${data.pass_token}` } } } }, null, 2);
     document.getElementById('mp-token-snippet').textContent = `# Remote MCP (Zero Install - Claude / Cursor / Windsurf):\n${remoteMcpJson}\n\n# cURL (sub-15ms):\n${curlLine}\n\n# MCP Server stdio (npx):\n${mcpLine}\n\n# HTTP Header (n8n / Python / Node):\nX-Payment: ${data.pass_token}`;
-    showPanel(
-        data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
-        data.topup_applied
-            ? 'Credits added directly to your existing Session Pass with zero key changes.'
-            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 43 APIs and 45 MCP tools.' : 'Your Session Pass is active and ready to use.'),
-        true
-    );
+    showPanel(copy.title, copy.msg, true);
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas
     if (restored) return;
     if (window.Grid402PassStorage && typeof window.Grid402PassStorage.save === 'function') {
@@ -1441,19 +1472,20 @@ async function testIssuedPassNow(btn) {
     const out = document.getElementById('mp-test-result');
     if (!token || !out) return;
     const orig = btn.textContent;
+    const isPt = getCouponUiIsPt();
     btn.disabled = true;
-    btn.textContent = 'Testing /api/v1/forex...';
+    btn.textContent = isPt ? 'Testando /api/v1/forex...' : 'Testing /api/v1/forex...';
     out.style.display = 'block';
     out.style.borderColor = 'var(--border)';
     out.textContent = '';
     const loadingSpan = document.createElement('span');
     loadingSpan.style.color = 'var(--muted)';
     loadingSpan.style.fontSize = '.86rem';
-    loadingSpan.appendChild(document.createTextNode('Calling '));
+    loadingSpan.appendChild(document.createTextNode(isPt ? 'Chamando ' : 'Calling '));
     const apiCode = document.createElement('code');
     apiCode.textContent = '/api/v1/forex';
     loadingSpan.appendChild(apiCode);
-    loadingSpan.appendChild(document.createTextNode(' with '));
+    loadingSpan.appendChild(document.createTextNode(isPt ? ' com ' : ' with '));
     const hdrCode = document.createElement('code');
     hdrCode.textContent = 'X-Payment';
     loadingSpan.appendChild(hdrCode);
@@ -1479,9 +1511,13 @@ async function testIssuedPassNow(btn) {
             out.style.borderColor = 'var(--green)';
             const headerDiv = document.createElement('div');
             headerDiv.style.cssText = 'font-size:.85rem;color:var(--green);font-weight:700;margin-bottom:.45rem;';
-            headerDiv.appendChild(document.createTextNode(`✓ Live call succeeded (HTTP ${res.status} in ${elapsedMs}ms`));
+            headerDiv.appendChild(document.createTextNode(
+                isPt
+                    ? `✓ Chamada real concluída (HTTP ${res.status} em ${elapsedMs}ms`
+                    : `✓ Live call succeeded (HTTP ${res.status} in ${elapsedMs}ms`
+            ));
             if (remaining !== null) {
-                headerDiv.appendChild(document.createTextNode(' • Credits remaining: '));
+                headerDiv.appendChild(document.createTextNode(isPt ? ' • Créditos restantes: ' : ' • Credits remaining: '));
                 const remStrong = document.createElement('strong');
                 remStrong.textContent = String(remaining);
                 headerDiv.appendChild(remStrong);
@@ -1497,7 +1533,9 @@ async function testIssuedPassNow(btn) {
             const errMsg = (parsed && (parsed.message || parsed.error)) ? (parsed.message || parsed.error) : (`HTTP ${res.status}`);
             const warnDiv = document.createElement('div');
             warnDiv.style.cssText = 'font-size:.85rem;color:var(--warn);font-weight:700;';
-            warnDiv.textContent = `Test returned HTTP ${res.status}: ${String(errMsg)}`;
+            warnDiv.textContent = isPt
+                ? `O teste retornou HTTP ${res.status}: ${String(errMsg)}`
+                : `Test returned HTTP ${res.status}: ${String(errMsg)}`;
             out.appendChild(warnDiv);
         }
     } catch (err) {
@@ -1505,7 +1543,7 @@ async function testIssuedPassNow(btn) {
         out.textContent = '';
         const errDiv = document.createElement('div');
         errDiv.style.cssText = 'font-size:.85rem;color:#EF4444;font-weight:700;';
-        errDiv.textContent = `Network error while testing pass: ${String(err && err.message ? err.message : err)}`;
+        errDiv.textContent = (isPt ? 'Erro de rede ao testar o pass: ' : 'Network error while testing pass: ') + String(err && err.message ? err.message : err);
         out.appendChild(errDiv);
     } finally {
         btn.disabled = false;
@@ -2680,7 +2718,11 @@ const PASS_I18N_EXTRA = {
         'pass.mode.target_label': 'Token de destino:',
         'pass.mode.target_placeholder': 'pass_g402_...',
         'pass.mode.check_btn': 'Consultar Saldo',
+        'pass.coupon.label': 'Cupom de 1ª compra (+50%):',
+        'pass.coupon.placeholder': 'EX: BEMVINDO50',
+        'pass.coupon.apply_btn': 'Aplicar',
         'pass.panel.title': 'Status do Pagamento',
+        'pass.panel.active': 'Ativo',
         'pass.pix.live_text': 'Verificando pagamento automaticamente a cada 2s',
         'pass.pix.countdown_initial': 'Expira em 30:00',
         'pass.pix.verify_now_btn': '🔄 Já paguei — Verificar agora',
@@ -2825,7 +2867,11 @@ const PASS_I18N_EXTRA = {
         'pass.mode.target_label': 'Target token:',
         'pass.mode.target_placeholder': 'pass_g402_...',
         'pass.mode.check_btn': 'Check Balance',
+        'pass.coupon.label': 'First-purchase coupon (+50%):',
+        'pass.coupon.placeholder': 'E.G.: BEMVINDO50',
+        'pass.coupon.apply_btn': 'Apply',
         'pass.panel.title': 'Payment Status',
+        'pass.panel.active': 'Active',
         'pass.pix.live_text': 'Auto-checking payment every 2s',
         'pass.pix.countdown_initial': 'Expires in 30:00',
         'pass.pix.verify_now_btn': '🔄 I already paid — Check now',
@@ -3008,6 +3054,12 @@ function applyLang(lang) {
             fbTopup.style.color = '#FBBF24';
             fbTopup.textContent = getCouponTopupWarningText(norm === 'pt');
         }
+    }
+    if (typeof lastIssuedPassState !== 'undefined' && lastIssuedPassState && document.getElementById('mp-success-area')?.style.display === 'block') {
+        const issuedCopy = formatIssuedPassCopy(lastIssuedPassState.data, lastIssuedPassState.restored, norm === 'pt');
+        const metaEl = document.getElementById('mp-token-meta');
+        if (metaEl) metaEl.textContent = issuedCopy.meta;
+        showPanel(issuedCopy.title, issuedCopy.msg, true);
     }
 
     const flow = document.getElementById('payment-sections-flow');
