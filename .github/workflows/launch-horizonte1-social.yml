@@ -1,0 +1,59 @@
+name: Launch Horizonte 1 Social Campaign
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simular envio sem publicar nas redes'
+        required: false
+        type: boolean
+        default: false
+      only:
+        description: 'Filtrar chaves (ex: linkedin_br,linkedin_global,linkedin_vibe,devto_en,hashnode_en,telegram_kit)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launch-horizonte1-social
+  cancel-in-progress: false
+
+jobs:
+  publish-launch:
+    name: Publish Horizonte 1 Launch Posts (PT-BR & EN)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Run Horizonte 1 Launch Publisher
+        env:
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
+          LINKEDIN_AUTHOR_URN: ${{ secrets.LINKEDIN_AUTHOR_URN }}
+          DEVTO_API_KEY: ${{ secrets.DEVTO_API_KEY }}
+          HASHNODE_TOKEN: ${{ secrets.HASHNODE_TOKEN }}
+          HASHNODE_PUBLICATION_ID: ${{ secrets.HASHNODE_PUBLICATION_ID }}
+          GRID402_TELEGRAM_BOT_TOKEN: ${{ secrets.GRID402_TELEGRAM_BOT_TOKEN }}
+          GRID402_TELEGRAM_CHAT_ID: ${{ secrets.GRID402_TELEGRAM_CHAT_ID }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_ONLY: ${{ inputs.only }}
+        run: |
+          ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          if [ -n "$INPUT_ONLY" ]; then
+            ARGS+=("--only=${INPUT_ONLY}")
+          fi
+          node automation/organic/publish_launch_horizonte1.mjs "${ARGS[@]}"

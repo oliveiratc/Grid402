@@ -33,6 +33,7 @@ export async function publish(item, { env, endpoints, dryRun }) {
         description: String(p.description || ''),
         canonical_url: String(p.canonical_url || ''),
         tags,
+        ...(p.cover_image ? { main_image: String(p.cover_image) } : {}),
       },
     }),
   });

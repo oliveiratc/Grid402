@@ -107,6 +107,7 @@ export async function publish(item, { env, endpoints, dryRun }) {
           contentMarkdown: String(p.body_markdown || ''),
           originalArticleURL: String(p.canonical_url || ''),
           tags,
+          ...(p.cover_image ? { coverImageOptions: { coverImageURL: String(p.cover_image) } } : {}),
         },
       },
     }),
