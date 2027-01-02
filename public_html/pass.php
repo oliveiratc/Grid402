@@ -64,7 +64,7 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
     'title' => $passTitle,
     'description' => $passDesc,
     'path' => '/pass',
-    'card' => 'global',
+    'card' => 'horizonte1-global',
     'locale' => $passLocale,
     'emit_canonical' => true,
     'emit_description' => true,

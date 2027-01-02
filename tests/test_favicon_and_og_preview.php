@@ -116,7 +116,9 @@ try {
     $publicRoutes = [
         ['path' => '/', 'card' => 'og-card-global.png', 'locale' => 'en_US', 'url' => 'https://grid402.online/'],
         ['path' => '/dossie-kyb', 'card' => 'og-card-dossie-kyb.png', 'locale' => 'pt_BR', 'url' => 'https://grid402.online/dossie-kyb'],
-        ['path' => '/pass', 'card' => 'og-card-global.png', 'locale' => 'en_US', 'url' => 'https://grid402.online/pass'],
+        ['path' => '/pass', 'card' => 'social/grid402-horizonte1-global.jpg', 'locale' => 'en_US', 'url' => 'https://grid402.online/pass', 'w' => 1344, 'h' => 756],
+        ['path' => '/apis-para-lovable', 'card' => 'social/grid402-vibe-coding-mcp.jpg', 'locale' => 'pt_BR', 'url' => 'https://grid402.online/apis-para-lovable', 'w' => 1024, 'h' => 1024],
+        ['path' => '/comparar-kyb-brasil', 'card' => 'social/grid402-horizonte1-br.jpg', 'locale' => 'pt_BR', 'url' => 'https://grid402.online/comparar-kyb-brasil', 'w' => 1344, 'h' => 756],
         ['path' => '/catalog', 'card' => 'og-card-global.png', 'locale' => 'en_US', 'url' => 'https://grid402.online/catalog'],
         ['path' => '/agents', 'card' => 'og-card-global.png', 'locale' => 'en_US', 'url' => 'https://grid402.online/agents'],
         ['path' => '/trust', 'card' => 'og-card-global.png', 'locale' => 'en_US', 'url' => 'https://grid402.online/trust'],
@@ -143,8 +145,8 @@ try {
             && str_contains($b, '<meta property="og:url" content="' . $rt['url'] . '">')
             && str_contains($b, '<meta property="og:locale" content="' . $rt['locale'] . '">')
             && str_contains($b, 'https://grid402.online/assets/' . $rt['card'] . '?v=4')
-            && str_contains($b, '<meta property="og:image:width" content="1200">')
-            && str_contains($b, '<meta property="og:image:height" content="630">')
+            && str_contains($b, '<meta property="og:image:width" content="' . ($rt['w'] ?? 1200) . '">')
+            && str_contains($b, '<meta property="og:image:height" content="' . ($rt['h'] ?? 630) . '">')
             && str_contains($b, '<meta name="twitter:card" content="summary_large_image">')
             && str_contains($b, '<meta name="twitter:image" content="https://grid402.online/assets/' . $rt['card'] . '?v=4">'),
             "{$rt['path']} emite Open Graph + Twitter Card válidos ({$rt['card']} / {$rt['locale']})"

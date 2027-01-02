@@ -80,6 +80,13 @@ $schemas = [
     <title><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></title>
     <meta name="description" content="<?= htmlspecialchars($description, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="canonical" href="<?= htmlspecialchars($pageUrl, ENT_QUOTES, 'UTF-8') ?>">
+<?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
+    'title' => $title,
+    'description' => $description,
+    'path' => '/apis-para-lovable',
+    'locale' => 'pt_BR',
+    'card' => 'vibe-coding',
+]); ?>
     <script type="application/ld+json"><?= json_encode($schemas, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
     <style>
         :root {

@@ -52,19 +52,59 @@ function grid402_render_seo_head(array $opts = []): void
 
     $cardKey = strtolower(trim((string) ($opts['card'] ?? 'global')));
     $isKybCard = in_array($cardKey, ['dossie-kyb', 'kyb', 'pt-br'], true);
-    $imagePath = $isKybCard
-        ? "/assets/og-card-dossie-kyb.png?{$ver}"
-        : "/assets/og-card-global.png?{$ver}";
+    $imageType = 'image/png';
+    $imageWidth = 1200;
+    $imageHeight = 630;
+    $defaultLocale = $isKybCard ? 'pt_BR' : 'en_US';
+    $defaultAlt = $isKybCard
+        ? 'Grid402 - Dossiê 360º de CNPJ com Veredito de Risco via Pix a partir de R$ 4,90'
+        : 'Grid402 - 43 M2M APIs for AI Agents & Automated Pipelines via HTTP x402 v2 & MCP';
+
+    if ($cardKey === 'vibe-coding') {
+        $imagePath = "/assets/social/grid402-vibe-coding-mcp.jpg?{$ver}";
+        $imageType = 'image/jpeg';
+        $imageWidth = 1024;
+        $imageHeight = 1024;
+        $defaultLocale = 'pt_BR';
+        $defaultAlt = 'Grid402 - Conecte 43 APIs brasileiras em 1 clique no Lovable, Cursor, Bolt, v0 e n8n';
+    } elseif ($cardKey === 'horizonte1-br') {
+        $imagePath = "/assets/social/grid402-horizonte1-br.jpg?{$ver}";
+        $imageType = 'image/jpeg';
+        $imageWidth = 1344;
+        $imageHeight = 756;
+        $defaultLocale = 'pt_BR';
+        $defaultAlt = 'Grid402 v3.12.0 - 43 APIs Públicas BR. Zero Cadastro PJ.';
+    } elseif ($cardKey === 'horizonte1-global') {
+        $imagePath = "/assets/social/grid402-horizonte1-global.jpg?{$ver}";
+        $imageType = 'image/jpeg';
+        $imageWidth = 1344;
+        $imageHeight = 756;
+        $defaultLocale = 'en_US';
+        $defaultAlt = 'Grid402 v3.12.0 & MCP v2.4.0 - 43 Verifiable APIs and 45 MCP Tools';
+    } else {
+        $imagePath = $isKybCard
+            ? "/assets/og-card-dossie-kyb.png?{$ver}"
+            : "/assets/og-card-global.png?{$ver}";
+    }
+
+    if (!empty($opts['image_path'])) {
+        $imagePath = (string) $opts['image_path'];
+    }
+    if (!empty($opts['image_type'])) {
+        $imageType = (string) $opts['image_type'];
+    }
+    if (!empty($opts['image_width'])) {
+        $imageWidth = (int) $opts['image_width'];
+    }
+    if (!empty($opts['image_height'])) {
+        $imageHeight = (int) $opts['image_height'];
+    }
     $imageUrl = $baseUrl . $imagePath;
 
     $title = trim((string) ($opts['title'] ?? 'Grid402 - Global M2M Data & Network Utilities Oracle'));
-    $description = trim((string) ($opts['description'] ?? '37 M2M public data and network utility APIs for AI agents and automated pipelines settled via HTTP x402 v2, MCP 2.3, and Session Pass.'));
-    $locale = trim((string) ($opts['locale'] ?? ($isKybCard ? 'pt_BR' : 'en_US')));
-    $imageAlt = trim((string) ($opts['image_alt'] ?? (
-        $isKybCard
-            ? 'Grid402 - Dossiê 360º de CNPJ com Veredito de Risco via Pix a partir de R$ 4,90'
-            : 'Grid402 - 37 M2M APIs for AI Agents & Automated Pipelines via HTTP x402 v2 & MCP'
-    )));
+    $description = trim((string) ($opts['description'] ?? '43 M2M public data and network utility APIs for AI agents and automated pipelines settled via HTTP x402 v2, MCP 2.4, and Session Pass.'));
+    $locale = trim((string) ($opts['locale'] ?? $defaultLocale));
+    $imageAlt = trim((string) ($opts['image_alt'] ?? $defaultAlt));
 
     if (!empty($opts['emit_description'])) {
         echo "    <meta name=\"description\" content=\"" . $esc($description) . "\">\n";
@@ -247,9 +287,9 @@ function grid402_render_seo_head(array $opts = []): void
     echo "    <meta property=\"og:url\" content=\"" . $esc($canonicalUrl) . "\">\n";
     echo "    <meta property=\"og:image\" content=\"" . $esc($imageUrl) . "\">\n";
     echo "    <meta property=\"og:image:secure_url\" content=\"" . $esc($imageUrl) . "\">\n";
-    echo "    <meta property=\"og:image:type\" content=\"image/png\">\n";
-    echo "    <meta property=\"og:image:width\" content=\"1200\">\n";
-    echo "    <meta property=\"og:image:height\" content=\"630\">\n";
+    echo "    <meta property=\"og:image:type\" content=\"" . $esc($imageType) . "\">\n";
+    echo "    <meta property=\"og:image:width\" content=\"" . $imageWidth . "\">\n";
+    echo "    <meta property=\"og:image:height\" content=\"" . $imageHeight . "\">\n";
     echo "    <meta property=\"og:image:alt\" content=\"" . $esc($imageAlt) . "\">\n";
     echo "    <meta name=\"twitter:card\" content=\"summary_large_image\">\n";
     echo "    <meta name=\"twitter:title\" content=\"" . $esc($title) . "\">\n";
