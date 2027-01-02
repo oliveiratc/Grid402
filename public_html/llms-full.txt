@@ -437,3 +437,12 @@ Para garantir confianca verificavel em pipelines autonomos e conformidade com LG
   - Manifesto M2M de Governanca: `GET https://grid402.online/.well-known/trust.json` (anunciado globalmente via header HTTP `Link` RFC 8288 `rel="describedby"`).
   - Feeds Legais JSON (`?format=json`): `/terms?format=json`, `/privacy?format=json`, `/cookies?format=json` e `/dpa?format=json`.
   - Centro de Confianca Humano: `GET https://grid402.online/trust` e `GET https://grid402.online/.well-known/security.txt`.
+
+## Horizon 1 BR Regulatory and Utility APIs (6 new services, total 43 services / 45 MCP tools)
+- GET /api/v1/tcu-inidoneos?cnpj=... (0.0050 USDC / 1 cr cached; ?fresh=1 0.0100 USDC / 2 cr) — TCU art. 46 debarment screening (Entity-Only)
+- GET /api/v1/cvm-participants?cnpj=... (0.0050 USDC / 1 cr cached; ?fresh=1 0.0100 USDC / 2 cr) — CVM publicly traded companies via dados.cvm.gov.br
+- GET /api/v1/bcb-proibidos?cnpj=... (0.0050 USDC / 1 cr cached; ?fresh=1 0.0100 USDC / 2 cr) — BCB Olinda QGP/QGI penalties (Entity-Only)
+- POST /api/v1/cnj-extract (0.0050 USDC / 1 cr) — CNJ lawsuit number extractor and Mod-97 validator (zero retention)
+- GET /api/v1/monetary-correction (params: amount, index, start_date, end_date; 0.0050 USDC / 1 cr) — BCB SGS compounded monetary adjustment
+- GET /api/v1/ddd-anatel?ddd=11 (0.0050 USDC / 1 cr) — Anatel PGCN area code lookup with IBGE codes
+- Page: https://grid402.online/apis-para-lovable (Lovable, Cursor, Bolt, v0 and n8n quickstart)

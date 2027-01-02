@@ -82,7 +82,7 @@ Example signed response (truncated):
 }
 ```
 
-### Add All 39 Tools to Claude, Cursor, or Windsurf
+### Add All 45 Tools to Claude, Cursor, or Windsurf
 
 #### Option 1: Remote MCP HTTP (Zero Install — Recommended)
 
@@ -138,7 +138,7 @@ The MCP server runs 3 free Sandbox calls/day automatically. To unlock sub-15ms c
 | **B2B Lead + KYB 360 Enrichment (Email Verify + Dossier + Extract)** | n8n (1-click JSON import) | [`examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json`](examples/n8n/grid402_b2b_lead_kyb_enrichment_workflow.json) |
 | **CNPJ Compliance 360 + CEP Automation** | n8n (no-code workflow) | [`examples/n8n/grid402_cnpj_compliance_workflow.json`](examples/n8n/grid402_cnpj_compliance_workflow.json) |
 | **CNPJ Compliance + Pix Session Pass** | n8n | [`examples/n8n_cnpj_compliance_pix.json`](examples/n8n_cnpj_compliance_pix.json) |
-| **Claude Desktop / Cursor MCP (39 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
+| **Claude Desktop / Cursor MCP (45 tools)** | Node.js / MCP stdio + HTTP | [`mcp/README.md`](mcp/README.md) |
 | **LangChain and CrewAI Tools** | Python (`@tool` wrappers) | [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py) |
 | **Coinbase CDP AgentKit Auto-Pay** | TypeScript and Python | [`integrations/agentkit/README.md`](integrations/agentkit/README.md) |
 | **ElizaOS Autonomous Character Plugin** | TypeScript (`grid402-plugin-elizaos`) | [`integrations/elizaos/README.md`](integrations/elizaos/README.md) |
@@ -185,7 +185,7 @@ Operate KYB workflows directly in the browser without writing code, or test our 
 
 | Service | Endpoint | Price (USDC / Credits) | Description |
 |---|---|---|---|
-| **Operational Status** | `GET /status` | Free | Live health, latencies, 30-day uptime and 37 active services |
+| **Operational Status** | `GET /status` | Free | Live health, latencies, 30-day uptime and 43 active services |
 | **Multi-Service Batch** | `POST /api/v1/batch` | Dynamic item sum (1-5 items) | Bundle multiple paid endpoints in one HTTP request with automatic Session Pass partial refund |
 | **Token Safety Audit** | `GET /api/v1/token-safety?address=...` | `0.0150` (3 cr) | Multi-chain GoPlus and DexScreener risk score (0–100), honeypot/tax flags and liquidity (Base/ETH/Polygon/Arbitrum/Solana) |
 | **Prediction Markets** | `GET /api/v1/prediction-markets?q=...` | `0.0100` (2 cr) | Normalized odds (0–100%), volume and liquidity from Polymarket Gamma and Kalshi Trade API v2 |
@@ -333,11 +333,11 @@ See [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 <br>
 
 [![PayAPI Market](https://img.shields.io/badge/PayAPI_Market-Verified-10B981?logo=checkmarx)](https://payapi.market/api/grid402-brazil-public-data-network-oracle)
-[![x402scan](https://img.shields.io/badge/x402scan-Verified_Server_(36_APIs)-00F0FF)](https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50)
+[![x402scan](https://img.shields.io/badge/x402scan-Verified_Server_(43_APIs)-00F0FF)](https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50)
 [![Grid402 Gateway de Créditos Verificado x402 Brasil](https://x402brasil.com.br/api/badge/grid402-api.svg)](https://x402brasil.com.br/pt/ecossistema)
-[![Glama](https://img.shields.io/badge/Glama-Verified_MCP_(39_Tools)-0052FF)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
+[![Glama](https://img.shields.io/badge/Glama-Verified_MCP_(45_Tools)-0052FF)](https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402)
 [![PayCensus Trust](https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981)](https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html)
-[![SealKeeper](https://img.shields.io/badge/SealKeeper-Verified_Owner_(39_Tools)-10B981)](https://sealkeeper.run/agents/grid402.online/grid402-online)
+[![SealKeeper](https://img.shields.io/badge/SealKeeper-Verified_Owner_(45_Tools)-10B981)](https://sealkeeper.run/agents/grid402.online/grid402-online)
 [![RapidAPI](https://img.shields.io/badge/RapidAPI-3_Live_APIs-0055DA?logo=rapidapi)](https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities)
 [![mcptry](https://mcptry.com/badge/io.github.oliveiratc/grid402)](https://mcptry.com/servers/io.github.oliveiratc/grid402)
 [![Wellknown](https://wellknown.network/agents/grid402-mcp/badge.svg)](https://wellknown.network/agents/grid402-mcp)
@@ -353,7 +353,7 @@ See [`examples/langchain_quickstart.py`](examples/langchain_quickstart.py).
 
 ```text
 ├── smithery.yaml            # Legacy Smithery.ai MCP manifest (accounts/proxy retired Oct 2026)
-├── mcp/                     # Official MCP server package (grid402-mcp, 39 tools)
+├── mcp/                     # Official MCP server package (grid402-mcp, 45 tools)
 ├── sdk/                     # Official JavaScript/TypeScript SDK (npm: grid402)
 ├── python/                  # Official Python SDK (PyPI: grid402)
 ├── integrations/            # Coinbase CDP AgentKit and ElizaOS plugins
@@ -405,3 +405,13 @@ Institutional dossier: [`docs/BASE_GRANTS_AND_CDP_DOSSIER.md`](docs/BASE_GRANTS_
 * **Built an n8n, Make, LangGraph or CrewAI template?** PRs adding new recipes to `examples/` (MIT licensed) are very welcome.
 
 © 2026 **Grid402 Network Intelligence**.
+
+## Horizonte 1: Novas APIs Regulatorias e Utilitarios BR (43 servicos / 45 tools MCP)
+
+- `GET /api/v1/tcu-inidoneos?cnpj=...` (1 cr cached / 2 cr fresh): TCU art. 46 (Entity-Only, Zero-PII)
+- `GET /api/v1/cvm-participants?cnpj=...` (1 cr cached / 2 cr fresh): Companhias abertas CVM (dados.cvm.gov.br)
+- `GET /api/v1/bcb-proibidos?cnpj=...` (1 cr cached / 2 cr fresh): BCB Olinda QGP e QGI (Entity-Only, CPFs descartados)
+- `GET/POST /api/v1/cnj-extract` (1 cr): Extrator e validador Modulo 97-10 de numeros CNJ em RAM (zero retention)
+- `GET /api/v1/monetary-correction` (1 cr): Correcao monetaria composta oficial BCB SGS (ipca, inpc, igpm, igpdi, selic, tr)
+- `GET /api/v1/ddd-anatel` (1 cr): Consulta PGCN Anatel por DDD, UF ou municipio com codigos IBGE
+- Guia para builders: `/apis-para-lovable` (Lovable, Cursor, Bolt, v0 e n8n)

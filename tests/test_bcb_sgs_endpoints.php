@@ -64,7 +64,7 @@ echo "=== Testes Offline BCB SGS OData/REST ===\n\n";
 // ---------------------------------------------------------------------------
 echo "[1/6] Catalogo canonico (36 servicos):\n";
 $services = grid402_get_utility_services();
-bcb_assert(count($services) === 37, 'Catalogo expoe exatamente 37 servicos');
+bcb_assert(count($services) === 43, 'Catalogo expoe exatamente 43 servicos');
 bcb_assert(($services['bcb-sgs']['price_usdc'] ?? '') === '0.0050', 'bcb-sgs custa 0.0050 USDC (1 credito)');
 bcb_assert(($services['inflation-br']['price_usdc'] ?? '') === '0.0050', 'inflation-br custa 0.0050 USDC (1 credito)');
 bcb_assert(($services['macro-br']['price_usdc'] ?? '') === '0.0050', 'macro-br custa 0.0050 USDC (1 credito)');

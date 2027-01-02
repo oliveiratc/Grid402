@@ -48,6 +48,12 @@ require_once __DIR__ . '/services/sec_company.php';
 require_once __DIR__ . '/services/vuln_audit.php';
 require_once __DIR__ . '/services/chain_telemetry.php';
 require_once __DIR__ . '/services/x402_guard.php';
+require_once __DIR__ . '/services/tcu_inidoneos.php';
+require_once __DIR__ . '/services/cvm_participants.php';
+require_once __DIR__ . '/services/bcb_proibidos.php';
+require_once __DIR__ . '/services/cnj_extract.php';
+require_once __DIR__ . '/services/monetary_correction.php';
+require_once __DIR__ . '/services/ddd_anatel.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/pass_checkout.php';
@@ -1042,17 +1048,23 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
         $pixEmail = (string) ($input['email'] ?? '');
         $pixTopup = (string) ($input['topup_token'] ?? '');
         $pixSource = (string) ($input['source'] ?? '');
+        $pixCoupon = (string) ($input['coupon_code'] ?? $input['ref'] ?? '');
         $measurePass = grid402_mp_normalize_source($pixSource) === 'pass';
-        $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass);
+        $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass, true, $pixCoupon);
         // P0-2: Nunca reutilizar ordem Pix pendente sem posse verificada do navegador (evita pagador ficar sem pass_token)
         if (!empty($res['ok']) && !empty($res['reused'])) {
             $reusedOrderId = (string) ($res['order_id'] ?? '');
             if ($reusedOrderId === '' || !grid402_checkout_claim_valid('mp', $reusedOrderId)) {
-                $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass, false);
+                $res = grid402_mp_create_pix($pixTier, $pixEmail, $pixTopup, $pixSource, $measurePass, false, $pixCoupon);
             }
         }
     } elseif ($requestPath === '/api/v1/pass/mp-checkout' && $method === 'POST') {
-        $res = grid402_mp_create_checkout_pro((string) ($input['tier'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
+        $res = grid402_mp_create_checkout_pro(
+            (string) ($input['tier'] ?? ''),
+            (string) ($input['email'] ?? ''),
+            (string) ($input['topup_token'] ?? ''),
+            (string) ($input['coupon_code'] ?? $input['ref'] ?? '')
+        );
     } elseif ($requestPath === '/api/v1/pass/mp-subscribe' && $method === 'POST') {
         $res = grid402_mp_sub_create((string) ($input['plan'] ?? ''), (string) ($input['email'] ?? ''), (string) ($input['topup_token'] ?? ''));
     } elseif ($requestPath === '/api/v1/pass/mp-subscription-status' && $method === 'GET') {
@@ -1186,6 +1198,20 @@ if (str_starts_with($requestPath, '/api/v1/pass/mp-')) {
     exit;
 }
 
+// 1.3a. Previa gratuita de cupom / bonus de 50% na 1a recarga
+if ($requestPath === '/api/v1/pass/promo-preview' && strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET') {
+    grid402_emit_api_cors_headers();
+    require_once __DIR__ . '/services/first_topup_promo.php';
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(grid402_first_topup_preview(
+        (string) ($_GET['tier'] ?? 'starter'),
+        (string) ($_GET['coupon'] ?? $_GET['coupon_code'] ?? $_GET['ref'] ?? ''),
+        (string) ($_GET['topup_token'] ?? '')
+    ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // 1.3b. Checkout Cartao Internacional / Apple Pay em USD via Stripe
 if (str_starts_with($requestPath, '/api/v1/pass/stripe-')) {
     grid402_emit_api_cors_headers();
@@ -1199,7 +1225,8 @@ if (str_starts_with($requestPath, '/api/v1/pass/stripe-')) {
         $tier = (string) ($input['tier'] ?? '');
         $customerEmail = (string) ($input['customer_email'] ?? $input['email'] ?? '');
         $topupPassToken = (string) ($input['topup_pass_token'] ?? $input['topup_token'] ?? '');
-        $res = grid402_stripe_create_checkout($tier, $customerEmail, $topupPassToken);
+        $couponCode = (string) ($input['coupon_code'] ?? $input['ref'] ?? '');
+        $res = grid402_stripe_create_checkout($tier, $customerEmail, $topupPassToken, $couponCode);
     } elseif ($requestPath === '/api/v1/pass/stripe-webhook' && $method === 'POST') {
         $reqHeaders = function_exists('getallheaders') ? (getallheaders() ?: []) : [];
         $hasSig = false;
@@ -1400,7 +1427,7 @@ if ($requestPath === '/api/v1/dossier/pdf') {
 $isStatusRoute = ($requestPath === '/status' || $requestPath === '/api/v1/summary' || $requestPath === '/telemetry');
 $isHomeRoute = ($requestPath === '/' || $requestPath === '/index.php');
 $isVerifyRoute = ($requestPath === '/api/v1/verify' || $apiParam === 'verify');
-$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'x402-guard', 'decripto', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
+$validApiEndpoints = ['summary', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'domain-audit', 'kyb-audit', 'dossier', 'market-snapshot', 'cep', 'cnpj', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br', 'holidays', 'workdays', 'sanctions', 'simples', 'compliance', 'lei', 'abn', 'ofac', 'notarize', 'global-markets', 'extract', 'email-verify', 'token-safety', 'prediction-markets', 'sec-company', 'vuln-audit', 'chain-telemetry', 'x402-guard', 'decripto', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos', 'cnj-extract', 'monetary-correction', 'ddd-anatel', 'batch', 'pass', 'pass-emitir', 'pass-balance', 'pass-limits', 'pass-statement', 'pass-solana-context'];
 $isValidApiAction = in_array($apiParam, $validApiEndpoints, true);
 $isInstitutionalRoute = in_array($requestPath, ['/about', '/contact', '/terms', '/privacy', '/cookies', '/dpa', '/admin', '/dashboard', '/agents'], true);
 
@@ -1464,6 +1491,12 @@ if (!$isHomeRoute && !$isStatusRoute && !$isValidApiAction && !$isInstitutionalR
                 '/api/v1/chain-telemetry',
                 '/api/v1/x402-guard',
                 '/api/v1/decripto',
+                '/api/v1/tcu-inidoneos',
+                '/api/v1/cvm-participants',
+                '/api/v1/bcb-proibidos',
+                '/api/v1/cnj-extract',
+                '/api/v1/monetary-correction',
+                '/api/v1/ddd-anatel',
                 '/api/v1/batch',
                 '/api/v1/dossier',
                 '/api/v1/pass',
@@ -1809,6 +1842,36 @@ function grid402_dispatch_data_service(string $slug, array $params = [], bool $i
                 (string) ($params['abn'] ?? ''),
                 (string) ($params['acn'] ?? '')
             );
+        case 'tcu-inidoneos':
+            return grid402_service_tcu_inidoneos(
+                (string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'),
+                !empty($params['fresh'])
+            );
+        case 'cvm-participants':
+            return grid402_service_cvm_participants(
+                (string) ($params['cnpj'] ?? $params['code'] ?? '33000167000101'),
+                !empty($params['fresh'])
+            );
+        case 'bcb-proibidos':
+            return grid402_service_bcb_proibidos(
+                (string) ($params['cnpj'] ?? $params['code'] ?? '00000000000191'),
+                !empty($params['fresh'])
+            );
+        case 'cnj-extract':
+            return grid402_service_cnj_extract((string) ($params['text'] ?? ''));
+        case 'monetary-correction':
+            return grid402_service_monetary_correction(
+                $params['amount'] ?? '',
+                (string) ($params['index'] ?? 'ipca'),
+                (string) ($params['start_date'] ?? ''),
+                (string) ($params['end_date'] ?? '')
+            );
+        case 'ddd-anatel':
+            return grid402_service_ddd_anatel(
+                isset($params['ddd']) ? (string) $params['ddd'] : null,
+                isset($params['uf']) ? (string) $params['uf'] : null,
+                isset($params['municipio']) ? (string) $params['municipio'] : null
+            );
         default:
             return [
                 'success' => false,
@@ -2002,7 +2065,7 @@ if ($isValidApiAction) {
     $isKybAudit = ($apiParam === 'kyb-audit');
     $isOfac = ($apiParam === 'ofac');
     $isCompositeMedium = in_array($apiParam, ['domain-audit', 'market-snapshot', 'token-safety'], true);
-    $isTwoCreditTier = in_array($apiParam, ['cnpj', 'lei', 'abn', 'sanctions', 'simples', 'prediction-markets', 'sec-company'], true);
+    $isTwoCreditTier = in_array($apiParam, ['cnpj', 'lei', 'abn', 'sanctions', 'simples', 'prediction-markets', 'sec-company', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos'], true);
 
     $batchPreCheck = null;
     $reqMethodUpperApi = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -2094,8 +2157,8 @@ if ($isValidApiAction) {
     } elseif ($isCompositeMedium) {
         $servicePriceDisplay = '0.0150';
         $servicePriceRaw = 15000; // 0.015000 USDC (3 creditos)
-    } elseif (in_array($apiParam, ['cnpj', 'sanctions'], true) && !grid402_request_wants_fresh()) {
-        // Modo cached (padrão): pode servir cache de até 7 dias (cnpj) / 6h (sanctions), com data_as_of na resposta
+    } elseif (in_array($apiParam, ['cnpj', 'sanctions', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos'], true) && !grid402_request_wants_fresh()) {
+        // Modo cached (padrão): pode servir cache com data_as_of na resposta
         $servicePriceDisplay = ($apiParam === 'cnpj') ? GRID402_PRICE_CNPJ : '0.0050';
         $servicePriceRaw = ($apiParam === 'cnpj') ? GRID402_USDC_CNPJ_RAW : 5000; // 0.005000 USDC (1 credito)
     } elseif ($isTwoCreditTier) {
@@ -2108,7 +2171,7 @@ if ($isValidApiAction) {
 
     // Validação prévia defensiva de parâmetros (só rejeita se o parâmetro foi explicitamente enviado e é inválido;
     // quando omitido, o desafio 402 e a execução usam o identificador showcase padrão).
-    $isCnpjEndpoint = in_array($apiParam, ['cnpj', 'sanctions', 'simples', 'compliance', 'dossier'], true);
+    $isCnpjEndpoint = in_array($apiParam, ['cnpj', 'sanctions', 'simples', 'compliance', 'dossier', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos'], true);
     if ($isCnpjEndpoint) {
         $cnpjInputRaw = trim((string) ($_GET['cnpj'] ?? $_GET['code'] ?? ''));
         if ($cnpjInputRaw !== '') {
@@ -2123,6 +2186,59 @@ if ($isValidApiAction) {
                     'cnpj' => $cnpjInputRaw,
                     'code' => 400,
                 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'cnj-extract') {
+        $hasPayHdrCnj = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $cnjDecoded = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+        $cnjTextCheck = (is_array($cnjDecoded) && array_key_exists('text', $cnjDecoded))
+            ? (string) $cnjDecoded['text']
+            : (string) ($_GET['text'] ?? '');
+        $cnjExplicit = (is_array($cnjDecoded) && array_key_exists('text', $cnjDecoded)) || array_key_exists('text', $_GET);
+        if ($cnjExplicit || $hasPayHdrCnj) {
+            if (strlen($cnjTextCheck) > 51200) {
+                http_response_code(413);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'PayloadTooLarge', 'message' => 'Texto excede 50 KB.', 'code' => 413], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (trim($cnjTextCheck) === '') {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'MissingText', 'message' => 'Informe o campo text com ao menos um texto para extração CNJ.', 'code' => 400], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'monetary-correction') {
+        $hasPayHdrMc = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $hasMcQuery = isset($_GET['amount']) || isset($_GET['index']) || isset($_GET['start_date']) || isset($_GET['end_date']);
+        if ($hasMcQuery || $hasPayHdrMc) {
+            $mcValidIdx = array_keys(grid402_monetary_supported_indices());
+            $mcIdx = strtolower(trim((string) ($_GET['index'] ?? 'ipca')));
+            $mcAmt = str_replace(',', '.', trim((string) ($_GET['amount'] ?? '')));
+            $mcStart = trim((string) ($_GET['start_date'] ?? ''));
+            $mcEnd = trim((string) ($_GET['end_date'] ?? ''));
+            if (!in_array($mcIdx, $mcValidIdx, true) || $mcAmt === '' || !is_numeric($mcAmt) || (float) $mcAmt <= 0 || !grid402_monetary_is_valid_date($mcStart) || !grid402_monetary_is_valid_date($mcEnd) || $mcStart > $mcEnd) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'InvalidMonetaryCorrectionParams', 'message' => 'Informe amount > 0, index (ipca|inpc|igpm|igpdi|selic|tr) e start_date <= end_date (YYYY-MM-DD).', 'code' => 400], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'ddd-anatel') {
+        $hasPayHdrDdd = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $hasDddQuery = array_key_exists('ddd', $_GET) || array_key_exists('uf', $_GET) || array_key_exists('municipio', $_GET);
+        if ($hasDddQuery || $hasPayHdrDdd) {
+            $dddCheck = grid402_service_ddd_anatel(
+                isset($_GET['ddd']) ? (string) $_GET['ddd'] : null,
+                isset($_GET['uf']) ? (string) $_GET['uf'] : null,
+                isset($_GET['municipio']) ? (string) $_GET['municipio'] : null
+            );
+            if (($dddCheck['code'] ?? 200) === 400) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode($dddCheck, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 exit;
             }
         }
@@ -2469,7 +2585,60 @@ if ($isValidApiAction) {
                 $previewData = $cnpjResult['preview'];
                 $lockedFields = $cnpjResult['locked_fields'];
             }
-        } elseif ($apiParam === 'cep') {
+        } elseif ($apiParam === 'cnj-extract') {
+        $hasPayHdrCnj = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $cnjDecoded = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+        $cnjTextCheck = (is_array($cnjDecoded) && array_key_exists('text', $cnjDecoded))
+            ? (string) $cnjDecoded['text']
+            : (string) ($_GET['text'] ?? '');
+        $cnjExplicit = (is_array($cnjDecoded) && array_key_exists('text', $cnjDecoded)) || array_key_exists('text', $_GET);
+        if ($cnjExplicit || $hasPayHdrCnj) {
+            if (strlen($cnjTextCheck) > 51200) {
+                http_response_code(413);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'PayloadTooLarge', 'message' => 'Texto excede 50 KB.', 'code' => 413], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (trim($cnjTextCheck) === '') {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'MissingText', 'message' => 'Informe o campo text com ao menos um texto para extração CNJ.', 'code' => 400], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'monetary-correction') {
+        $hasPayHdrMc = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $hasMcQuery = isset($_GET['amount']) || isset($_GET['index']) || isset($_GET['start_date']) || isset($_GET['end_date']);
+        if ($hasMcQuery || $hasPayHdrMc) {
+            $mcValidIdx = array_keys(grid402_monetary_supported_indices());
+            $mcIdx = strtolower(trim((string) ($_GET['index'] ?? 'ipca')));
+            $mcAmt = str_replace(',', '.', trim((string) ($_GET['amount'] ?? '')));
+            $mcStart = trim((string) ($_GET['start_date'] ?? ''));
+            $mcEnd = trim((string) ($_GET['end_date'] ?? ''));
+            if (!in_array($mcIdx, $mcValidIdx, true) || $mcAmt === '' || !is_numeric($mcAmt) || (float) $mcAmt <= 0 || !grid402_monetary_is_valid_date($mcStart) || !grid402_monetary_is_valid_date($mcEnd) || $mcStart > $mcEnd) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'InvalidMonetaryCorrectionParams', 'message' => 'Informe amount > 0, index (ipca|inpc|igpm|igpdi|selic|tr) e start_date <= end_date (YYYY-MM-DD).', 'code' => 400], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'ddd-anatel') {
+        $hasPayHdrDdd = ($paymentProof !== '') || (function_exists('grid402_is_valid_rapidapi_proxy_request') && grid402_is_valid_rapidapi_proxy_request());
+        $hasDddQuery = array_key_exists('ddd', $_GET) || array_key_exists('uf', $_GET) || array_key_exists('municipio', $_GET);
+        if ($hasDddQuery || $hasPayHdrDdd) {
+            $dddCheck = grid402_service_ddd_anatel(
+                isset($_GET['ddd']) ? (string) $_GET['ddd'] : null,
+                isset($_GET['uf']) ? (string) $_GET['uf'] : null,
+                isset($_GET['municipio']) ? (string) $_GET['municipio'] : null
+            );
+            if (($dddCheck['code'] ?? 200) === 400) {
+                http_response_code(400);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode($dddCheck, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+    } elseif ($apiParam === 'cep') {
             $cepInput = (string) ($_GET['code'] ?? $_GET['cep'] ?? '01310100');
             $cepResult = grid402_get_cep_preview($cepInput);
             if (!($cepResult['success'] ?? false)) {
@@ -2643,6 +2812,30 @@ if ($isValidApiAction) {
                 'stateless' => true,
             ];
             $lockedFields = ['coverage_status', 'network_status', 'warnings', 'summary', 'operations', 'csv_export', '_oracle_proof'];
+        } elseif ($apiParam === 'tcu-inidoneos') {
+            $teaser = grid402_teaser_tcu_inidoneos((string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191'));
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'cvm-participants') {
+            $teaser = grid402_teaser_cvm_participants((string) ($_GET['cnpj'] ?? $_GET['code'] ?? '33000167000101'));
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'bcb-proibidos') {
+            $teaser = grid402_teaser_bcb_proibidos((string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191'));
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'cnj-extract') {
+            $teaser = grid402_teaser_cnj_extract();
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'monetary-correction') {
+            $teaser = grid402_teaser_monetary_correction((string) ($_GET['index'] ?? 'ipca'));
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
+        } elseif ($apiParam === 'ddd-anatel') {
+            $teaser = grid402_teaser_ddd_anatel(isset($_GET['ddd']) ? (string) $_GET['ddd'] : null, isset($_GET['uf']) ? (string) $_GET['uf'] : null);
+            $previewData = $teaser['preview'];
+            $lockedFields = $teaser['locked_fields'];
         } elseif ($apiParam === 'batch') {
             $previewData = is_array($batchPreCheck) ? [
                 'mode' => 'POST /api/v1/batch',
@@ -3375,6 +3568,40 @@ if ($isValidApiAction) {
             $result = grid402_service_abn(
                 (string) ($_GET['abn'] ?? ''),
                 (string) ($_GET['acn'] ?? '')
+            );
+            break;
+        case 'tcu-inidoneos':
+            $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
+            $result = grid402_service_tcu_inidoneos($cnpjVal, grid402_request_wants_fresh());
+            break;
+        case 'cvm-participants':
+            $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '33000167000101');
+            $result = grid402_service_cvm_participants($cnpjVal, grid402_request_wants_fresh());
+            break;
+        case 'bcb-proibidos':
+            $cnpjVal = (string) ($_GET['cnpj'] ?? $_GET['code'] ?? '00000000000191');
+            $result = grid402_service_bcb_proibidos($cnpjVal, grid402_request_wants_fresh());
+            break;
+        case 'cnj-extract':
+            $cnjDecodedExec = ($rawRequestBody !== '') ? @json_decode($rawRequestBody, true) : null;
+            $cnjTextExec = (is_array($cnjDecodedExec) && array_key_exists('text', $cnjDecodedExec))
+                ? (string) $cnjDecodedExec['text']
+                : (string) ($_POST['text'] ?? $_GET['text'] ?? '');
+            $result = grid402_service_cnj_extract($cnjTextExec);
+            break;
+        case 'monetary-correction':
+            $result = grid402_service_monetary_correction(
+                $_GET['amount'] ?? '',
+                (string) ($_GET['index'] ?? 'ipca'),
+                (string) ($_GET['start_date'] ?? ''),
+                (string) ($_GET['end_date'] ?? '')
+            );
+            break;
+        case 'ddd-anatel':
+            $result = grid402_service_ddd_anatel(
+                isset($_GET['ddd']) ? (string) $_GET['ddd'] : null,
+                isset($_GET['uf']) ? (string) $_GET['uf'] : null,
+                isset($params['municipio']) ? (string) $params['municipio'] : (isset($_GET['municipio']) ? (string) $_GET['municipio'] : null)
             );
             break;
         case 'batch':
@@ -5528,7 +5755,7 @@ grid402_log_public_visit('/');
                 <span data-i18n-count="<?php echo count($servicesCatalog); ?>" data-solana-enabled="<?php echo (function_exists('grid402_is_solana_public_enabled') && grid402_is_solana_public_enabled()) ? '1' : '0'; ?>" id="badge-live-text"><?php echo $heroNetsPipe; ?> · <?php echo count($servicesCatalog); ?>/<?php echo count($servicesCatalog); ?> Services Operational</span>
             </div>
             <h1 data-i18n="hero.title">Public data and verification for AI agents and humans</h1>
-            <p data-i18n="hero.desc">37 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
+            <p data-i18n="hero.desc">43 verified APIs for KYB, CNPJ, global sanctions, financial series, and network diagnostics. Built for autonomous MCP agents, machine-to-machine HTTP x402 pipelines, and direct human queries without signup or API keys.</p>
             <div class="cta-group">
                 <a href="/pass?tier=starter_usd&amp;lang=en#stripe-usd-section" class="btn btn-primary" data-i18n="hero.btn.stripe">Stripe USD $5 (1,000 credits)</a>
                 <a href="/pass?tier=starter&amp;method=pix&amp;lang=pt" class="btn btn-pix" data-i18n="hero.btn.pix">⚡ Pix R$ 12 (400 credits)</a>
@@ -5536,7 +5763,7 @@ grid402_log_public_visit('/');
                 <a href="#playground" class="btn btn-outline" data-i18n="hero.btn.playground">⚡ Test Sandbox (3/day)</a>
             </div>
             <div class="hero-secondary-links" aria-label="Primary destinations">
-                <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 37 Endpoints →</a>
+                <a href="/catalog" data-i18n="hero.btn.catalog">Pricing &amp; 43 Endpoints →</a>
                 <a href="/agents" data-i18n="hero.btn.agents">AI Agents Hub (x402)</a>
                 <a href="#console" data-i18n="hero.btn.console">Console &amp; SDKs</a>
                 <a href="/llms.txt" data-i18n="hero.btn.llms">llms.txt Documentation</a>
@@ -5558,7 +5785,7 @@ grid402_log_public_visit('/');
                 <h2 data-i18n="tracks.m2m.title">M2M pipelines over HTTP x402</h2>
                 <p data-i18n="tracks.m2m.desc">Settle per request with gasless x402 headers, safe 300s idempotency, and secp256k1 oracle proofs.</p>
                 <div class="audience-track-meta">GET /openapi.json · _oracle_proof</div>
-                <a class="audience-track-link" href="/catalog" data-i18n="tracks.m2m.link">Inspect 37 API endpoints →</a>
+                <a class="audience-track-link" href="/catalog" data-i18n="tracks.m2m.link">Inspect 43 API endpoints →</a>
             </article>
             <article class="audience-track">
                 <h2 data-i18n="tracks.humans.title">Humans and compliance teams</h2>
@@ -5601,6 +5828,7 @@ grid402_log_public_visit('/');
             'x402-guard' => 'POST',
             'decripto' => 'POST',
             'batch' => 'POST',
+            'cnj-extract' => 'GET/POST',
             'email-verify' => 'POST',
             'verify' => 'GET/POST',
         ];
@@ -6286,7 +6514,7 @@ grid402_log_public_visit('/');
                         <span class="card-category">Claude • Cursor • Windsurf • TryPoncho</span>
                     </div>
                     <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem; line-height: 1.5;">
-                        Connect directly to the hosted Grid402 MCP endpoint (39 tools, 1 free daily trial per IP + x402 v2 / Session Pass) without installing Node.js packages.
+                        Connect directly to the hosted Grid402 MCP endpoint (45 tools, 1 free daily trial per IP + x402 v2 / Session Pass) without installing Node.js packages.
                     </p>
                     
                     <div style="margin-bottom: 1rem;">
@@ -6436,21 +6664,21 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
         <!-- Selos Oficiais Verificados (Diretórios MCP, x402 & API Hubs) -->
         <section aria-label="Verified MCP Directory Listings" style="display:flex; flex-direction:column; align-items:center; gap:1rem; margin:2rem 0 2.5rem;">
             <a href="https://mcprush.com/to/grid402-brazil-public-data-network-oracle-mcp?ref=badge" target="_blank" rel="noopener noreferrer" style="display:inline-flex; flex-direction:column; align-items:center; gap:0.45rem; text-decoration:none; line-height:0; border-radius:12px; transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
-                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (39 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
-                <span style="font-size:0.82rem; color:var(--text-muted); line-height:1.4; font-family:var(--font-mono);">mcprush • Grade A (39 Tools)</span>
+                <img src="/assets/mcprush-card.svg" alt="Grid402 — Brazil Public Data and Network Oracle MCP server (45 tools, v2.3.0)" loading="lazy" style="max-width:100%; height:auto; border-radius:12px;">
+                <span style="font-size:0.82rem; color:var(--text-muted); line-height:1.4; font-family:var(--font-mono);">mcprush • Grade A (45 Tools)</span>
             </a>
             <div style="display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:0.65rem;">
                 <a href="https://sealkeeper.run/agents/grid402.online/grid402-online" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(39_Tools)-10B981" alt="SealKeeper Verified Owner (39 Tools)" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/SealKeeper-Verified_Owner_(45_Tools)-10B981" alt="SealKeeper Verified Owner (45 Tools)" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://paycensus.com/s/0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90.html" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/PayCensus_Trust-Multi--Chain_Verified-10B981" alt="PayCensus Trust Multi-Chain Verified" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://glama.ai/mcp/connectors/io.github.oliveiratc/grid402" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(39_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/Glama-Verified_MCP_(45_Tools)-0052FF" alt="Glama Verified MCP" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://www.x402scan.com/server/00294038-51ff-4073-ab29-c59fca221a50" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
-                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(36_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
+                    <img src="https://img.shields.io/badge/x402scan-Verified_Server_(43_APIs)-00F0FF" alt="x402scan Verified Server" loading="lazy" style="height:22px;">
                 </a>
                 <a href="https://rapidapi.com/oliveiratc/api/grid402-open-data-kyb-ai-utilities" target="_blank" rel="noopener noreferrer" style="display:inline-flex; line-height:0;">
                     <img src="https://img.shields.io/badge/RapidAPI-3_Live_APIs-0055DA?logo=rapidapi" alt="RapidAPI 3 Live APIs" loading="lazy" style="height:22px;">
@@ -6476,10 +6704,21 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <div style="margin-top: 4px; font-size: 0.78rem; color: #64748B;" id="footer-copyright-text">
                     © <?php echo date('Y'); ?> Grid402 Network Intelligence. All rights reserved.
                 </div>
+                <?php
+                $homeLegal = function_exists('grid402_legal_identity') ? grid402_legal_identity() : ['is_placeholder' => true];
+                if (empty($homeLegal['is_placeholder'])):
+                ?>
+                <div style="margin-top: 4px; font-size: 0.78rem; color: #94A3B8;">
+                    <?php echo htmlspecialchars((string) $homeLegal['legal_name'], ENT_QUOTES, 'UTF-8'); ?> ·
+                    <?php echo htmlspecialchars((string) $homeLegal['legal_doc'], ENT_QUOTES, 'UTF-8'); ?> ·
+                    <?php echo htmlspecialchars((string) $homeLegal['legal_address'], ENT_QUOTES, 'UTF-8'); ?>
+                </div>
+                <?php endif; ?>
             </div>
             <div>
                 <a href="/about" data-i18n="nav.about">About</a> • 
                 <a href="/contact" data-i18n="nav.contact">Contact</a> • 
+                <a href="/apis-para-lovable">APIs para Lovable</a> • 
                 <a href="/terms" onclick="openLegalModal('terms'); return false;" data-i18n="nav.terms">Terms of Use</a> • 
                 <a href="/privacy" onclick="openLegalModal('privacy'); return false;" data-i18n="nav.privacy">Privacy (LGPD)</a> • 
                 <a href="/openapi.json" target="_blank">OpenAPI 3.1</a> • 
@@ -9142,7 +9381,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Objeto e Fornecimento AS-IS</h3>
                 <p>O <strong>Grid402</strong> é uma infraestrutura global de micro-serviços de dados públicos e utilitários M2M para agentes autônomos e desenvolvedores, fornecida "NO ESTADO EM QUE SE ENCONTRA" (AS-IS).</p>
                 <h3>2. Direito de Uso de Informações Públicas e Licenças Abertas</h3>
-                <p>Todas as 37 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>Todas as 43 APIs operam estritamente sobre fontes públicas abertas e fatos não passíveis de reserva proprietária: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>ASIC Australia</strong> (CC BY 3.0 AU), <strong>OFAC SDN / ONU / AU DFAT</strong> (Domínio Público 17 U.S.C. § 105 / CC BY 4.0), <strong>SEC EDGAR / CISA KEV</strong> (Domínio Público Federal EUA), <strong>BCE / BCB / IBGE</strong> (Diretiva UE 2019/1024, Lei nº 12.527/2011 - LAI e Decreto nº 8.777/2016), <strong>Fatos Econômicos e Algoritmos de Calendário</strong> (Lei nº 9.610/1998 Art. 8º, I, II e IV) e <strong>Protocolos IETF</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. Pagamentos x402 e Session Passes</h3>
                 <p>Os micropagamentos e passes pré-pagos em USDC Multi-Chain (Base, Arbitrum, Polygon, Optimism, Ethereum e Solana SPL) remuneram exclusivamente o processamento computacional e a assinatura criptográfica ECDSA do Oráculo, sendo definitivos e irreversíveis.</p>
                 <h3>4. Direitos Autorais e Propriedade Intelectual Reservados</h3>
@@ -9160,7 +9399,7 @@ curl "https://www.grid402.online/api/v1/cnpj?cnpj=00000000000191" \
                 <h3>1. Purpose and "AS-IS" Provision</h3>
                 <p><strong>Grid402</strong> is a global open-data microservices and M2M network utility gateway for autonomous AI agents and developers, provided strictly "AS-IS".</p>
                 <h3>2. Open Data Legal Basis and Public Domain Rights</h3>
-                <p>All 37 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
+                <p>All 43 endpoints process strictly public-domain and open-licensed records: <strong>GLEIF LEI</strong> (CC0 1.0 Universal), <strong>Australia ASIC / DFAT</strong> (CC BY 3.0 AU / CC BY 4.0, entities only), <strong>US Treasury OFAC SDN / SEC EDGAR / CISA KEV / UN</strong> (Public Domain under 17 U.S.C. § 105), <strong>ECB / Central Bank Indicators</strong> (EU Open Data Directive 2019/1024 & Brazilian Open Data Decree 8.777/2016), <strong>Market Facts & Statutory Calendars</strong> (17 U.S.C. § 102(b) & Law 9.610/1998 Art. 8), and <strong>IETF Standards</strong> (DNS, TLS, BGP/ASN, SMTP/MX/SPF/DMARC, HTTP/HTTPS, RFC 8785).</p>
                 <h3>3. x402 Micropayments and Session Passes</h3>
                 <p>USDC micropayments and Session Passes settled across supported chains (Base, Arbitrum, Polygon, Optimism, Ethereum, and Solana SPL) compensate strictly for computational processing and ECDSA cryptographic attestation, with immediate on-chain finality.</p>
                 <h3>4. Copyright and All Rights Reserved</h3>

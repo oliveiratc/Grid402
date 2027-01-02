@@ -7,7 +7,7 @@ import { settleX402Payment } from './x402_payer.mjs';
 export const DEFAULT_ENDPOINT = process.env.GRID402_ENDPOINT || process.env.GRID402_API_URL || 'https://grid402.online';
 
 /**
- * Definições formais das 39 ferramentas no padrão MCP (37 serviços pagos + summary + pass_balance + verify)
+ * Definições formais das 45 ferramentas no padrão MCP (43 serviços pagos + summary + pass_balance + verify)
  */
 export const MCP_TOOLS_DEFINITIONS = [
   {
@@ -800,6 +800,86 @@ export const MCP_TOOLS_DEFINITIONS = [
       required: ['wallets', 'period'],
     },
   },
+  {
+    name: 'grid402_tcu_inidoneos',
+    description: 'TCU art. 46 Law 8.443/1992 debarment screening for Brazilian legal entities (Zero-PII Entity-Only via CGU/CEIS official index; cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cnpj: { type: 'string', description: '14-digit Brazilian CNPJ number.' },
+        fresh: { type: 'boolean', description: 'Optional live refresh bypass (2 credits).' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: ['cnpj'],
+    },
+  },
+  {
+    name: 'grid402_cvm_participants',
+    description: 'CVM publicly traded company registry lookup by CNPJ via dados.cvm.gov.br (cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cnpj: { type: 'string', description: '14-digit Brazilian CNPJ number.' },
+        fresh: { type: 'boolean', description: 'Optional live refresh bypass (2 credits).' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: ['cnpj'],
+    },
+  },
+  {
+    name: 'grid402_bcb_proibidos',
+    description: 'BCB Olinda OData QGP and QGI corporate penalties screening by CNPJ (strictly Entity-Only, CPFs excluded; cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cnpj: { type: 'string', description: '14-digit Brazilian CNPJ number.' },
+        fresh: { type: 'boolean', description: 'Optional live refresh bypass (2 credits).' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: ['cnpj'],
+    },
+  },
+  {
+    name: 'grid402_cnj_extract',
+    description: 'Transient in-memory extractor and Module 97-10 validator for Brazilian CNJ lawsuit numbers (Resolução CNJ 65/2008) with court decoding and zero retention (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'Raw text up to 50 KB to extract and validate CNJ numbers in RAM.' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: ['text'],
+    },
+  },
+  {
+    name: 'grid402_monetary_correction',
+    description: 'Compounded Brazilian official monetary adjustment via BCB SGS (ipca, inpc, igpm, igpdi, selic, tr) between YYYY-MM-DD dates (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        amount: { type: 'number', description: 'Positive initial BRL amount.' },
+        index: { type: 'string', enum: ['ipca', 'inpc', 'igpm', 'igpdi', 'selic', 'tr'], description: 'Official BCB SGS index.' },
+        start_date: { type: 'string', description: 'Start date (YYYY-MM-DD).' },
+        end_date: { type: 'string', description: 'End date (YYYY-MM-DD).' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: ['amount', 'index', 'start_date', 'end_date'],
+    },
+  },
+  {
+    name: 'grid402_ddd_anatel',
+    description: 'Official Anatel PGCN area code lookup by DDD (11-99), state (UF) or municipality with IBGE codes (0.0050 USDC / 1 credit).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ddd: { type: 'string', description: '2-digit Brazilian area code (e.g. 11).' },
+        uf: { type: 'string', description: '2-letter Brazilian state code (e.g. SP).' },
+        municipio: { type: 'string', description: 'Municipality name search (e.g. Campinas).' },
+        payment_tx_hash: { type: 'string', description: 'Optional Base txHash or Session Pass token.' },
+      },
+      required: [],
+    },
+  },
 ];
 
 /**
@@ -1080,6 +1160,43 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
     case 'decripto_consolidate':
       path = '/api/v1/decripto';
       break;
+    case 'tcu-inidoneos':
+    case 'tcu_inidoneos':
+      path = '/api/v1/tcu-inidoneos';
+      if (params.cnpj) queryParams.set('cnpj', params.cnpj);
+      if (params.fresh) queryParams.set('fresh', '1');
+      break;
+    case 'cvm-participants':
+    case 'cvm_participants':
+      path = '/api/v1/cvm-participants';
+      if (params.cnpj) queryParams.set('cnpj', params.cnpj);
+      if (params.fresh) queryParams.set('fresh', '1');
+      break;
+    case 'bcb-proibidos':
+    case 'bcb_proibidos':
+      path = '/api/v1/bcb-proibidos';
+      if (params.cnpj) queryParams.set('cnpj', params.cnpj);
+      if (params.fresh) queryParams.set('fresh', '1');
+      break;
+    case 'cnj-extract':
+    case 'cnj_extract':
+      path = '/api/v1/cnj-extract';
+      break;
+    case 'monetary-correction':
+    case 'monetary_correction':
+      path = '/api/v1/monetary-correction';
+      if (params.amount !== undefined) queryParams.set('amount', String(params.amount));
+      if (params.index) queryParams.set('index', params.index);
+      if (params.start_date) queryParams.set('start_date', params.start_date);
+      if (params.end_date) queryParams.set('end_date', params.end_date);
+      break;
+    case 'ddd-anatel':
+    case 'ddd_anatel':
+      path = '/api/v1/ddd-anatel';
+      if (params.ddd) queryParams.set('ddd', params.ddd);
+      if (params.uf) queryParams.set('uf', params.uf);
+      if (params.municipio) queryParams.set('municipio', params.municipio);
+      break;
     case 'batch':
       path = '/api/v1/batch';
       break;
@@ -1120,7 +1237,8 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
   const isEmailVerifyPost = service === 'email-verify' || service === 'email_verify';
   const isGuardPost = service === 'x402-guard' || service === 'x402_guard';
   const isDecriptoPost = service === 'decripto' || service === 'decripto_consolidate';
-  const isJsonPost = isBatchPost || isEmailVerifyPost || isGuardPost || isDecriptoPost;
+  const isCnjPost = service === 'cnj-extract' || service === 'cnj_extract';
+  const isJsonPost = isBatchPost || isEmailVerifyPost || isGuardPost || isDecriptoPost || isCnjPost;
   const postBodyStr = isBatchPost
     ? JSON.stringify({ items: Array.isArray(params.items) ? params.items : [] })
     : (isEmailVerifyPost
@@ -1140,7 +1258,9 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
             ...(params.profile !== undefined ? { profile: params.profile } : {}),
             ...(params.networks !== undefined ? { networks: params.networks } : {}),
           })
-          : undefined)));
+          : (isCnjPost
+            ? JSON.stringify({ text: String(params.text ?? '') })
+            : undefined))));
 
   const headers = {
     'Accept': 'application/json',

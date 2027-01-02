@@ -120,9 +120,9 @@ check('README.md documenta 400 / 1.200 / 6.000 créditos',
 // -----------------------------------------------------------------
 // 3. Cobertura 36/36 UP, Proveniência e Uptime 30d
 // -----------------------------------------------------------------
-echo "\n[3/7] Cobertura 37/37 Serviços UP, Proveniência e Histórico Uptime 30d:\n";
+echo "\n[3/7] Cobertura 43/43 Serviços UP, Proveniência e Histórico Uptime 30d:\n";
 $servicesCatalog = grid402_get_utility_services();
-check('Catálogo possui exatamente 37 micro-serviços', count($servicesCatalog) === 37, 'Got: ' . count($servicesCatalog));
+check('Catálogo possui exatamente 43 micro-serviços', count($servicesCatalog) === 43, 'Got: ' . count($servicesCatalog));
 
 if (!is_file(GRID402_FILE_FREE)) {
     ob_start();
@@ -140,8 +140,8 @@ foreach ($servicesCatalog as $key => $meta) {
         $allHaveProvenance = false;
     }
 }
-check('Todos os 37 micro-serviços estão UP em summary_free.json', $allUp);
-check('Todos os 37 micro-serviços possuem upstream_source e cache_ttl_sec', $allHaveProvenance);
+check('Todos os 43 micro-serviços estão UP em summary_free.json', $allUp);
+check('Todos os 43 micro-serviços possuem upstream_source e cache_ttl_sec', $allHaveProvenance);
 $uptimeDays = $summaryFree['uptime_30d']['days'] ?? $summaryFree['uptime_30d'] ?? [];
 check('summary_free.json inclui uptime_30d de 30 dias', is_array($uptimeDays) && count($uptimeDays) === 30);
 

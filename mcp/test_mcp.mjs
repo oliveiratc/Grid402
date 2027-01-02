@@ -23,8 +23,8 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
   console.log('=== Testando Servidor MCP Grid402 ===\n');
 
   // 1. Validação de Schemas das Ferramentas
-  console.log('[1/7] Validando registro e schemas das 39 ferramentas MCP...');
-  assert.strictEqual(MCP_TOOLS_DEFINITIONS.length, 39, 'Deve conter exatamente 39 ferramentas registradas');
+  console.log('[1/7] Validando registro e schemas das 45 ferramentas MCP...');
+  assert.strictEqual(MCP_TOOLS_DEFINITIONS.length, 45, 'Deve conter exatamente 45 ferramentas registradas');
 
   const toolNames = MCP_TOOLS_DEFINITIONS.map(t => t.name);
   const expectedTools = [
@@ -62,6 +62,13 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     'grid402_vuln_audit',
     'grid402_chain_telemetry',
     'grid402_x402_guard',
+    'grid402_decripto_consolidate',
+    'grid402_tcu_inidoneos',
+    'grid402_cvm_participants',
+    'grid402_bcb_proibidos',
+    'grid402_cnj_extract',
+    'grid402_monetary_correction',
+    'grid402_ddd_anatel',
     'grid402_batch',
     'grid402_pass',
     'grid402_pass_balance',
@@ -75,7 +82,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     const def = MCP_TOOLS_DEFINITIONS.find(t => t.name === paidTool);
     assert.ok(def?.inputSchema?.properties?.payment_tx_hash, `Ferramenta ${paidTool} deve expor payment_tx_hash no inputSchema`);
   }
-  console.log('  ✓ Todas as 39 ferramentas MCP validadas com sucesso!');
+  console.log('  ✓ Todas as 45 ferramentas MCP validadas com sucesso!');
 
   // 2. Teste de Consulta Gratuita (summary)
   console.log('\n[2/7] Testando consulta à ferramenta gratuita grid402_summary...');
@@ -316,7 +323,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     delete process.env.GRID402_SANDBOX;
   }
 
-  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.3.0 + 39 tools)...');
+  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.3.3 + 45 tools)...');
   const { spawn } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
@@ -394,11 +401,11 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
   assert.ok(typeof rpcResult.init?.result?.instructions === 'string' && rpcResult.init.result.instructions.includes('GRID402_SESSION_PASS'), 'Handshake initialize deve retornar instructions com orientacoes de Session Pass e sandbox');
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
-  assert.strictEqual(rpcResult.list?.result?.tools?.length, 39, 'tools/list via stdio deve expor exatamente 39 ferramentas');
+  assert.strictEqual(rpcResult.list?.result?.tools?.length, 45, 'tools/list via stdio deve expor exatamente 45 ferramentas');
   assert.deepStrictEqual(rpcResult.list.result.tools, MCP_TOOLS_DEFINITIONS, 'tools/list deve preservar os schemas publicados');
   const stdioSummary = JSON.parse(rpcResult.summary.result.content[0].text);
   assert.deepStrictEqual(stdioSummary, summary, 'Chamada via stdio deve consumir a mesma fixture HTTP');
-  console.log('  ✓ Handshake stdio retornou version=2.3.3, instructions nativas e 39 ferramentas!');
+  console.log('  ✓ Handshake stdio retornou version=2.3.3, instructions nativas e 45 ferramentas!');
 
 }
 

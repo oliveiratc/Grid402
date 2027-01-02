@@ -290,7 +290,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                 'slug' => 'how-ai-agents-pay-for-apis-with-x402-and-mcp',
                 'lang' => 'en',
                 'category' => 'AI Agents & x402',
-                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (39 Tools) · Stripe $5 USD',
+                'badge' => 'Technical Guide · HTTP x402 v2 · MCP (45 Tools) · Stripe $5 USD',
                 'title' => 'How AI Agents Pay for APIs: x402 and MCP | Grid402',
                 'description' => 'Architecture guide on how AI agents discover, authenticate and pay per call for 36 public-data and compliance APIs via HTTP x402 v2, MCP and Stripe.',
                 'h1' => 'How AI Agents Pay for APIs Automatically Using HTTP x402 and MCP',
@@ -311,7 +311,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                     ],
                     [
                         'heading' => 'How should developers connect Claude Desktop or Cursor to MCP tools without exposing private keys?',
-                        'citability_block' => 'One of the biggest adoption blockers for Web3-enabled MCP servers is asking developers to paste an EVM wallet private key directly into a local claude_desktop_config.json file. Grid402 removes that friction by supporting three progressive authentication modes inside the same remote MCP server (/mcp) and npm package (npx -y grid402-mcp) exposing 39 tools. First, every new user automatically gets 3 free daily trial queries per IP via the built-in sandbox mode (X-Payment: demo). Second, developers who prefer standard card billing can purchase a $5.00 USD Stripe Starter Session Pass (1,000 credits valid for 180 days, no crypto wallet required) and export a single scoped GRID402_SESSION_PASS bearer token with sub-15ms latency and optional daily spend limits. Third, fully autonomous on-chain agents can settle per call using EIP-3009 / x402 v2 USDC across Base, Polygon, Arbitrum, Optimism, and Ethereum.',
+                        'citability_block' => 'One of the biggest adoption blockers for Web3-enabled MCP servers is asking developers to paste an EVM wallet private key directly into a local claude_desktop_config.json file. Grid402 removes that friction by supporting three progressive authentication modes inside the same remote MCP server (/mcp) and npm package (npx -y grid402-mcp) exposing 45 tools. First, every new user automatically gets 3 free daily trial queries per IP via the built-in sandbox mode (X-Payment: demo). Second, developers who prefer standard card billing can purchase a $5.00 USD Stripe Starter Session Pass (1,000 credits valid for 180 days, no crypto wallet required) and export a single scoped GRID402_SESSION_PASS bearer token with sub-15ms latency and optional daily spend limits. Third, fully autonomous on-chain agents can settle per call using EIP-3009 / x402 v2 USDC across Base, Polygon, Arbitrum, Optimism, and Ethereum.',
                         'bullets' => [
                             'Machine-readable discovery available at /llms.txt, /openapi.json, /.well-known/mcp.json, and /.well-known/trust.json.',
                             'Flagship MCP tools include grid402_ofac (5-block global sanctions), grid402_lei (GLEIF), grid402_sec_company (SEC EDGAR), grid402_extract (SSRF-safe URL-to-Markdown), and grid402_email_verify (RAM-only Zero-PII).',
@@ -362,7 +362,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'a' => 'Grid402 is strictly fail-closed: it returns HTTP 503 with zero USDC or Session Pass credit deduction and never fabricates mock responses.',
                     ],
                     [
-                        'q' => 'Where can AI agents inspect all 37 services and schemas automatically?',
+                        'q' => 'Where can AI agents inspect all 43 services and schemas automatically?',
                         'a' => 'Agents can read https://grid402.online/llms.txt, https://grid402.online/openapi.json, https://grid402.online/.well-known/mcp.json, and https://grid402.online/.well-known/trust.json.',
                     ],
                 ],
@@ -407,7 +407,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'citability_block' => 'Combining local client-side guardrails with optional remote verification removes both latency bottlenecks and single-vendor lock-in for production AI agent fleets. In layer one, install 402guard-sdk and 402guard-core (MIT license, zero runtime dependencies in core) to run strict PAYMENT-REQUIRED parsing, canonical Base Mainnet (eip155:8453) and Base Sepolia (eip155:84532) asset checks, payTo pinning, punycode detection, prompt-injection heuristics, and atomic per-call, hourly, and daily spend caps entirely offline with zero network fees. In layer two, pass guardUrl pointing to https://grid402.online/api/v1/x402-guard with failOpen set to false to add optional local sanctions screening, Base token_safety summaries for non-canonical assets, Idempotency-Key replay safety, and a secp256k1 ECDSA _oracle_proof signature verifiable for free via POST /api/v1/verify. Our live cross-site check against the free x402 Brasil validator returned score 100/100, verdict ALLOW, and 140 ms latency on production, costing 0.0050 USDC per hosted call or 1 credit inside a $5.00 USD Stripe Pass.',
                         'bullets' => [
                             'Provider-agnostic design: 402guard-sdk works completely offline or with any compatible x402 v2 inspection endpoint.',
-                            'All 36 Grid402 resources are registered on x402scan with 0 warnings, and 39 MCP tools are indexed live on Glama, SealKeeper, and mcptry.',
+                            'All 36 Grid402 resources are registered on x402scan with 0 warnings, and 45 MCP tools are indexed live on Glama, SealKeeper, and mcptry.',
                             'Use X-Payment: demo (3 free daily calls per IP) or a $5.00 USD Stripe Starter Pass (1,000 credits, no crypto wallet required).',
                         ],
                     ],
@@ -512,14 +512,14 @@ if (!function_exists('grid402_get_guides_catalog')) {
                         'bullets' => [
                             'Zero chaves privadas na chamada: a inspeção recebe apenas targetUrl, objeto challenge público e política opcional.',
                             'Com failOpen: false (padrão), qualquer timeout ou erro 503 bloqueia automaticamente o pagamento em vez de liberar cegamente.',
-                            'O mesmo Session Pass libera todas as 37 APIs do catálogo, incluindo token-safety, ofac, kyb-audit e dossier.',
+                            'O mesmo Session Pass libera todas as 43 APIs do catálogo, incluindo token-safety, ofac, kyb-audit e dossier.',
                         ],
                     ],
                     [
                         'heading' => 'Por que combinar x402-guard com Spend Controls no Session Pass?',
                         'text' => 'Enquanto o 402guard-sdk protege o cliente contra endpoints externos hostis, os Spend Controls do Grid402 (limite diário de créditos e lista branca de rotas permitidas no seu token pass_g402_...) protegem sua conta contra bugs internos ou prompts em loop nos fluxos n8n e MCP. As duas barreiras trabalham juntas com latência abaixo de 15 ms.',
                         'bullets' => [
-                            '37/37 recursos verificados no x402scan com 0 avisos e 39 ferramentas MCP indexadas no Glama, SealKeeper e mcptry.',
+                            '43/43 recursos verificados no x402scan com 0 avisos e 45 ferramentas MCP indexadas no Glama, SealKeeper e mcptry.',
                             'Sem necessidade de criptomoeda para começar: teste grátis via X-Payment: demo ou ative o Starter Pass Pix de R$ 12.',
                         ],
                     ],
@@ -597,7 +597,7 @@ if (!function_exists('grid402_get_guides_catalog')) {
                 'updated_at' => '2026-12-26',
                 'author' => 'Grid402 Engineering',
                 'reading_time' => '6 min read',
-                'lead_answer' => 'Beyond protecting HTTP 402 payments with POST /api/v1/x402-guard ($0.0050), autonomous AI agents can run risk and compliance checks through one unified interface: /api/v1/token-safety ($0.0150), /api/v1/ofac ($0.0200), /api/v1/kyb-audit ($0.0250), and /api/v1/dossier ($0.0500), using a $5.00 USD Stripe Session Pass, x402 USDC, or 39 MCP tools.',
+                'lead_answer' => 'Beyond protecting HTTP 402 payments with POST /api/v1/x402-guard ($0.0050), autonomous AI agents can run risk and compliance checks through one unified interface: /api/v1/token-safety ($0.0150), /api/v1/ofac ($0.0200), /api/v1/kyb-audit ($0.0250), and /api/v1/dossier ($0.0500), using a $5.00 USD Stripe Session Pass, x402 USDC, or 45 MCP tools.',
                 'sections' => [
                     [
                         'heading' => 'How do AI agents move from payment guards to full risk and compliance screening?',

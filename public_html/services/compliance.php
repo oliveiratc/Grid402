@@ -16,6 +16,9 @@ require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/cnpj.php';
 require_once __DIR__ . '/cgu_index.php';
 require_once __DIR__ . '/mte_lista_suja_index.php';
+require_once __DIR__ . '/tcu_inidoneos.php';
+require_once __DIR__ . '/cvm_participants.php';
+require_once __DIR__ . '/bcb_proibidos.php';
 
 /**
  * Executa consulta HTTP em endpoint da API do Portal da Transparência da CGU (/ceis ou /cnep).
@@ -714,6 +717,24 @@ function grid402_service_compliance(string $cnpj, bool $bypassCache = false, boo
         $simplesData = ['success' => true, 'optante_simples' => false, 'optante_simei' => false, 'situacao_atual' => 'NAO_OPTANTE'];
     }
 
+    // 3b. Consultas complementares regulatórias (apenas índice local; nunca gera falso negativo se indisponível)
+    $tcuData = grid402_service_tcu_inidoneos($clean, false);
+    $cvmData = grid402_service_cvm_participants($clean, false, null, false);
+    $bcbData = grid402_service_bcb_proibidos($clean, false, null, false);
+
+    $tcuStatus = ($tcuData['cadastros_status']['tcu_inidoneos'] ?? 'UNAVAILABLE');
+    $cvmStatus = ($cvmData['cadastros_status']['cvm_participants'] ?? 'UNAVAILABLE');
+    $bcbStatus = ($bcbData['cadastros_status']['bcb_proibidos'] ?? 'UNAVAILABLE');
+
+    $cadastrosStatus = [
+        'CEIS' => isset($sanctionsData['cadastros_status']['CEIS']) ? strtoupper((string) ($sanctionsData['cadastros_status']['CEIS']['status'] ?? 'OK')) : 'OK',
+        'CNEP' => isset($sanctionsData['cadastros_status']['CNEP']) ? strtoupper((string) ($sanctionsData['cadastros_status']['CNEP']['status'] ?? 'OK')) : 'OK',
+        'LISTA_SUJA_MTE' => isset($sanctionsData['cadastros_status']['LISTA_SUJA_MTE']) ? strtoupper((string) ($sanctionsData['cadastros_status']['LISTA_SUJA_MTE']['status'] ?? 'UNAVAILABLE')) : 'UNAVAILABLE',
+        'tcu_inidoneos' => $tcuStatus,
+        'cvm_participants' => $cvmStatus,
+        'bcb_proibidos' => $bcbStatus,
+    ];
+
     // 4. Algoritmo Determinístico de Pontuação de Risco (Score 0 a 100)
     $score = 100;
     $flags = [];
@@ -734,6 +755,33 @@ function grid402_service_compliance(string $cnpj, bool $bypassCache = false, boo
             'tipo' => 'CRITICO',
             'codigo' => 'SANCAO_CGU_ATIVA',
             'descricao' => 'Empresa possui sanções administrativas ativas registradas no CEIS ou CNEP.',
+        ];
+    }
+
+    // Não penaliza duplamente se o apontamento TCU já veio consolidado dentro de has_sanctions (CGU CEIS)
+    if ($tcuStatus === 'HIT' && empty($sanctionsData['has_sanctions'])) {
+        $score -= 70;
+        $flags[] = [
+            'tipo' => 'CRITICO',
+            'codigo' => 'TCU_INIDONEO_ATIVO',
+            'descricao' => 'Empresa consta como licitante inidôneo declarado pelo TCU (art. 46 da Lei 8.443/1992).',
+        ];
+    }
+
+    if ($bcbStatus === 'HIT') {
+        $score -= 50;
+        $flags[] = [
+            'tipo' => 'CRITICO',
+            'codigo' => 'BCB_PROIBIDO_OU_INABILITADO',
+            'descricao' => 'Empresa possui registro ativo nos quadros oficiais QGP/QGI do Banco Central (Entity-Only).',
+        ];
+    }
+
+    if ($cvmStatus === 'REGISTERED') {
+        $flags[] = [
+            'tipo' => 'INFO',
+            'codigo' => 'CVM_COMPANHIA_ABERTA',
+            'descricao' => 'Empresa possui registro como companhia aberta/regulada na CVM.',
         ];
     }
 
@@ -775,6 +823,29 @@ function grid402_service_compliance(string $cnpj, bool $bypassCache = false, boo
         'status' => $status,
         'classification_engine' => 'deterministic_rule_based',
         'flags' => $flags,
+        'cadastros_status' => $cadastrosStatus,
+        'regulatory_checks' => [
+            'tcu_inidoneos' => [
+                'status' => $tcuStatus,
+                'found' => ($tcuStatus === 'HIT'),
+                'total_records' => (int) ($tcuData['total_records'] ?? 0),
+                'data_as_of' => $tcuData['data_as_of'] ?? null,
+            ],
+            'cvm_participants' => [
+                'status' => $cvmStatus,
+                'found' => ($cvmStatus === 'REGISTERED'),
+                'cvm_code' => $cvmData['cvm_code'] ?? null,
+                'situation' => $cvmData['situation'] ?? null,
+                'dataset_as_of' => $cvmData['dataset_as_of'] ?? null,
+            ],
+            'bcb_proibidos' => [
+                'status' => $bcbStatus,
+                'found' => ($bcbStatus === 'HIT'),
+                'total_records' => (int) ($bcbData['total_records'] ?? 0),
+                'individuals_excluded' => true,
+                'data_as_of' => $bcbData['data_as_of'] ?? null,
+            ],
+        ],
         'summary' => [
             'situacao_cadastral' => $situacaoCadastral,
             'has_sanctions' => !empty($sanctionsData['has_sanctions']),

@@ -55,7 +55,7 @@ function grid402_build_well_known_x402_manifest(): array {
         $resources[] = [
             'resource' => $canonicalBase . '/api/v1/' . $slug,
             'type' => 'http',
-            'method' => (in_array($slug, ['batch', 'x402-guard', 'email-verify', 'decripto'], true) ? 'POST' : 'GET'),
+            'method' => (in_array($slug, ['batch', 'x402-guard', 'email-verify', 'decripto', 'cnj-extract'], true) ? 'POST' : 'GET'),
             'description' => $desc,
             'accepts' => grid402_build_accepts($priceRaw, $slug),
         ];

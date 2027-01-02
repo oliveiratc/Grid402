@@ -20,6 +20,7 @@ if (is_file(dirname(__DIR__) . '/logger.php')) {
     require_once dirname(__DIR__) . '/logger.php';
 }
 require_once __DIR__ . '/pass.php';
+require_once __DIR__ . '/first_topup_promo.php';
 if (is_file(__DIR__ . '/mailer.php')) {
     require_once __DIR__ . '/mailer.php';
 }
@@ -378,7 +379,7 @@ function grid402_mp_client_ip_hmac(): string {
 /**
  * Cria cobranca Pix transparente para o pacote escolhido (com suporte opcional a topup_token, source e controle de reuso).
  */
-function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = '', bool $measurePass = false, bool $allowReuse = true): array {
+function grid402_mp_create_pix(string $tier, string $email = '', string $topupToken = '', string $source = '', bool $measurePass = false, bool $allowReuse = true, string $couponCode = ''): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
@@ -438,6 +439,7 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         ? (int) grid402_env('GRID402_MP_PIX_RATE_LIMIT_10M', '8')
         : 8;
     $normEmailKey = strtolower((string) ($customerEmail ?? ''));
+    $normCouponKey = function_exists('grid402_first_topup_normalize_coupon') ? grid402_first_topup_normalize_coupon($couponCode) : '';
 
     $preGate = grid402_mp_with_orders(static function (array &$store) use (
         $now,
@@ -448,6 +450,7 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         $cleanTopupToken,
         $ipHmac,
         $normEmailKey,
+        $normCouponKey,
         $cleanSource,
         $measurePass,
         $allowReuse
@@ -481,6 +484,9 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
                     continue;
                 }
                 if (strtolower((string) ($o['payer_email'] ?? '')) !== $normEmailKey) {
+                    continue;
+                }
+                if ((string) ($o['coupon_code'] ?? '') !== $normCouponKey) {
                     continue;
                 }
                 if (empty($o['qr_code'])) {
@@ -615,13 +621,25 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         ? grid402_resolve_client_country(null, true, 'BR')
         : 'BR';
 
+    $promoRes = ['applied' => false, 'reason' => 'no_coupon', 'coupon_code' => '', 'bonus_credits' => 0, 'total_credits' => (int) $pkg['credits']];
+    if ($normCouponKey !== '' && function_exists('grid402_first_topup_reserve')) {
+        $promoRes = grid402_first_topup_reserve($orderId, $tierKey, $normCouponKey, (string) ($customerEmail ?? ''), $cleanTopupToken);
+    }
+    $orderBaseCredits = (int) $pkg['credits'];
+    $orderBonusCredits = !empty($promoRes['applied']) ? (int) ($promoRes['bonus_credits'] ?? 0) : 0;
+    $orderTotalCredits = $orderBaseCredits + $orderBonusCredits;
+
     $orderRecord = [
         'order_id' => $orderId,
         'tier' => $pkg['tier'],
         'label' => $pkg['label'],
         'amount_brl' => (float) $pkg['amount_brl'],
         'raw_usdc_units' => (int) $pkg['raw_usdc_units'],
-        'credits' => (int) $pkg['credits'],
+        'base_credits' => $orderBaseCredits,
+        'bonus_credits' => $orderBonusCredits,
+        'credits' => $orderTotalCredits,
+        'coupon_code' => !empty($promoRes['applied']) ? (string) ($promoRes['coupon_code'] ?? '') : '',
+        'promo_reason' => (string) ($promoRes['reason'] ?? ''),
         'ttl_days' => (int) $pkg['ttl_days'],
         'method' => 'pix',
         'source' => $cleanSource,
@@ -720,7 +738,12 @@ function grid402_mp_create_pix(string $tier, string $email = '', string $topupTo
         'tier' => $pkg['tier'],
         'label' => $pkg['label'],
         'amount_brl' => (float) $pkg['amount_brl'],
-        'credits' => (int) $pkg['credits'],
+        'base_credits' => $orderBaseCredits,
+        'bonus_credits' => $orderBonusCredits,
+        'credits' => $orderTotalCredits,
+        'coupon_code' => !empty($promoRes['applied']) ? (string) ($promoRes['coupon_code'] ?? '') : null,
+        'promo_applied' => !empty($promoRes['applied']),
+        'promo_reason' => (string) ($promoRes['reason'] ?? ''),
         'ttl_days' => (int) $pkg['ttl_days'],
         'status' => 'pending',
         'sandbox' => $sandbox,
@@ -839,7 +862,7 @@ function grid402_mp_record_pix_visibility(string $reference): int {
 /**
  * Cria preferencia do Checkout Pro (Cartao / Saldo MP) para o pacote selecionado (com suporte opcional a topup_token).
  */
-function grid402_mp_create_checkout_pro(string $tier, string $email = '', string $topupToken = ''): array {
+function grid402_mp_create_checkout_pro(string $tier, string $email = '', string $topupToken = '', string $couponCode = ''): array {
     $packages = grid402_mp_packages();
     $tierKey = strtolower(trim($tier));
     if (!isset($packages[$tierKey])) {
@@ -920,13 +943,26 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
         ? $cleanProEmail
         : null;
 
+    $normCouponPro = function_exists('grid402_first_topup_normalize_coupon') ? grid402_first_topup_normalize_coupon($couponCode) : '';
+    $promoPro = ['applied' => false, 'reason' => 'no_coupon', 'coupon_code' => '', 'bonus_credits' => 0, 'total_credits' => (int) $pkg['credits']];
+    if ($normCouponPro !== '' && function_exists('grid402_first_topup_reserve')) {
+        $promoPro = grid402_first_topup_reserve($orderId, $tierKey, $normCouponPro, (string) ($customerEmail ?? ''), $cleanTopupToken);
+    }
+    $proBaseCredits = (int) $pkg['credits'];
+    $proBonusCredits = !empty($promoPro['applied']) ? (int) ($promoPro['bonus_credits'] ?? 0) : 0;
+    $proTotalCredits = $proBaseCredits + $proBonusCredits;
+
     $orderRecord = [
         'order_id' => $orderId,
         'tier' => $pkg['tier'],
         'label' => $pkg['label'],
         'amount_brl' => (float) $pkg['amount_brl'],
         'raw_usdc_units' => (int) $pkg['raw_usdc_units'],
-        'credits' => (int) $pkg['credits'],
+        'base_credits' => $proBaseCredits,
+        'bonus_credits' => $proBonusCredits,
+        'credits' => $proTotalCredits,
+        'coupon_code' => !empty($promoPro['applied']) ? (string) ($promoPro['coupon_code'] ?? '') : '',
+        'promo_reason' => (string) ($promoPro['reason'] ?? ''),
         'ttl_days' => (int) $pkg['ttl_days'],
         'method' => 'checkout_pro',
         'status' => 'pending',
@@ -956,7 +992,12 @@ function grid402_mp_create_checkout_pro(string $tier, string $email = '', string
         'tier' => $pkg['tier'],
         'label' => $pkg['label'],
         'amount_brl' => (float) $pkg['amount_brl'],
-        'credits' => (int) $pkg['credits'],
+        'base_credits' => $proBaseCredits,
+        'bonus_credits' => $proBonusCredits,
+        'credits' => $proTotalCredits,
+        'coupon_code' => !empty($promoPro['applied']) ? (string) ($promoPro['coupon_code'] ?? '') : null,
+        'promo_applied' => !empty($promoPro['applied']),
+        'promo_reason' => (string) ($promoPro['reason'] ?? ''),
         'status' => 'pending',
         'sandbox' => $sandbox,
         'preference_id' => $prefId,
@@ -1168,7 +1209,22 @@ function grid402_mp_finalize_approved_order(
     } else {
         // Passo 2 (fora do lock de mp_orders.json): emite Session Pass idempotente em session_passes.json
         $orderTier = strtolower(trim((string) ($orderSnapshot['tier'] ?? '')));
-        if (!$isSandbox && $orderTier === 'micro' && function_exists('grid402_pass_repository')) {
+        $orderBonusCredits = max(0, (int) ($orderSnapshot['bonus_credits'] ?? 0));
+        $orderTotalCredits = max(1, (int) ($orderSnapshot['credits'] ?? 50));
+        if ($orderBonusCredits > 0 && function_exists('grid402_first_topup_redeem')) {
+            grid402_first_topup_redeem($orderId);
+        }
+        if ($orderBonusCredits > 0 && $orderTier !== 'finance_pack' && function_exists('grid402_pass_repository') && method_exists(grid402_pass_repository(), 'issueExactPass')) {
+            $repo = grid402_pass_repository();
+            $issued = $repo->issueExactPass(
+                'mp_pay_' . $mpPaymentId,
+                $orderTotalCredits,
+                max(1, (int) ($orderSnapshot['ttl_days'] ?? 180)),
+                $orderTier !== '' ? $orderTier : 'starter',
+                ((int) ($orderSnapshot['raw_usdc_units'] ?? 2000000)) / 1000000.0,
+                $isSandbox
+            );
+        } elseif (!$isSandbox && $orderTier === 'micro' && function_exists('grid402_pass_repository')) {
             $repo = grid402_pass_repository();
             if (method_exists($repo, 'issueExactPass')) {
                 $issued = $repo->issueExactPass(

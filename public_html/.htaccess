@@ -145,6 +145,7 @@ ServerSignature Off
     # Pagina de compra de Session Pass (linkavel na resposta HTTP 402) e Funil Web PT-BR
     RewriteRule ^pass/?$ pass.php [QSA,L]
     RewriteRule ^dossie-kyb/?$ dossie_kyb.php [QSA,L]
+    RewriteRule ^apis-para-lovable/?$ apis_lovable.php [QSA,L]
     RewriteRule ^lote-cnpj/?$ lote_cnpj.php [QSA,L]
     RewriteRule ^comparar/?$ comparar.php [QSA,L]
     RewriteRule ^comparar-kyb-brasil/?$ comparar.php [QSA,L]

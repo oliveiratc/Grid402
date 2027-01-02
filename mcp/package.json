@@ -1,7 +1,7 @@
 {
   "name": "grid402-mcp",
   "version": "2.3.3",
-  "description": "Official Model Context Protocol (MCP) Server for Grid402 - The Verifiable Data, Web3 Security (x402-guard) and HTTP x402 Payment Layer for Autonomous AI Agents (39 MCP Tools across 37 APIs: x402 Pre-Payment Guard, Token Safety, 5-Block OFAC/DFAT AML, GLEIF LEI, SEC EDGAR, AU ABN/ACN, Package/CVE Vuln Audit, KYB 360 Dossier, Brazil CNPJ/CGU, URL-to-Markdown, Email Verifier, Network Audits) with $5 USD Stripe Pass, Pix BRL, and Multi-Chain x402 USDC.",
+  "description": "Official Model Context Protocol (MCP) Server for Grid402 - The Verifiable Data, Web3 Security (x402-guard) and HTTP x402 Payment Layer for Autonomous AI Agents (45 MCP Tools across 43 APIs: x402 Pre-Payment Guard, Token Safety, 5-Block OFAC/DFAT AML, GLEIF LEI, SEC EDGAR, AU ABN/ACN, Package/CVE Vuln Audit, KYB 360 Dossier, Brazil CNPJ/CGU, URL-to-Markdown, Email Verifier, Network Audits) with $5 USD Stripe Pass, Pix BRL, and Multi-Chain x402 USDC.",
   "type": "module",
   "bin": {
     "grid402-mcp": "index.mjs"

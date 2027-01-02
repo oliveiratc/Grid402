@@ -1635,7 +1635,7 @@ function grid402_build_cost_quote(?string $serviceName, string $priceDisplay, in
         'session_pass_equivalence' => $equivalence,
     ];
 
-    if (in_array($service, ['cnpj', 'sanctions'], true)) {
+    if (in_array($service, ['cnpj', 'sanctions', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos'], true)) {
         $quote['modes'] = [
             'cached' => [
                 'credits_cost' => 1,
@@ -1796,7 +1796,7 @@ function grid402_respond_402(?string $serviceName = null, ?string $errorMessage 
             'description' => 'Test the full response schema for free by sending header X-Payment: demo (' . GRID402_SANDBOX_RATE_LIMIT . ' req/day per IP). For production traffic, pay via x402 v2, Session Pass (Stripe USD Card / Pix / USDC) at ' . $canonicalBase . '/pass, or RapidAPI.',
         ];
     $actionRequiredText = $isPassEndpoint
-        ? "1) Session Pass via Stripe USD Card / Apple Pay (from $5 Starter = 1,000 credits) or Pix BRL (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 37 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
+        ? "1) Session Pass via Stripe USD Card / Apple Pay (from $5 Starter = 1,000 credits) or Pix BRL (from R$ 4.90 Micro / R$ 12 Starter = 400 credits, <15ms): {$canonicalBase}/pass. 2) Pay {$priceDisplay} USDC via x402 v2 PAYMENT-SIGNATURE (gasless via PayAI) or send USDC on-chain and activate via POST {$canonicalBase}/api/v1/pass-emitir {\"txHash\":\"0x...\",\"chain\":\"base\"}. 3) Send your issued token in header X-Payment: pass_g402_<token> across all 43 APIs (or GRID402_SESSION_PASS in grid402-mcp)."
         : "1) Sign x402 v2 PAYMENT-SIGNATURE (gasless on " . ((function_exists('grid402_is_solana_x402_enabled') && grid402_is_solana_x402_enabled()) ? 'Base/Polygon/Arbitrum/Solana' : 'Base/Polygon/Arbitrum') . ") or send {$priceDisplay} USDC ({$priceRawUnits} raw units) and retry with X-Payment: <tx_hash>. 2) Sub-15ms Session Pass (Stripe USD Card / Apple Pay from $5, Pix from R$ 4.90 / Starter R$ 12, or USDC) at {$canonicalBase}/pass -> X-Payment: pass_g402_<token>. 3) Credit Card (USD) on RapidAPI. 4) Free Sandbox (" . GRID402_SANDBOX_RATE_LIMIT . " req/day): X-Payment: demo.";
 
     $payload = [

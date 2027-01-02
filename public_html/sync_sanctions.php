@@ -25,6 +25,9 @@ if (!defined('GRID402_EXEC')) {
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/services/sanctions_index.php';
 require_once __DIR__ . '/services/cgu_index.php';
+require_once __DIR__ . '/services/tcu_inidoneos.php';
+require_once __DIR__ . '/services/cvm_participants.php';
+require_once __DIR__ . '/services/bcb_proibidos.php';
 
 if (!function_exists('grid402_sanctions_feed_definitions')) {
     function grid402_sanctions_feed_definitions(): array {
@@ -393,6 +396,34 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                 ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             }
 
+            $isTestMode = defined('GRID402_TESTING') && GRID402_TESTING === true;
+            $cvmSyncResult = ['ok' => false, 'status' => 'skipped_test_mode'];
+            if (!$isTestMode || is_callable($GLOBALS['grid402_cvm_http_transport'] ?? null)) {
+                try {
+                    $cvmSyncResult = grid402_cvm_sync_index(null, $targetDir, 10);
+                } catch (Throwable $cvmErr) {
+                    $cvmSyncResult = ['ok' => false, 'status' => 'error', 'error' => $cvmErr->getMessage()];
+                }
+            }
+
+            $bcbQgpSyncResult = ['ok' => false, 'status' => 'skipped_test_mode'];
+            if (!$isTestMode || is_callable($GLOBALS['grid402_bcb_proibidos_http_transport'] ?? null)) {
+                try {
+                    $bcbQgpSyncResult = grid402_bcb_proibidos_sync_index($targetDir, 10);
+                } catch (Throwable $bcbErr) {
+                    $bcbQgpSyncResult = ['ok' => false, 'status' => 'error', 'error' => $bcbErr->getMessage()];
+                }
+            }
+
+            $tcuOpenSyncResult = ['ok' => false, 'status' => 'skipped_not_configured'];
+            if (trim((string) grid402_env('GRID402_TCU_OPEN_DATA_URL', '')) !== '') {
+                try {
+                    $tcuOpenSyncResult = grid402_tcu_sync_open_feed(null, $targetDir);
+                } catch (Throwable $tcuErr) {
+                    $tcuOpenSyncResult = ['ok' => false, 'status' => 'error', 'error' => $tcuErr->getMessage()];
+                }
+            }
+
             return [
                 'ok' => true,
                 'target_dir' => $targetDir,
@@ -400,6 +431,9 @@ if (!function_exists('grid402_run_sanctions_sync')) {
                 'degraded_sources' => $degradedSources,
                 'source_statuses' => $sourceStatuses,
                 'cgu_sync' => $cguSyncResult,
+                'cvm_sync' => $cvmSyncResult,
+                'bcb_qgp_sync' => $bcbQgpSyncResult,
+                'tcu_open_sync' => $tcuOpenSyncResult,
                 'manifest' => $manifest,
             ];
         } finally {

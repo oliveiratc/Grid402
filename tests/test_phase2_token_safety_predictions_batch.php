@@ -502,8 +502,8 @@ try {
     ]));
     $toolsList = $rMcpTools['json']['result']['tools'] ?? [];
     $toolNames = array_column($toolsList, 'name');
-    t_assert('Hosted MCP tools/list expoe 39 ferramentas incluindo token_safety, prediction_markets, batch e BCB SGS',
-        count($toolsList) === 39
+    t_assert('Hosted MCP tools/list expoe 45 ferramentas incluindo token_safety, prediction_markets, batch e BCB SGS',
+        count($toolsList) === 45
         && in_array('grid402_token_safety', $toolNames, true)
         && in_array('grid402_prediction_markets', $toolNames, true)
         && in_array('grid402_batch', $toolNames, true)
@@ -518,16 +518,16 @@ try {
             break;
         }
     }
-    t_assert('/.well-known/x402.json lista 36 endpoints pagos com /api/v1/batch em method POST',
-        count($xResources) === 36 && is_array($batchResEntry) && ($batchResEntry['method'] ?? '') === 'POST'
+    t_assert('/.well-known/x402.json lista 42 endpoints pagos com /api/v1/batch em method POST',
+        count($xResources) === 42 && is_array($batchResEntry) && ($batchResEntry['method'] ?? '') === 'POST'
     );
 
     $llmsContent = (string) @file_get_contents(__DIR__ . '/../public_html/llms.txt');
-    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 37 servicos / 39 tools',
+    t_assert('public_html/llms.txt nao contem & nem a palavra Solana e documenta 43 servicos / 45 tools',
         !str_contains($llmsContent, '&')
         && stripos($llmsContent, 'solana') === false
-        && str_contains($llmsContent, '37 Services')
-        && str_contains($llmsContent, '39 tools')
+        && str_contains($llmsContent, '43 Services')
+        && str_contains($llmsContent, '45 tools')
     );
 
 } finally {

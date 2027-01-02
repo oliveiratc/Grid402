@@ -56,6 +56,12 @@ require_once __DIR__ . '/services/vuln_audit.php';
 require_once __DIR__ . '/services/chain_telemetry.php';
 require_once __DIR__ . '/services/x402_guard.php';
 require_once __DIR__ . '/services/decripto.php';
+require_once __DIR__ . '/services/tcu_inidoneos.php';
+require_once __DIR__ . '/services/cvm_participants.php';
+require_once __DIR__ . '/services/bcb_proibidos.php';
+require_once __DIR__ . '/services/cnj_extract.php';
+require_once __DIR__ . '/services/monetary_correction.php';
+require_once __DIR__ . '/services/ddd_anatel.php';
 require_once __DIR__ . '/services/batch.php';
 require_once __DIR__ . '/services/pass.php';
 require_once __DIR__ . '/services/oracle_signer.php';
@@ -340,6 +346,12 @@ function mcp_tools_definitions(): array {
         ['name' => 'grid402_pass_balance', 'description' => 'Free Session Pass balance and Spend Controls telemetry (free).', 'inputSchema' => ['type' => 'object', 'properties' => ['token' => ['type' => 'string', 'description' => 'Session Pass token (pass_g402_...) to inspect.']], 'required' => ['token']], 'annotations' => $localRoAnn],
         ['name' => 'grid402_verify', 'description' => 'Stateless verification of an _oracle_proof ECDSA secp256k1 signature (free).', 'inputSchema' => ['type' => 'object', 'properties' => ['payload' => ['type' => 'object', 'description' => 'Full JSON response object containing the _oracle_proof block to verify.']], 'required' => ['payload']], 'annotations' => $localRoAnn],
         ['name' => 'grid402_decripto_consolidate', 'description' => 'Stateless DeCripto (IN RFB 2.291/2025) USDC consolidation across Base, Polygon, Arbitrum and Solana with BCB PTAX BRL conversion (ECB Frankfurter historical fallback), explicit coverage_status (complete/partial), HTTP 503 fail-closed on total outage, and R$ 35,000 threshold check (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['wallets' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'List of EVM or Solana wallet addresses.'], 'period' => ['type' => 'string', 'description' => 'Monthly period in YYYY-MM format.'], 'profile' => ['type' => 'string', 'enum' => ['PF', 'PJ'], 'description' => 'Taxpayer profile: PF or PJ.'], 'networks' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Optional networks subset.'], 'payment_tx_hash' => $payProp], 'required' => ['wallets', 'period']], 'annotations' => $roAnn],
+        ['name' => 'grid402_tcu_inidoneos', 'description' => 'TCU art. 46 Law 8.443/1992 debarment screening for Brazilian legal entities (Zero-PII Entity-Only via CGU/CEIS official index; cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number.'], 'fresh' => ['type' => 'boolean', 'description' => 'Optional live refresh bypass (2 credits).'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
+        ['name' => 'grid402_cvm_participants', 'description' => 'CVM publicly traded company registry lookup by CNPJ via dados.cvm.gov.br (cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number.'], 'fresh' => ['type' => 'boolean', 'description' => 'Optional live refresh bypass (2 credits).'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
+        ['name' => 'grid402_bcb_proibidos', 'description' => 'BCB Olinda OData QGP and QGI corporate penalties screening by CNPJ (strictly Entity-Only, CPFs excluded; cached 0.0050 USDC / 1 credit, live ?fresh=1 0.0100 USDC / 2 credits).', 'inputSchema' => ['type' => 'object', 'properties' => ['cnpj' => ['type' => 'string', 'description' => '14-digit Brazilian CNPJ number.'], 'fresh' => ['type' => 'boolean', 'description' => 'Optional live refresh bypass (2 credits).'], 'payment_tx_hash' => $payProp], 'required' => ['cnpj']], 'annotations' => $roAnn],
+        ['name' => 'grid402_cnj_extract', 'description' => 'Transient in-memory extractor and Module 97-10 validator for Brazilian CNJ lawsuit numbers (Resolução CNJ 65/2008) with court decoding and zero retention (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['text' => ['type' => 'string', 'description' => 'Raw text up to 50 KB to extract and validate CNJ numbers in RAM.'], 'payment_tx_hash' => $payProp], 'required' => ['text']], 'annotations' => $localRoAnn],
+        ['name' => 'grid402_monetary_correction', 'description' => 'Compounded Brazilian official monetary adjustment via BCB SGS (ipca, inpc, igpm, igpdi, selic, tr) between YYYY-MM-DD dates (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['amount' => ['type' => 'number', 'description' => 'Positive initial BRL amount.'], 'index' => ['type' => 'string', 'description' => 'Index: ipca, inpc, igpm, igpdi, selic or tr.'], 'start_date' => ['type' => 'string', 'description' => 'Start date YYYY-MM-DD.'], 'end_date' => ['type' => 'string', 'description' => 'End date YYYY-MM-DD.'], 'payment_tx_hash' => $payProp], 'required' => ['amount', 'index', 'start_date', 'end_date']], 'annotations' => $roAnn],
+        ['name' => 'grid402_ddd_anatel', 'description' => 'Official Anatel PGCN area code lookup by DDD (11-99), state (UF) or municipality with IBGE codes (0.0050 USDC / 1 credit).', 'inputSchema' => ['type' => 'object', 'properties' => ['ddd' => ['type' => 'string', 'description' => '2-digit Brazilian area code (e.g. 11).'], 'uf' => ['type' => 'string', 'description' => '2-letter Brazilian state code (e.g. SP).'], 'municipio' => ['type' => 'string', 'description' => 'Municipality name search (e.g. Campinas).'], 'payment_tx_hash' => $payProp], 'required' => []], 'annotations' => $localRoAnn],
     ];
 }
 
@@ -656,6 +668,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         'grid402_chain_telemetry' => ['chain-telemetry', null, 5000],
         'grid402_x402_guard' => ['x402-guard', null, 5000],
         'grid402_decripto_consolidate' => ['decripto', null, 5000],
+        'grid402_tcu_inidoneos' => ['tcu-inidoneos', 'cnpj', !empty($arguments['fresh']) ? 10000 : 5000],
+        'grid402_cvm_participants' => ['cvm-participants', 'cnpj', !empty($arguments['fresh']) ? 10000 : 5000],
+        'grid402_bcb_proibidos' => ['bcb-proibidos', 'cnpj', !empty($arguments['fresh']) ? 10000 : 5000],
+        'grid402_cnj_extract' => ['cnj-extract', 'text', 5000],
+        'grid402_monetary_correction' => ['monetary-correction', 'amount', 5000],
+        'grid402_ddd_anatel' => ['ddd-anatel', null, 5000],
         'grid402_batch' => ['batch', 'items', 5000],
         'grid402_pass' => ['pass', null, 2000000],
     ];
@@ -1153,6 +1171,12 @@ function mcp_tool_call($responseId, string $tool, array $arguments, array $param
         ),
         'chain-telemetry' => grid402_service_chain_telemetry((string)($arguments['chain'] ?? 'base')),
         'x402-guard' => grid402_service_x402_guard($arguments, $isSandbox),
+        'tcu-inidoneos' => grid402_service_tcu_inidoneos((string)($arguments['cnpj'] ?? ''), !empty($arguments['fresh'])),
+        'cvm-participants' => grid402_service_cvm_participants((string)($arguments['cnpj'] ?? ''), !empty($arguments['fresh'])),
+        'bcb-proibidos' => grid402_service_bcb_proibidos((string)($arguments['cnpj'] ?? ''), !empty($arguments['fresh'])),
+        'cnj-extract' => grid402_service_cnj_extract((string)($arguments['text'] ?? '')),
+        'monetary-correction' => grid402_service_monetary_correction($arguments['amount'] ?? '', (string)($arguments['index'] ?? 'ipca'), (string)($arguments['start_date'] ?? ''), (string)($arguments['end_date'] ?? '')),
+        'ddd-anatel' => grid402_service_ddd_anatel(isset($arguments['ddd']) ? (string)$arguments['ddd'] : null, isset($arguments['uf']) ? (string)$arguments['uf'] : null, isset($arguments['municipio']) ? (string)$arguments['municipio'] : null),
         'decripto' => (static function () use ($arguments): array {
             $res = grid402_decripto_consolidate($arguments);
             if (!empty($res['ok'])) {

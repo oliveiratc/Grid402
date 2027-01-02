@@ -95,6 +95,7 @@ $directRoutes = [
     '/a2a' => 'a2a.php',
     '/agents' => 'agents.php',
     '/dossie-kyb' => 'dossie_kyb.php',
+    '/apis-para-lovable' => 'apis_lovable.php',
     '/lote-cnpj' => 'lote_cnpj.php',
     '/comparar' => 'comparar.php',
     '/comparar-kyb-brasil' => 'comparar.php',

@@ -226,6 +226,12 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
             <input type="text" id="pass-topup-input" class="input" style="min-width:260px;" placeholder="pass_g402_..." data-i18n-placeholder="pass.mode.target_placeholder" value="<?php echo htmlspecialchars($requestedTopup, ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()" data-i18n="pass.mode.check_btn">Check Balance</button>
         </div>
+        <div id="first-topup-coupon-row" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
+            <label for="pass-coupon-input" style="font-size:.84rem;color:var(--muted);">Cupom de 1ª recarga (+50%):</label>
+            <input type="text" id="pass-coupon-input" class="input" style="max-width:210px;text-transform:uppercase;" placeholder="EX: BEMVINDO50" value="<?php echo htmlspecialchars(strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['cupom'] ?? $_GET['coupon'] ?? $_GET['ref'] ?? '')) ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
+            <button type="button" class="btn btn-outline" style="width:auto;padding:.58rem .9rem;" onclick="checkCouponPreview()">Aplicar</button>
+            <span id="pass-coupon-feedback" style="font-size:.82rem;color:var(--muted);"></span>
+        </div>
     </section>
 
     <!-- Painel Pix / Stripe / Checkout Status -->
@@ -284,7 +290,7 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
             <pre id="mp-token-snippet" style="margin-top:1rem;"></pre>
             <div style="display:flex;gap:.75rem;margin-top:.9rem;flex-wrap:wrap;align-items:center;">
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="https://github.com/oliveiratc/Grid402" target="_blank" rel="noopener noreferrer" data-i18n="pass.success.github">⭐ Star Grid402 on GitHub (MCP &amp; n8n recipes)</a>
-                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 37 APIs</a>
+                <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/catalog" data-i18n="pass.success.catalog">Browse all 43 APIs</a>
                 <a class="btn btn-outline" style="width:auto;padding:.55rem 1rem;" href="/payment-dashboard" data-i18n="pass.success.statement">Open Usage Statement</a>
             </div>
         </div>
@@ -1409,7 +1415,7 @@ function showIssuedPass(data, restored = false) {
         data.topup_applied ? 'Token Topped Up!' : (data.promo_code ? `Promo ${data.promo_code} Activated!` : 'Payment Confirmed!'),
         data.topup_applied
             ? 'Credits added directly to your existing Session Pass with zero key changes.'
-            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 37 APIs and 39 MCP tools.' : 'Your Session Pass is active and ready to use.'),
+            : (data.promo_code ? 'Your free promotional Session Pass is active and ready to use across all 43 APIs and 45 MCP tools.' : 'Your Session Pass is active and ready to use.'),
         true
     );
     // Persiste o token na chave unificada (localStorage + cookie) para reconhecimento em todas as paginas
@@ -1873,6 +1879,7 @@ async function startStripeUsdCheckout(tier, btn) {
                 tier,
                 topup_pass_token: topupPassToken,
                 customer_email: customerEmail,
+                coupon_code: getSelectedCouponCode(),
             }),
         });
         let data = {};
@@ -2160,6 +2167,33 @@ function displayMpPix(pix, resumed) {
     document.getElementById('mp-status-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+function getSelectedCouponCode() {
+    const el = document.getElementById('pass-coupon-input');
+    return el ? el.value.trim().toUpperCase() : '';
+}
+
+async function checkCouponPreview() {
+    const fb = document.getElementById('pass-coupon-feedback');
+    const code = getSelectedCouponCode();
+    if (!fb) return;
+    if (!code) { fb.textContent = ''; return; }
+    const topup = (typeof getSelectedTopupToken === 'function') ? getSelectedTopupToken() : '';
+    try {
+        const res = await fetch('/api/v1/pass/promo-preview?tier=starter&coupon=' + encodeURIComponent(code) + '&topup_token=' + encodeURIComponent(topup));
+        const d = await res.json();
+        if (d.eligible) {
+            fb.style.color = '#34D399';
+            fb.textContent = `Cupom ${d.coupon_code} válido: +50% na 1ª recarga (Starter ${d.base_credits} → ${d.total_credits} créditos).`;
+        } else {
+            fb.style.color = '#FBBF24';
+            fb.textContent = d.message || 'Cupom não elegível.';
+        }
+    } catch (_) {
+        fb.style.color = '#FBBF24';
+        fb.textContent = 'Não foi possível validar o cupom agora.';
+    }
+}
+
 async function startMpPix(tier, btn) {
     if (!ensurePassClickwrapAccepted(null, () => startMpPix(tier, btn), buildClickwrapContext('pix', tier, btn), btn)) return;
     setStripePollProgress(false);
@@ -2193,7 +2227,7 @@ async function startMpPix(tier, btn) {
             method: 'POST',
             referrerPolicy: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tier, email, topup_token: topupToken, source: 'pass' })
+            body: JSON.stringify({ tier, email, topup_token: topupToken, source: 'pass', coupon_code: getSelectedCouponCode() })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -2238,7 +2272,7 @@ async function startMpCheckoutPro(tier, btn) {
         const res = await fetch('/api/v1/pass/mp-checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tier, email, topup_token: topupToken })
+            body: JSON.stringify({ tier, email, topup_token: topupToken, coupon_code: getSelectedCouponCode() })
         });
         const data = await res.json();
         if (!res.ok || !data.ok || !data.checkout_url) {
@@ -2560,7 +2594,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copiar cURL + MCP',
         'pass.success.test_btn': '⚡ Testar Pass Agora (1 crédito)',
         'pass.success.github': '⭐ Favoritar Grid402 no GitHub (receitas MCP e n8n)',
-        'pass.success.catalog': 'Explorar todas as 37 APIs',
+        'pass.success.catalog': 'Explorar todas as 43 APIs',
         'pass.success.statement': 'Abrir Extrato de Consumo',
         'pass.pix_banner.title': '⚡ Ativação Instantânea via Pix BRL (Sem Cadastro / Zero-PII):',
         'pass.pix_banner.desc': ' Comece a partir de <strong>R$ 4,90 (50 créditos / 5 dossiês KYB)</strong> ou escolha <strong>Starter R$ 12 (400 créditos = R$ 0,30/dossiê, melhor custo-benefício)</strong>. Clique em <em>Pagar com Pix</em> — sem cadastro nem e-mail obrigatório.',
@@ -2705,7 +2739,7 @@ const PASS_I18N_EXTRA = {
         'pass.success.copy_snippet': 'Copy cURL + MCP',
         'pass.success.test_btn': '⚡ Test Pass Now (1 credit)',
         'pass.success.github': '⭐ Star Grid402 on GitHub (MCP & n8n recipes)',
-        'pass.success.catalog': 'Browse all 37 APIs',
+        'pass.success.catalog': 'Browse all 43 APIs',
         'pass.success.statement': 'Open Usage Statement',
         'pass.pix_banner.title': '⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):',
         'pass.pix_banner.desc': ' Start from <strong>R$ 4.90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0.30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.',

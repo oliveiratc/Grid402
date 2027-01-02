@@ -42,12 +42,18 @@ if (!function_exists('grid402_render_legal_footer')) {
                 'support_email' => 'contato@grid402.online',
             ];
 
+        $isPlaceholder = !empty($id['is_placeholder']);
         $name = htmlspecialchars((string) $id['legal_name'], ENT_QUOTES, 'UTF-8');
         $doc = htmlspecialchars((string) $id['legal_doc'], ENT_QUOTES, 'UTF-8');
         $addr = htmlspecialchars((string) $id['legal_address'], ENT_QUOTES, 'UTF-8');
         $dpoName = htmlspecialchars((string) $id['dpo_name'], ENT_QUOTES, 'UTF-8');
         $dpoEmail = htmlspecialchars((string) $id['dpo_email'], ENT_QUOTES, 'UTF-8');
         $supEmail = htmlspecialchars((string) $id['support_email'], ENT_QUOTES, 'UTF-8');
+        $brand = htmlspecialchars((string) ($id['operator_brand'] ?? 'Grid402 Network Intelligence'), ENT_QUOTES, 'UTF-8');
+
+        $identityLine = !$isPlaceholder
+            ? '<div><strong>' . $name . '</strong> · Documento: ' . $doc . ' · Endereço: ' . $addr . '</div>'
+            : '<div><strong>' . $brand . '</strong></div>';
 
         return '<footer class="g402-legal-footer no-print" style="margin-top:3rem;padding-top:1.5rem;border-top:1px solid rgba(148,163,184,.16);font-size:.82rem;color:#9AA6B8;line-height:1.6;">'
             . '<div style="display:flex;flex-wrap:wrap;gap:1.15rem;margin-bottom:.75rem;">'
@@ -56,9 +62,10 @@ if (!function_exists('grid402_render_legal_footer')) {
             . '<a href="/cookies" style="color:#E2E8F0;text-decoration:none;">Cookies</a>'
             . '<a href="/dpa" style="color:#E2E8F0;text-decoration:none;">DPA B2B</a>'
             . '<a href="/trust" style="color:#E2E8F0;text-decoration:none;">Trust &amp; Transparência</a>'
+            . '<a href="/apis-para-lovable" style="color:#22D3EE;text-decoration:none;">APIs para Lovable</a>'
             . '<a href="/payment-dashboard" style="color:#E2E8F0;text-decoration:none;">Extrato &amp; Assinaturas</a>'
             . '</div>'
-            . '<div><strong>' . $name . '</strong> · Documento: ' . $doc . ' · Endereço: ' . $addr . '</div>'
+            . $identityLine
             . '<div>Suporte: <a href="mailto:' . $supEmail . '" style="color:#22D3EE;text-decoration:none;">' . $supEmail . '</a> · Encarregado / DPO (' . $dpoName . '): <a href="mailto:' . $dpoEmail . '" style="color:#22D3EE;text-decoration:none;">' . $dpoEmail . '</a></div>'
             . '</footer>';
     }

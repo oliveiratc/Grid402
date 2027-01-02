@@ -941,7 +941,7 @@ $x402scanMaskAddr = static function (?string $addr): string {
             </div>
 
             <div class="panel">
-                <div class="panel-title">Volume Acumulado por Endpoint (37 Micro-Serviços + Rotas Auxiliares)</div>
+                <div class="panel-title">Volume Acumulado por Endpoint (43 Micro-Serviços + Rotas Auxiliares)</div>
                 <div id="service-bars-container">
                     <?php
                     $maxSvc = max(array_values($serviceCounts) ?: [1]);

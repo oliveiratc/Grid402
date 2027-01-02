@@ -21,6 +21,7 @@ if (is_file(dirname(__DIR__) . '/logger.php')) {
     require_once dirname(__DIR__) . '/logger.php';
 }
 require_once __DIR__ . '/pass.php';
+require_once __DIR__ . '/first_topup_promo.php';
 if (is_file(__DIR__ . '/mailer.php')) {
     require_once __DIR__ . '/mailer.php';
 }
@@ -426,7 +427,7 @@ function grid402_stripe_validate_topup_token(string $topupPassToken): array {
  *
  * @return array<string, mixed>
  */
-function grid402_stripe_create_checkout(string $tier, string $customerEmail = '', string $topupPassToken = ''): array {
+function grid402_stripe_create_checkout(string $tier, string $customerEmail = '', string $topupPassToken = '', string $couponCode = ''): array {
     if (grid402_stripe_secret_key() === '') {
         return [
             'ok' => false,
@@ -483,6 +484,15 @@ function grid402_stripe_create_checkout(string $tier, string $customerEmail = ''
     $isSub = ($pkg['mode'] === 'subscription');
     $localId = ($isSub ? 'st_sub_' : 'st_ord_') . bin2hex(random_bytes(8));
 
+    $promoRes = ['applied' => false, 'reason' => 'no_coupon', 'coupon_code' => '', 'bonus_credits' => 0, 'total_credits' => (int) $pkg['credits']];
+    $normCouponStripe = function_exists('grid402_first_topup_normalize_coupon') ? grid402_first_topup_normalize_coupon($couponCode) : '';
+    if ($normCouponStripe !== '' && function_exists('grid402_first_topup_reserve')) {
+        $promoRes = grid402_first_topup_reserve($localId, $tierKey, $normCouponStripe, (string) ($validEmail ?? ''), $cleanTopupToken);
+    }
+    $orderBaseCredits = (int) $pkg['credits'];
+    $orderBonusCredits = (!$isSub && !empty($promoRes['applied'])) ? (int) ($promoRes['bonus_credits'] ?? 0) : 0;
+    $orderTotalCredits = $orderBaseCredits + $orderBonusCredits;
+
     $formParams = [
         'mode' => $pkg['mode'],
         'success_url' => grid402_stripe_success_url(),
@@ -492,9 +502,9 @@ function grid402_stripe_create_checkout(string $tier, string $customerEmail = ''
         'line_items[0][price_data][currency]' => $currency,
         'line_items[0][price_data][unit_amount]' => (int) $pkg['amount_cents'],
         'line_items[0][price_data][product_data][name]' => 'Grid402 ' . $pkg['label'],
-        'line_items[0][price_data][product_data][description]' => 'Prepaid Session Pass (' . number_format((int) $pkg['credits'], 0, '.', ',') . ' credits)',
+        'line_items[0][price_data][product_data][description]' => 'Prepaid Session Pass (' . number_format($orderTotalCredits, 0, '.', ',') . ' credits)',
         'metadata[tier]' => $pkg['tier'],
-        'metadata[credits]' => (string) $pkg['credits'],
+        'metadata[credits]' => (string) $orderTotalCredits,
     ];
 
     if ($isSub) {
@@ -524,6 +534,9 @@ function grid402_stripe_create_checkout(string $tier, string $customerEmail = ''
 
     $resp = grid402_stripe_http('POST', '/v1/checkout/sessions', $formParams, $localId);
     if ($resp['http_code'] < 200 || $resp['http_code'] >= 300 || empty($resp['data']['id']) || empty($resp['data']['url'])) {
+        if (!empty($promoRes['applied']) && function_exists('grid402_first_topup_release')) {
+            grid402_first_topup_release($localId);
+        }
         $detail = grid402_stripe_sanitize_error_detail($resp, 'Failed to create Stripe Checkout Session.');
         grid402_stripe_log_gateway_error('create_checkout', $detail, 502);
         return [
@@ -582,7 +595,11 @@ function grid402_stripe_create_checkout(string $tier, string $customerEmail = ''
             'amount_usd' => (float) $pkg['amount_usd'],
             'raw_usdc_units' => (int) $pkg['raw_usdc_units'],
             'currency' => $currency,
-            'credits' => (int) $pkg['credits'],
+            'base_credits' => $orderBaseCredits,
+            'bonus_credits' => $orderBonusCredits,
+            'credits' => $orderTotalCredits,
+            'coupon_code' => !empty($promoRes['applied']) ? (string) ($promoRes['coupon_code'] ?? '') : '',
+            'promo_reason' => (string) ($promoRes['reason'] ?? ''),
             'ttl_days' => (int) $pkg['ttl_days'],
             'status' => 'pending',
             'sandbox' => !$isLivemode,
@@ -616,7 +633,12 @@ function grid402_stripe_create_checkout(string $tier, string $customerEmail = ''
         'amount_cents' => (int) $pkg['amount_cents'],
         'amount_usd' => (float) $pkg['amount_usd'],
         'currency' => $currency,
-        'credits' => (int) $pkg['credits'],
+        'base_credits' => $orderBaseCredits,
+        'bonus_credits' => $orderBonusCredits,
+        'credits' => $orderTotalCredits,
+        'coupon_code' => (!$isSub && !empty($promoRes['applied'])) ? (string) ($promoRes['coupon_code'] ?? '') : null,
+        'promo_applied' => (!$isSub && !empty($promoRes['applied'])),
+        'promo_reason' => (string) ($promoRes['reason'] ?? ''),
         'ttl_days' => (int) $pkg['ttl_days'],
         'status' => 'pending',
         'topup_pass_token' => ($cleanTopupToken !== '' ? $cleanTopupToken : null),
@@ -879,6 +901,9 @@ function grid402_stripe_finalize_payment_order(array $session): array {
         ];
     } else {
         $txLockKey = 'stripe_sess_' . ($sessionId !== '' ? $sessionId : $orderId);
+        if ((int) ($orderSnapshot['bonus_credits'] ?? 0) > 0 && function_exists('grid402_first_topup_redeem')) {
+            grid402_first_topup_redeem($orderId);
+        }
         $repo = grid402_pass_repository();
         $opening = ['endpoint' => 'stripe_usd', 'outcome' => 'topup'];
         if ($repo instanceof JsonFlockPassRepository) {

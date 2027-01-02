@@ -17,6 +17,7 @@ if (!defined('GRID402_EXEC')) {
     define('GRID402_EXEC', true);
 }
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/includes/legal_footer.php';
 
 $canonicalBase = defined('GRID402_CANONICAL_DOMAIN') ? rtrim((string) GRID402_CANONICAL_DOMAIN, '/') : 'https://grid402.online';
 $pageUrl = $canonicalBase . '/comparar-kyb-brasil';
@@ -185,7 +186,8 @@ $faqSchema = [
         <header class="topbar">
             <a class="brand" href="/">Grid<span>402</span></a>
             <nav class="top-links" aria-label="Navegação principal">
-                <a href="/catalog">Catálogo (37 APIs)</a>
+                <a href="/catalog">Catálogo (43 APIs)</a>
+                <a href="/apis-para-lovable">APIs para Lovable</a>
                 <a href="/dossie-kyb">Dossiê 360</a>
                 <a href="/pass">Session Pass</a>
                 <a href="/trust">Trust Center</a>
@@ -265,6 +267,49 @@ $faqSchema = [
                             <td>Cartão / boleto anual</td>
                             <td>Saldo em plataforma específica</td>
                             <td class="hl"><span class="ok">Pix BRL</span>, Cartão/Apple Pay e <span class="ok">x402 v2</span> (Base/Polygon/Arbitrum)</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 2b. Matriz Preço Aberto vs. Sob Consulta com CNPJ -->
+        <section class="section" id="preco-aberto">
+            <h2>Preço Aberto vs. Sob Consulta com CNPJ</h2>
+            <p class="section-sub">Referência: janeiro de 2027. Comparação de transparência comercial entre o modelo aberto do Grid402 e plataformas de catálogo fechado que exigem cadastro PJ para revelar tarifas.</p>
+            <div class="card table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Dimensão</th>
+                            <th>Plataformas "sob consulta com CNPJ"</th>
+                            <th class="hl">Grid402 (preço aberto)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Visibilidade da tabela</strong></td>
+                            <td>Grande parte das APIs oculta valor unitário até cadastro PJ</td>
+                            <td class="hl"><span class="ok">100% pública</span> (43 serviços em <code>/pricing.json</code> e <code>/catalog</code>)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Recarga mínima de entrada</strong></td>
+                            <td>Frequentemente R$ 50,00+ em saldo pré-pago</td>
+                            <td class="hl"><span class="ok">R$ 4,90 no Pix</span> (Micro) ou <span class="ok">0,0050 USDC</span> por chamada</td>
+                        </tr>
+                        <tr>
+                            <td><strong>TCU, CVM e BCB Proibidos</strong></td>
+                            <td>Cobrança individual ou restrita ao painel PJ</td>
+                            <td class="hl"><span class="ok">R$ 0,019–R$ 0,030</span> (cached) · <code>?fresh=1</code> (2 cr) · Entity-Only</td>
+                        </tr>
+                        <tr>
+                            <td><strong>CNJ, Correção Monetária e DDD</strong></td>
+                            <td>Pacotes separados por vertical</td>
+                            <td class="hl"><span class="ok">R$ 0,019–R$ 0,030</span> (1 cr fixo; CNJ 100% em RAM)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Quando o Grid402 NÃO é a melhor escolha</strong></td>
+                            <td colspan="2">Se você precisa de <strong>WhatsApp/Meta oficial, disparo de SMS, consulta de CPF/parentes/QSA, bureaus de crédito ou histórico veicular/leilão</strong>, um gateway especializado ou bureau licenciado com DPA dedicado para PII é mais adequado.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -371,7 +416,7 @@ print(data["cadastros_consultados"], data["has_sanctions"])</pre>
             </div>
             <div class="code-card hidden" data-panel="mcp">
                 <button class="copy-btn" type="button" data-copy="codeMcp">Copiar</button>
-                <pre id="codeMcp"># 39 ferramentas MCP prontas (Claude, Cursor, VS Code)
+                <pre id="codeMcp"># 45 ferramentas MCP prontas (Claude, Cursor, VS Code)
 GRID402_SESSION_PASS=pass_g402_SEU_TOKEN npx -y grid402-mcp
 
 # Ou endpoint HTTP Streamable remoto:
@@ -397,9 +442,11 @@ GRID402_SESSION_PASS=pass_g402_SEU_TOKEN npx -y grid402-mcp
             <p class="section-sub" style="margin:0 auto 22px;">Rode sua primeira consulta grátis no sandbox ou ative um Micro Pass de R$ 4,90 no Pix em segundos.</p>
             <div class="cta-row" style="justify-content:center;margin-bottom:0;">
                 <a class="btn btn-primary" href="/pass?tier=micro&amp;method=pix">Começar com R$ 4,90 no Pix</a>
-                <a class="btn btn-secondary" href="/catalog">Explorar as 37 APIs</a>
+                <a class="btn btn-secondary" href="/catalog">Explorar as 43 APIs</a>
             </div>
         </section>
+
+        <?php echo grid402_render_legal_footer(); ?>
     </main>
 
     <script>

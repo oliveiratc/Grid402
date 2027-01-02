@@ -475,7 +475,11 @@
             "description": "Set to 1 to bypass the cache and query the official source live (0.0100 USDC, 2 credits). Default cached mode costs 0.0050 USDC (1 credit).",
             "schema": {
               "type": "string",
-              "enum": ["1", "true", "yes"]
+              "enum": [
+                "1",
+                "true",
+                "yes"
+              ]
             }
           }
         ],
@@ -515,23 +519,83 @@
       "get": {
         "summary": "BCB SGS Generic Time-Series Lookup",
         "description": "Queries any Banco Central do Brasil SGS time-series by numeric code (last 1..120 points or 5-year YYYY-MM-DD range) via OData/REST with atomic cache and ECDSA oracle proof (0.0050 USDC).",
-        "tags": ["Indicators"],
-        "parameters": [
-          { "name": "series", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 9999999 }, "description": "Positive integer BCB SGS series code (e.g. 432)." },
-          { "name": "last", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 120 }, "description": "Last N points (1..120, default 12)." },
-          { "name": "start", "in": "query", "required": false, "schema": { "type": "string", "format": "date" }, "description": "Start date YYYY-MM-DD (paired with end, max 5 years)." },
-          { "name": "end", "in": "query", "required": false, "schema": { "type": "string", "format": "date" }, "description": "End date YYYY-MM-DD (paired with start, max 5 years)." }
+        "tags": [
+          "Indicators"
         ],
-        "security": [{ "x402Payment": [] }],
+        "parameters": [
+          {
+            "name": "series",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9999999
+            },
+            "description": "Positive integer BCB SGS series code (e.g. 432)."
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "description": "Last N points (1..120, default 12)."
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Start date YYYY-MM-DD (paired with end, max 5 years)."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "End date YYYY-MM-DD (paired with start, max 5 years)."
+          }
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
         "responses": {
-          "200": { "description": "BCB SGS time-series returned successfully" },
-          "400": { "description": "Invalid query parameter (no credit charged)" },
-          "402": { "$ref": "#/components/responses/PaymentRequired" },
-          "503": { "description": "Upstream unavailable and no cache (no credit charged)" }
+          "200": {
+            "description": "BCB SGS time-series returned successfully"
+          },
+          "400": {
+            "description": "Invalid query parameter (no credit charged)"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
+          }
         },
         "x-payment-info": {
-          "price": { "amount": "0.0050", "currency": "USD", "mode": "fixed" },
-          "protocols": [{ "x402": {} }]
+          "price": {
+            "amount": "0.0050",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
         }
       }
     },
@@ -539,16 +603,36 @@
       "get": {
         "summary": "Brazil Inflation and Indexation Bundle",
         "description": "Returns curated Brazilian inflation indices (IPCA, INPC, IGP-M, IGP-DI) with monthly variation and 12-month compounded accumulation (0.0050 USDC).",
-        "tags": ["Indicators"],
-        "security": [{ "x402Payment": [] }],
+        "tags": [
+          "Indicators"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Brazil inflation bundle returned successfully" },
-          "402": { "$ref": "#/components/responses/PaymentRequired" },
-          "503": { "description": "Upstream unavailable and no cache (no credit charged)" }
+          "200": {
+            "description": "Brazil inflation bundle returned successfully"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
+          }
         },
         "x-payment-info": {
-          "price": { "amount": "0.0050", "currency": "USD", "mode": "fixed" },
-          "protocols": [{ "x402": {} }]
+          "price": {
+            "amount": "0.0050",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
         }
       }
     },
@@ -556,16 +640,36 @@
       "get": {
         "summary": "Brazil Macro and Credit Bundle",
         "description": "Returns curated Brazilian macro and credit indicators (IBC-Br, TR, International Reserves, Average Credit Rate, SFN Delinquency) (0.0050 USDC).",
-        "tags": ["Indicators"],
-        "security": [{ "x402Payment": [] }],
+        "tags": [
+          "Indicators"
+        ],
+        "security": [
+          {
+            "x402Payment": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Brazil macro bundle returned successfully" },
-          "402": { "$ref": "#/components/responses/PaymentRequired" },
-          "503": { "description": "Upstream unavailable and no cache (no credit charged)" }
+          "200": {
+            "description": "Brazil macro bundle returned successfully"
+          },
+          "402": {
+            "$ref": "#/components/responses/PaymentRequired"
+          },
+          "503": {
+            "description": "Upstream unavailable and no cache (no credit charged)"
+          }
         },
         "x-payment-info": {
-          "price": { "amount": "0.0050", "currency": "USD", "mode": "fixed" },
-          "protocols": [{ "x402": {} }]
+          "price": {
+            "amount": "0.0050",
+            "currency": "USD",
+            "mode": "fixed"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            }
+          ]
         }
       }
     },
@@ -782,7 +886,11 @@
             "description": "Set to 1 to bypass the cache and query the official source live (0.0100 USDC, 2 credits). Default cached mode costs 0.0050 USDC (1 credit).",
             "schema": {
               "type": "string",
-              "enum": ["1", "true", "yes"]
+              "enum": [
+                "1",
+                "true",
+                "yes"
+              ]
             }
           }
         ],
@@ -1881,25 +1989,45 @@
             "in": "query",
             "required": false,
             "description": "Optional search keyword (max 120 chars)",
-            "schema": { "type": "string", "example": "bitcoin" }
+            "schema": {
+              "type": "string",
+              "example": "bitcoin"
+            }
           },
           {
             "name": "source",
             "in": "query",
             "required": false,
-            "schema": { "type": "string", "enum": ["all", "polymarket", "kalshi"] }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "polymarket",
+                "kalshi"
+              ]
+            }
           },
           {
             "name": "status",
             "in": "query",
             "required": false,
-            "schema": { "type": "string", "enum": ["active", "closed"] }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "closed"
+              ]
+            }
           },
           {
             "name": "limit",
             "in": "query",
             "required": false,
-            "schema": { "type": "integer", "minimum": 1, "maximum": 20 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
           }
         ],
         "responses": {
@@ -1948,7 +2076,9 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["items"],
+                "required": [
+                  "items"
+                ],
                 "properties": {
                   "items": {
                     "type": "array",
@@ -1956,10 +2086,16 @@
                     "maxItems": 5,
                     "items": {
                       "type": "object",
-                      "required": ["service"],
+                      "required": [
+                        "service"
+                      ],
                       "properties": {
-                        "service": { "type": "string" },
-                        "params": { "type": "object" }
+                        "service": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "type": "object"
+                        }
                       }
                     }
                   }
@@ -2017,35 +2153,52 @@
             "in": "query",
             "required": false,
             "description": "US stock ticker symbol (e.g. AAPL, MSFT). Provide ticker or cik.",
-            "schema": { "type": "string", "example": "AAPL" }
+            "schema": {
+              "type": "string",
+              "example": "AAPL"
+            }
           },
           {
             "name": "cik",
             "in": "query",
             "required": false,
             "description": "SEC Central Index Key (1 to 10 digits, e.g. 0000320193).",
-            "schema": { "type": "string", "example": "0000320193" }
+            "schema": {
+              "type": "string",
+              "example": "0000320193"
+            }
           },
           {
             "name": "forms",
             "in": "query",
             "required": false,
             "description": "Optional comma-separated SEC form types (e.g. 10-K,10-Q,8-K).",
-            "schema": { "type": "string", "example": "10-K,10-Q" }
+            "schema": {
+              "type": "string",
+              "example": "10-K,10-Q"
+            }
           },
           {
             "name": "limit",
             "in": "query",
             "required": false,
             "description": "Maximum filings to return (1 to 25, default 10).",
-            "schema": { "type": "integer", "minimum": 1, "maximum": 25, "example": 5 }
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25,
+              "example": 5
+            }
           },
           {
             "name": "include_facts",
             "in": "query",
             "required": false,
             "description": "Optional boolean to include US-GAAP XBRL metrics (subject to 8 MB cap).",
-            "schema": { "type": "boolean", "example": false }
+            "schema": {
+              "type": "boolean",
+              "example": false
+            }
           }
         ],
         "responses": {
@@ -2097,28 +2250,40 @@
             "in": "query",
             "required": false,
             "description": "Direct vulnerability ID (e.g. CVE-2021-44228 or GHSA-...). Provide id or ecosystem+package.",
-            "schema": { "type": "string", "example": "CVE-2021-44228" }
+            "schema": {
+              "type": "string",
+              "example": "CVE-2021-44228"
+            }
           },
           {
             "name": "ecosystem",
             "in": "query",
             "required": false,
             "description": "Package ecosystem (npm, PyPI, Go, Maven, Packagist, crates.io, NuGet, RubyGems).",
-            "schema": { "type": "string", "example": "npm" }
+            "schema": {
+              "type": "string",
+              "example": "npm"
+            }
           },
           {
             "name": "package",
             "in": "query",
             "required": false,
             "description": "Package name (package mode).",
-            "schema": { "type": "string", "example": "lodash" }
+            "schema": {
+              "type": "string",
+              "example": "lodash"
+            }
           },
           {
             "name": "version",
             "in": "query",
             "required": false,
             "description": "Optional specific package version (package mode).",
-            "schema": { "type": "string", "example": "4.17.20" }
+            "schema": {
+              "type": "string",
+              "example": "4.17.20"
+            }
           }
         ],
         "responses": {
@@ -2170,7 +2335,10 @@
             "in": "query",
             "required": false,
             "description": "Target network slug (base default, ethereum, polygon, arbitrum or SPL network slug).",
-            "schema": { "type": "string", "example": "base" }
+            "schema": {
+              "type": "string",
+              "example": "base"
+            }
           }
         ],
         "responses": {
@@ -2269,30 +2437,85 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "normative_reference": { "type": "string" },
-                    "period": { "type": "string" },
-                    "profile": { "type": "string" },
-                    "coverage_status": { "type": "string", "enum": ["complete", "partial"] },
-                    "network_status": { "type": "object" },
-                    "warnings": { "type": "array", "items": { "type": "string" } },
+                    "normative_reference": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "type": "string"
+                    },
+                    "profile": {
+                      "type": "string"
+                    },
+                    "coverage_status": {
+                      "type": "string",
+                      "enum": [
+                        "complete",
+                        "partial"
+                      ]
+                    },
+                    "network_status": {
+                      "type": "object"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "summary": {
                       "type": "object",
                       "properties": {
-                        "operation_count": { "type": "integer" },
-                        "total_usd": { "type": "number" },
-                        "total_brl": { "type": "number" },
-                        "external_total_brl": { "type": "number" },
-                        "self_transfer_total_brl": { "type": "number" },
-                        "threshold_brl": { "type": "number" },
-                        "is_complete": { "type": "boolean" },
-                        "coverage_status": { "type": "string", "enum": ["complete", "partial"] },
-                        "requires_decripto_report": { "type": ["boolean", "null"] }
+                        "operation_count": {
+                          "type": "integer"
+                        },
+                        "total_usd": {
+                          "type": "number"
+                        },
+                        "total_brl": {
+                          "type": "number"
+                        },
+                        "external_total_brl": {
+                          "type": "number"
+                        },
+                        "self_transfer_total_brl": {
+                          "type": "number"
+                        },
+                        "threshold_brl": {
+                          "type": "number"
+                        },
+                        "is_complete": {
+                          "type": "boolean"
+                        },
+                        "coverage_status": {
+                          "type": "string",
+                          "enum": [
+                            "complete",
+                            "partial"
+                          ]
+                        },
+                        "requires_decripto_report": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
                       }
                     },
-                    "operations": { "type": "array", "items": { "type": "object" } },
-                    "csv_export": { "type": "string" },
-                    "_meta": { "type": "object" },
-                    "_oracle_proof": { "type": "object" }
+                    "operations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "csv_export": {
+                      "type": "string"
+                    },
+                    "_meta": {
+                      "type": "object"
+                    },
+                    "_oracle_proof": {
+                      "type": "object"
+                    }
                   }
                 }
               }
@@ -2345,12 +2568,36 @@
                     "type": "object",
                     "description": "Optional policy overrides for spend ceiling, networks, payTo pinning and blocklists.",
                     "properties": {
-                      "maxAmountAtomic": { "type": "string" },
-                      "expectedPayTo": { "type": "string" },
-                      "allowedNetworks": { "type": "array", "items": { "type": "string" } },
-                      "trustedPayTo": { "type": "array", "items": { "type": "string" } },
-                      "blocklistDomains": { "type": "array", "items": { "type": "string" } },
-                      "blocklistPayTo": { "type": "array", "items": { "type": "string" } }
+                      "maxAmountAtomic": {
+                        "type": "string"
+                      },
+                      "expectedPayTo": {
+                        "type": "string"
+                      },
+                      "allowedNetworks": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "trustedPayTo": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "blocklistDomains": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "blocklistPayTo": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
                     }
                   },
                   "enrich": {
@@ -2362,14 +2609,18 @@
                   "targetUrl": "https://api.example.com/v1/data",
                   "challenge": {
                     "x402Version": 2,
-                    "resource": { "url": "https://api.example.com/v1/data" },
-                    "accepts": [{
-                      "scheme": "exact",
-                      "network": "eip155:8453",
-                      "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-                      "amount": "10000",
-                      "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"
-                    }]
+                    "resource": {
+                      "url": "https://api.example.com/v1/data"
+                    },
+                    "accepts": [
+                      {
+                        "scheme": "exact",
+                        "network": "eip155:8453",
+                        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                        "amount": "10000",
+                        "payTo": "0xa592625adbceb8e025ac383f1a3fd8ebb6a63f90"
+                      }
+                    ]
                   },
                   "enrich": false
                 }
@@ -2500,6 +2751,266 @@
         "responses": {
           "200": {
             "description": "Privacy policy JSON document"
+          }
+        }
+      }
+    },
+    "/api/v1/tcu-inidoneos": {
+      "get": {
+        "summary": "TCU Licitantes Inidoneos (Entity-Only)",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed TCU result"
+          },
+          "400": {
+            "description": "Invalid CNPJ"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          },
+          "503": {
+            "description": "Upstream unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/cvm-participants": {
+      "get": {
+        "summary": "CVM Regulated Entities (Dados Abertos)",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed CVM result"
+          },
+          "400": {
+            "description": "Invalid CNPJ"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          },
+          "503": {
+            "description": "Upstream unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/bcb-proibidos": {
+      "get": {
+        "summary": "BCB QGP/QGI Penalties (Entity-Only)",
+        "parameters": [
+          {
+            "name": "cnpj",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signed BCB result"
+          },
+          "400": {
+            "description": "Invalid CNPJ"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          },
+          "503": {
+            "description": "Upstream unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/cnj-extract": {
+      "post": {
+        "summary": "CNJ Number Extractor and Mod-97 Validator",
+        "responses": {
+          "200": {
+            "description": "Validated CNJ numbers"
+          },
+          "400": {
+            "description": "Missing text"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          },
+          "413": {
+            "description": "Payload exceeds 50 KB"
+          }
+        }
+      },
+      "get": {
+        "summary": "CNJ Number Extractor (GET)",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validated CNJ numbers"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          }
+        }
+      }
+    },
+    "/api/v1/monetary-correction": {
+      "get": {
+        "summary": "Brazil Monetary Correction (BCB SGS)",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "index",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ipca",
+                "inpc",
+                "igpm",
+                "igpdi",
+                "selic",
+                "tr"
+              ]
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compounded adjustment"
+          },
+          "400": {
+            "description": "Invalid params"
+          },
+          "402": {
+            "description": "x402 Payment Required"
+          },
+          "503": {
+            "description": "Upstream unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ddd-anatel": {
+      "get": {
+        "summary": "Brazil Area Codes (DDD Anatel + IBGE)",
+        "parameters": [
+          {
+            "name": "ddd",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uf",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "municipio",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "DDD PGCN records"
+          },
+          "400": {
+            "description": "Invalid params"
+          },
+          "402": {
+            "description": "x402 Payment Required"
           }
         }
       }

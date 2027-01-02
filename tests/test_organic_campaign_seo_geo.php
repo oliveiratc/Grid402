@@ -237,7 +237,7 @@ try {
     foreach ($expectedSitemapUrls as $u) {
         oc_assert(in_array($u, $locs, true), "Sitemap contém {$u}");
     }
-    oc_assert(count($locs) === 44, 'Sitemap possui exatamente 44 URLs HTML', 'Count=' . count($locs));
+    oc_assert(count($locs) === 45, 'Sitemap possui exatamente 45 URLs HTML', 'Count=' . count($locs));
 
     $robotsRes = oc_http_get($baseUrl . '/robots.txt');
     oc_assert($robotsRes['code'] === 200 && str_contains($robotsRes['body'], 'Allow: /guias'), "robots.txt contém Allow: /guias");

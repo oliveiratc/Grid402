@@ -99,7 +99,7 @@ try {
     assert_test(($mcpData['version'] ?? '') === $expectedVersion, "Versao do manifesto MCP sincronizada em {$expectedVersion}", "Recebido: " . ($mcpData['version'] ?? 'null'));
     assert_test(is_string($mcpData['instructions'] ?? null) && str_contains($mcpData['instructions'], 'GRID402_SESSION_PASS'), "Campo instructions presente no manifesto MCP");
     assert_test(isset($mcpData['tools']) and is_array($mcpData['tools']), "Manifesto declara array de tools");
-    assert_test(count($mcpData['tools'] ?? []) === 39, "Manifesto MCP declara exatamente 39 tools sincronizadas", "Contagem: " . count($mcpData['tools'] ?? []));
+    assert_test(count($mcpData['tools'] ?? []) === 45, "Manifesto MCP declara exatamente 45 tools sincronizadas", "Contagem: " . count($mcpData['tools'] ?? []));
     assert_test(($mcpData['mcp'] ?? false) === true, "Manifesto MCP declara flag raiz mcp: true");
     assert_test(($mcpData['url'] ?? '') === 'https://grid402.online/mcp', "Manifesto MCP declara url raiz https://grid402.online/mcp");
     assert_test(($mcpData['endpoint'] ?? '') === 'https://grid402.online/mcp', "Manifesto MCP declara endpoint raiz https://grid402.online/mcp");
@@ -130,7 +130,7 @@ try {
     assert_test($resCard['code'] === 200, "Status HTTP 200 para /.well-known/mcp/server-card.json", "Recebido: {$resCard['code']}");
     $cardData = json_decode($resCard['body'], true);
     assert_test(is_array($cardData) && ($cardData['version'] ?? '') === $expectedVersion, "Server Card MCP valido e sincronizado em {$expectedVersion}");
-    assert_test(count($cardData['tools'] ?? []) === 39, "Server Card MCP declara exatamente 39 tools", "Contagem: " . count($cardData['tools'] ?? []));
+    assert_test(count($cardData['tools'] ?? []) === 45, "Server Card MCP declara exatamente 45 tools", "Contagem: " . count($cardData['tools'] ?? []));
     assert_test(is_string($cardData['instructions'] ?? null) && strlen($cardData['instructions']) > 40, "Server Card MCP expoe instructions");
 
     // 4. Teste /.well-known/ai-plugin.json
@@ -151,7 +151,7 @@ try {
     assert_test(str_contains($resAgents['body'], 'grid402-mcp'), "Snippet do Claude Desktop MCP presente");
     assert_test(str_contains($resAgents['body'], 'query_oracle'), "Snippet Python para agentes presente");
     assert_test(str_contains($resAgents['body'], 'copySnippet'), "Script interativo de copia presente");
-    assert_test(str_contains($resAgents['body'], 'Catalog of All 37 Global Endpoints and Fees'), "Tabela de endpoints e precos presente");
+    assert_test(str_contains($resAgents['body'], 'Catalog of All 43 Global Endpoints and Fees'), "Tabela de endpoints e precos presente");
 
     // 6. Teste de Ausencia do Caractere Comercial Ampersand nos Arquivos
     echo "\n6. Validando conformidade estrita da regra de caracteres...\n";
@@ -218,7 +218,7 @@ try {
     require_once __DIR__ . '/../public_html/config.php';
     $expectedSvcs = array_filter(grid402_get_utility_services(), static fn(array $s, string $k): bool => $k !== 'verify', ARRAY_FILTER_USE_BOTH);
     $expectedCount = count($expectedSvcs);
-    $expectedPostSlugs = ['batch', 'x402-guard', 'email-verify', 'decripto'];
+    $expectedPostSlugs = ['batch', 'x402-guard', 'email-verify', 'decripto', 'cnj-extract'];
     $expectedEvmNets = ['eip155:8453', 'eip155:137', 'eip155:42161'];
     $expectedSolNet = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
 

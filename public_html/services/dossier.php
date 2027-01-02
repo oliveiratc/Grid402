@@ -58,6 +58,14 @@ function grid402_dossier_compute_verdict(array $company, array $taxRegime, array
             continue;
         }
         $tipo = strtoupper((string) ($flag['tipo'] ?? 'ATENCAO'));
+        if ($tipo === 'INFO') {
+            $alerts[] = [
+                'severity' => 'INFO',
+                'code' => $code !== '' ? $code : 'COMPLIANCE_INFO',
+                'message' => (string) ($flag['descricao'] ?? 'Registro informativo de transparência regulatória.'),
+            ];
+            continue;
+        }
         $alerts[] = [
             'severity' => ($tipo === 'CRITICO') ? 'CRITICAL' : 'WARNING',
             'code' => $code !== '' ? $code : 'COMPLIANCE_NOTICE',
@@ -78,7 +86,15 @@ function grid402_dossier_compute_verdict(array $company, array $taxRegime, array
 
     $score = max(0, min(100, $score));
 
-    if ($situacao !== 'ATIVA' || $hasSanctions) {
+    $hasCriticalFlag = false;
+    foreach ($alerts as $al) {
+        if (($al['severity'] ?? '') === 'CRITICAL') {
+            $hasCriticalFlag = true;
+            break;
+        }
+    }
+
+    if ($situacao !== 'ATIVA' || $hasSanctions || $hasCriticalFlag) {
         $status = 'REJECTED';
         $riskLevel = 'HIGH';
         if ($hasSanctions && $situacao !== 'ATIVA') {
@@ -237,6 +253,12 @@ function grid402_service_dossier(string $cnpj, bool $bypassCache = false, bool $
         'company' => $company,
         'tax_regime' => $taxRegime,
         'sanctions' => $sanctions,
+        'cadastros_status' => is_array($complianceData['cadastros_status'] ?? null) ? $complianceData['cadastros_status'] : [
+            'tcu_inidoneos' => 'UNAVAILABLE',
+            'cvm_participants' => 'UNAVAILABLE',
+            'bcb_proibidos' => 'UNAVAILABLE',
+        ],
+        'regulatory_checks' => is_array($complianceData['regulatory_checks'] ?? null) ? $complianceData['regulatory_checks'] : [],
         'compliance_score' => [
             'score' => (int) ($complianceData['score'] ?? $verdict['score']),
             'classification_engine' => 'deterministic_rule_based',
