@@ -227,7 +227,7 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
             <button type="button" class="btn btn-outline" style="width:auto;padding:.62rem .95rem;" onclick="checkTopupTokenBalance()" data-i18n="pass.mode.check_btn">Check Balance</button>
         </div>
         <div id="first-topup-coupon-row" style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.85rem;">
-            <label for="pass-coupon-input" style="font-size:.84rem;color:var(--muted);">Cupom de 1ª recarga (+50%):</label>
+            <label for="pass-coupon-input" style="font-size:.84rem;color:var(--muted);">Cupom de 1ª compra (+50%):</label>
             <input type="text" id="pass-coupon-input" class="input" style="max-width:210px;text-transform:uppercase;" placeholder="EX: BEMVINDO50" value="<?php echo htmlspecialchars(strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_GET['cupom'] ?? $_GET['coupon'] ?? $_GET['ref'] ?? '')) ?? ''), ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="btn btn-outline" style="width:auto;padding:.58rem .9rem;" onclick="checkCouponPreview()">Aplicar</button>
             <span id="pass-coupon-feedback" style="font-size:.82rem;color:var(--muted);"></span>
@@ -386,7 +386,7 @@ $passLocale = $initialHtmlLang === 'pt-BR' ? 'pt_BR' : 'en_US';
                 <strong style="color:#10B981;" data-i18n="pass.pix_banner.title">⚡ Instant Activation via Pix BRL (No Signup / Zero-PII):</strong>
                 <span style="color:var(--text);" data-i18n-html="pass.pix_banner.desc"> Start from <strong>R$ 4,90 (50 credits / 5 KYB dossiers)</strong> or pick <strong>Starter R$ 12 (400 credits = R$ 0,30/dossier, best value)</strong>. Click <em>Pay with Pix</em> — no signup or email required.</span>
             </div>
-            <button type="button" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
+            <button type="button" id="pix-banner-cta-btn" class="btn btn-pix" style="width:auto;padding:.55rem 1rem;" onclick="startMpPix('starter', this)" <?php echo !$mpConfigured ? 'disabled' : ''; ?> data-i18n="pass.pix_banner.cta">⚡ Generate R$ 12 Pix QR Now (400 credits)</button>
         </div>
         <div class="grid" style="margin-bottom:0;">
             <?php foreach ($packages as $tier => $pkg):
@@ -786,6 +786,8 @@ function toggleTopupMode() {
     const inp = document.getElementById('pass-topup-input');
     const isTopup = !!(rad && rad.checked);
     if (row) row.style.display = isTopup ? 'flex' : 'none';
+    const couponRow = document.getElementById('first-topup-coupon-row');
+    if (couponRow) couponRow.style.opacity = isTopup ? '0.5' : '1';
     if (isTopup && inp && !inp.value.trim() && window.Grid402PassStorage) {
         const stored = window.Grid402PassStorage.load();
         if (stored) inp.value = stored;
@@ -797,6 +799,7 @@ function toggleTopupMode() {
         }
         checkTopupTokenBalance();
     }
+    if (typeof checkCouponPreview === 'function') checkCouponPreview();
 }
 
 async function checkTopupTokenBalance() {
@@ -2172,25 +2175,124 @@ function getSelectedCouponCode() {
     return el ? el.value.trim().toUpperCase() : '';
 }
 
+const COUPON_ELIGIBLE_BASE = {
+    micro: { base: 50, labelPt: 'Micro', labelEn: 'Micro', target: '[data-tier-card="micro"] .credits' },
+    starter: { base: 400, labelPt: 'Starter', labelEn: 'Starter', target: '[data-tier-card="starter"] .credits' },
+    pro: { base: 1200, labelPt: 'Pro', labelEn: 'Pro', target: '[data-tier-card="pro"] .credits' },
+    fleet: { base: 6000, labelPt: 'Fleet', labelEn: 'Fleet', target: '[data-tier-card="fleet"] .credits' },
+    starter_usd: { base: 1000, labelPt: 'Stripe $5', labelEn: 'Stripe $5', target: '[data-stripe-tier="starter_usd"] .credits' },
+};
+
+let lastCouponPreviewData = null;
+let lastCouponPreviewTier = 'starter';
+
+function getCouponUiIsPt() {
+    if (typeof currentLanguage !== 'undefined') return currentLanguage === 'pt';
+    return (typeof isPtPassUi === 'function') ? isPtPassUi() : true;
+}
+
+function getCouponTopupWarningText(isPt) {
+    return isPt
+        ? 'Bônus de 50% vale apenas na 1ª compra de um novo Session Pass (não se aplica a recarga de token existente).'
+        : 'The 50% bonus applies only to a new first-time Session Pass (not top-ups).';
+}
+
+function clearCouponUiPreview() {
+    document.querySelectorAll('.coupon-bonus-pill').forEach((el) => el.remove());
+    const bannerBtn = document.getElementById('pix-banner-cta-btn');
+    if (bannerBtn) {
+        const isPt = getCouponUiIsPt();
+        bannerBtn.textContent = trPass(
+            'pass.pix_banner.cta',
+            isPt ? '⚡ Gerar Pix R$ 12 Agora (400 créditos)' : '⚡ Generate R$ 12 Pix QR Now (400 credits)'
+        );
+    }
+}
+
+function applyCouponUiPreview(data, isPtOverride) {
+    clearCouponUiPreview();
+    if (!data || !data.eligible) return;
+    const isPt = (typeof isPtOverride === 'boolean') ? isPtOverride : getCouponUiIsPt();
+    const code = String(data.coupon_code || '').toUpperCase();
+    const pct = Number(data.bonus_pct || 50);
+    const fmt = (n) => Number(n).toLocaleString(isPt ? 'pt-BR' : 'en-US');
+    const bannerBtn = document.getElementById('pix-banner-cta-btn');
+    if (bannerBtn) {
+        const starterTotal = COUPON_ELIGIBLE_BASE.starter.base + Math.floor((COUPON_ELIGIBLE_BASE.starter.base * pct) / 100);
+        bannerBtn.textContent = isPt
+            ? `⚡ Gerar Pix R$ 12 Agora (${fmt(starterTotal)} créditos • +${pct}%)`
+            : `⚡ Generate R$ 12 Pix QR Now (${fmt(starterTotal)} credits • +${pct}%)`;
+    }
+    Object.keys(COUPON_ELIGIBLE_BASE).forEach((tierKey) => {
+        const meta = COUPON_ELIGIBLE_BASE[tierKey];
+        const anchor = document.querySelector(meta.target);
+        if (!anchor || !anchor.parentNode) return;
+        const bonus = Math.floor((meta.base * pct) / 100);
+        const total = meta.base + bonus;
+        const pill = document.createElement('div');
+        pill.className = 'coupon-bonus-pill';
+        pill.style.cssText = 'display:inline-flex;align-items:center;gap:.35rem;margin:.3rem 0 .45rem;padding:.24rem .6rem;border-radius:999px;font-size:.76rem;font-weight:700;background:rgba(16,185,129,.16);border:1px solid rgba(16,185,129,.45);color:#34D399;';
+        pill.textContent = isPt
+            ? `🎁 +${pct}% com ${code}: ${fmt(total)} créditos (+${fmt(bonus)} bônus)`
+            : `🎁 +${pct}% with ${code}: ${fmt(total)} credits (+${fmt(bonus)} bonus)`;
+        anchor.parentNode.insertBefore(pill, anchor.nextSibling);
+    });
+}
+
+function renderCouponPreviewState(data, previewTier, isPt) {
+    const fb = document.getElementById('pass-coupon-feedback');
+    if (!fb || !data || !data.eligible) return;
+    const meta = COUPON_ELIGIBLE_BASE[previewTier] || COUPON_ELIGIBLE_BASE.starter;
+    const tierLabel = isPt ? meta.labelPt : meta.labelEn;
+    const fmt = (n) => Number(n).toLocaleString(isPt ? 'pt-BR' : 'en-US');
+    const pct = Number(data.bonus_pct || 50);
+    fb.style.color = '#34D399';
+    fb.textContent = isPt
+        ? `Cupom ${data.coupon_code} válido: +${pct}% na 1ª compra avulsa (${tierLabel}: ${fmt(data.base_credits)} → ${fmt(data.total_credits)} créditos).`
+        : `Coupon ${data.coupon_code} valid: +${pct}% on first one-time pass (${tierLabel}: ${fmt(data.base_credits)} → ${fmt(data.total_credits)} credits).`;
+    applyCouponUiPreview(data, isPt);
+}
+
 async function checkCouponPreview() {
     const fb = document.getElementById('pass-coupon-feedback');
     const code = getSelectedCouponCode();
     if (!fb) return;
-    if (!code) { fb.textContent = ''; return; }
+    if (!code) {
+        lastCouponPreviewData = null;
+        fb.textContent = '';
+        clearCouponUiPreview();
+        return;
+    }
     const topup = (typeof getSelectedTopupToken === 'function') ? getSelectedTopupToken() : '';
+    const isTopupRadio = !!document.getElementById('mode-topup-pass')?.checked;
+    const isPt = getCouponUiIsPt();
+    if (isTopupRadio) {
+        lastCouponPreviewData = null;
+        fb.style.color = '#FBBF24';
+        fb.textContent = getCouponTopupWarningText(isPt);
+        clearCouponUiPreview();
+        return;
+    }
+    const urlTier = (new URLSearchParams(window.location.search).get('tier') || 'starter').toLowerCase();
+    const previewTier = Object.prototype.hasOwnProperty.call(COUPON_ELIGIBLE_BASE, urlTier) ? urlTier : 'starter';
+    lastCouponPreviewTier = previewTier;
     try {
-        const res = await fetch('/api/v1/pass/promo-preview?tier=starter&coupon=' + encodeURIComponent(code) + '&topup_token=' + encodeURIComponent(topup));
+        const res = await fetch('/api/v1/pass/promo-preview?tier=' + encodeURIComponent(previewTier) + '&coupon=' + encodeURIComponent(code) + '&topup_token=' + encodeURIComponent(topup));
         const d = await res.json();
         if (d.eligible) {
-            fb.style.color = '#34D399';
-            fb.textContent = `Cupom ${d.coupon_code} válido: +50% na 1ª recarga (Starter ${d.base_credits} → ${d.total_credits} créditos).`;
+            lastCouponPreviewData = d;
+            renderCouponPreviewState(d, previewTier, isPt);
         } else {
+            lastCouponPreviewData = null;
             fb.style.color = '#FBBF24';
-            fb.textContent = d.message || 'Cupom não elegível.';
+            fb.textContent = d.message || (isPt ? 'Cupom não elegível.' : 'Coupon not eligible.');
+            clearCouponUiPreview();
         }
     } catch (_) {
+        lastCouponPreviewData = null;
         fb.style.color = '#FBBF24';
-        fb.textContent = 'Não foi possível validar o cupom agora.';
+        fb.textContent = isPt ? 'Não foi possível validar o cupom agora.' : 'Unable to validate coupon right now.';
+        clearCouponUiPreview();
     }
 }
 
@@ -2898,6 +3000,15 @@ function applyLang(lang) {
     if (typeof selectPassChain === 'function' && typeof selectedPassChain !== 'undefined' && PASS_MULTICHAIN && PASS_MULTICHAIN[selectedPassChain]) {
         selectPassChain(selectedPassChain);
     }
+    if (typeof lastCouponPreviewData !== 'undefined' && lastCouponPreviewData && lastCouponPreviewData.eligible) {
+        renderCouponPreviewState(lastCouponPreviewData, lastCouponPreviewTier, norm === 'pt');
+    } else if (document.getElementById('mode-topup-pass')?.checked && typeof getSelectedCouponCode === 'function' && getSelectedCouponCode()) {
+        const fbTopup = document.getElementById('pass-coupon-feedback');
+        if (fbTopup) {
+            fbTopup.style.color = '#FBBF24';
+            fbTopup.textContent = getCouponTopupWarningText(norm === 'pt');
+        }
+    }
 
     const flow = document.getElementById('payment-sections-flow');
     const stripeSec = document.getElementById('stripe-usd-section');
@@ -2981,6 +3092,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     : (typeof currentLanguage !== 'undefined' ? currentLanguage : 'en'))));
     applyLang(resolvedInitialLang);
     initFromQuery();
+    if (!['order_id', 'mp_order', 'stripe_session_id', 'mp_sub'].some(key => qParams.get(key)) && getSelectedCouponCode()) {
+        checkCouponPreview();
+    }
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && mpCurrentOrderId && mpPollTimer) {
             pollOrderStatus(mpCurrentOrderId);
