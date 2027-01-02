@@ -428,8 +428,8 @@ try {
     $jMcpList = json_decode($rMcpList['body'], true);
     $mcpTools = $jMcpList['result']['tools'] ?? [];
     $mcpNames = array_column($mcpTools, 'name');
-    t_assert('POST /mcp tools/list expõe exatamente 39 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A e BCB SGS',
-        count($mcpTools) === 39 &&
+    t_assert('POST /mcp tools/list expõe exatamente 45 ferramentas incluindo token_safety, prediction_markets, batch, Fase 3A, BCB SGS e Horizonte 1',
+        count($mcpTools) === 45 &&
         in_array('grid402_extract', $mcpNames, true) &&
         in_array('grid402_email_verify', $mcpNames, true) &&
         in_array('grid402_token_safety', $mcpNames, true) &&

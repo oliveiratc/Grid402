@@ -31,7 +31,7 @@ function assertTrue(bool $cond, string $msg): void {
 
 echo "=== Testando Cupons Promocionais de Session Pass (MCPTRY50) ===\n";
 
-$now = strtotime('2026-11-30T15:00:00Z');
+$now = max(strtotime('2026-11-30T15:00:00Z'), time());
 
 // 0. Validacao dos valores default sem override (desativada por padrao em producao)
 $defaultCampaigns = grid402_promo_campaigns();
@@ -49,7 +49,7 @@ assertTrue(
 );
 
 putenv('GRID402_PROMO_MCPTRY50_ENABLED=true');
-putenv('GRID402_PROMO_MCPTRY50_ENDS_AT=2026-12-08T08:00:00Z');
+putenv('GRID402_PROMO_MCPTRY50_ENDS_AT=' . gmdate('Y-m-d\TH:i:s\Z', $now + 8 * 86400));
 putenv('GRID402_PROMO_MCPTRY50_MAX_CLAIMS=2');
 
 // 0b. Antes de 30/11/2026 00:00:00Z, claim bloqueia com PromoNotStarted (HTTP 400); no instante exato ativa
@@ -121,8 +121,8 @@ assertTrue(!empty($claim2['ok']) && ($claim2['remaining_claims'] ?? -1) === 0, '
 $claim3 = grid402_promo_claim_pass('MCPTRY50', '203.0.113.12', $now);
 assertTrue(empty($claim3['ok']) && ($claim3['code'] ?? 0) === 410 && ($claim3['error'] ?? '') === 'PromoExhausted', 'Terceiro IP apos esgotar cota retorna 410 PromoExhausted');
 
-// 8. Campanha expirada apos 08/dez retorna 410 PromoExpired
-$expired = grid402_promo_claim_pass('MCPTRY50', '203.0.113.99', strtotime('2026-12-09T00:00:00Z'));
+// 8. Campanha expirada apos termino retorna 410 PromoExpired
+$expired = grid402_promo_claim_pass('MCPTRY50', '203.0.113.99', $now + 9 * 86400);
 assertTrue(empty($expired['ok']) && ($expired['code'] ?? 0) === 410 && ($expired['error'] ?? '') === 'PromoExpired', 'Tentativa apos termino da campanha retorna 410 PromoExpired');
 
 // 9. Reset administrativo volta contador para max_claims e libera IP

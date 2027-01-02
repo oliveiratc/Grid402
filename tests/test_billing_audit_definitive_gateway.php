@@ -392,20 +392,20 @@ try {
         '4e. /pass remove position:sticky do clickwrap (evita sobrepor botoes Pix) e encurta placeholder do topup Stripe'
     );
     g2_assert(
-        str_contains($homeHtml, 'mcprush • Grade A (39 Tools)')
+        str_contains($homeHtml, 'mcprush • Grade A (45 Tools)')
         && !str_contains($homeHtml, 'mcprush • Grade A (30 Tools)')
         && !str_contains($homeHtml, 'Todas as 32 APIs')
         && !str_contains($homeHtml, '27_APIs'),
-        '4b. Home atualizou badges para 39 Tools / 37 APIs e removeu contagens antigas'
+        '4b. Home atualizou badges para 45 Tools / 43 APIs e removeu contagens antigas'
     );
 
     preg_match_all('/data-service-card="([^"]+)"/', $homeHtml, $cardMatches);
     $cardIds = $cardMatches[1] ?? [];
     $topSix = array_slice($cardIds, 0, 6);
     g2_assert(
-        count($cardIds) === 37
+        count($cardIds) === 43
         && $topSix === ['dossier', 'kyb-audit', 'cnpj', 'compliance', 'ofac', 'lei'],
-        '4c. Vitrine #services preserva todos os 37 cards e prioriza flagship KYB/Compliance no topo',
+        '4c. Vitrine #services preserva todos os 43 cards e prioriza flagship KYB/Compliance no topo',
         'count=' . count($cardIds) . ' top6=' . implode(',', $topSix)
     );
 
@@ -413,9 +413,9 @@ try {
     $pricingRaw = (string) file_get_contents(__DIR__ . '/../public_html/pricing.json');
     $pricingJson = json_decode($pricingRaw, true);
     g2_assert(
-        str_contains($promoSrc, '36 APIs') && !str_contains($promoSrc, '32 APIs')
-        && is_array($pricingJson) && str_contains($pricingRaw, 'all 37 microservices') && !str_contains($pricingRaw, 'all 32 microservices'),
-        '4d. promo_pass.php e pricing.json atualizados para 37 microservices e JSON valido'
+        str_contains($promoSrc, '42 APIs') && !str_contains($promoSrc, '32 APIs')
+        && is_array($pricingJson) && str_contains($pricingRaw, 'all 43 microservices') && !str_contains($pricingRaw, 'all 32 microservices'),
+        '4d. promo_pass.php e pricing.json atualizados para 43 microservices e JSON valido'
     );
 
     // 5. Redirect 301 /verificador-email -> /verificador-email-b2b (P2)

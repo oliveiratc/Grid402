@@ -152,12 +152,12 @@ register_shutdown_function(static function () use (&$server, $tmpStorageDir): vo
 echo "=== [1/6] Invariantes do Repositório & Entregáveis M1 ===\n";
 
 $servicesCatalog = grid402_get_utility_services();
-frl_assert(count($servicesCatalog) === 37, 'Catálogo mantém exatamente 37 serviços em grid402_get_utility_services()');
+frl_assert(count($servicesCatalog) === 43, 'Catálogo mantém exatamente 43 serviços em grid402_get_utility_services()');
 
 $mcpToolsJs = (string) @file_get_contents($root . '/mcp/tools.mjs');
 preg_match_all('/name:\s*[\'"](grid402_[a-z0-9_]+)[\'"]/', $mcpToolsJs, $mcpMatches);
 $mcpToolNames = array_values(array_unique($mcpMatches[1] ?? []));
-frl_assert(count($mcpToolNames) === 39, 'mcp/tools.mjs mantém exatamente 39 ferramentas MCP');
+frl_assert(count($mcpToolNames) === 45, 'mcp/tools.mjs mantém exatamente 45 ferramentas MCP');
 
 $protectedDocs = [
     'README.md',
