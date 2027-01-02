@@ -2,7 +2,7 @@
 Grid402 Action Provider para Coinbase AgentKit, LangChain e CrewAI.
 
 Permite que agentes autonomos com carteiras CDP (Coinbase Developer Platform)
-na rede Base ou Session Pass pre-pago consultem todos os 36 servicos publicos
+na rede Base ou Session Pass pre-pago consultem todos os 43 servicos publicos
 e utilitarios de rede do Grid402 com auto-liquidacao x402.
 """
 
@@ -504,7 +504,7 @@ class Grid402ActionProvider:
         with urllib.request.urlopen(req, context=ctx, timeout=10) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    # Aliases no padrao snake_case das ferramentas MCP (todos os 36 servicos)
+    # Aliases no padrao snake_case das ferramentas MCP (todos os 43 servicos)
     get_cnpj = query_cnpj
     get_cep = query_cep
     get_forex = query_forex

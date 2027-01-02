@@ -1264,7 +1264,7 @@ export async function executeGrid402Request(service, rawParams = {}, options = {
 
   const headers = {
     'Accept': 'application/json',
-    'User-Agent': 'Grid402-MCP-Server/2.1.0',
+    'User-Agent': 'Grid402-MCP-Server/2.4.0',
     'X-Grid402-Channel': 'mcp',
   };
   if (isJsonPost) {

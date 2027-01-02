@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Grid402 // Global M2M Open Data & Network Utilities Hub",
-    "version": "3.10.0",
+    "version": "3.12.0",
     "termsOfService": "https://grid402.online/terms",
     "description": "Autonomous M2M public data, Australian ABN/ACN ASIC lookup (CC BY 3.0 AU), US SEC EDGAR filings, package/CVE vulnerability audit (OSV CC-BY 4.0 + CISA KEV), multi-chain RPC + DeFiLlama telemetry, token safety audit, normalized prediction markets, multi-service batch orchestration, transient web-to-markdown extraction (domain opt-out enforced), RAM-only B2B email audit, global compliance (GLEIF LEI CC0, PJ+Crypto sanctions OFAC/UN/EU/UK OFSI/Australia DFAT entities), cryptographic notarization, world markets (ECB), and network utilities oracle. Strict Fail-Closed HTTP 503 with zero synthetic fallbacks and zero charge on upstream failure; Privacy by Design aligned with LGPD, GDPR, ePrivacy, and CDC. Settled via gasless HTTP x402 v2 or Prepaid Session Passes (<15ms).",
     "x-governance": {

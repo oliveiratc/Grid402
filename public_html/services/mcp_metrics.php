@@ -69,7 +69,7 @@ function grid402_mcp_failure_category_labels(): array {
 }
 
 /**
- * Allowlist fechada das 38 ferramentas oficiais do Grid402 MCP.
+ * Allowlist fechada das 45 ferramentas oficiais do Grid402 MCP.
  * Qualquer nome fora dela é agrupado em `_unknown`.
  *
  * @return string[]
@@ -97,6 +97,9 @@ function grid402_mcp_known_tools(): array {
         'grid402_holidays',
         'grid402_workdays',
         'grid402_sanctions',
+        'grid402_tcu_inidoneos',
+        'grid402_cvm_participants',
+        'grid402_bcb_proibidos',
         'grid402_simples',
         'grid402_compliance',
         'grid402_lei',
@@ -106,12 +109,16 @@ function grid402_mcp_known_tools(): array {
         'grid402_global_markets',
         'grid402_extract',
         'grid402_email_verify',
+        'grid402_cnj_extract',
+        'grid402_monetary_correction',
+        'grid402_ddd_anatel',
         'grid402_token_safety',
         'grid402_prediction_markets',
         'grid402_sec_company',
         'grid402_vuln_audit',
         'grid402_chain_telemetry',
         'grid402_x402_guard',
+        'grid402_decripto',
         'grid402_batch',
         'grid402_pass',
     ];

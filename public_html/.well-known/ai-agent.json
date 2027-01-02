@@ -2,7 +2,7 @@
   "name": "Grid402",
   "description": "Global M2M verifiable public-data, SEC EDGAR, vulnerability audit, multi-chain telemetry, token safety, prediction markets, multi-service batch orchestration, KYB/compliance, web-to-Markdown, email verification and network-utility oracle hub for AI agents. Settled pay-per-call via gasless HTTP x402 v2 (USDC on Base, Polygon, Arbitrum) or sub-15ms Prepaid Session Passes (Stripe USD Credit Card / Apple Pay from $5, Pix BRL, or USDC), with ECDSA secp256k1 _oracle_proof signatures.",
   "url": "https://grid402.online",
-  "version": "3.10.0",
+  "version": "3.12.0",
   "capabilities": [
     {
       "id": "summary",

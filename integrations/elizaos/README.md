@@ -24,7 +24,7 @@ Equip your AI agents with real-time financial market tickers, global corporate i
 | `AUDIT_VULNERABILITY` | Package & CVE/GHSA vulnerability audit combining OSV.dev + CISA KEV | 0.0050 USDC (or Session Pass) |
 | `EXECUTE_BATCH_QUERY` | Multi-service batch execution (1-5 items via `POST /api/v1/batch`) with exact item-sum billing | Dynamic item sum |
 
-> **Client HTTP (`Grid402Client`):** além dos 13 Actions acima, expõe `emailVerify(email)` (via `POST /api/v1/email-verify` Zero-PII), `tokenSafety()`, `predictionMarkets()`, `secCompany()`, `vulnAudit()`, `chainTelemetry()`, `batch()` e `request()` para todos os 31 serviços da API Grid402.
+> **Client HTTP (`Grid402Client`):** além dos 13 Actions acima, expõe `emailVerify(email)` (via `POST /api/v1/email-verify` Zero-PII), `tokenSafety()`, `predictionMarkets()`, `secCompany()`, `vulnAudit()`, `chainTelemetry()`, `batch()` e `request()` para todos os 43 serviços da API Grid402.
 
 ---
 

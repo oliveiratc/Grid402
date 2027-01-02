@@ -496,7 +496,7 @@ foreach ($catalogDefs as $svcId => $def) {
             'category' => $def['category'],
         ];
     }
-    // Sempre sincroniza price_usdc a partir do catalogo canonico para TODOS os 37 servicos
+    // Sempre sincroniza price_usdc a partir do catalogo canonico para TODOS os 43 servicos
     $servicesSummary[$svcId]['price_usdc'] = $def['price_usdc'] ?? ($servicesSummary[$svcId]['price_usdc'] ?? GRID402_PRICE_DISPLAY);
     $servicesSummary[$svcId]['upstream_source'] = $def['upstream_source'] ?? 'Grid402 Official Public Data Feed';
     $servicesSummary[$svcId]['cache_ttl_sec'] = $def['cache_ttl_sec'] ?? 300;
@@ -528,7 +528,7 @@ $summaryPayload = [
     'recipient_wallet' => GRID402_WALLET_ADDRESS,
     'network' => 'Base',
     'chain_id' => GRID402_CHAIN_ID,
-    'version' => '3.10.0',
+    'version' => '3.12.0',
     'status' => 'OPERATIONAL',
     'timestamp' => $isoTimestamp,
     'execution_time_ms' => $totalDurationMs,

@@ -2366,13 +2366,26 @@ if ($apiParam === 'export_csv') {
         $historicalPaid = [];
         $logPath = function_exists('grid402_get_request_log_path') ? grid402_get_request_log_path() : (GRID402_PRIVATE_DIR . '/requests.jsonl');
         $priceMap = [
+            'pass' => 2.0000, 'pass-emitir' => 2.0000,
             'dossier' => 0.0500, 'compliance' => 0.0300, 'kyb-audit' => 0.0250, 'ofac' => 0.0200, 'lei' => 0.0100,
             'cnpj' => 0.0050, 'domain-audit' => 0.0150, 'market-snapshot' => 0.0150, 'token-safety' => 0.0150,
-            'prediction-markets' => 0.0100, 'sec-company' => 0.0100, 'abn' => 0.0100, 'vuln-audit' => 0.0050, 'chain-telemetry' => 0.0050, 'x402-guard' => 0.0050, 'decripto' => 0.0050, 'batch' => 0.0050, 'sanctions' => 0.0100,
-            'simples' => 0.0100, 'pass' => 2.0000, 'pass-emitir' => 2.0000, 'extract' => 0.0050, 'email-verify' => 0.0050,
-            'notarize' => 0.0050, 'forex' => 0.0050, 'crypto' => 0.0050, 'indicators' => 0.0050, 'bcb-sgs' => 0.0050, 'inflation-br' => 0.0050, 'macro-br' => 0.0050, 'holidays' => 0.0050,
+            'prediction-markets' => 0.0100, 'sec-company' => 0.0100, 'abn' => 0.0100, 'vuln-audit' => 0.0050, 'chain-telemetry' => 0.0050,
+            'x402-guard' => 0.0050, 'decripto' => 0.0050, 'batch' => 0.0050, 'sanctions' => 0.0050,
+            'tcu-inidoneos' => 0.0050, 'cvm-participants' => 0.0050, 'bcb-proibidos' => 0.0050,
+            'cnj-extract' => 0.0050, 'monetary-correction' => 0.0050, 'ddd-anatel' => 0.0050,
+            'simples' => 0.0100, 'extract' => 0.0050, 'email-verify' => 0.0050,
+            'notarize' => 0.0050, 'forex' => 0.0050, 'crypto' => 0.0050, 'indicators' => 0.0050, 'bcb-sgs' => 0.0050,
+            'inflation-br' => 0.0050, 'macro-br' => 0.0050, 'holidays' => 0.0050,
             'workdays' => 0.0050, 'global-markets' => 0.0050, 'dns' => 0.0050, 'ssl' => 0.0050, 'asn' => 0.0050, 'cep' => 0.0050,
         ];
+        if (function_exists('grid402_get_utility_services')) {
+            foreach (grid402_get_utility_services() as $svcKey => $svcMeta) {
+                if ($svcKey === 'pass' || !isset($svcMeta['price_usdc']) || !is_numeric($svcMeta['price_usdc'])) {
+                    continue;
+                }
+                $priceMap[$svcKey] = (float) $svcMeta['price_usdc'];
+            }
+        }
         foreach ([$logPath, $logPath . '.1'] as $candidateLog) {
             if (!is_file($candidateLog) || !is_readable($candidateLog)) {
                 continue;

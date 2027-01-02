@@ -9,7 +9,7 @@
 <h1 align="center">Grid402 — Verifiable Public Data and x402 Payment Layer for AI Agents</h1>
 
 <p align="center">
-  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/Release-v2.1.0-0052FF" alt="Release v2.1.0"></a>
+  <a href="https://github.com/oliveiratc/Grid402/releases/tag/v3.12.0"><img src="https://img.shields.io/badge/Release-v3.12.0-0052FF" alt="Release v3.12.0"></a>
   <a href="https://github.com/oliveiratc/Grid402/actions"><img src="https://github.com/oliveiratc/Grid402/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://www.npmjs.com/package/grid402-mcp"><img src="https://img.shields.io/npm/dm/grid402-mcp?label=grid402-mcp%20npm" alt="npm grid402-mcp"></a>
   <a href="https://pypi.org/project/grid402/"><img src="https://img.shields.io/pypi/dm/grid402?label=grid402%20PyPI" alt="PyPI grid402"></a>

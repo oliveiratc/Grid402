@@ -171,7 +171,7 @@ $pages = [
             'Strict SSRF defense: blocks localhost, RFC1918 private IPs, link-local cloud metadata (169.254.169.254), and non-HTTP schemes before billing.',
             'Strips scripts, navbars, styles, and boilerplate HTML to save up to 70% of LLM context tokens in RAG pipelines.',
             'Cryptographic ECDSA secp256k1 attestation (_oracle_proof) proving timestamp and exact extracted output.',
-            'Zero-config MCP integration (`npx -y grid402-mcp` v2.0.2 with 3 free daily trial queries + Base/Polygon/Arbitrum auto-payer).',
+            'Zero-config MCP integration (`npx -y grid402-mcp` v2.4.0 with 3 free daily trial queries + Base/Polygon/Arbitrum auto-payer).',
         ],
         'faq' => [
             [

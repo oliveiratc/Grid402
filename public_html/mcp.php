@@ -180,7 +180,7 @@ switch ($method) {
             'protocolVersion' => $negotiatedVersion,
             'capabilities' => ['tools' => (object) []],
             'serverInfo' => ['name' => MCP_SERVER_NAME, 'version' => MCP_SERVER_VERSION],
-            'instructions' => 'Grid402 hosted MCP (39 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
+            'instructions' => 'Grid402 hosted MCP (45 tools). Free tools: grid402_summary, grid402_verify, grid402_pass_balance. Paid tools return an @x402/mcp challenge (_meta["x402/error"] + PAYMENT-REQUIRED) immediately when unpaid; pay via x402 v2 USDC (' . $solanaInst . '), Session Pass (Stripe USD $5 / Pix BRL / Web3 USDC at https://grid402.online/pass), or RapidAPI USD.',
         ]);
         break;
 

@@ -40,7 +40,8 @@ if ($tgLast) {
 }
 
 $servicesUp = (int) ($opHealth['services_up'] ?? 0);
-$servicesTotal = (int) ($opHealth['services_total'] ?? 25);
+$canonicalUtilityServices = function_exists('grid402_get_utility_services') ? grid402_get_utility_services() : [];
+$servicesTotal = (int) ($opHealth['services_total'] ?? max(1, count($canonicalUtilityServices)));
 $uptime30dPct = (float) ($opHealth['uptime_30d_pct'] ?? 100.0);
 $slaTargetPct = (float) ($opHealth['sla_target_pct'] ?? 99.5);
 $latencyP50Ms = (float) ($opHealth['latency_p50_ms'] ?? ($analytics['latency_p50_ms'] ?? 0.0));
@@ -66,15 +67,31 @@ $sanctionsAgeHours = $opHealth['sanctions_age_hours'] ?? null;
 
 
 
-$servicesCatalogOrder = ['dossier', 'batch', 'sec-company', 'abn', 'vuln-audit', 'chain-telemetry', 'token-safety', 'prediction-markets', 'extract', 'email-verify', 'lei', 'ofac', 'notarize', 'global-markets', 'pass', 'pass-emitir', 'compliance', 'sanctions', 'simples', 'workdays', 'indicators', 'holidays', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'cep', 'cnpj', 'kyb-audit', 'domain-audit', 'market-snapshot', 'verify', 'summary'];
-$pricingLookup = [
-    'dossier' => 0.0500, 'compliance' => 0.0300, 'kyb-audit' => 0.0250, 'ofac' => 0.0200, 'lei' => 0.0100,
-    'cnpj' => 0.0100, 'domain-audit' => 0.0150, 'market-snapshot' => 0.0150, 'token-safety' => 0.0150,
-    'prediction-markets' => 0.0100, 'sec-company' => 0.0100, 'abn' => 0.0100, 'vuln-audit' => 0.0050, 'chain-telemetry' => 0.0050, 'batch' => 0.0050, 'sanctions' => 0.0100,
-    'simples' => 0.0100, 'pass' => 2.0000, 'pass-emitir' => 2.0000, 'extract' => 0.0050, 'email-verify' => 0.0050, 'notarize' => 0.0050,
-    'forex' => 0.0050, 'crypto' => 0.0050, 'indicators' => 0.0050, 'holidays' => 0.0050, 'workdays' => 0.0050,
-    'global-markets' => 0.0050, 'dns' => 0.0050, 'ssl' => 0.0050, 'asn' => 0.0050, 'cep' => 0.0050, 'verify' => 0.0000, 'summary' => 0.0000,
+$priorityServicesOrder = [
+    'dossier', 'kyb-audit', 'cnpj', 'compliance', 'tcu-inidoneos', 'cvm-participants', 'bcb-proibidos',
+    'cnj-extract', 'monetary-correction', 'ddd-anatel', 'batch', 'sec-company', 'abn',
+    'vuln-audit', 'chain-telemetry', 'x402-guard', 'decripto', 'token-safety', 'prediction-markets',
+    'extract', 'email-verify', 'lei', 'ofac', 'notarize', 'global-markets', 'pass', 'pass-emitir',
+    'sanctions', 'simples', 'workdays', 'indicators', 'bcb-sgs', 'inflation-br', 'macro-br',
+    'holidays', 'forex', 'crypto', 'dns', 'ssl', 'asn', 'cep', 'domain-audit', 'market-snapshot',
+    'verify', 'summary',
 ];
+$servicesCatalogOrder = [];
+$pricingLookup = ['pass' => 2.0000, 'pass-emitir' => 2.0000, 'verify' => 0.0000, 'summary' => 0.0000];
+foreach ($canonicalUtilityServices as $svcKey => $svcMeta) {
+    $rawPrice = (string) ($svcMeta['price_usdc'] ?? '0');
+    $pricingLookup[$svcKey] = ($svcKey === 'pass') ? 2.0000 : (is_numeric($rawPrice) ? (float) $rawPrice : 0.0050);
+}
+foreach ($priorityServicesOrder as $svcKey) {
+    if (isset($canonicalUtilityServices[$svcKey]) || in_array($svcKey, ['pass-emitir', 'verify'], true)) {
+        $servicesCatalogOrder[] = $svcKey;
+    }
+}
+foreach (array_keys($canonicalUtilityServices) as $svcKey) {
+    if (!in_array($svcKey, $servicesCatalogOrder, true)) {
+        $servicesCatalogOrder[] = $svcKey;
+    }
+}
 
 $x402scan = is_array($x402scanStats ?? null) ? $x402scanStats : [];
 $x402scanStatus = (string) ($x402scan['status'] ?? 'unavailable');
