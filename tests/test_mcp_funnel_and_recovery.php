@@ -250,7 +250,7 @@ try {
 
     $rList = p11_http('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list', 'params' => []]));
     $jList = json_decode($rList['body'], true);
-    p11_assert('POST /mcp tools/list retorna 39 tools', $rList['code'] === 200 && count($jList['result']['tools'] ?? []) === 39);
+    p11_assert('POST /mcp tools/list retorna 45 tools', $rList['code'] === 200 && count($jList['result']['tools'] ?? []) === 45);
 
     $rFree = p11_http('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'grid402_summary', 'arguments' => []]]));
     p11_assert('POST /mcp tools/call gratuita (grid402_summary) retorna HTTP 200', $rFree['code'] === 200 && empty(json_decode($rFree['body'], true)['result']['isError']));
