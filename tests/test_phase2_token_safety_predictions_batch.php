@@ -486,15 +486,15 @@ try {
     );
 
     // -------------------------------------------------------------------------
-    // [5] Paridade Ecossistema (36 servicos, 38 MCP tools v2.3.3, Discovery)
+    // [5] Paridade Ecossistema (43 servicos, 45 MCP tools v2.4.0, Discovery)
     // -------------------------------------------------------------------------
-    echo "\n[5/5] Paridade de ecossistema (36 servicos, MCP v2.3.3 38 tools, llms.txt):\n";
+    echo "\n[5/5] Paridade de ecossistema (43 servicos, MCP v2.4.0 45 tools, llms.txt):\n";
 
     $rMcpInit = $httpReq('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode([
         'jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [],
     ]));
-    t_assert('Hosted MCP /mcp retorna serverInfo.version = 2.3.3',
-        $rMcpInit['code'] === 200 && ($rMcpInit['json']['result']['serverInfo']['version'] ?? '') === '2.3.3'
+    t_assert('Hosted MCP /mcp retorna serverInfo.version = 2.4.0',
+        $rMcpInit['code'] === 200 && ($rMcpInit['json']['result']['serverInfo']['version'] ?? '') === '2.4.0'
     );
 
     $rMcpTools = $httpReq('POST', "{$base}/mcp", ['Content-Type: application/json'], json_encode([

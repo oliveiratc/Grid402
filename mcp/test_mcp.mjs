@@ -323,7 +323,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     delete process.env.GRID402_SANDBOX;
   }
 
-  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.3.3 + 45 tools)...');
+  console.log('\n[7/7] Testando handshake JSON-RPC stdio (instructions + version 2.4.0 + 45 tools)...');
   const { spawn } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');
   const { dirname, join } = await import('node:path');
@@ -397,7 +397,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
     }) + '\n');
   });
 
-  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.3.3', 'Versao MCP initialize deve ser 2.3.3');
+  assert.strictEqual(rpcResult.init?.result?.serverInfo?.version, '2.4.0', 'Versao MCP initialize deve ser 2.4.0');
   assert.ok(typeof rpcResult.init?.result?.instructions === 'string' && rpcResult.init.result.instructions.includes('GRID402_SESSION_PASS'), 'Handshake initialize deve retornar instructions com orientacoes de Session Pass e sandbox');
   assert.ok(rpcResult.init.result.instructions.includes('GRID402_X402_GASLESS'), 'Instructions deve documentar GRID402_X402_GASLESS');
   assert.ok(rpcResult.init.result.instructions.includes('demo'), 'Instructions deve mencionar modo sandbox demo');
@@ -405,7 +405,7 @@ async function runTests({ MCP_TOOLS_DEFINITIONS, executeGrid402Request, resolveA
   assert.deepStrictEqual(rpcResult.list.result.tools, MCP_TOOLS_DEFINITIONS, 'tools/list deve preservar os schemas publicados');
   const stdioSummary = JSON.parse(rpcResult.summary.result.content[0].text);
   assert.deepStrictEqual(stdioSummary, summary, 'Chamada via stdio deve consumir a mesma fixture HTTP');
-  console.log('  ✓ Handshake stdio retornou version=2.3.3, instructions nativas e 45 ferramentas!');
+  console.log('  ✓ Handshake stdio retornou version=2.4.0, instructions nativas e 45 ferramentas!');
 
 }
 

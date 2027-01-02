@@ -145,6 +145,9 @@ jobs:
       - name: Run Services, Compliance, Sanctions, Growth & SEO Suites
         run: |
           php tests/test_bcb_sgs_endpoints.php
+          php tests/test_horizonte1_apis.php
+          php tests/test_first_topup_promo.php
+          php tests/test_horizonte1_pages.php
           php tests/test_phase3a_sec_vuln_telemetry.php
           php tests/test_sanctions_sync_resilience.php
           php tests/test_cnpj.php
