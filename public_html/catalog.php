@@ -19,6 +19,7 @@ $summary = $summaryRaw ? (@json_decode($summaryRaw, true) ?: []) : [];
 $summaryServices = is_array($summary['services'] ?? null) ? $summary['services'] : [];
 $summaryAt = isset($summary['timestamp']) ? (string)$summary['timestamp'] : gmdate('Y-m-d\TH:i:s\Z');
 
+$serviceCount = count($services);
 ksort($services);
 ?>
 <!DOCTYPE html>
@@ -26,11 +27,11 @@ ksort($services);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Explore the live catalog of all 36 Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.">
+    <meta name="description" content="Explore the live catalog of all <?php echo $serviceCount; ?> Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.">
     <title>Grid402 // Complete Service Catalog</title>
 <?php require_once __DIR__ . '/includes/seo_head.php'; grid402_render_seo_head([
     'title' => 'Grid402 // Complete Service Catalog',
-    'description' => 'Explore the live catalog of all 36 Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.',
+    'description' => "Explore the live catalog of all {$serviceCount} Grid402 M2M APIs for AI agents: pricing, credits, x402 v2, Pix Session Pass, limits, examples, and real-time SLA.",
     'path' => '/catalog',
     'card' => 'global',
     'locale' => 'en_US',
